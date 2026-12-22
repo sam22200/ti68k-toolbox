@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E183",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "glyph",
+  "motion": "fall",
+  "element": "lightning",
+  "scale": "target",
+  "summary": "Un symbole doré s'estompe puis des éclairs bleus serpentent sous des boules brillantes.",
+  "family": {
+   "id": "glyph-lightning-fall",
+   "head": "E183",
+   "confidence": 0.75
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

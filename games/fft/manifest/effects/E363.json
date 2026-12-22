@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E363",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "rise",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Une brume ondulante bleu-vert monte, puis des étincelles et des orbes roses tournent autour.",
+  "family": {
+   "id": "rising-mist-wisp",
+   "head": "E405",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

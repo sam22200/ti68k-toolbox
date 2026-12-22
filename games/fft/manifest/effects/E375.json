@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E375",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "sweep",
+  "element": "fire",
+  "scale": "target",
+  "summary": "Un nuage de feu jaillit sur le côté, s'étale et se consume en fumée rougeoyante.",
+  "family": {
+   "id": "side-blown-cloud",
+   "head": "E389",
+   "confidence": 0.95
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

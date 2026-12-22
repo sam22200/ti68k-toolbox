@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E003",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "rise",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Une grappe d'étoiles scintillantes s'élève et dérive au-dessus de la cible.",
+  "family": {
+   "id": "rising-star-sparkles",
+   "head": "E002",
+   "confidence": 0.75
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -1,0 +1,54 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E021",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "bolt",
+  "motion": "fall",
+  "element": "lightning",
+  "scale": "target",
+  "summary": "Des éclairs tombent du ciel sur la cible, qui brille d'une lueur qui rétrécit.",
+  "family": {
+   "id": "lightning-strike",
+   "head": "E021",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "2": {
+   "title": "Étoiles scintillantes",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "3": {
+   "title": "Petits orbes bleus",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "4": {
+   "title": "Explosion violette",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "5": {
+   "title": "Lueur blanche qui rétrécit",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "6": {
+   "title": "Éclair qui tombe",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  }
+ }
+}

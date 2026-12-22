@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E408",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "expand",
+  "element": "fire",
+  "scale": "screen",
+  "summary": "Un rayon fin descend sur un point brillant puis une explosion de feu emplit la zone.",
+  "family": {
+   "id": "fire-cloud-explosion",
+   "head": "E019",
+   "confidence": 0.45
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -10,5 +10,52 @@
   "share_with": "E222"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "expand",
+  "element": "ice",
+  "scale": "target",
+  "summary": "Une bouffée blanche et bleue jaillit et s'étale de côté en nuage glacé.",
+  "family": {
+   "id": "side-blown-cloud",
+   "head": "E389",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Bouffée blanche et mauve",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "1": {
+   "title": "Nuage glacé bleu",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "2": {
+   "title": "Petit jet blanc latéral",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "3": {
+   "title": "Points bleus épars",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "4": {
+   "title": "Éclats bleus dispersés",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  }
+ }
 }

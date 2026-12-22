@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E244",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "aura",
+  "motion": "pulse",
+  "element": "status",
+  "scale": "area",
+  "summary": "Un sigle rose naît puis un treillis ondulant se déploie autour d'une colonne d'orbes cyan.",
+  "family": {
+   "id": "wavy-lattice-column",
+   "head": "E244",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

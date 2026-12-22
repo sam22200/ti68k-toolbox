@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E100",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "expand",
+  "element": "holy",
+  "scale": "target",
+  "summary": "Une boule bleue gonfle et se hérisse de pointes rayonnantes avant de s'estomper.",
+  "family": {
+   "id": "swelling-glow-orb",
+   "head": "E031",
+   "confidence": 0.5
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

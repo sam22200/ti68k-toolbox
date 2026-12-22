@@ -1,0 +1,66 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E359",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "expand",
+  "element": "fire",
+  "scale": "target",
+  "summary": "Des étincelles jaillissent, une flamme pointue s'élève puis se dissipe en fumée.",
+  "family": {
+   "id": "small-burst-sparks",
+   "head": "E017",
+   "confidence": 0.55
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Étincelles puis cendres",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "1": {
+   "title": "Flamme vive pointue",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "2": {
+   "title": "Éclats de feu",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "3": {
+   "title": "Fumée blanche finale",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "4": {
+   "title": "Petit crochet coloré",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "5": {
+   "title": "Étincelles jaillissantes",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "6": {
+   "title": "Fine traînée de feu",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  }
+ }
+}

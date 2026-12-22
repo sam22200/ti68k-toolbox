@@ -1,0 +1,60 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E017",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "expand",
+  "element": "fire",
+  "scale": "target",
+  "summary": "Une flamme monte en zigzag puis éclate en boule de feu sur la cible.",
+  "family": {
+   "id": "small-burst-sparks",
+   "head": "E017",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Flamme montante en zigzag",
+   "by": "claude",
+   "at": "2026-12-21T10:42:47",
+   "core": true
+  },
+  "1": {
+   "title": "Boule de feu qui éclate",
+   "by": "claude",
+   "at": "2026-12-21T10:42:47",
+   "core": true
+  },
+  "3": {
+   "title": "Petite fumée grise",
+   "by": "claude",
+   "at": "2026-12-21T10:42:47",
+   "core": false
+  },
+  "4": {
+   "title": "Étincelles rouges éparses",
+   "by": "claude",
+   "at": "2026-12-21T10:42:47",
+   "core": false
+  },
+  "5": {
+   "title": "Braises rouges retombantes",
+   "by": "claude",
+   "at": "2026-12-21T10:42:47",
+   "core": false
+  },
+  "6": {
+   "title": "Débris de feu orangés",
+   "by": "claude",
+   "at": "2026-12-21T10:42:47",
+   "core": false
+  }
+ }
+}

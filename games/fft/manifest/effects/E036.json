@@ -1,0 +1,48 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E036",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "object",
+  "motion": "implode",
+  "element": "time",
+  "scale": "target",
+  "summary": "Deux blocs blancs se rejoignent sur la cible puis des étoiles bleues scintillent.",
+  "family": {
+   "id": "converging-blocks",
+   "head": "E036",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Bloc blanc qui descend",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "1": {
+   "title": "Trait lumineux cyan",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "2": {
+   "title": "Bloc blanc qui monte",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "3": {
+   "title": "Étoiles bleues finales",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  }
+ }
+}

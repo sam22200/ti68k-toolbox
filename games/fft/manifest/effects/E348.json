@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E348",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "aura",
+  "motion": "scatter",
+  "element": "status",
+  "scale": "target",
+  "summary": "Une ellipse violette cerclée d'anneaux lâche des boucles jaunes emmêlées et des billes bleues.",
+  "family": {
+   "id": "ringed-ellipse-touch",
+   "head": "E290",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E383",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "orbit",
+  "element": "wind",
+  "scale": "area",
+  "summary": "Un cercle au sol, puis des nuées bleues tournoient dans une tornade translucide autour des cibles.",
+  "family": {
+   "id": "tornado-vortex",
+   "head": "E383",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

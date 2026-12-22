@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E058",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "scatter",
+  "element": "status",
+  "scale": "target",
+  "summary": "Un cristal tombe, devient une étoile qui éclate en petites étoiles dispersées.",
+  "family": {
+   "id": "falling-star-burst",
+   "head": "E058",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

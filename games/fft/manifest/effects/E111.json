@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E111",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "expand",
+  "element": "status",
+  "scale": "target",
+  "summary": "Une bulle de pensée blanche gonfle au-dessus de la cible puis se défait.",
+  "family": {
+   "id": "thought-bubble",
+   "head": "E157",
+   "confidence": 0.95
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

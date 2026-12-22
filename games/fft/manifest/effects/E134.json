@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E134",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ring",
+  "motion": "implode",
+  "element": "neutral",
+  "scale": "area",
+  "summary": "Des orbes bleus convergent en petite sphère, puis un anneau bleu s'élargit au sol.",
+  "family": {
+   "id": "ground-shockwave-ring",
+   "head": "E160",
+   "confidence": 0.55
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

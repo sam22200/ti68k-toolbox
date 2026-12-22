@@ -1,0 +1,42 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E336",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "flash",
+  "motion": "pulse",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Un éclat étoilé jaillit sur la cible puis quelques gouttes rouges s'élèvent et s'éteignent.",
+  "family": {
+   "id": "impact-star-sparks",
+   "head": "E341",
+   "confidence": 0.75
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "1": {
+   "title": "Éclat étoilé",
+   "by": "claude",
+   "at": "2026-12-21T10:42:56",
+   "core": true
+  },
+  "2": {
+   "title": "Croissant blanc d'impact",
+   "by": "claude",
+   "at": "2026-12-21T10:42:56",
+   "core": false
+  },
+  "3": {
+   "title": "Gouttes rouges qui montent",
+   "by": "claude",
+   "at": "2026-12-21T10:42:56",
+   "core": true
+  }
+ }
+}

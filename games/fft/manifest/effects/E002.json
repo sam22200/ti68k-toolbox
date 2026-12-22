@@ -1,0 +1,42 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E002",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "rise",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Deux étoiles vertes scintillantes montent en flottant puis s'effacent.",
+  "family": {
+   "id": "rising-star-sparkles",
+   "head": "E002",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "2": {
+   "title": "Lueur verte montante",
+   "by": "claude",
+   "at": "2026-12-21T10:42:47",
+   "core": true
+  },
+  "4": {
+   "title": "Étoile verte scintillante",
+   "by": "claude",
+   "at": "2026-12-21T10:42:47",
+   "core": true
+  },
+  "7": {
+   "title": "Rien de visible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:47",
+   "core": false
+  }
+ }
+}

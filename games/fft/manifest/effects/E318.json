@@ -1,0 +1,42 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E318",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "projectile",
+  "motion": "fall",
+  "element": "fire",
+  "scale": "area",
+  "summary": "Un météore enflammé tombe du ciel et s'écrase en gerbe d'étincelles au sol.",
+  "family": {
+   "id": "falling-meteor",
+   "head": "E047",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Météore enflammé",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "1": {
+   "title": "Boule de feu blanche",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "2": {
+   "title": "Gerbe d'étincelles au sol",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  }
+ }
+}

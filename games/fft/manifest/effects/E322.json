@@ -10,5 +10,46 @@
   "share_with": "E336"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "slash",
+  "motion": "sweep",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Deux griffures en V filent, un choc éclate puis un anneau vert se dissipe.",
+  "family": {
+   "id": "claw-hit-ring",
+   "head": "E322",
+   "confidence": 0.95
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Choc puis anneau vert",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "1": {
+   "title": "Petits éclats cyan",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "2": {
+   "title": "Griffures en V",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "3": {
+   "title": "Petit coup en V lumineux",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  }
+ }
 }

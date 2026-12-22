@@ -1,0 +1,84 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E005",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "pillar",
+  "motion": "fall",
+  "element": "holy",
+  "scale": "target",
+  "summary": "Des rayons de lumière verticaux encadrent un éclat qui descend et s'épanouit en lueur au sol.",
+  "family": {
+   "id": "falling-spark-rays",
+   "head": "E005",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Éclat blanc qui descend",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "3": {
+   "title": "Points bleus épars",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "4": {
+   "title": "Lueur cyan au sol",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "5": {
+   "title": "Petite lueur cyan",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "6": {
+   "title": "Grappe de points cyan",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "7": {
+   "title": "Particules vertes montantes",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "8": {
+   "title": "Grappe bleue au sol",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "11": {
+   "title": "Petit éclat violet",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "12": {
+   "title": "Presque invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "mesh": {
+   "title": "Rayons de lumière verticaux",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  }
+ }
+}

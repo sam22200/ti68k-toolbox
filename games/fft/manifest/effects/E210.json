@@ -10,5 +10,76 @@
   "share_with": "E031"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "scatter",
+  "element": "dark",
+  "scale": "target",
+  "summary": "Une comète rose éclate en grappe orange, puis un nuage violet dégouline en traits roses.",
+  "family": {
+   "id": "droplet-spatter",
+   "head": "E210",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Grappe orange qui éclate",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "1": {
+   "title": "Braises orange éparses",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "3": {
+   "title": "Comète rose",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "4": {
+   "title": "Étincelle rose initiale",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "5": {
+   "title": "Nuage violet",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "6": {
+   "title": "Nuage rose",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "7": {
+   "title": "Traits bleus dégoulinants",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "8": {
+   "title": "Traits roses dégoulinants",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "9": {
+   "title": "Points roses finaux",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  }
+ }
 }

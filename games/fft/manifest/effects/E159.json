@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E159",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "fall",
+  "element": "status",
+  "scale": "area",
+  "summary": "De fines traînées rouges tombent sur la zone puis un éclat rouge hérissé jaillit sur la cible.",
+  "family": {
+   "id": "streak-rain-starburst",
+   "head": "E056",
+   "confidence": 0.95
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E320",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "fall",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Une poignée d'étincelles orange descend en biais vers la cible.",
+  "family": {
+   "id": "slanting-sparkle-drop",
+   "head": "E260",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E188",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "glyph",
+  "motion": "expand",
+  "element": "holy",
+  "scale": "target",
+  "summary": "Un symbole orange rétrécit puis explose en flammèches blanches dispersées.",
+  "family": {
+   "id": "glyph-shrink-sparks",
+   "head": "E182",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

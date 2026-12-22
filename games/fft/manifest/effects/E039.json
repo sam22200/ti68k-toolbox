@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E039",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ball",
+  "motion": "implode",
+  "element": "status",
+  "scale": "target",
+  "summary": "Une sphère orange craquelée enferme la cible puis rétrécit en étincelles.",
+  "family": {
+   "id": "cracked-sphere-cage",
+   "head": "E039",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

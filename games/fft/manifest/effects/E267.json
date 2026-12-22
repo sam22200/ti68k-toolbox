@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E267",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "expand",
+  "element": "holy",
+  "scale": "target",
+  "summary": "Un trait tombe, un éclat jaillit en rayons dorés puis des fragments retombent.",
+  "family": {
+   "id": "radiating-ray-burst",
+   "head": "E471",
+   "confidence": 0.55
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

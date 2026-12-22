@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E066",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "creature",
+  "motion": "expand",
+  "element": "lightning",
+  "scale": "area",
+  "summary": "Une créature apparaît, des éclairs fourchus frappent puis un nuage lumineux éclate.",
+  "family": {
+   "id": "lightning-summon-cloud",
+   "head": "E066",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

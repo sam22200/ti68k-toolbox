@@ -1,0 +1,36 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E103",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "object",
+  "motion": "scatter",
+  "element": "neutral",
+  "scale": "target",
+  "summary": "Des pièces dorées jaillissent d'un point et s'éparpillent en retombant.",
+  "family": {
+   "id": "token-scatter",
+   "head": "E103",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Pièces d'or qui jaillissent",
+   "by": "claude",
+   "at": "2026-12-21T10:42:50",
+   "core": true
+  },
+  "1": {
+   "title": "Éclat doré et poussière",
+   "by": "claude",
+   "at": "2026-12-21T10:42:50",
+   "core": false
+  }
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E374",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "aura",
+  "motion": "rise",
+  "element": "status",
+  "scale": "target",
+  "summary": "Des orbes violets flottent puis une aura de flammes violettes monte sur la cible.",
+  "family": {
+   "id": "orbs-flame-aura",
+   "head": "E374",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

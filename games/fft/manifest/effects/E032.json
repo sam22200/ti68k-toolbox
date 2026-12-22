@@ -1,0 +1,48 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E032",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "glyph",
+  "motion": "orbit",
+  "element": "time",
+  "scale": "target",
+  "summary": "Des chiffres romains d'horloge tourbillonnent en cercle autour de la cible puis s'éteignent en éclats.",
+  "family": {
+   "id": "clock-numeral-ring",
+   "head": "E032",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "1": {
+   "title": "Éclats finaux orangés",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "2": {
+   "title": "Traits bleus d'élan",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "3": {
+   "title": "Arc de chiffres d'horloge",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "4": {
+   "title": "Second arc de chiffres",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  }
+ }
+}

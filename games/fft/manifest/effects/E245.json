@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E245",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ring",
+  "motion": "implode",
+  "element": "time",
+  "scale": "screen",
+  "summary": "Une spirale multicolore tourne sur tout l'écran autour d'une boule blanche éclatante.",
+  "family": {
+   "id": "fullscreen-ring-vortex",
+   "head": "E240",
+   "confidence": 0.5
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E093",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "projectile",
+  "motion": "travel",
+  "element": "status",
+  "scale": "target",
+  "summary": "Un cylindre lumineux apparaît sur la cible, une comète file vers lui et des étincelles montent.",
+  "family": {
+   "id": "comet-into-cylinder",
+   "head": "E088",
+   "confidence": 0.95
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

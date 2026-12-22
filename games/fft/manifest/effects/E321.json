@@ -10,5 +10,64 @@
   "share_with": "E336"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "expand",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Un éclair de choc orange éclate puis se dissipe en nuage pâle constellé d'étincelles.",
+  "family": {
+   "id": "impact-flash-puff",
+   "head": "E321",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Éclair de choc",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "1": {
+   "title": "Flash blanc initial",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "3": {
+   "title": "Nuage pâle qui se dissipe",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "4": {
+   "title": "Éclat rose et vert",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "5": {
+   "title": "Croissant rose bref",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "6": {
+   "title": "Étincelles blanches",
+   "by": "claude",
+   "at": "2026-12-21T10:42:56",
+   "core": false
+  },
+  "7": {
+   "title": "Étincelles bleutées faibles",
+   "by": "claude",
+   "at": "2026-12-21T10:42:56",
+   "core": false
+  }
+ }
 }

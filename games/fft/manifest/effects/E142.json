@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E142",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ball",
+  "motion": "expand",
+  "element": "neutral",
+  "scale": "area",
+  "summary": "Des confettis colorés puis de grosses boules blanches éclatent en grappe sur la zone.",
+  "family": {
+   "id": "glowing-ball-cluster",
+   "head": "E136",
+   "confidence": 0.7
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

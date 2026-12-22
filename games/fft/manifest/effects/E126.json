@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E126",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "sweep",
+  "element": "wind",
+  "scale": "target",
+  "summary": "Une brume bleue traversée de lames vertes tranchantes balaie la cible.",
+  "family": {
+   "id": "grainy-haze-swirl",
+   "head": "E124",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

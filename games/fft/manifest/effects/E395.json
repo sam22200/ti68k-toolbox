@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E395",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "pillar",
+  "motion": "rise",
+  "element": "dark",
+  "scale": "target",
+  "summary": "Une colonne de traits verts et bleus s'élève sur la cible puis se défait en points.",
+  "family": {
+   "id": "ground-jet-geyser",
+   "head": "E219",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

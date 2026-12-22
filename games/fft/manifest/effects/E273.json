@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E273",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "pulse",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Des points multicolores jaillissent, se rassemblent en grappe puis s'évanouissent.",
+  "family": {
+   "id": "gathering-glow-cluster",
+   "head": "E269",
+   "confidence": 0.75
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

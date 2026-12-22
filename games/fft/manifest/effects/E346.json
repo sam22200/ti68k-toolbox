@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E346",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "projectile",
+  "motion": "travel",
+  "element": "dark",
+  "scale": "target",
+  "summary": "Une boule bleue se forme, s'élève en orbe lumineux puis retombe sur la cible avec un éclat violet.",
+  "family": {
+   "id": "orb-rise-and-drop",
+   "head": "E342",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

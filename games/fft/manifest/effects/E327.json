@@ -1,0 +1,36 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E327",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "fall",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Quelques points minuscules tombent en arc, presque rien de visible.",
+  "family": {
+   "id": "faint-falling-dots",
+   "head": "E327",
+   "confidence": 0.9
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Étincelles de feu en arc",
+   "by": "claude",
+   "at": "2026-12-21T10:42:56",
+   "core": true
+  },
+  "3": {
+   "title": "Points rouges en arc",
+   "by": "claude",
+   "at": "2026-12-21T10:42:56",
+   "core": false
+  }
+ }
+}

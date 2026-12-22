@@ -10,5 +10,64 @@
   "share_with": "E017"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "ring",
+  "motion": "fall",
+  "element": "status",
+  "scale": "target",
+  "summary": "Des anneaux jaunes descendent sur la cible puis un rayon lumineux jaillit vers le ciel.",
+  "family": {
+   "id": "falling-rings-beam",
+   "head": "E204",
+   "confidence": 0.95
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Petit anneau blanc",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "1": {
+   "title": "Anneaux qui descendent",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "2": {
+   "title": "Paillettes bleues",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "3": {
+   "title": "Rayon de lumière montant",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "4": {
+   "title": "Fins traits colorés",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "5": {
+   "title": "Éclats blancs à l'impact",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "6": {
+   "title": "Étincelles qui montent",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  }
+ }
 }
