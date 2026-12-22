@@ -815,6 +815,15 @@ secondary-test: probe-gar
 	$(call probe_cc,gar,x/qa/secondary-test,check_secondary.c) -w
 	cd data && $(RUN_LOCK) ../x/qa/secondary-test
 test: secondary-test
+.PHONY: encounter-reactions-test
+# An encounter unit's reaction as the source loads it (unit_setup.inc unit_reaction): ENTD
+# 0x1FE = Counter Tackle when learned, a fixed ENTD id as is, a monster job's innate Counter,
+# never saved (check_encounter_reactions.c); the ENTD codes from the disc (test_battle_reactions.py).
+encounter-reactions-test: probe-gar
+	$(call probe_cc,gar,x/qa/encounter-reactions,check_encounter_reactions.c) -w
+	cd data && $(RUN_LOCK) ../x/qa/encounter-reactions
+	$(PY) -m unittest discover -s ../tools -p test_battle_reactions.py
+test: encounter-reactions-test
 .PHONY: status-frames-test
 # The reference hash is the one a build that redraws everything produces
 # (-DFFT_NO_SETTLE); the two must stay equal.
