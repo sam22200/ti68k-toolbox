@@ -411,7 +411,9 @@ def carrier(abil, extra=()):
     """effect_review.build_carrier, built once per ability: the bank is data, so every
     variant of an effect is filmed by the same binary (18 s of the 27.5 s a variant took,
     Fire 2, 2026-12-21). Keyed by the ability, the defines, the commit and what is not
-    committed under games/fft and runtime, so any change to the code builds it again."""
+    committed under games/fft and runtime, so any change to the code builds it again. The
+    records (manifest/) are left out: every decision in a Studio rewrites a tracked one
+    (ledger.jsonl), which rebuilt the carrier for the next variant (+17 s)."""
     import hashlib
     import os
     import shutil
@@ -420,7 +422,8 @@ def carrier(abil, extra=()):
     import effect_review as R
     git = lambda *a: subprocess.run(['git', '-C', str(ROOT), *a], capture_output=True).stdout
     key = hashlib.sha1(b'|'.join([str(abil).encode(), ' '.join(extra).encode(), git('rev-parse', 'HEAD'),
-                                  git('diff', 'HEAD', '--', 'games/fft', 'runtime')])).hexdigest()[:16]
+                                  git('diff', 'HEAD', '--', 'games/fft', 'runtime',
+                                      ':(exclude)games/fft/manifest')])).hexdigest()[:16]
     binary = CARRIERS / ('render-%s' % key)
     if not binary.exists():
         CARRIERS.mkdir(parents=True, exist_ok=True)
