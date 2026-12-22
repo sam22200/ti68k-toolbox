@@ -240,6 +240,22 @@ bridge, comes back halfway on Alma's « You came back »; 037 opens in the sky a
 220 px down. Most scenes scroll vertically more than they pan (the opening descent); the
 frame stays 160 or 224 x 100 until M5 decides the scrolls.
 
+### The scene pilot: a scene from the PS1 trace (trial, 2026-12-22)
+
+`studio/scenepilot.py S [VIEW] [--no-gif]` places a filmed scene from its replayed RAM
+(`cast.json`) to measure what is left by hand; nothing ships. View = the script camera's:
+yaw Y -> (1 - (Y - 512) / 1024) mod 4 (INTERPRETATION: chapel 3584 / view 2; 00d 4608 /
+view 1, curtains left and stained glass right as on the PS1, where the default view 2 was
+wrong). Default crop, actors by `scenecrop.screen`, the chapel's mirroring; the window
+follows the camera and the speaker; the box goes where it hides fewer pixels. Poses: the
+longest gesture only a speaker plays, then time x distance to the nearest battle pose /
+bytes up to a quarter; a kept animated gesture keeps first, last, held and every other
+frame. Checks: in frame, not hidden (depth), not under the box, PS1 against TI (tile,
+screen facing, pose within 8 px); off-map units are overlays, listed and left out. GIFs in
+`x/studio/scenes/S/pilot/`, composed in Python, not the shipped player. 00d (102 s): 9 of
+36 poses kept, 3,502 -> 1,462 bytes, 83 % of screen time; gaps: 1 sample hidden, Ramza under
+two six-row boxes, 13 replacements over 8 px; picture 4,529 bytes; 21 s (72 s with GIFs).
+
 ### The furniture outline, « Détourage » (2026-12-21)
 
 The furniture of an interior scene (tables, chairs, beds, cabinets, vases, crates) can get a
