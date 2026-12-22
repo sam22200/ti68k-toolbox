@@ -34,6 +34,8 @@ import scenestudio as sc
 import spritestudio as ss
 
 T60 = 60                       # cast.json's f counts 60 Hz fields
+PS1_VIEW = (85, 80)            # half the PS1 screen (256 x 240) around its camera, canvas pixels:
+                               # ~1.5 PS1 pixels a canvas one (01c: Zalbag 120 px off at 98 s unseen)
 FPS = 10                       # the pilot's render rate
 NEAR = 8                       # px: a replacement this close is the same pose to a player (ss.propose)
 DIRECTION = ((2, 1, 0, 3), (0, 3, 1, 2), (1, 2, 3, 0), (3, 0, 2, 1))   # opening_assets.dialogue
@@ -286,6 +288,16 @@ class Stage:
         self.diag = sc._renders[(self.s['map'], self.rot, json.dumps(self.trim, sort_keys=True), None)][1]
         self.K = extract.K
         self.cam = [(k['sx'], k['sy']) for k in scenecam.on_screen(sid, self.rot, self.nx, self.nz, self.oy) if 'sx' in k]
+        # the PS1 camera's centre on the canvas over time, from the film's snapshots (cam:
+        # g_battle_camera_integer_coords = -(x, z, y) / 4 of the script's point; [0, 0, 0]
+        # before the scene sets it); empty for a film recorded before it was read
+        self.ps1_cam = []
+        for snap in sc.cast(sid)['cast']:
+            c = snap.get('cam')
+            if c and any(c):
+                x, z, y = -4 * c[0], -4 * c[1], -4 * c[2]
+                sx, sy = scenecrop.screen((x / 112 - .5, y / 112 - .5), -z / 48, self.rot, self.nx, self.nz, self.oy)
+                self.ps1_cam.append((snap['f'] / T60, sx, sy))
         self.yaws = [k['yaw'] for k in scenecam.keyframes(sid) if k['yaw'] is not None]
         self.track = sc.track(sid, 'ps1')
         self.tr = tracks(sid)
@@ -382,6 +394,24 @@ class Stage:
             self.missing[(i, pid)] = err
             s, _ = ss.ti_frame(i, ss.idle_pose(i))
         return (s[:, ::-1] if flip else s) if s is not None else None
+
+    def cam_at(self, t):
+        """The PS1 camera's centre (canvas pixels) at t: the last snapshot at or before it,
+        None without a recorded camera."""
+        c = None
+        for tc, sx, sy in self.ps1_cam:
+            if tc > t + 1e-6:
+                break
+            c = (sx, sy)
+        return c if c is not None else (self.ps1_cam[0][1:] if self.ps1_cam else None)
+
+    def ps1_sees(self, t, sx, sy, view=None):
+        """Whether feet at (sx, sy) on the canvas are on the PS1's screen at t: within its
+        view around the camera's centre (PS1_VIEW, canvas pixels; view: another half size),
+        True without a camera."""
+        c = self.cam_at(t)
+        vx, vy = view or PS1_VIEW
+        return c is None or (abs(sx - c[0]) <= vx and -vy <= sy - c[1] <= vy + 21)
 
     def window(self, t, boxes):
         """The window's top-left: the script camera's last point, moved as little as needed

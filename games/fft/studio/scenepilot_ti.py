@@ -178,6 +178,8 @@ def box_hides(states, parts, top):
 
 PAN_X, PAN_Y = 160, 56     # the player's reach: a picture 320 wide at most (PIC_STRIDE_MAX),
                            # 8 rows a step in a beat's pan byte's low 3 bits (scene.c)
+CAM = .05                  # a window 8 px off the PS1 camera's framing costs this
+                           # (an actor out of frame 2, a box hide up to 1)
 MOVE = .02                 # a window's cost per 8 px moved: it stays unless it has to
 
 
@@ -210,22 +212,28 @@ def frame_windows(beats):
             for wy in ys:
                 # an actor out of frame is lost for the beat, one under the box only while
                 # the line is open: twice the weight (02c: Larg scrolled out for a free box)
-                o = 2 * sum(outside(b['actors'], wx, wy) for b in g) / len(g)
+                o = 2 * sum(outside(seen(b), wx, wy) for b in g) / len(g)
                 m = MOVE * (abs(wx - prev[0]) + abs(wy - prev[1])) / 8 if prev else 0
+                m += sum(CAM * (abs(wx - b['cam'][0] + 80) + abs(wy - b['cam'][1] + 50)) / 8
+                         for b in g if b.get('cam')) / len(g)
                 for top in ((False, True) if talk else (False,)):
                     hide = box_hides([[tuple(a[:3] + (a[3] - wy,) + a[4:]) for a in b['actors']] for b in g],
                                      [b['text'] for b in g], top) / len(g) if talk else 0
                     cands.append((o + hide + m, top, wx, wy))
         return min(cands)
 
+    def seen(b):
+        return [a for a, v in zip(b['actors'], b.get('seen') or [True] * len(b['actors'])) if v]
+
     def span(g):
-        acts = [a for b in g for a in b['actors']]
+        acts = [a for b in g for a in seen(b)]
+        cams = [(int(b['cam'][0] - 80) // 8 * 8, int(b['cam'][1] - 50) // 8 * 8) for b in g if b.get('cam')]
         if not acts:
-            return [0], [0]
+            return [c[0] for c in cams] or [0], [c[1] for c in cams] or [0]
         x0, x1 = min(a[2] for a in acts), max(a[2] for a in acts)
         y0, y1 = min(a[3] for a in acts), max(a[3] for a in acts)
-        return (range((x1 + 8 - 160) // 8 * 8, (x0 - 8) // 8 * 8 + 9, 8) or [0],
-                range((y1 + 5 - 100) // 8 * 8, (y0 - 21) // 8 * 8 + 9, 8) or [0])
+        return (sorted(set(range((x1 + 8 - 160) // 8 * 8, (x0 - 8) // 8 * 8 + 9, 8)) | {c[0] for c in cams}) or [0],
+                sorted(set(range((y1 + 5 - 100) // 8 * 8, (y0 - 21) // 8 * 8 + 9, 8)) | {c[1] for c in cams}) or [0])
     # 1: where each group would like its window, then the reach that holds the most of them
     want, prev = [], (0, 0)
     for g in groups:
@@ -407,13 +415,21 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     times = sorted({s['t'] for v in st.tr.values() for s in v} | {ln['t'] for ln in st.lines})
     states = {t: state(t) for t in times}
     opened = {t: st.line_at(t) is not None for t in times}
+    times = sorted(set(times) | {tc for tc, _, _ in st.ps1_cam if times[0] < tc < st.end})
+    for t in times:
+        if t not in states:
+            states[t], opened[t] = state(t), st.line_at(t) is not None
+
+    def camkey(t):
+        c = st.cam_at(t)
+        return c and (int(c[0]) // 8, int(c[1]) // 8)
     k = 0
     # the TI frames are counted from the PS1's clock (cum: frames emitted), so the time between
     # a line's close and the next sample is not lost
     lead = cum = int(round(times[0] * TI_HZ))   # the PS1's opening before the first sample (fade in)
     while lead > 0:
         beats.append(dict(event=EVENT, actors=states[times[0]], hold=min(250, lead), speaker='', text='',
-                          t=0, line=None))
+                          t=0, line=None, tc=0))
         lead -= 250
     while k < len(times):
         t = times[k]
@@ -436,14 +452,16 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                 done += len(x)
                 beats.append(dict(event=ev, actors=line_state(ta, tb, (ta + tb) / 2) if len(parts) > 1 else acts,
                                   hold=0, speaker=speaker, text=x, t=ta, line=ln['message'],
-                                  dwell=int(round(span * len(x) / total))))
+                                  dwell=int(round(span * len(x) / total)), tc=(ta + tb) / 2))
             cum += span
             k += 1
             while k < len(times) and times[k] < t1 - 1e-6:
                 k += 1
             continue
         acts = states[t]
-        nxt = next((u for u in times[k + 1:] if states[u] != acts or opened[u]), st.end)
+        # a hold ends where the stage changes, a line opens or the PS1 camera moves by a
+        # window step (8 px): the TI window pans with the PS1's, not in one jump at its end
+        nxt = next((u for u in times[k + 1:] if states[u] != acts or opened[u] or camkey(u) != camkey(t)), st.end)
         frames = max(1, int(round(nxt * TI_HZ)) - cum)
         t0 = cum / TI_HZ
         cum += frames
@@ -455,7 +473,8 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             there = {a[0] >> 4: a for a in end}
             aim = tuple((a[0], there[a[0] >> 4][1] & ~2 | a[1] & 2) + there[a[0] >> 4][2:4] + a[4:]
                         if a[0] >> 4 in there else a for a in acts)   # the pose and its flip: the start's
-            beats.append(dict(event=EVENT, actors=aim, hold=h, speaker='', text='', t=t, line=None))
+            beats.append(dict(event=EVENT, actors=aim, hold=h, speaker='', text='', t=t, line=None,
+                              tc=t0 + h / TI_HZ))
             t0 += h / TI_HZ
             frames -= h
         k += 1
@@ -463,6 +482,16 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             k += 1
     # the window per beat (its pan byte: 8 px steps across, 3 low bits of 8 rows down) and
     # the picture that holds them all, the actors in its coordinates
+    # the PS1 camera at each beat (its end for a hold, a page's middle), in the frame's
+    # coordinates, and which actors the PS1 shows then: the windows follow it (its pans
+    # too), and an actor off the PS1's screen is not missed when it is off the TI's
+    for b in beats:
+        c = st.cam_at(b['tc'])
+        b['cam'] = (c[0] - fx, c[1] - fy) if c else None
+        # a hold follows the PS1 camera: only actors in a TI-sized view around its centre
+        # count (the PS1's screen is taller: its top actors would pull the window early)
+        b['seen'] = tuple(st.ps1_sees(b['tc'], a[2] + fx, a[3] + fy, None if b['text'] else (80, 50))
+                          for a in b['actors'])
     ox, oy, pw, ph = frame_windows(beats)
     for b in beats:
         b['pan'] = (b['win'][0] - ox) | (b['win'][1] - oy) >> 3
@@ -716,9 +745,11 @@ def compare(sid='00d', st=None, bud=None, log=print):
                 stats['missing'] += 1
                 continue
             seen.add(slot_of[a['cid']])
-            # on the calculator's screen: its 16 x 26 rectangle inside the 160 x 100 window
+            # on the calculator's screen: its 16 x 26 rectangle inside the 160 x 100 window,
+            # when the PS1 shows it then (an actor off the PS1's screen may be off the TI's)
             sx, sy = r['x'] - r['pan'], r['y'] - r['vpan']
-            if (max(0, min(sx + 8, 160) - max(sx - 8, 0)) * max(0, min(sy + 5, 100) - max(sy - 21, 0))) / 416 < .9:
+            if (max(0, min(sx + 8, 160) - max(sx - 8, 0)) * max(0, min(sy + 5, 100) - max(sy - 21, 0))) / 416 < .9 \
+                    and st.ps1_sees(t, a['ox'] + 8, a['oy'] + 21):
                 gaps.append((t, who, 'hors cadre', cause))
                 stats['frame'] = stats.get('frame', 0) + 1
             px, py = a['ox'] + 8, a['oy'] + 21
@@ -810,14 +841,16 @@ def gifs(sid='00d', fps=16, side_fps=5, log=print):
     opens = [(int(m[1]), m[2], m[3]) for m in re.finditer(r'tilog: dlg (\d+) \d+ ([^|]*)\|(.*)', log_)]
     font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 11)
     frames = sorted((sc.WORK / sid / 'ps1' / 'frames').glob('*.jpg'))
-    ps1_fps = json.loads((sc.WORK / sid / 'ps1' / 'track.json').read_text())['fps']
+    # the film's images are not one per 1/fps from 0: they start late and stall while the
+    # game loads; each cast snapshot pairs its image (i) with its 60 Hz field (f)
+    snaps = [(s_['f'] / sp.T60, s_['i']) for s_ in sc.cast(sid)['cast']]
     ti, side = [], []
     for f in range(0, len(px), TI_HZ // fps):
         ti.append(Image.fromarray(sp.ti_rgb(px[f])))
     for k in range(int(len(px) / TI_HZ * side_fps)):
         t = k / side_fps
         f = min(len(px) - 1, int(round(t * TI_HZ)))
-        j = min(len(frames) - 1, int(t * ps1_fps))
+        j = min(len(frames) - 1, int(np.interp(t, [u for u, _ in snaps], [i for _, i in snaps])))
         ps1 = Image.open(frames[j]).convert('RGB') if frames else Image.new('RGB', (256, 240))
         c = Image.new('RGB', (256 + 8 + 320, 240 + 14), (20, 20, 20))
         c.paste(ps1, (0, 14))

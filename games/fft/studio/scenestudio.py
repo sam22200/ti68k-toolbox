@@ -498,6 +498,9 @@ def ps1_actors(p):
             for u in opening_scene_oracle.actors(Table(), sprites=False)]
 
 
+# the point the PS1 camera centres, g_battle_camera_integer_coords (fft_decomp battle.yaml):
+# an SVECTOR x, y, z, recorded in each cast snapshot (the TI windows follow it)
+PS1_CAMERA = 0x800f5b9c
 PARTY, PARTY_SIZE, PARTY_SLOTS = 0x80057f74, 0x100, 20    # g_main_party_data (fft_decomp unit.h)
 LOAD_FORMATION = 0x08                                       # entd unit_flags: taken from the roster
 
@@ -610,7 +613,8 @@ def record_ps1(sid, limit=None, log=print):
             speaker, text = texts[key]
             lines.append(dict(i=n, f=f, event=key[0], message=key[1], speaker=speaker, text=text))
         if opened or f % PS1_HOLD == 0:
-            cast.append(dict(i=n, f=f, line=len(lines) - 1 if opened else None, units=ps1_actors(p)))
+            cast.append(dict(i=n, f=f, line=len(lines) - 1 if opened else None, units=ps1_actors(p),
+                             cam=[p.read(PS1_CAMERA + 2 * k, 2, True) for k in range(3)]))
         since = 0 if now_ != active else since + 1
         active = now_
         down = bool(active) and since >= PS1_HOLD and (since - PS1_HOLD) % PS1_HOLD < 4
