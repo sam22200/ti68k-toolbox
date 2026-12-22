@@ -81,8 +81,10 @@ by `fft-gate install-snapshot`) copies them onto main, from a tree of its own
 (`~/workspace/.fft-gate/records`), never writing into the server's: `manifest/maps/NNN.json` and
 `progress.json`, `scenes/`, `sprites/`, `effects/`, `ledger.jsonl` (a union: main's lines stay).
 One branch per kind, `records/YYYYMMDD-HHMM-KIND`, submitted with `--records`: no card (the
-user's standing OK, 2026-12-22) and gated in a batch of its own; a red kind does not hold back
-the others (bisection). Nothing changed: nothing is committed. Left out and said: a record being
+user's standing OK, 2026-12-22) and never gated with code: card branches go first, records
+only once no card branch is queued (`next_batch`), so a bisection stays in one family; a red
+kind does not hold back the others. The keeper runs the tools installed when it started
+(`~/workspace/.fft-gate/bin`): a change to these rules applies from its next start. Nothing changed: nothing is committed. Left out and said: a record being
 written (next run), invalid JSON, a scene staged 'face' (it changes ffgd/ffflow). **A snapshot
 never changes the game**: `submit --records` refuses a branch with anything but records, and a
 gate that moves `golden.json` turns it red, never re-records it; those records ship with a card.
