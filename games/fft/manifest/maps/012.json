@@ -161,11 +161,11 @@
    "built": false
   },
   "fx_base": {
-   "value": false,
-   "state": "proposed",
+   "value": true,
+   "state": "approved",
    "author": "claude",
-   "at": "2026-12-22T08:37:00-06:00",
-   "note": "Proposé d'après tes choix précédents : false : 3 choix validés + 0 en cours ou laissés, cartes 32, 72, 74 (67 % d'accord)",
+   "at": "2026-12-22T12:45:39-06:00",
+   "note": "Ta réponse du 2026-12-22, après les GIF TI de l'eau : « Garder les reflets ». Les reflets blancs sur l'eau dormante (fft.c draw_glints) restent : sans eux, avec fx_water vide, l'eau de cette carte ne bougerait plus du tout. Remplace la proposition false de ce matin (lot b002).",
    "previous": {
     "value": true,
     "state": "approved",
@@ -173,7 +173,7 @@
     "at": "2026-11-26",
     "note": "the map's glints (fft.c draw_glints) when no water layer replaces them"
    },
-   "confidence": "medium",
+   "confidence": "high",
    "applied": false,
    "built": false
   }
@@ -456,6 +456,40 @@
     "author": "claude",
     "at": "2026-12-22T10:51:53-06:00",
     "note": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 21/27/23/28 (noir/gris foncé/gris clair/blanc), ton 1.41 (cible 1.45), écart de ton entre vues 0.17 (ce matin 0.27) ; distance à ta cible 0.28. "
+   }
+  },
+  {
+   "key": "fx_base",
+   "before": {
+    "value": false,
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-22T08:37:00-06:00",
+    "note": "Proposé d'après tes choix précédents : false : 3 choix validés + 0 en cours ou laissés, cartes 32, 72, 74 (67 % d'accord)"
+   },
+   "after": {
+    "value": true,
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-22T12:43:53-06:00",
+    "note": "Ta réponse du 2026-12-22, après les GIF TI de l'eau : « Garder les reflets ». Les reflets blancs sur l'eau dormante (fft.c draw_glints) restent : sans eux, avec fx_water vide, l'eau de cette carte ne bougerait plus du tout. Remplace la proposition false de ce matin (lot b002)."
+   }
+  },
+  {
+   "key": "fx_base",
+   "before": {
+    "value": true,
+    "state": "proposed",
+    "author": "claude",
+    "at": "2026-12-22T12:43:53-06:00",
+    "note": "Ta réponse du 2026-12-22, après les GIF TI de l'eau : « Garder les reflets ». Les reflets blancs sur l'eau dormante (fft.c draw_glints) restent : sans eux, avec fx_water vide, l'eau de cette carte ne bougerait plus du tout. Remplace la proposition false de ce matin (lot b002)."
+   },
+   "after": {
+    "value": true,
+    "state": "approved",
+    "author": "claude",
+    "at": "2026-12-22T12:45:39-06:00",
+    "note": "Ta réponse du 2026-12-22, après les GIF TI de l'eau : « Garder les reflets ». Les reflets blancs sur l'eau dormante (fft.c draw_glints) restent : sans eux, avec fx_water vide, l'eau de cette carte ne bougerait plus du tout. Remplace la proposition false de ce matin (lot b002)."
    }
   }
  ],
