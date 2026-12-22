@@ -42,11 +42,12 @@ static EfxClip efx_ps;
 static StFxAnim efx_ti;
 #define EFX_FIGS 17
 static char efx_ai[320];                                  /* ID.txt line 18: Claude's look, "state|summary|words" */
+static char efx_ask[16];                                  /* line 19: the last « 3 variantes » request: pending, working, done */
 static char efx_fig[EFX_FIGS][96];                       /* ID.txt; [15] the ids most like it, [16] the variants */
 /* the variants (point 7: Claude's renders, or the user's), ID.txt's line 17 "name|l|bytes|fps;...",
    their films ID~NAME.fxa; the decision panel's ◀▶ shows one in place of the filmed bank */
 #define EFX_VARS 4
-typedef struct { char name[28], light, bytes[10], fps[8]; } EfxVar;
+typedef struct { char name[28], light, bytes[10], fps[8], cyc[10]; } EfxVar;   /* cyc: the 68000's peak, '' not measured yet */
 static EfxVar efx_vars[EFX_VARS];
 static int efx_nvar, efx_var;                            /* efx_var 0: the effect's own film */
 static const char *efx_out_variant;                      /* the next efx_out's "variant" member */
@@ -160,6 +161,16 @@ bad:
 }
 
 /* the films of row i into memory; 1 when both decoded */
+static char efx_vline[400];                      /* ID.txt line 17, the variants: 4 x ~45 chars with the cycles */
+static char *efx_gets(char *d, int n, FILE *f)   /* one whole line, cut to n: a long one never spills on the next */
+{
+    int c;
+    if (!fgets(d, n, f)) return NULL;
+    if (!strchr(d, '\n')) while ((c = getc(f)) != EOF && c != '\n') {}
+    d[strcspn(d, "\n")] = 0;
+    return d;
+}
+
 static int efx_load(int i)
 {
     char path[120];
@@ -170,8 +181,8 @@ static int efx_load(int i)
     if (efx_loaded == i) return efx_ps.fr != NULL;
     efx_clip_free(&efx_ps);
     free(efx_ti.fr); memset(&efx_ti, 0, sizeof efx_ti);
-    memset(efx_fig, 0, sizeof efx_fig);
-    efx_ai[0] = 0;                               /* no ID.txt: no look, not the last effect's */
+    memset(efx_fig, 0, sizeof efx_fig); efx_vline[0] = 0;
+    efx_ai[0] = efx_ask[0] = 0;                  /* no ID.txt: no look, not the last effect's */
     efx_loaded = i;
     snprintf(path, sizeof path, EFX_DIR "/%s.fxc", efx_rows[i].id);
     if ((b = slurp(path, &n))) { efx_clip_decode(&efx_ps, b, n); free(b); }
@@ -179,24 +190,26 @@ static int efx_load(int i)
     if ((b = slurp(path, &n))) { if (!st_fx_decode(&efx_ti, b, n, 0)) efx_ti.fr = NULL; free(b); }
     snprintf(path, sizeof path, EFX_DIR "/%s.txt", efx_rows[i].id);
     if ((f = fopen(path, "r"))) {
-        for (k = 0; k < EFX_FIGS && fgets(efx_fig[k], sizeof efx_fig[k], f); k++) efx_fig[k][strcspn(efx_fig[k], "\n")] = 0;
-        if (k == EFX_FIGS && fgets(efx_ai, sizeof efx_ai, f)) efx_ai[strcspn(efx_ai, "\n")] = 0;
+        for (k = 0; k < EFX_FIGS && efx_gets(k == 16 ? efx_vline : efx_fig[k], k == 16 ? (int)sizeof efx_vline
+                                                                                   : (int)sizeof efx_fig[k], f); k++) {}
+        if (k == EFX_FIGS && efx_gets(efx_ai, sizeof efx_ai, f)) efx_gets(efx_ask, sizeof efx_ask, f);
         fclose(f);
     }
     efx_t0 = osGetTime(); efx_last_ps = efx_last_ti = -1;
     {                                            /* line 17: the variants */
-        char *p = efx_fig[16];
+        char *p = efx_vline;
         efx_nvar = efx_var = 0;
         while (*p && efx_nvar < EFX_VARS) {
             EfxVar *v = &efx_vars[efx_nvar];
-            char *end = strchr(p, ';'), *f[4] = { 0 };
+            char *end = strchr(p, ';'), *f[5] = { 0 };
             int j = 0;
             if (end) *end = 0;
             f[0] = p;
-            for (j = 1; j < 4 && (f[j] = strchr(f[j - 1], '|')); j++) *f[j]++ = 0;
-            if (j == 4) {
+            for (j = 1; j < 5 && (f[j] = strchr(f[j - 1], '|')); j++) *f[j]++ = 0;
+            if (j >= 4) {                                /* name|light|bytes|fps[|peak cycles] */
                 snprintf(v->name, sizeof v->name, "%s", f[0]); v->light = f[1][0] ? f[1][0] : '-';
                 snprintf(v->bytes, sizeof v->bytes, "%s", f[2]); snprintf(v->fps, sizeof v->fps, "%s", f[3]);
+                snprintf(v->cyc, sizeof v->cyc, "%s", j == 5 ? f[4] : "");
                 efx_nvar++;
             }
             if (!end) break;
@@ -484,20 +497,27 @@ static void efx_scroll_to(void)
 /* the last request, followed until the PC has done it (user 2026-12-21: "il faut absolument
    un spinner ou indicateur clair"): 1 written, the PC has not taken it (fxtds.pull deletes it
    once applied; a failure comes back as NAME.err); 2 taken, a variant is being filmed and
-   pushed (~30 s: export + film); 3 done; 4 the PC's error. A tone, layers, images or variants
+   pushed (~10 s: export + film, the carrier cached); 3 done; 4 the PC's error. A tone, layers, images or variants
    request waits for the effect's ID.txt to change, then shows the new film by itself. */
-typedef struct { char path[120], key[24], type[12], label[64], expect[28], err[120]; unsigned long long t; long stamp; int state, nvar; } EfxJob;
+typedef struct { char path[120], key[24], type[12], label[64], expect[28], err[120], ask[16]; unsigned long long t; long stamp; int state, nvar; } EfxJob;   /* ask: the request's state on the PC, line 19 */
 static EfxJob efx_job;
-static long efx_txt_stamp(const char *key)
+static long efx_txt_stamp(const char *key)        /* FNV-1a of ID.txt (1-2 KB): the SD's stat gives
+                                                    no mtime, and a new variant can keep the size */
 {
     char path[120];
-    struct stat st;
+    unsigned long h = 2166136261u;
+    int c;
+    FILE *f;
     snprintf(path, sizeof path, EFX_DIR "/%s.txt", key);
-    return stat(path, &st) ? -1 : (long)st.st_size * 7919 + (long)st.st_mtime;
+    if (!(f = fopen(path, "rb"))) return -1;
+    while ((c = getc(f)) != EOF) h = (h ^ (unsigned char)c) * 16777619u;
+    fclose(f);
+    return (long)(h & 0x7fffffff);
 }
 static int efx_job_slow(void)                    /* a request the PC computes, not only records */
 {
-    return !strcmp(efx_job.type, "tone") || !strcmp(efx_job.type, "layers") || !strcmp(efx_job.type, "frames");
+    return !strcmp(efx_job.type, "tone") || !strcmp(efx_job.type, "layers") || !strcmp(efx_job.type, "frames")
+        || !strcmp(efx_job.type, "ask");
 }
 
 static int efx_out(const char *type, const char *value, const char *share, const char *text_)
@@ -566,19 +586,33 @@ static void efx_job_poll(void)
             say("Le PC a refusé la demande : voir en bas");
         } else if (stat(efx_job.path, &st)) {               /* applied and deleted by the PC */
             efx_job.state = efx_job_slow() ? 2 : 3; bot_dirty = 1;
-            if (efx_job.state == 3) say(!strcmp(efx_job.type, "ask") ? "Reçu par le PC : en file pour Claude" : "Appliqué par le PC");
+            if (efx_job.state == 3) say("Appliqué par le PC");
         }
-    } else if (efx_job.state == 2 && efx_txt_stamp(efx_job.key) != efx_job.stamp) {
+    } else if (efx_job.state == 2 && (!strcmp(efx_job.type, "ask") || efx_txt_stamp(efx_job.key) != efx_job.stamp)) {
         int k;
+        if (!strcmp(efx_job.type, "ask")) {          /* Claude's: pending, working, then done; read each
+                                                        poll, "pending" and "working" weigh the same */
+            char path[120], line[320];
+            int n = 0;
+            snprintf(path, sizeof path, EFX_DIR "/%s.txt", efx_job.key);
+            if ((f = fopen(path, "r"))) {
+                while (efx_gets(line, sizeof line, f) && ++n < 19) {}
+                if (n == 19) snprintf(efx_job.ask, sizeof efx_job.ask, "%s", line);
+                fclose(f);
+            }
+            if (!strcmp(efx_job.ask, "done") && efx_txt_stamp(efx_job.key) == efx_job.stamp)
+                efx_job.ask[0] = 0;                  /* an earlier request's: not pushed again yet */
+            if (strcmp(efx_job.ask, "done")) return;
+        }
         efx_job.state = 3; bot_dirty = 1; efx_dirty_top = 1;
         if (efx_loaded >= 0 && !strcmp(efx_rows[efx_loaded].id, efx_job.key)) {   /* the new variant, shown at once */
             int i = efx_loaded;
             efx_loaded = -1; efx_load(i); efx_var = -1; efx_var_show(0);
-            for (k = 0; k < efx_nvar && (!efx_job.expect[0] || strcmp(efx_vars[k].name, efx_job.expect)); k++) {}
-            if (k < efx_nvar) efx_var_show(k + 1);
-            else if (efx_nvar > efx_job.nvar) efx_var_show(efx_nvar);
+            for (k = 0; k < efx_nvar && efx_job.expect[0] && strcmp(efx_vars[k].name, efx_job.expect); k++) {}
+            if (k < efx_nvar) efx_var_show(k + 1);   /* the expected one, else the newest (line 17: last made first) */
+            else if (efx_nvar) efx_var_show(1);
         }
-        say("Prêt : le nouveau film TI est affiché");
+        say(!strcmp(efx_job.type, "ask") ? "Prêt : les variantes de Claude sont là" : "Prêt : le nouveau film TI est affiché");
     }
 }
 
@@ -588,10 +622,15 @@ static const char *efx_job_words(char *t, size_t n)
     const char *what = efx_job.label[0] ? efx_job.label : efx_job.type;
     switch (efx_job.state) {
     case 1: if (s < 15) snprintf(t, n, "%s : envoyé au PC… %u s", what, s);
+            else if (!strcmp(efx_job.type, "ask")) snprintf(t, n, "%s : pas encore pris par le PC (%u s)", what, s);
             else snprintf(t, n, "%s : le PC ne l'a pas pris (%u s) : fft-effects sync tourne-t-il ?", what, s);
             break;
-    case 2: snprintf(t, n, "%s : calcul sur le PC (export + film, ~30 s)… %u s", what, s); break;
-    case 3: snprintf(t, n, !strcmp(efx_job.type, "ask") ? "%s : reçu, en file pour Claude (pas automatique)"
+    case 2: if (!strcmp(efx_job.type, "ask"))
+                snprintf(t, n, !strcmp(efx_job.ask, "working") ? "Claude y travaille (3 variantes, export + film)… %u s"
+                                                                : "Demandé à Claude : en attente qu'il le prenne… %u s", s);
+            else snprintf(t, n, "%s : calcul sur le PC (export + film, ~10 s)… %u s", what, s);
+            break;
+    case 3: snprintf(t, n, !strcmp(efx_job.type, "ask") ? "Prêt : les variantes de Claude sont là (◀▶)"
                            : efx_job_slow() ? "%s : prêt, le film TI est à jour" : "%s : appliqué par le PC", what); break;
     case 4: snprintf(t, n, "%s : erreur du PC : %s", what, efx_job.err); break;
     default: t[0] = 0;
@@ -1117,7 +1156,7 @@ static void efx_menu_apply(void)
             if (!efx_lay_n) { say("Pas de couches : fft-effects layers sur le PC"); return; }
             efx_var_show(0); efx_lay_page = 1; bot_dirty = 1; efx_dirty_top = 1;
             return;
-    case 4: if (!efx_out("ask", "variants", NULL, NULL)) say("Demandé : Claude rendra 3 variantes (pas automatique)");
+    case 4: if (!efx_out("ask", "variants", NULL, NULL)) say("Demandé à Claude : 3 variantes");
             break;
     case 3: { char *plus = strstr(r->verdict, " +");
               if (!plus) { say("Claude n'a rien proposé pour cet effet"); return; }
@@ -1264,12 +1303,22 @@ static void efx_draw_decision_top(void)
         snprintf(t, sizeof t, "%d,%d fps", fps10 / 10, fps10 % 10); text(&font_small, k, y, t, C_TXT); y += font_small.line;
         snprintf(t, sizeof t, "~%d o", bytes); text(&font_small, k, y, t, C_TXT); y += font_small.line;
     } else if (efx_var) {
-        snprintf(t, sizeof t, "%s fps", efx_vars[efx_var - 1].fps); text(&font_small, k, y, t, C_TXT); y += font_small.line;
-        snprintf(t, sizeof t, "%s o", efx_vars[efx_var - 1].bytes); text(&font_small, k, y, t, C_TXT); y += font_small.line;
+        const EfxVar *v = &efx_vars[efx_var - 1];
+        long c = atol(v->cyc);
+        snprintf(t, sizeof t, "%s fps", v->fps); text(&font_small, k, y, t, C_TXT); y += font_small.line;
+        snprintf(t, sizeof t, "%s o", v->bytes); text(&font_small, k, y, t, C_TXT); y += font_small.line;
+        if (c) snprintf(t, sizeof t, "pic %ldk cyc", c / 1000); else snprintf(t, sizeof t, "cycles : mesure…");
+        text(&font_small, k, y, t, !c ? C_MUTED : c > 418810 ? C_DANGER : c > 310000 ? C_WARN : C_TXT); y += font_small.line;
     } else if (efx_fig[1][0]) {
+        const char *pk = strstr(efx_fig[13], "pic ");
         snprintf(t, sizeof t, "%s fps", efx_fig[4]); text(&font_small, k, y, t, C_TXT); y += font_small.line;
         snprintf(t, sizeof t, "%s o", efx_fig[2]); text(&font_small, k, y, t, C_TXT); y += font_small.line;
         snprintf(t, sizeof t, "%s img", efx_fig[3]); text(&font_small, k, y, t, C_TXT); y += font_small.line;
+        if (pk) {                                    /* "68000 : pic 245k / 310k (livré)" */
+            long c = atol(pk + 4);
+            snprintf(t, sizeof t, "pic %ldk cyc", c);
+            text(&font_small, k, y, t, c > 418 ? C_DANGER : c > 310 ? C_WARN : C_TXT); y += font_small.line;
+        }
     }
     if (efx_slow) { text(&font_small, k, y, "x1/4", C_WARN); y += font_small.line; }
     if (efx_rows[efx_sel].verdict[0] && strcmp(efx_rows[efx_sel].verdict, "-"))
@@ -1379,7 +1428,7 @@ static void efx_img_apply(void)
     v[0] = 0;
     for (i = 0; i < efx_img_n; i++)
         if (efx_img_keep[i]) n += snprintf(v + n, sizeof v - n, "%s%d", n ? "," : "", efx_img_src[i]);
-    if (!efx_out("frames", v, NULL, NULL)) say("Images envoyées : le PC calcule le film exact (~30 s)");
+    if (!efx_out("frames", v, NULL, NULL)) say("Images envoyées : le PC calcule le film exact (~10 s)");
 }
 
 static void efx_img_keys(u32 down)
@@ -1446,7 +1495,7 @@ static void efx_lay_apply(void)
     for (i = 0; i < efx_lay_n; i++)
         if (efx_lays[i].tick) n += snprintf(v + n, sizeof v - n, "%s%s", n ? "," : "", efx_lays[i].name);
     if (!n) { say("Aucune couche cochée"); return; }
-    if (!efx_out("layers", v, NULL, NULL)) say("Couches envoyées : le PC calcule le film exact (~30 s)");
+    if (!efx_out("layers", v, NULL, NULL)) say("Couches envoyées : le PC calcule le film exact (~10 s)");
 }
 
 static void efx_lay_keys(u32 down)
@@ -1491,7 +1540,7 @@ static void efx_tone_draw(void)
             text_c(&font_small, x, y + 4, 18, i ? t : "0", i == efx_tone[k] ? RGB(255, 255, 255) : C_MUTED);
         }
     }
-    text(&font_small, 16, 152, "Le ton se calcule sur le PC (export + film, ~30 s) :", C_MUTED);
+    text(&font_small, 16, 152, "Le ton se calcule sur le PC (export + film, ~10 s) :", C_MUTED);
     text(&font_small, 16, 166, "A lance le calcul ; le nouveau film TI s'affiche seul,", C_MUTED);
     text(&font_small, 16, 180, "avec sa taille et ses fps (en haut).", C_MUTED);
     efx_job_draw(200);
@@ -1511,7 +1560,7 @@ static void efx_tone_keys(u32 down)
         if (!efx_tone[0] && !efx_tone[1]) say("Ton neutre : c'est la banque filmée");
         else {
             snprintf(val, sizeof val, "%d,%d", efx_tone[0], efx_tone[1]);
-            if (!efx_out("tone", val, NULL, NULL)) say("Ton envoyé : le PC calcule le film (~30 s)");
+            if (!efx_out("tone", val, NULL, NULL)) say("Ton envoyé : le PC calcule le film (~10 s)");
         }
     }
     if (down) bot_dirty = 1;
