@@ -51,6 +51,7 @@ still triggers a reconstruction from the disc (nightly since 2026-12-21, `campai
 | S5d | A hub "À faire" list on the console: the notes Claude answered and the decisions it proposed, a tap opens the item (`studio/todo.py`) | Studio-only, new .3dsx | done |
 | S6 | Combat effects: records, decisions and 3DS pull on the core; the shared reporter in the effects mode (it needs their records) | Studio-only, new .3dsx | |
 | P1-M1 | Batch approval for the four Studios: `studio/batch.py`, `/batch/` on the hub (rip-tooling review P1, user 2026-12-22) | Studio-only | done |
+| P1-M3 | The chapter's worksite: `studio/chantier.py`, the hub's front page and the head of the console's « À faire » | Studio-only | done |
 
 Rules for the whole project:
 - No bulk rewrite of records. Each step is tested on a copy of the user's records.
@@ -264,3 +265,42 @@ author, and `fft-studio batch` only lists, makes and shows batches.
 Confidence comes from the proposer: a decision's `confidence`, else
 `batch.from_ledger` for the ledger's own map proposals (the prediction's confidence).
 `make studio-test` runs `studio/test_batch.py` on sandbox copies.
+
+## P1-M3: the chapter's worksite
+
+`studio/chantier.py` lists every scene and battle of a chapter (Chapter I: 27) with what it
+depends on, read from the Studios' records through `scenestudio.gates`:
+
+| Element | Id | Its state comes from |
+|---|---|---|
+| a battle's map | `map:NNN` | the rip catalogue (approved or shipped = ok, ripped = the user's turn) |
+| a scene's view, walls, frame | `scene:SSS#view` … | the Scene Studio's decisions (a default is not ok) |
+| a character's look | `char:KEY` | the Sprite Studio's look (approved, proposed or `look_claude`) |
+| a named character's portrait | `char:KEY#portrait` | its portrait decision; a portrait the core already ships (`tools/common_portraits.py`) counts as ok |
+| a pose the scene plays | `pose:KEY/PID` | its verdict; a native30 battle frame counts as ok (always shipped) |
+| a battle's combat effects | `fx:SSS` | frozen until the end of Chapter I: listed, never blocking |
+
+A sheet or gesture the Sprite Studio cannot open yet is `unknown` (a tool is missing).
+
+The queue holds every element not ok and not frozen, once, sorted by:
+1. how many scenes it is the last missing element of (`unblocks`);
+2. its weight, the sum of 1 / (missing elements) over the scenes that need it, so a scene
+   close to ready weighs more;
+3. how many scenes use it.
+
+Each element says whose turn it is: `proposed` is the user's (validate), `todo` and
+`unknown` are Claude's (propose, open the tool).
+
+Where it shows:
+- `/` on the hub is the worksite page, with the Studios on top (`/studios` keeps the plain
+  list); `/api/chantier?chapter=1` serves it. `chantier.cached` computes again (~5 s) only
+  when a sprite, scene or map record changed.
+- The console's « À faire » (`todo.txt`) starts with the queue's first six rows that open in
+  a Studio (`chantier.todo_rows`; same `studio\tkey\tlabel` format, no new `.3dsx`), then
+  the answered notes and proposals as before.
+- `fft-studio chantier [--chapter N]` prints it.
+
+On 2026-12-22, Chapter I has 27 scenes and battles, none ready, and 634 missing elements:
+1 for the user to validate (map 77) and 633 for Claude, mostly the scene poses beyond the
+battle set, five unknown sheets, and the portraits of characters the core does not ship yet.
+`make studio-test` runs `studio/test_chantier.py` on sandbox copies.

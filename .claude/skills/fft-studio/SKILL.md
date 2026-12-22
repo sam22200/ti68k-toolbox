@@ -139,6 +139,12 @@ The user's limit (2026-12-20): propose + prepare only. Never approve, lock or sh
 the ledger; the user decides each one. A new decision path calls `ledger.write` (through
 `ledger.safe`), never its own file. Commit the ledger with the records it explains.
 
+## The chapter's worksite: what to do next
+
+`fft-studio chantier` (or `/` on the hub) lists what each Chapter I scene and battle still
+needs, the queue sorted by what unblocks the most (`studio/chantier.py`, `STUDIO_CORE.md`
+§ P1-M3). Rows marked « à proposer » are Claude's: start there when asked what to rip next.
+
 ## Batches: many sure proposals, one gesture of the user
 
 When Claude holds many proposals it is sure of (a person's poses, a set of map looks),

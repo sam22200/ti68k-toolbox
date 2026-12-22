@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>FFT Studio — chantier du chapitre</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { --bg:#15171c; --panel:#1e2129; --line:#2c303b; --text:#e6e6e6; --dim:#9aa0ab; --acc:#e0b050; --ok:#7fd18b; --you:#6aa7ff; --cl:#c79bff; --ko:#ff8a65; --frz:#7d8592; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, sans-serif; }
+header { display:flex; gap:14px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); position:sticky; top:0; z-index:5; flex-wrap:wrap; }
+header h1 { font-size:16px; margin:0; color:var(--acc); }
+nav a { color:var(--text); text-decoration:none; border:1px solid var(--line); border-radius:6px; padding:4px 10px; margin-right:6px; }
+nav a:hover { border-color:var(--acc); }
+select, button { background:#262a34; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 9px; font:inherit; cursor:pointer; }
+button.on { background:var(--acc); color:#111; border-color:var(--acc); }
+main { padding:14px 16px; }
+h2 { font-size:15px; margin:18px 0 8px; }
+.dim { color:var(--dim); }
+table { border-collapse:collapse; width:100%; }
+td, th { padding:5px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+th { color:var(--dim); font-weight:normal; font-size:12px; }
+a.el { color:var(--text); }
+.st { font-size:11px; padding:1px 7px; border-radius:8px; border:1px solid var(--line); white-space:nowrap; }
+.st.proposed { border-color:var(--you); color:var(--you); }
+.st.todo { border-color:var(--cl); color:var(--cl); }
+.st.unknown { border-color:var(--ko); color:var(--ko); }
+.st.frozen { color:var(--frz); }
+.st.ok { border-color:var(--ok); color:var(--ok); }
+.grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:10px; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:9px 11px; }
+.card.ready { border-color:var(--ok); }
+.card h3 { margin:0 0 4px; font-size:14px; display:flex; justify-content:space-between; gap:8px; }
+.chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+.chips a, .chips span { font-size:11px; text-decoration:none; }
+.bar { height:6px; background:#2a2e38; border-radius:3px; overflow:hidden; margin-top:6px; }
+.bar i { display:block; height:100%; background:var(--ok); }
+.legend span { margin-right:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Chantier du chapitre <span id="ch">I</span></h1>
+  <nav>
+    <a href="/maps/">Cartes</a><a href="/sprites/">Sprites</a><a href="/scenes/">Scènes</a><a href="/effects/">Effets de combat</a><a href="/batch/">Lots à valider</a>
+  </nav>
+  <span id="count" class="dim">calcul…</span>
+</header>
+<main>
+  <p class="legend dim">
+    <span><span class="st proposed">à valider</span> ton tour</span>
+    <span><span class="st todo">à proposer</span> le tour de Claude</span>
+    <span><span class="st unknown">outil manquant</span> un Studio ne l'ouvre pas encore</span>
+    <span><span class="st frozen">gelé</span> effets de combat, jusqu'à la fin du chapitre I</span>
+  </p>
+  <h2>Ce qui débloque le plus <span class="dim" id="qn"></span></h2>
+  <p><button data-who="all" class="on">tout</button> <button data-who="user">ton tour</button> <button data-who="claude">le tour de Claude</button></p>
+  <table><thead><tr><th>élément</th><th>état</th><th>débloque</th><th>utilisé par</th><th>pourquoi</th></tr></thead><tbody id="queue"></tbody></table>
+  <h2>Scènes et combats</h2>
+  <div class="grid" id="entries"></div>
+</main>
+<script>
+const S = { data: null, who: 'all' };
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const FR = { ok: 'validé', proposed: 'à valider', todo: 'à proposer', unknown: 'outil manquant', frozen: 'gelé' };
+const link = (e, text) => e.path ? `<a class="el" href="${esc(e.path)}">${esc(text)}</a>` : esc(text);
+
+function draw() {
+  const d = S.data, k = d.counts;
+  $('#count').textContent = `${k.ready}/${k.entries} prêts · ${k.queue} éléments manquent : ${k.user} à valider par toi, ${k.claude} à proposer par Claude`;
+  const q = d.queue.filter((r) => S.who === 'all' || r.who === S.who);
+  $('#qn').textContent = `(${q.length})`;
+  $('#queue').innerHTML = q.slice(0, 60).map((r) => `<tr>
+    <td>${link(r, r.label)}</td><td><span class="st ${r.state}">${FR[r.state]}</span></td>
+    <td>${r.unblocks ? `<b>${r.unblocks}</b>` : '<span class="dim">0</span>'}</td>
+    <td>${r.users.map((s) => `<a class="el" href="/scenes/?scene=${s}">${s}</a>`).join(' ')}</td>
+    <td class="dim">${esc(r.why || '')}</td></tr>`).join('');
+  $('#entries').innerHTML = d.entries.map((en) => {
+    const miss = en.needs.filter((e) => e.state !== 'ok');
+    const done = en.needs.length - miss.length;
+    return `<div class="card ${en.ready ? 'ready' : ''}">
+      <h3><a class="el" href="${esc(en.path)}">${en.scene} · ${esc(en.name)}</a><span class="dim">${en.kind === 'battle' ? 'combat' : 'scène'}</span></h3>
+      <div class="dim">${en.ready ? 'prêt' : en.missing + ' manquant' + (en.missing > 1 ? 's' : '')} · ${done}/${en.needs.length} validés</div>
+      <div class="bar"><i style="width:${Math.round(100 * done / Math.max(1, en.needs.length))}%"></i></div>
+      <div class="chips">${miss.slice(0, 40).map((e) => e.path ? `<a class="st ${e.state}" href="${esc(e.path)}" title="${esc(e.why || FR[e.state])}">${esc(e.label)}</a>`
+        : `<span class="st ${e.state}" title="${esc(e.why || '')}">${esc(e.label)}</span>`).join('')}${miss.length > 40 ? `<span class="dim">+${miss.length - 40}</span>` : ''}</div>
+    </div>`;
+  }).join('');
+}
+
+document.querySelectorAll('button[data-who]').forEach((b) => b.onclick = () => {
+  S.who = b.dataset.who;
+  document.querySelectorAll('button[data-who]').forEach((x) => x.classList.toggle('on', x === b));
+  draw();
+});
+async function load() {
+  try { S.data = await (await fetch('/api/chantier?chapter=1')).json(); draw(); } catch (e) { $('#count').textContent = 'erreur : ' + e.message; }
+}
+load(); setInterval(load, 15000);
+</script>
+</body>
+</html>
