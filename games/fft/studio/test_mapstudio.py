@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import catalog as cat    # noqa: E402
 import mapstudio as ms   # noqa: E402
 import look   # noqa: E402
+import ledger             # noqa: E402
 import tds               # noqa: E402
 
 
@@ -348,11 +349,11 @@ def main():
         assert all(con.fs['studio/lk-%d.bin' % r_][:4] == b'T3LK' for r_ in range(4))
         assert b'\nlookp=3;' in con.fs['studio/map.txt'] and b'\nlookseed=3;' in con.fs['studio/map.txt'], \
             'Orbonne: its bank style'
-        assert look.wire(dict(contrast=.55, offsets={'3': -1, '1': 2})) == '0;0.55;0.0;0.0;0.0;-1;-1;0.0;0.0;0.0;3;0;1;1:2,3:-1;;2;3;0.5;-1;;3;0'
+        assert look.wire(dict(contrast=.55, offsets={'3': -1, '1': 2})) == '0;0.55;0.0;0.0;0.0;-1;-1;0.0;0.0;0.0;3;0;1;1:2,3:-1;;2;3;0.5;-1;;3;0;0.0;0;0'
         # a view's own lighting (user 2026-12-11): only that view moves, the wire carries it,
         # a step starts it from the look's, "common" gives it back
         vw = look.normal(dict(views={'2': dict(relight=1, relight_view=3)}))
-        assert look.from_wire(look.wire(vw)) == vw and look.wire(vw).endswith(';2:1.0:3;3;0')
+        assert look.from_wire(look.wire(vw)) == vw and look.wire(vw).endswith(';2:1.0:3;3;0;0.0;0;0')
         k0, k2 = look.kit(22, 0), look.kit(22, 2)
         assert (look.render(k0, vw)[0] == look.render(k0, {})[0]).all()
         assert (look.render(k2, vw)[0] == look.render(k2, dict(relight=1, relight_view=3))[0]).all()
@@ -363,21 +364,30 @@ def main():
         except ValueError:
             pass
         # the wall elements: a treatment each by name, in the wire as name=0|1|2, ordered P F C
-        assert look.wire(dict(features=1, elements={'C2': 'fill', 'P10': 'off', 'P3': 'contour'})).endswith(';1;1;;P3=1,P10=0,C2=2;2;3;0.5;-1;;3;0')
-        assert look.wire(dict(elements={'P': 'dark', 'C': 'off'})).endswith(';;P=3,C=0;2;3;0.5;-1;;3;0')
+        assert look.wire(dict(features=1, elements={'C2': 'fill', 'P10': 'off', 'P3': 'contour'})).endswith(';1;1;;P3=1,P10=0,C2=2;2;3;0.5;-1;;3;0;0.0;0;0')
+        assert look.wire(dict(elements={'P': 'dark', 'C': 'off'})).endswith(';;P=3,C=0;2;3;0.5;-1;;3;0;0.0;0;0')
         # the volumes and a fold's line: the wire's last fields, a value outside 0..2 / 1..3 refused
-        assert look.wire(dict(volumes=2)).endswith(';;2;3;0.5;-1;;3;0') and look.normal(dict(volumes=1))['volumes'] == 1
-        assert look.wire(dict(volumes=2, fold=1)).endswith(';2;1;0.5;-1;;3;0')
-        assert look.wire(dict(relight=0)).endswith(';2;3;0.0;-1;;3;0') and look.normal(dict(relight=.75))['relight'] == .75
-        assert look.wire(dict(relight_view=2)).endswith(";0.5;2;;3;0") and look.normal(dict(relight_view="0"))["relight_view"] == 0
+        assert look.wire(dict(volumes=2)).endswith(';;2;3;0.5;-1;;3;0;0.0;0;0') and look.normal(dict(volumes=1))['volumes'] == 1
+        assert look.wire(dict(volumes=2, fold=1)).endswith(';2;1;0.5;-1;;3;0;0.0;0;0')
+        assert look.wire(dict(relight=0)).endswith(';2;3;0.0;-1;;3;0;0.0;0;0') and look.normal(dict(relight=.75))['relight'] == .75
+        assert look.wire(dict(relight_view=2)).endswith(";0.5;2;;3;0;0.0;0;0") and look.normal(dict(relight_view="0"))["relight_view"] == 0
         # the console's snapshot (lookset): wire read back whole
         for lp in (dict(contrast=.55, offsets={'3': -1, '1': 2}), dict(elements={'P': 'dark', 'C2': 'fill'}, features=1),
                    dict(rim=0, outline=1, volumes=1, fold=2, relight=1, relight_view=3, style='flat', light=-1.5)):
             assert look.from_wire(look.wire(lp)) == look.normal(lp), lp
         # the underside's grey (user 2026-12-11: always black): the wire's 21st field, 20 still read
-        assert look.wire(dict(under=1)).endswith(';;1;0') and look.from_wire(look.wire(dict(under=0)))['under'] == 0
-        assert look.from_wire(look.wire({}).rsplit(';', 2)[0])['under'] == 3
-        assert look.from_wire(look.wire(dict(thresholds=1)).rsplit(';', 1)[0])['thresholds'] == 0, 'a 21-field wire: the whole geometry'
+        assert look.wire(dict(under=1)).endswith(';;1;0;0.0;0;0') and look.from_wire(look.wire(dict(under=0)))['under'] == 0
+        assert look.from_wire(look.wire({}).rsplit(';', 5)[0])['under'] == 3
+        assert look.from_wire(look.wire(dict(thresholds=1)).rsplit(';', 4)[0])['thresholds'] == 0, 'a 21-field wire: the whole geometry'
+        # the rules of 2026-12-22 (unify, blocks, trees): the 23rd-25th fields, a 22-field wire still read
+        ru = dict(unify=.75, blocks=2, trees=1)
+        assert look.wire(ru).endswith(';3;0;0.75;2;1') and look.from_wire(look.wire(ru)) == look.normal(ru)
+        assert look.from_wire(look.wire(ru).rsplit(';', 3)[0])['blocks'] == 0
+        for bad in (dict(unify=1.5), dict(blocks=4)):
+            try:
+                look.normal(bad); raise AssertionError('%r accepted' % bad)
+            except ValueError:
+                pass
         k0 = look.kit(22, 0)                  # its underside dropped here: the walls stand in for one
         su = k0['wall'] & ~k0['ledge'] & ~k0['outline']
         ku = dict(k0, under=su)
@@ -409,13 +419,15 @@ def main():
         assert lv[0]['views'] == {'3': dict(relight=1.0, relight_view=-1)} and lv[0]['relight_view'] == 0, lv[0]
         assert lv[0]['fit'] == [.22, .20, .24, .30] and lv[1]['views'] == {}, 'view 2 gains .01: not its own'
         assert look.per_view([c(-1, .5, [.2] * 4)])[0]['views'] == {}
-        # the user's recipe fitted to their greys (look.calibrate), on a one-point grid and one view
-        cal = look.calibrate(56, {}, contrasts=(.65,), brightness=(0,), shadows=(0,), volumes=(2,), views=(0,))
-        assert (cal['look']['seams'], cal['look']['fold']) == (3, 3), cal['look']
+        # the user's recipe fitted to their greys (look.calibrate), on a one-point grid and one view:
+        # one lighting for every view (rule 1 of 2026-12-22: one tone per material), never a view's own
+        cal = look.calibrate(56, {}, contrasts=(.65,), brightness=(0,), shadows=(0,), volumes=(2,), views=(0,),
+                             unify=(1,), blocks=(0,))
+        assert (cal['look']['seams'], cal['look']['fold'], cal['look']['unify']) == (3, 3, 1), cal['look']
         assert cal['look']['thresholds'] == (1 if cal['by_thresholds'][1] <= cal['by_thresholds'][0] else 0), cal
         assert abs(cal['cost'] - min(cal['by_thresholds'].values())) < 1e-4
-        assert set(cal['look']['views']) == {'0'} and cal['spread'] == 0
-        assert abs(cal['cost'] - look.fit(56, 0, cal['look'])['cost']) < 1e-9
+        assert cal['look']['views'] == {} and cal['spread'] == 0
+        assert abs(cal['cost'] - look.assess(56, cal['look'], ledger.look_target(), (0,))['cost']) < 1e-9
         assert look.normal(look.from_wire(look.wire(cal['look']))) == cal['look'], 'the knob rides the wire'
         ml = tds.maps_list(99, dict(light='red', name='Sans record')).decode().splitlines()
         combat = [r['map'] for r in cat.catalog()['maps'] if r['ripper']]

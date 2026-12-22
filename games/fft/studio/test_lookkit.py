@@ -57,7 +57,12 @@ LOOKS = [{}, dict(contrast=.35), dict(brightness=-2), dict(brightness=3, contras
          dict(relight=1, relight_view=1, views={'2': dict(relight=.5, relight_view=-1)}),
          dict(under=0), dict(under=1, style='c2-light'), dict(under=2, volumes=1),   # the underside's grey
          dict(thresholds=1), dict(thresholds=1, style='flat', under=2),          # the thresholds without the underside
-         dict(thresholds=1, contrast=.75, brightness=-1.5, shadow=-1, views={'1': dict(relight=1, relight_view=0)})]
+         dict(thresholds=1, contrast=.75, brightness=-1.5, shadow=-1, views={'1': dict(relight=1, relight_view=0)}),
+         # the rules of 2026-12-22: one tone per material, natural ground in blocks, trees one grey
+         dict(unify=1), dict(unify=.5, matter=.5, crisp=.5), dict(blocks=1), dict(blocks=3, shadow=1, seams=3),
+         dict(blocks=2, seams=1, style='flat', colour=1), dict(trees=1), dict(trees=1, matter=1, volumes=1),
+         dict(unify=1, blocks=1, trees=1, relight_view=0, contrast=1.05, brightness=1, thresholds=1),
+         dict(unify=.25, blocks=3, trees=1, relight=.25, relight_view=1, contrast=.75, brightness=.5, volumes=1)]
 WATER_MODES = ('none', 'still', 'rapid', 'static', 'falls')
 WATERS = [('still', 'dark', 0), ('still', 'texture', 9), ('rapid', 'light', 4), ('static', 'dark', 37),
           ('falls', 'light', 51), ('falls', 'texture', 2), ('none', 'dark', 3), ('still', 'scales-light', 17),
@@ -71,13 +76,14 @@ def line(p):
     offs = sorted(p['offsets'].items())
     els = list(p['elements'].items())
     vw = sorted(p['views'].items())
-    return 'L %d %r %r %r %r %d %d %r %r %r %d %d %d%s %d%s %d %d %r %d %d%s %d %d\n' % (
+    return 'L %d %r %r %r %r %d %d %r %r %r %d %d %d%s %d%s %d %d %r %d %d%s %d %d %r %d %d\n' % (
         STYLES.index(p['style']), p['contrast'], p['brightness'], p['shadow'], p['colour'],
         -1 if p['rim'] is None else p['rim'], -1 if p['outline'] is None else p['outline'], p['matter'],
         p['crisp'], p['light'], p['seams'], p['features'], len(offs),
         ''.join(' %s %d' % kv for kv in offs), len(els), ''.join(' %s %d' % (n, look.TREATMENTS.index(t)) for n, t in els),
         p['volumes'], p['fold'], p['relight'], p['relight_view'], len(vw),
-        ''.join(' %s %r %d' % (r, v['relight'], v['relight_view']) for r, v in vw), p['under'], p['thresholds'])
+        ''.join(' %s %r %d' % (r, v['relight'], v['relight_view']) for r, v in vw), p['under'], p['thresholds'],
+        p['unify'], p['blocks'], p['trees'])
 
 
 def main():

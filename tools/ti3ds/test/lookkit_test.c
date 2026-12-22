@@ -2,6 +2,7 @@
    manifest compared with the PC's own picture.
      K kit expect nlooks            a kit file and the pictures expected (GREYS bytes, window)
      L style contrast brightness shadow colour rim outline matter crisp light seams features noff [pal step]... nel [name treatment]... volumes fold relight relight_view
+                                    nviews [r relight view]... under thresholds unify blocks trees
      W mode tone t expect           the water's frame t over the kit's first expected picture
    Prints the looks that differ; exit 1 when one does. */
 #include <stdio.h>
@@ -103,6 +104,9 @@ int main(int argc, char **argv)
             }
             p.under = (int)strtol(s, &e, 10); s = e;   /* the underside's grey */
             p.thresholds = (int)strtol(s, &e, 10); s = e;   /* 1: the thresholds without the underside */
+            p.unify = strtod(s, &e); s = e;                  /* the rules of 2026-12-22 */
+            p.blocks = (int)strtol(s, &e, 10); s = e;
+            p.trees = (int)strtol(s, &e, 10); s = e;
             {   /* the console's snapshot line (look.from_wire reads it back) */
                 char w[512];
                 printf("WIRE %u %s\n", nwire++, lookkit_wire(&p, w, sizeof w) ? "-" : w);

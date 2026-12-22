@@ -48,9 +48,11 @@ export async function parse(buf, inflate) {
   k.extra = u8.slice(o, o + n); o += n;
   // the materials (look.materials): each pixel's mean and target, NaN where none
   k.matM = new Float64Array(n).fill(NaN); k.matT = new Float64Array(n).fill(NaN);
+  let matIdx = null;
   if (nmat) {
     const M = new Float64Array(b.slice(o, o + 8 * nmat)); o += 8 * nmat;
     const T = new Float64Array(b.slice(o, o + 8 * nmat)); o += 8 * nmat;
+    matIdx = u8.slice(o, o + n);
     for (let i = 0; i < n; i++) { const j = u8[o + i]; if (j) { k.matM[i] = M[j - 1]; k.matT[i] = T[j - 1]; } }
     o += n;
   }
@@ -74,6 +76,16 @@ export async function parse(buf, inflate) {
   // the master-view lighting (look.master_tables): this view's left and right walls'
   // percentiles, then views 0-3's (-1: a side too small); the sides are marks 16 / 32
   k.master = k.version >= 7 ? new Float64Array(b.slice(o, o + 8 * 1010)) : new Float64Array(1010).fill(-1);
+  if (k.version >= 7) o += 8 * 1010;
+  // each material's mean in this view (the unify knob, look.kit matV) and each pixel's ground
+  // kind (look._grain: 1 natural ground, the blocks knob; 2 a tree, the trees knob)
+  k.matV = new Float64Array(n).fill(NaN);
+  k.grain = new Uint8Array(n);
+  if (k.version >= 8) {
+    const V = new Float64Array(b.slice(o, o + 8 * nmat)); o += 8 * nmat;
+    if (matIdx) for (let i = 0; i < n; i++) if (matIdx[i]) k.matV[i] = V[matIdx[i] - 1];
+    k.grain = u8.slice(o, o + n); o += n;
+  }
   return k;
 }
 
@@ -103,7 +115,7 @@ const quant = (s, q0, q1, q2) => s > q2 ? 0 : s > q1 ? 1 : s > q0 ? 2 : 3;
 // window's greys 0..3 (rows x W), or null when the kit cannot compute it (other percentiles)
 export function render(k, look) {
   const W = k.W, top = k.top, rows = k.rows;
-  const p = {contrast: 0.65, brightness: 0, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, relight: 0.5, relight_view: -1, under: 3, thresholds: 0, seams: 3, features: 0, elements: {}, volumes: 2, fold: 3, style: 'c2', offsets: {}, rim: null, outline: null, ...look};
+  const p = {contrast: 0.65, brightness: 0, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, relight: 0.5, relight_view: -1, under: 3, thresholds: 0, unify: 0, blocks: 0, trees: 0, seams: 3, features: 0, elements: {}, volumes: 2, fold: 3, style: 'c2', offsets: {}, rim: null, outline: null, ...look};
   const vo = (look.views || {})[String(k.rot)];   // this view's own lighting (look.render, user 2026-12-11)
   if (vo) Object.assign(p, {relight: vo.relight, relight_view: vo.relight_view});
   if (p.percentiles && String(p.percentiles.map(Number)) !== '25,55,82') return null;
@@ -142,6 +154,15 @@ export function render(k, look) {
     small = new Float64Array(n);
     for (let i = 0; i < n; i++) small[i] = k.small[i] + cr * (k.mode[i] - k.small[i]);
   }
+  // each material's mean in this view moved towards its four views' (look.render unify)
+  const un = Number(p.unify);
+  if (un) {
+    small = new Float64Array(small);
+    for (let i = 0; i < n; i++) {
+      const M = k.matM[i];
+      if (M === M) small[i] = small[i] + un * (M - k.matV[i]);
+    }
+  }
   // the materials pulled apart: each one's grain calmed, its mean moved to its target
   if (mt) {
     small = new Float64Array(small);
@@ -149,6 +170,11 @@ export function render(k, look) {
       const M = k.matM[i];
       if (M === M) small[i] = M + (1 - mt / 2) * (small[i] - M) + mt * (k.matT[i] - M);
     }
+  }
+  // a tree's materials each one grey: their target (look.render trees)
+  if (Number(p.trees)) {
+    small = new Float64Array(small);
+    for (let i = 0; i < n; i++) if (k.grain[i] === 2 && k.matT[i] === k.matT[i]) small[i] = k.matT[i];
   }
   // a light from one side: + lights the walls facing left, darkens those facing right
   if (li) {
@@ -181,6 +207,9 @@ export function render(k, look) {
       if (f) { const v = small[i]; small[i] = v + rl * (relit(v, k.relight, 101 * f, 0) - v); }
     }
   }
+  // natural ground in blocks (look.blocks_blur): each region's mean over a (2r+1)^2 square
+  const bl = Number(p.blocks), region = bl ? blockRegions(k) : null;
+  if (bl) small = blocksBlur(k, small, region, bl);
   // the walls' own black threshold (the shadow knob), from all the canvas's walls
   let shade = null;
   if (sh) {
@@ -196,16 +225,17 @@ export function render(k, look) {
     }
   }
   const ledges = p.style === 'c2' || p.style === 'c2-light', lt = p.style === 'c2-light' ? 1 : 2, under = Number(p.under);
+  const cut = i => shade && k.bits[i] & 2 ? quant(small[i], shade[0], shade[1], shade[2]) : quant(small[i], st[0], st[1], st[2]);
+  const voted = bl ? blocksMajority(k, cut, region) : null;   // look.blocks_majority on the cut greys
   for (let y = 0; y < rows; y++) for (let x = 0; x < W; x++) {
     const i = (top + y) * W + x, bits = k.bits[i];
-    let g;
-    if (shade && bits & 2) g = quant(small[i], shade[0], shade[1], shade[2]);
-    else g = quant(small[i], st[0], st[1], st[2]);
+    let g = voted && region[i] ? voted[i] : cut(i);
     if (bits & 1) g = 0;
     if (bits & 4) g = quant(k.small[i], q0, q1, q2);
     if (!(bits & 1)) for (const [pl, s] of offs) if (k.pal[i] === pl) g = Math.min(3, Math.max(0, g + s));
     const mk = k.marks[i];
-    if (seams && mk & 4 && (seams === 1 || bits & 4 || (seams === 3 && !((top + y + x) & 1)))) g = Math.min(g + 1, 3);   // a seam: one grey darker
+    if (seams && mk & 4 && (seams === 1 || bits & 4 || (seams === 3 && !((top + y + x) & 1)))
+        && !(bl && k.grain[i] === 1 && !(bits & 4))) g = Math.min(g + 1, 3);   // a seam: one grey darker, none on blocks
     if (anyt && k.elem[i]) {                           // a wall element: fill, or contour (its edge black)
       const t = treat[k.elem[i]], kd = k.elkinds[k.elem[i] - 1];
       if (t === 2) g = kd === 0 ? 3 : kd === 1 ? 2 : g <= 1 ? 3 : g;
@@ -225,6 +255,60 @@ export function render(k, look) {
     out[y * W + x] = g;
   }
   if (Number(p.volumes)) volumes(k, out, Number(p.volumes), ledges, Number(p.fold));
+  return out;
+}
+
+// the blocks knob's two regions (look.block_masks): natural ground's tops 1, its sides 2
+function blockRegions(k) {
+  const n = k.W * k.H, r = new Uint8Array(n);
+  for (let i = 0; i < n; i++)
+    if (k.grain[i] === 1 && !(k.bits[i] & (1 | 4 | 128))) r[i] = k.bits[i] & 2 ? 2 : 1;
+  return r;
+}
+
+// look.blocks_blur: each region pixel's luminance the mean of its region's pixels over the
+// (2r+1)^2 square, summed dy then dx as numpy does
+function blocksBlur(k, small, region, r) {
+  const W = k.W, H = k.H, out = new Float64Array(small);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, reg = region[i];
+    if (!reg) continue;
+    let s = 0, c = 0;
+    for (let dy = -r; dy <= r; dy++) {
+      const yy = y + dy;
+      if (yy < 0 || yy >= H) continue;
+      for (let dx = -r; dx <= r; dx++) {
+        const xx = x + dx, j = yy * W + xx;
+        if (xx < 0 || xx >= W || region[j] !== reg) continue;
+        s += small[j]; c++;
+      }
+    }
+    out[i] = s / c;
+  }
+  return out;
+}
+
+// look.blocks_majority: a region pixel whose grey fewer of its 8 neighbours in the region share
+// than the most shared one, held by five or more, takes that grey (the darkest on a tie); read
+// from the cut greys before the vote (cut(i)), the whole canvas
+function blocksMajority(k, cut, region) {
+  const W = k.W, H = k.H, n = W * H, g = new Int8Array(n).fill(-1), out = new Int8Array(n).fill(-1);
+  for (let i = 0; i < n; i++) if (region[i]) g[i] = cut(i);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, reg = region[i];
+    if (!reg) continue;
+    const cnt = [0, 0, 0, 0];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dy && !dx) continue;
+      const yy = y + dy, xx = x + dx;
+      if (yy < 0 || yy >= H || xx < 0 || xx >= W) continue;
+      const j = yy * W + xx;
+      if (region[j] === reg) cnt[g[j]]++;
+    }
+    let best = cnt[3], maj = 3;
+    for (let c = 2; c >= 0; c--) if (cnt[c] > best) { best = cnt[c]; maj = c; }
+    out[i] = best >= 5 && cnt[g[i]] < best ? maj : g[i];
+  }
   return out;
 }
 

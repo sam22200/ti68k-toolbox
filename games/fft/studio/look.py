@@ -942,7 +942,7 @@ def relit(v, xp, fp):
 
 # ---------------------------------------------------------------- the kit
 
-KIT_VERSION = 7
+KIT_VERSION = 8
 
 
 def kit(m, rot):
@@ -1267,6 +1267,8 @@ def render(k, params, q=None):
         if p['seams'] >= 2:                   # the water's; 3: and one other in two (a checkerboard)
             half = (np.add(*np.indices(sel.shape)) & 1) == 0 if p['seams'] == 3 else False
             sel = sel & (water | half)
+        if p['blocks']:                       # natural ground in blocks: no seam lines on it
+            sel = sel & ~((k['grain'] == 1) & ~water)
         g[sel] = np.minimum(g[sel] + 1, 3)
     t = np.concatenate([[0], treatments(p, k['elnames'], k['elkinds'])])
     if t.any():
@@ -1520,7 +1522,9 @@ def kit_bytes(m, rot, units=True):
         right pixel; 3-5 the same below), u8 facing[H*W] (0 none, else the wall facing 1-4
         relight moves), f64 relight[5*101] (relight_tables: the target's percentiles, then
         each facing's), f64 master[5*2*101] (master_tables: this view's left and right
-        walls' percentiles, then views 0-3's; -1 a side too small).
+        walls' percentiles, then views 0-3's; -1 a side too small), f64 material mean in this
+        view[materials] (the unify knob: matV), u8 ground kind[H*W] (_grain: 1 natural
+        ground, the blocks knob; 2 a tree, the trees knob; 0 the rest) -- these two since 8.
     After the stream, outside it (2026-12-22, no version change: a client that does not know
     it reads up to the stream's end and stops), f64 q_top q1 q2: the thresholds without the
     underside (the look's `thresholds` knob 1).
@@ -1559,7 +1563,8 @@ def kit_bytes(m, rot, units=True):
                      np.asarray([int(n[1:]) for n in k['elnames']], '<u2').tobytes(),
                      k['elem'].astype(np.uint8).tobytes(), k['ring'].astype(np.uint8).tobytes(),
                      k['brk'].tobytes(), k['facing'].tobytes(), k['relight'].astype('<f8').tobytes(),
-                     k['master'].astype('<f8').tobytes()])
+                     k['master'].astype('<f8').tobytes(), k['matV'].astype('<f8').tobytes(),
+                     k['grain'].astype(np.uint8).tobytes()])
     assert len(k['matM']) < 256, 'look kit: more than 255 materials'
     z = zlib.compress(body, 6)
     head = b'T3LK' + struct.pack('<HHHHHBBI4dIHH', KIT_VERSION, W, H, top, rows, ('bank' in k) | 2 * wide | 4 * k['outline_default'],
@@ -1578,17 +1583,17 @@ def wire(params):
     (0 off, 1 silhouettes, 2 and folds);fold (a fold's line 1, 2 greys or 3 full);relight (0
     the PS1's lighting .. 1 the wall facings equalised);relight_view (-1 by facing, 0-3 the
     master view);a view's own lighting R:relight:relight_view,...;under (the underside's grey
-    0-3);thresholds (0 the whole geometry, 1 without the underside) -- floats in repr, read
-    back exactly."""
+    0-3);thresholds (0 the whole geometry, 1 without the underside);unify (0..1);blocks (0-3);
+    trees (0, 1) -- floats in repr, read back exactly."""
     p = normal(params)
-    return '%d;%r;%r;%r;%r;%d;%d;%r;%r;%r;%d;%d;%d;%s;%s;%d;%d;%r;%d;%s;%d;%d' % (
+    return '%d;%r;%r;%r;%r;%d;%d;%r;%r;%r;%d;%d;%d;%s;%s;%d;%d;%r;%d;%s;%d;%d;%r;%d;%d' % (
         STYLES.index(p['style']), p['contrast'], p['brightness'], p['shadow'], p['colour'],
         -1 if p['rim'] is None else p['rim'], -1 if p['outline'] is None else p['outline'], p['matter'],
         p['crisp'], p['light'], p['seams'], p['features'], local(p),
         ','.join('%s:%d' % kv for kv in sorted(p['offsets'].items())),
         ','.join('%s=%d' % (n, TREATMENTS.index(t)) for n, t in p['elements'].items()), p['volumes'], p['fold'], p['relight'], p['relight_view'],
         ','.join('%s:%r:%d' % (r, v['relight'], v['relight_view']) for r, v in p['views'].items()), p['under'],
-        p['thresholds'])
+        p['thresholds'], p['unify'], p['blocks'], p['trees'])
 
 
 def from_wire(line):
@@ -1596,8 +1601,8 @@ def from_wire(line):
     Look taps of a minute sent as one state, not step by step). Only a local look travels so
     (the kit computes it), so the percentiles are the default ones."""
     f = line.strip().split(';')
-    if len(f) not in (19, 20, 21, 22):
-        raise ValueError('look wire: %d fields, 22 expected' % len(f))
+    if len(f) not in (19, 20, 21, 22, 25):
+        raise ValueError('look wire: %d fields, 25 expected' % len(f))
     if f[12] != '1':
         raise ValueError('look wire: not a local look (its percentiles do not travel)')
     num = lambda v: int(v) if int(v) >= 0 else None
@@ -1611,7 +1616,10 @@ def from_wire(line):
         views={r: dict(relight=float(a), relight_view=int(b)) for r, a, b in
                (x.split(':') for x in (f[19] if len(f) > 19 else '').split(',') if x)},
         under=int(f[20]) if len(f) > 20 else DEFAULT['under'],
-        thresholds=int(f[21]) if len(f) > 21 else DEFAULT['thresholds']))
+        thresholds=int(f[21]) if len(f) > 21 else DEFAULT['thresholds'],
+        unify=float(f[22]) if len(f) > 22 else DEFAULT['unify'],
+        blocks=int(f[23]) if len(f) > 22 else DEFAULT['blocks'],
+        trees=int(f[24]) if len(f) > 22 else DEFAULT['trees']))
 
 
 def snapshot(m, line, taps=0, author='user'):
@@ -1925,7 +1933,10 @@ COH_MIN = 40        # a material's pixels in a view to count in coherence()
 GRAIN_TARGET = .15  # odd pixels on natural ground: the desert the user made by hand (76: .144)
 GRAIN_BAND = .03    # no cost within the band: fewer is flat (« un bloc de couleur »), more is noise
 GRAIN_W = 2.0
+DET_MIN = 300       # a wall material's pixels in a view to count in the detail term
+DET_W = 1.0         # rule 4: a wall's texture lost (its darkest fifth not one grey under its lighter half)
 CAL_UNIFY = (0, .5, 1)
+CAL_UNIFY_FINE = (0, .25, .5, .75, 1)
 CAL_BLOCKS = (0, 1, 2, 3)
 
 
@@ -1956,12 +1967,17 @@ def assess(m, p, target=None, views=(0, 1, 2, 3)):
       grain      rule 2, « le sol et le feuillage en blocs, pas en moucheture »: the share of
                  natural ground's top pixels (NATURAL) whose grey its neighbours do not
                  share (_odd); None on a map without any;
+      detail     rule 4, « garder les détails lisibles (dalles, colombages, tuiles…) sans en
+                 faire des blocs »: per wall material of DET_MIN pixels or more in a view (not
+                 natural ground), how far its source's darkest fifth (joints, timber, cracks)
+                 falls short of one grey under its lighter half, weighted by its pixels
+                 (Zaland's ramparts lost their joints at 4 % black: the user 2026-12-22);
       cost       mean fit + COH_W x coherence + GRAIN_W x grain's distance past
-                 GRAIN_TARGET +- GRAIN_BAND."""
+                 GRAIN_TARGET +- GRAIN_BAND + DET_W x detail."""
     if target is None:
         import ledger
         target = ledger.look_target()
-    fits, per, odd, nat = [], {}, 0, 0
+    fits, per, odd, nat, dl, dw = [], {}, 0, 0, 0.0, 0
     for r in views:
         k = kit(m, r)
         v = view(m, r, p)
@@ -1982,6 +1998,17 @@ def assess(m, p, target=None, views=(0, 1, 2, 3)):
             per.setdefault(int(i), []).append((sm[i] / cnt[i], int(cnt[i])))
         o, c = _odd(g, top & ~k['wall'][t:t + n] & (k['grain'][t:t + n] == 1) & ~k['water'][t:t + n])
         odd, nat = odd + o, nat + c
+        src = k['small'][t:t + n]
+        ws = wa & ~v['ledges'] & (k['grain'][t:t + n] == 0) & (mat >= 0)
+        wids = mat[ws]
+        for i in np.nonzero(np.bincount(wids, minlength=len(k['matM'])) >= DET_MIN)[0]:
+            s_ = ws & (mat == i)
+            lum, gg = src[s_], g[s_].astype(float)
+            lo, hi = np.percentile(lum, 20), np.percentile(lum, 50)
+            dk, br = gg[lum <= lo], gg[lum >= hi]
+            if len(dk) and len(br):
+                dl += len(lum) * max(0.0, 1 - float(dk.mean() - br.mean()))
+                dw += len(lum)
     tot = w = 0.0
     for x in per.values():
         if len(x) > 1:
@@ -1991,8 +2018,10 @@ def assess(m, p, target=None, views=(0, 1, 2, 3)):
     coh = tot / w if w else 0.0
     grain = odd / nat if nat else None
     gp = max(0.0, abs(grain - GRAIN_TARGET) - GRAIN_BAND) if grain is not None else 0.0
+    det = dl / dw if dw else 0.0
     mf = float(np.mean([f['cost'] for f in fits]))
-    return dict(fits=fits, coherence=coh, grain=grain, cost=mf + COH_W * coh + GRAIN_W * gp, fit=mf)
+    return dict(fits=fits, coherence=coh, grain=grain, detail=det, fit=mf,
+                cost=mf + COH_W * coh + GRAIN_W * gp + DET_W * det)
 
 
 def calibrate(m, base=None, target=None, contrasts=CAL_CONTRASTS, brightness=CAL_BRIGHTNESS, shadows=CAL_SHADOWS,
@@ -2004,9 +2033,9 @@ def calibrate(m, base=None, target=None, contrasts=CAL_CONTRASTS, brightness=CAL
     vues », « je m'en fiche des zones d'ombre ») one lighting for the four views and the
     unify knob, never a lighting per view: it turned a material from black to light grey
     between two views (Zaland 35, coherence .75 -> .39 without it). Trees one grey whenever
-    the map has some (rule 3); blocks and seams searched for natural ground (rule 2: seams on
-    the water alone with blocks, the checkerboard half being speckle).
-    Coordinate search, cheap stage first: lighting x unify, then blocks x seams x volumes,
+    the map has some (rule 3); blocks searched for natural ground (rule 2), the seams « eau + 50 % »
+    kept (the user's recipe), off natural ground under blocks (render).
+    Coordinate search, cheap stage first: lighting x unify, then blocks x volumes,
     then contrast x brightness x shadow x thresholds, then the first and the last again.
     Returns {look (full), cost (assess), fits (per view), tone, spread, coherence, grain,
     by_thresholds {1: best cost, 0: ...}}."""
@@ -2037,10 +2066,11 @@ def calibrate(m, base=None, target=None, contrasts=CAL_CONTRASTS, brightness=CAL
         nonlocal cur
         if name == 'light':
             cur = best([dict(cur, relight_view=rv, relight=rl, unify=u) for rv, rl in LIGHTINGS for u in unify])
+            if len(unify) > 1:
+                cur = best([dict(cur, unify=u) for u in CAL_UNIFY_FINE])
         elif name == 'grain':
             bl = blocks if natural else (0,)
-            cur = best([dict(cur, blocks=b, seams=2 if b else s, volumes=v) for b in bl for s in (2, 3)
-                        for v in volumes])
+            cur = best([dict(cur, blocks=b, volumes=v) for b in bl for v in volumes])
         else:
             cands = [dict(cur, contrast=c, brightness=br, shadow=sh, thresholds=th)
                      for th in thresholds for c in contrasts for br in brightness for sh in shadows]
@@ -2054,7 +2084,7 @@ def calibrate(m, base=None, target=None, contrasts=CAL_CONTRASTS, brightness=CAL
     tones = [x['tone'] for x in a['fits']]
     return dict(look=p, cost=a['cost'], fits=[round(x['cost'], 4) for x in a['fits']], fit=a['fit'],
                 tone=float(np.mean(tones)), spread=max(tones) - min(tones), coherence=a['coherence'],
-                grain=a['grain'], by_thresholds={t: round(v, 4) for t, v in by_th.items()})
+                grain=a['grain'], detail=a['detail'], by_thresholds={t: round(v, 4) for t, v in by_th.items()})
 
 
 def LIGHTING_FR(li):

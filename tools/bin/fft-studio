@@ -157,6 +157,9 @@ def main():
     p.add_argument('--relight', type=float, help="the walls' lighting by facing, 0 (the PS1's) .. 1 (equalised); default .5")
     p.add_argument('--relight-view', type=int, choices=(-1, 0, 1, 2, 3),
                    help="the master view: every view's left/right walls lit as this view's (-1: by facing)")
+    p.add_argument('--unify', type=float, help="each material's tone in a view moved to its four views' mean, 0..1 (one material, one tone)")
+    p.add_argument('--blocks', type=int, choices=(0, 1, 2, 3), help='natural ground and foliage in blocks: 0 off, 1-3 the blur radius')
+    p.add_argument('--trees', type=int, choices=(0, 1), help='1: each tree material one grey')
     p.add_argument('--seams', choices=('off', 'all', 'water', 'water-half'), help='a darker line on material borders: none, everywhere, the water only, the water and half the others (default)')
     p.add_argument('--volumes', choices=('off', 'sil', 'folds'), help='1 px lines where two surfaces apart in 3D took one grey: silhouettes, and folds')
     p.add_argument('--fold', type=int, choices=(1, 2, 3), help='a fold\'s line: 1 or 2 greys from the fused grey, 3 full')
@@ -418,12 +421,13 @@ def main():
         if not (a.reset or a.percentiles or a.offset
                 or any(getattr(a, k) is not None for k in ('style', 'contrast', 'brightness', 'rim', 'shadow', 'colour',
                                                             'matter', 'crisp', 'light', 'relight', 'relight_view', 'seams', 'features', 'outline',
-                                                            'volumes', 'fold'))
+                                                            'volumes', 'fold', 'unify', 'blocks', 'trees'))
                 or a.element):
             print(look.describe(ms.decision(a.map, 'look'), a.map))    # no option: read only
             sys.exit(0)
         cur = {} if a.reset else dict(look.normal(ms.decision(a.map, 'look')))
-        for k in ('style', 'contrast', 'brightness', 'rim', 'shadow', 'colour', 'matter', 'crisp', 'light', 'relight', 'relight_view'):
+        for k in ('style', 'contrast', 'brightness', 'rim', 'shadow', 'colour', 'matter', 'crisp', 'light', 'relight', 'relight_view',
+                  'unify', 'blocks', 'trees'):
             if getattr(a, k) is not None:
                 cur[k] = getattr(a, k)
         if a.seams:
