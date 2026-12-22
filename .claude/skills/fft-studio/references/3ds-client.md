@@ -167,12 +167,18 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
   `slow [on=0|1]`, `var k=` (0 the film, k a variant), `verdict v=keep|drop|approve|ai|variants`
   or `v=share with=EID` (the decision panel's rows, written to `studio/efx/out/` as the user's
   taps would be: the sync applies them), `note text=` (the shared reporter, whole picture),
-  `shot` (both screens; `--shot DIR` after any act), `state`. Every answer is the state:
+  `shot` (both screens; `--shot DIR` after any act), `state`; the share picker: `pick
+  [sort=0..3]` (opens it from the detail), `psel id=EID|i=N`, `cmp [on=0|1]` (the chosen
+  row's PS1 film beside the effect's, loaded at once), `legend [on=]`, `share` (A: the
+  confirmation), `confirm [yes=0]` (writes the share, or cancels). Every answer is the state:
   `page` list|detail, `sub` decision|share|images|layers|tone|note, the effect (`id`,
   `name`, `filmed`, `loaded`), the films' `frame_ps`/`frames_ps`, `frame_ti`/`frames_ti`,
   `slow`, `variant`, `verdict`, `ai`, the share picker's `sort`, `layers`/`images`
   (ticked/kept, total), `tone`, `sent` and `pending` (requests the PC has not taken yet),
-  `status` (the toast); a refused act is `ok: false` with the toast's reason.
+  `status` (the toast); in the picker also `pick_id`, `pick_name`, `pick_film`,
+  `pick_planned`, `pick_light`, `pick_group`, `cmp` off|loading|ok|absent|unreadable,
+  `cmp_frame`/`cmp_frames`, `legend`, `confirm`, `played` and `bank` (who would play whose
+  bank); a refused act is `ok: false` with the toast's reason.
 - QA in Azahar: point Azahar's `ti3ds.cfg` `gateway=` at a test gateway
   (`gateway.py --port 8791 --dir TMP`), never the user's real one, and restore it after;
   run the server with `FFT_STUDIO_SANDBOX` and `FFT_STUDIO_GATEWAY=http://127.0.0.1:8791`.

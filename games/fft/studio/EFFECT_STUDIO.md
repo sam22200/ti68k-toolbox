@@ -190,7 +190,12 @@ indexed by its own rate, the shorter one holds its last picture.
   one (Fire 2 picks Fire: Fire is played by Fire 2's bank); otherwise the effect borrows the
   picked one's. The console writes `{"type": "share", "key", "share_with"}` and reads
   `all.txt` (every effect: id, name, category, label, jobs, family, planned, light) and
-  ID.txt's line 16 (the ids most like it), both pushed by `push_3ds`.
+  ID.txt's line 16 (the ids most like it), both pushed by `push_3ds`. On the console
+  (user 2026-12-21, "il faudrait pouvoir lire l'effet ressemblant côte à côte en mode PS1"):
+  X plays the chosen row's PS1 film beside the effect's own on the top screen, one clock,
+  in a loop (an unfilmed one says `fft-effects film EID`; the 86 filmed PS1 films, every
+  one already pushed, take 230 MB of SD); Select shows the legend (the light, grey = not
+  planned, ▶ = a PS1 film, the groups); A asks first, saying who plays whose bank.
 - **TI light** (2026-12-21, thresholds the user approved; `fxstudio.light`): every filmed
   TI bank gets green, orange or red, the worse of its speed and its size: green at >= 10 fps
   and <= 4 KB, red under 6 fps or over 6 KB (Fire 2 12.1 fps / 2.6 KB green, Flare 2.5 fps
