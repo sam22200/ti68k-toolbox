@@ -2,8 +2,79 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "gafgarion",
  "disc": "7af579c7bcfd46f2",
- "converter": "62fae39464faabfc",
- "poses": {},
+ "converter": "2088868afbeb2bdd",
+ "poses": {
+  "57": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-21T16:02:51-06:00",
+    "note": "animation 43 gardée",
+    "substitute": null
+   }
+  },
+  "58": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-21T16:02:51-06:00",
+    "note": "animation 43 gardée",
+    "substitute": null
+   }
+  },
+  "64": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-21T16:02:51-06:00",
+    "note": "animation 43 gardée",
+    "substitute": null
+   }
+  },
+  "55": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-21T16:02:53-06:00",
+    "note": "animation 42 gardée",
+    "substitute": null
+   }
+  },
+  "56": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-21T16:02:53-06:00",
+    "note": "animation 42 gardée",
+    "substitute": null
+   }
+  },
+  "62": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-21T16:02:53-06:00",
+    "note": "animation 42 gardée",
+    "substitute": null
+   }
+  },
+  "63": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-21T16:02:53-06:00",
+    "note": "animation 42 gardée",
+    "substitute": null
+   }
+  }
+ },
  "costumes": {},
  "notes": [],
  "look": {
@@ -13,11 +84,224 @@
   },
   "state": "approved",
   "by": "user",
-  "at": "2026-12-20T18:36:46",
-  "note": "3DS : réglage de base validé"
+  "at": "2026-12-21T16:02:48-06:00",
+  "note": "3DS : réglage de base validé tel quel"
  },
  "sheets": [
   "BARUNA",
   "H61"
- ]
+ ],
+ "undo": [
+  {
+   "at": "2026-12-21T16:02:48-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {
+       "light": 1,
+       "contrast": 2
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-20T18:36:46",
+      "note": "3DS : réglage de base validé"
+     },
+     "after": {
+      "value": {
+       "light": 1,
+       "contrast": 2
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-21T16:02:48-06:00",
+      "note": "3DS : réglage de base validé tel quel"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T16:02:51-06:00",
+   "what": "anim 43",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "57"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-21T16:02:51-06:00",
+       "note": "animation 43 gardée",
+       "substitute": null
+      }
+     }
+    },
+    {
+     "path": [
+      "poses",
+      "58"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-21T16:02:51-06:00",
+       "note": "animation 43 gardée",
+       "substitute": null
+      }
+     }
+    },
+    {
+     "path": [
+      "poses",
+      "64"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-21T16:02:51-06:00",
+       "note": "animation 43 gardée",
+       "substitute": null
+      }
+     }
+    },
+    {
+     "path": [
+      "anims",
+      "43"
+     ],
+     "before": null,
+     "after": {
+      "value": "kept",
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-21T16:02:51-06:00",
+      "note": null,
+      "substitute": null
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-21T16:02:53-06:00",
+   "what": "anim 42",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "55"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-21T16:02:53-06:00",
+       "note": "animation 42 gardée",
+       "substitute": null
+      }
+     }
+    },
+    {
+     "path": [
+      "poses",
+      "56"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-21T16:02:53-06:00",
+       "note": "animation 42 gardée",
+       "substitute": null
+      }
+     }
+    },
+    {
+     "path": [
+      "poses",
+      "62"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-21T16:02:53-06:00",
+       "note": "animation 42 gardée",
+       "substitute": null
+      }
+     }
+    },
+    {
+     "path": [
+      "poses",
+      "63"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-21T16:02:53-06:00",
+       "note": "animation 42 gardée",
+       "substitute": null
+      }
+     }
+    },
+    {
+     "path": [
+      "anims",
+      "42"
+     ],
+     "before": null,
+     "after": {
+      "value": "kept",
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-21T16:02:53-06:00",
+      "note": null,
+      "substitute": null
+     }
+    }
+   ]
+  }
+ ],
+ "redo": [],
+ "anims": {
+  "43": {
+   "value": "kept",
+   "state": "approved",
+   "by": "user",
+   "at": "2026-12-21T16:02:51-06:00",
+   "note": null,
+   "substitute": null
+  },
+  "42": {
+   "value": "kept",
+   "state": "approved",
+   "by": "user",
+   "at": "2026-12-21T16:02:53-06:00",
+   "note": null,
+   "substitute": null
+  }
+ }
 }

@@ -3,7 +3,18 @@
  "person": "onmyo_m",
  "disc": "7af579c7bcfd46f2",
  "converter": "62fae39464faabfc",
- "poses": {},
+ "poses": {
+  "17": {
+   "verdict": {
+    "value": "dropped",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-20T14:32:12",
+    "note": null,
+    "substitute": null
+   }
+  }
+ },
  "costumes": {},
  "notes": [],
  "sheets": [
