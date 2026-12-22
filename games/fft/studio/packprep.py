@@ -17,8 +17,9 @@ approved or shipped here: Claude proposes, the user decides.
 A map's confidence is its weakest part's. Today's rules:
 - look: the user's recipe fitted to their greys (look.calibrate, 2026-12-22: C2, seams
   « eau + 50 % », silhouettes or full folds, the thresholds with or without the
-  underside, whichever fits, a lighting per view for one tone; contrast, brightness and shadow
-  searched) on the ledger's
+  underside, whichever fits; the rules of the b004 duel: one lighting for the four views and
+  each material's tone shared by them (unify), natural ground in blocks, trees one grey, the
+  walls' joints kept; contrast, brightness and shadow searched) on the ledger's
   other knobs: high when its distance to the user's greys is FIT_HIGH or less and its four
   views lie within SPREAD_HIGH of one tone, medium up to FIT_MEDIUM, low beyond; a pale
   view (under 30 % of middle greys on its terrain: every view of the approved maps keeps
@@ -69,7 +70,7 @@ def _weakest(levels):
 GRID = ('style', 'contrast', 'brightness', 'volumes')     # what look.grid varies
 VIEWS = (0, 1, 2, 3)
 MIDDLE_OK, MIDDLE_LOW = .30, .20   # a view's middle greys over its terrain: the approved maps' are all >= 0.31
-FIT_HIGH, FIT_MEDIUM, SPREAD_HIGH = .25, .35, .2   # look.calibrate's distance; the views' tone gap (greys)
+FIT_HIGH, FIT_MEDIUM, SPREAD_HIGH = .25, .35, .2   # look.calibrate's fit (distance to the greys); the views' tone gap (greys)
 
 
 def _middle(v):
@@ -97,24 +98,28 @@ def _look(m):
     vs = [look.view(m, v, p) for v in VIEWS]
     middle = [round(_middle(v), 2) for v in vs]
     shares = np.mean([look._shares(v['grey'][look.parts(m, r)[2]]) for r, v in zip(VIEWS, vs)], 0)
-    level = _fit_level(cal['cost'], cal['spread'])
+    level = _fit_level(cal['fit'], cal['spread'])   # the greys' distance alone: cost adds the rules' terms
     pale = [v for v, x in zip(VIEWS, middle) if x < MIDDLE_OK]
     if pale:                          # every view the user approved keeps 31 % of middle greys or more
         level = _weakest([level, 'low' if min(middle) < MIDDLE_LOW else 'medium'])
     params = {k: v for k, v in p.items() if v != look.DEFAULT[k]}
     target = ledger.look_target()
-    why = ('Recette utilisateur 2026-12-22 : C2, traits matières +50 %%, %s, seuils %s, éclairage réglé '
-           'vue par vue pour un même ton. Calé sur les gris de tes %d looks approuvés : terrain %s (noir/gris foncé/'
-           'gris clair/blanc), ton %.2f (cible %.2f), écart de ton entre vues %.2f ; distance à ta cible %.2f. ' % (
+    why = ('Recette utilisateur 2026-12-22 et règles du duel b004 : C2, traits matières +50 %%, %s, seuils %s, '
+           'un seul éclairage pour les quatre vues, ton commun %d %% (une matière, un ton)%s%s, joints des murs gardés. '
+           'Calé sur les gris de tes %d looks approuvés : terrain %s (noir/gris foncé/'
+           'gris clair/blanc), ton %.2f (cible %.2f), écart de ton entre vues %.2f, cohérence des matières %.2f, '
+           'moucheture du sol %.2f ; distance à ta cible %.2f. ' % (
                look.VOLUMES_FR[p['volumes']],
                'sans le dessous' if p['thresholds'] else 'sur toute la géométrie (sans le dessous, %.2f contre %.2f)' % (
-                   cal['by_thresholds'][1], cal['by_thresholds'][0]), len(target.get('maps') or []),
+                   cal['by_thresholds'][1], cal['by_thresholds'][0]), round(100 * p['unify']),
+               ', sol en blocs ' + look.BLOCKS_FR[p['blocks']] if p['blocks'] else '',
+               ", arbres d'un ton" if p['trees'] else '', len(target.get('maps') or []),
                '/'.join('%d' % round(100 * x) for x in shares[::-1]), cal['tone'], target['tone'], cal['spread'],
-               cal['cost']))
+               cal['coherence'], cal['grain'] if cal['grain'] is not None else 0, cal['cost']))
     if pale:
         why += 'Vue%s %s pâle%s (tes cartes approuvées : 31 %% de gris moyens et plus sur chaque vue). ' % (
             's' if len(pale) > 1 else '', ', '.join(map(str, pale)), 's' if len(pale) > 1 else '')
-    if cal['cost'] > FIT_MEDIUM:
+    if cal['fit'] > FIT_MEDIUM:
         why += 'Loin de ta cible : à juger sur la planche. '
     return dict(key='look', value=params, confidence=level, why=why, score=cal['cost'], fits=cal['fits'],
                 middle=middle, pale=pale)

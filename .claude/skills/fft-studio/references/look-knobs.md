@@ -101,13 +101,35 @@ These bullets were the second half of the skill's "Limits" section.
   `look.fit(m, rot, p)`: the L1 distance of a view's floor and wall shares to the target
   plus `TONE_W` x its tone gap, so the four views of a map land on one tone.
   `look.calibrate(m, base)` is the user's recipe fitted to it (« C2, traits matières +50 %,
-  silhouette ou plein, les ombres par vue pour le même ton, un tout petit peu de noir »):
-  style c2, seams 3, volumes 1 or 2 with fold 3, `thresholds` 1 or 0 (1 on a tie: the
-  water keeps the plain thresholds, so Zigolis' swamp fits .47 without the underside
-  against .27 with it; a coarse probe of the two picked wrongly on two maps of four),
-  contrast .45-1.15, brightness -2..+1, shadow -1/0, each view the best of `LIGHTINGS`;
-  base's other knobs kept. Every combination of the grids, 15 ms a view: about 8 minutes a
-  map, 17 at load 120. The pack proposals use it (`packprep`); `auto` and the web button do not (too slow).
+  silhouette ou plein, un tout petit peu de noir ») under the four rules of the b004 duel
+  (below): style c2, seams 3, volumes 1 or 2 with fold 3, `thresholds` 1 or 0 (1 on a tie:
+  the water keeps the plain thresholds, so Zigolis' swamp fits .47 without the underside
+  against .27 with it), contrast .45-1.15, brightness -2..+1, shadow -1/0, ONE lighting of
+  `LIGHTINGS` for every view (never a view's own: it turned a material from black to light
+  grey between two views, Zaland 35's coherence .75 -> .39 without it), unify 0-1, blocks
+  0-3 where the map has natural ground, trees 1 where it has trees; base's other knobs kept.
+  It minimises `look.assess`: the views' mean `fit` + .5 x coherence (each material's grey
+  spread over the views, weighted by its smallest count) + 2 x the natural tops' speckle
+  outside .15 +- .03 (the user's approved looks: .14-.29, the desert .144) + the detail
+  term (a built wall material's darkest fifth, its joints and timber, must stay one grey
+  under its lighter half: Zaland's ramparts lost their joints at 4 % black). A coordinate
+  search (lighting x unify, blocks x volumes, contrast x brightness x shadow x thresholds,
+  twice): 1-3 minutes a map. The pack proposals use it (`packprep`, whose confidence reads
+  `fit` alone); `auto` and the web button do not (too slow).
+- **The rules of the b004 duel** (user 2026-12-22; kit v8: f64 matV per material and a u8
+  ground kind plane after `master`; the wire's 23rd-25th fields, 22 still read; web Look
+  « Ton commun », « Sol en blocs », « Arbres »; `fft-studio look --unify --blocks --trees`):
+  - `unify` 0..1: each material's mean in this view (`matV`) moved towards its four views'
+    (`matM`), after crisp, before matter: one material, one tone whatever the camera.
+  - `blocks` 0-3: natural ground (`look.NATURAL`, the decomp's `map.h` MAP_SURFACE_*
+    from each tile's surface, `_grain` 1: natural, sand, stalactite, grassland, thicket,
+    snow, rocky cliff, gravel, wasteland, lava rocks, salt, ivy, moss) in blocks: a box
+    blur of radius 1-3 over its tops and over its sides apart (a cliff never bleeds into
+    the grass), before the cut, then one majority vote on the cut greys (5 of 8 neighbours,
+    the darkest on a tie); no seam line on it. Paving, built walls, wood and roofs keep
+    their texture.
+  - `trees` 0|1: each tree material (surface 0x1e, `_grain` 2) one grey, its target.
+    Map 80's trunks are not tree tiles (0x3f): only the crowns.
 - **The thresholds knob** (`thresholds` 0|1, 2026-12-22; web « Seuils » Tout / Sans dessous):
   0 the four greys' thresholds measured on view 0's whole geometry (every look before it,
   their review kept), 1 on its textured polygons alone, the underside left out
