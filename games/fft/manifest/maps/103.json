@@ -56,7 +56,7 @@
   },
   "water_tone": {
    "value": "light",
-   "note": "light grey under white glints by default (user 2026-12-10)",
+   "note": "one flat grey: the water shows only its effects, no PS1 texture or scales under them (user 2026-12-18)",
    "state": "approved",
    "author": "approved art",
    "at": "2026-11-26",
@@ -65,24 +65,28 @@
   },
   "look": {
    "value": {
+    "contrast": 0.75,
     "relight": 1.0,
     "relight_view": 1
    },
    "state": "approved",
    "author": "user",
-   "at": "2026-12-11T02:57:09-06:00",
-   "note": "3DS : 28 réglages",
+   "at": "2026-12-21T17:39:59-06:00",
+   "note": "3DS : réglage",
    "previous": {
-    "value": {},
+    "value": {
+     "relight": 1.0,
+     "relight_view": 1
+    },
     "state": "approved",
-    "author": "C2 (2026-11-23)",
-    "at": "2026-11-26",
-    "note": "C2, approved 2026-11-23: Gariland's recipe (studio/look.py)"
+    "author": "user",
+    "at": "2026-12-11T02:57:09-06:00",
+    "note": "3DS : 28 réglages"
    }
   },
   "weather": {
    "value": "none",
-   "note": "ATTACK.OUT byte 3 of its first battle (weather.md)",
+   "note": "ATTACK.OUT byte 3 of its first battle, snow by its GNS SET_SNOW (weather.md)",
    "state": "approved",
    "author": "disc",
    "at": "2026-11-26",
@@ -94,6 +98,42 @@
    "note": "ATTACK.OUT byte 4 of its first battle",
    "state": "approved",
    "author": "disc",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "indoor": {
+   "value": true,
+   "note": "guessed from its name (effects.INDOOR)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "fx_water": {
+   "value": [],
+   "note": "no effect: the Eau menu (studio/effects.py)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "fx_weather": {
+   "value": [],
+   "note": "no effect: the Météo menu (studio/effects.py)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "fx_base": {
+   "value": true,
+   "note": "the map's glints (fft.c draw_glints) when no water layer replaces them",
+   "state": "approved",
+   "author": "approved art",
    "at": "2026-11-26",
    "applied": false,
    "built": false
@@ -188,6 +228,30 @@
     "author": "user",
     "at": "2026-12-11T02:57:09-06:00",
     "note": "3DS : 28 réglages"
+   }
+  },
+  {
+   "key": "look",
+   "before": {
+    "value": {
+     "relight": 1.0,
+     "relight_view": 1
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-11T02:57:09-06:00",
+    "note": "3DS : 28 réglages"
+   },
+   "after": {
+    "value": {
+     "contrast": 0.75,
+     "relight": 1.0,
+     "relight_view": 1
+    },
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-21T17:39:59-06:00",
+    "note": "3DS : réglage"
    }
   }
  ],
