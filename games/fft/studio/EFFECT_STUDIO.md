@@ -442,6 +442,30 @@ next to the measured neighbours (`fxai.neighbours`, `cover_score`).
   do nothing are grey with the reason (no proposal from Claude, no description yet, an
   effect made by a routine: « générateur », no images and no layers, also said on its sheet).
 
+## P5: colour-blind likeness and verdicts by family (2026-12-22)
+
+Tooling only: effects stay frozen until the end of Chapter I, nothing is approved here.
+
+- **Colour-blind likeness** (`fxshape.py`): each pixel's brightest channel over the
+  effect's own 99th percentile, thresholded at 0.25, cropped in space and time, 16 steps of
+  a 12 x 12 grid, blurred; score = 0.70 shape (mean cosine) + 0.15 size + 0.15 length.
+  On the 345 decoded effects: **162 pairs at 0.95+, 26 groups, 86 effects**
+  (`x/studio/effects/colour_twins.json`). E2's colour-weighted likeness had 105 of them
+  under 0.80; `cover_score` only two (Frog / Zombie / Chicken, 0.99 here). **Protect /
+  Shell and Cure 2 / Potion are not colour swaps**: their art differs (Cure 2 / Potion
+  0.39, Protect / Protect 2 0.43), and Shell's decoded film is empty (its PS1 film is not).
+  Inside plan V3 the only pair is Death Sentence / Accumulate (0.99).
+  `fxshape.propose` writes Claude's `share` toward a planned or shipped representative
+  (high at 0.97+, medium else), never over the user's verdict.
+- **Verdicts by family** (`fxfamily.py`): `fxai.families` (136), the user judges a head,
+  each member inherits it as Claude's proposal (keep/variant -> share with the head, share
+  X -> share X, drop -> drop) with a confidence (high: family 0.80+ and colour-blind 0.80+
+  to the head; low: under 0.60 or unmeasured), which the batch approval reads
+  (`fxdecide.decide(confidence=)`; `studio/batch.py`: high = the block, judged on a
+  sample, the rest one by one). `nothing-visible` (37) never inherits.
+  On the server's 384 records: 135 heads, 212 members would inherit (74 high, 89 medium,
+  49 low); the 20 biggest families' heads cover 128 effects, the 40 biggest 200.
+
 ## How to run it
 
 ```sh
@@ -455,6 +479,8 @@ fft-effects push-3ds [E017 ...]    # the list and the films to the console's SD
 fft-effects 3ds play id=E017 --shot DIR   # Claude drives the console's « Studio effets » (state, tap, key, verdict, note...)
 fft-effects notes | reply E025 1 "texte" | decide E025 share --share E023 --note "..."
 fft-effects variant E025 petit -- --scale 0.45    # recorded, exported, filmed on the TI side
+fft-effects colour-twins [--proof F.png] [--propose]   # P5: same shapes, colours aside
+fft-effects families [--propose]   # P5: each family's head, what its members inherit
 fft-effects coverage [--refresh]   # unplanned effects -> the planned banks that could play them
 fft-effects cycles E025            # E4: ti-cycles per frame of the cast on the battle carrier
 fft-effects asks [--all]           # « Rendus par Claude » waiting (also in fft-studio asks)
@@ -464,7 +490,7 @@ fft-effects sync [--once]          # the console's verdicts and notes in, the li
 ```
 
 Code: `studio/fxstudio.py` (catalogue, films, encodings, push), `studio/fxdecide.py`
-(records, variants, coverage), `studio/fxcycles.py` (E4), `studio/fxship.py` (E5),
+(records, variants, coverage), `studio/fxcycles.py` (E4), `studio/fxshape.py` and `studio/fxfamily.py` (P5), `studio/fxship.py` (E5),
 `studio/fxtds.py` (3DS sync), `studio/fxserver.py` (HTTP),
 `studio/web/effects.html` (the page, no build step), `tools/bin/fft-effects` (CLI),
 `studio/test_fxstudio.py` (in `make studio-test`, no disc), console side
