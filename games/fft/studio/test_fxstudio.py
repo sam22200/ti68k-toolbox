@@ -321,13 +321,16 @@ def test_console_pull():
     keep = tds.target, tds.req, F.catalogue, fxlayers.tone_variant
     tds.target, tds.req = (lambda h=None: ('h', 't')), req
     F.catalogue = lambda: [dict(id='E017', effect=17), dict(id='E019', effect=19)]   # no disc in the test
-    fxlayers.tone_variant = lambda eid, v: 'ton-l%sc%s' % tuple(v.split(','))       # no export in the test
+    fxlayers.tone_variant = lambda eid, v: gone.append('film') or 'ton-l%sc%s' % tuple(v.split(','))   # no export
     try:
         r = fxtds.pull()
     finally:
         tds.target, tds.req, F.catalogue, fxlayers.tone_variant = keep
     # a failure is said back to the console (NAME.err, its strip) and the request deleted, not retried
-    assert len(r['errors']) == 1 and sorted(gone) == ['1.json', '2.json', '3.json', '4.json', '5.json', '6.json'], r
+    assert len(r['errors']) == 1 and sorted(gone) == ['1.json', '2.json', '3.json', '4.json', '5.json', '6.json',
+                                                      '6.json', 'film'], (r, gone)
+    assert gone.index('6.json') < gone.index('film'), gone       # a slow one is taken first: « le PC calcule »
+    assert r['keys'] == ['E017', 'E019'], r                       # sync_once pushes these at once
     assert r['made'] == [('E017', 'ton-l1c0')], r                  # sync_once measures its cycles next
     assert D.ask_state('E017') == 'pending' and D.ask_state('E019') == ''   # ID.txt line 19
     assert list(put) == ['5.json.err'] and 'bogus' in put['5.json.err'], put
@@ -347,8 +350,9 @@ def test_console_sync_cycles():
     import fxtds
     calls, logs = [], []
     keep = fxtds.pull, F.push_3ds, fxcycles.measure
-    fxtds.pull = lambda host=None: dict(done=['E017 ton : ton-l1c0'], errors=[], made=[('E017', 'ton-l1c0'), ('E019', 'x')])
-    F.push_3ds = lambda *a, **k: calls.append('push') or 1
+    fxtds.pull = lambda host=None: dict(done=['E017 ton : ton-l1c0'], errors=[], made=[('E017', 'ton-l1c0'), ('E019', 'x')],
+                                        keys=['E017'])
+    F.push_3ds = lambda keys, *a, **k: calls.append(('push', keys)) or 1
 
     def measure(eid, variant, log=None):
         time.sleep(0.05)
@@ -358,14 +362,14 @@ def test_console_sync_cycles():
     fxcycles.measure = measure
     try:
         fxtds.sync_once(log=logs.append)
-        assert calls[0] == 'push', calls                             # the film first, not after 22 s
+        assert calls[0] == ('push', ['E017']), calls                # the film first (that effect only), not after 22 s
         for _ in range(100):
             if len(calls) == 3 and any('cycles' in m for m in logs):
                 break
             time.sleep(0.02)
     finally:
         fxtds.pull, F.push_3ds, fxcycles.measure = keep
-    assert calls == ['push', ('E017', 'ton-l1c0'), ('E019', 'x')], calls
+    assert calls == [('push', ['E017']), ('E017', 'ton-l1c0'), ('E019', 'x')], calls
     assert any('E019 x cycles: carrier: boom' in m for m in logs), logs
 
 
@@ -388,6 +392,51 @@ def test_carrier_cache():
         assert sorted(p.name.split('-')[0] for p in F.CARRIERS.iterdir()) == ['render', 'render']   # no work dir left
     finally:
         F.CARRIERS, R.build_carrier = keep
+
+
+def test_render_cache():
+    """$FFT_RENDER_CACHE (effect_anim.cached): the decoder's frames kept by key (a Ton then
+    only re-quantises), read back identical; another key draws again."""
+    import tempfile
+    import numpy as np
+    import effect_anim as X
+    drawn = []
+
+    def draw(v):
+        drawn.append(v)
+        return [np.full((4, 3, 3), v, np.uint8), np.full((4, 3, 3), v + 1, np.uint8)]
+    c = Path(tempfile.mkdtemp(prefix='renders-'))
+    a = X.cached(c, (b'raw', 0.55, '0,1', None, 300), lambda: draw(7))
+    b = X.cached(c, (b'raw', 0.55, '0,1', None, 300), lambda: draw(9))
+    d = X.cached(c, (b'raw', 0.55, '0', None, 300), lambda: draw(3))
+    assert drawn == [7, 3], drawn
+    assert len(b) == 2 and all((x == y).all() and y.dtype == np.uint8 for x, y in zip(a, b)), b
+    assert int(d[0][0, 0, 0]) == 3
+    assert len(list(c.glob('*.npz'))) == 2 and not list(c.glob('*.tmp*'))
+    # render itself: drawn each time without the variable, once with it (keep's order ignored)
+    import inspect
+    import os
+    calls = []
+
+    def fake(*a, **k):
+        calls.append(1)
+        return [np.zeros((2, 2, 3), np.uint8)]
+    fake.__signature__ = inspect.signature(X._render_drawn)
+    keep = X._render_drawn, os.environ.pop('FFT_RENDER_CACHE', None)
+    X._render_drawn = fake
+    try:
+        X.render(b'r', [], [], [], (8, 8), (4, 4), 0.55, keep={1, 2})
+        X.render(b'r', [], [], [], (8, 8), (4, 4), 0.55, keep={1, 2})
+        os.environ['FFT_RENDER_CACHE'] = str(c / 'r')
+        X.render(b'r', [], [], [], (8, 8), (4, 4), 0.55, keep={2, 1})
+        X.render(b'r', [], [], [], (8, 8), (4, 4), 0.55, keep={1, 2})
+        X.render(b'r', [], [], [], (8, 8), (4, 4), 0.6, keep={1, 2})
+    finally:
+        X._render_drawn = keep[0]
+        os.environ.pop('FFT_RENDER_CACHE', None)
+        if keep[1] is not None:
+            os.environ['FFT_RENDER_CACHE'] = keep[1]
+    assert len(calls) == 4, calls                                 # 2 unset, 1 kept and read, 1 other scale
 
 
 def test_layer_combos():
