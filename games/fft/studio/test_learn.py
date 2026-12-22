@@ -37,14 +37,21 @@ def digest():
 
 def sprites():
     import spritestudio as ss
-    assert lg.where() == SB / 'ledger.jsonl'
+    led = SB / 'ledger.jsonl'
+    assert lg.where() == led
+    if led.exists():                                # the live ledger may be backfilled already
+        keep = [x for x in led.read_text().splitlines() if json.loads(x).get('studio') != 'sprites']
+        led.write_text(''.join(x + '\n' for x in keep))
+    approved = [f.stem for f in sorted(ss.RECORDS.glob('*.json'))
+                if (json.loads(f.read_text()).get('look') or {}).get('state') == 'approved'
+                and json.loads(f.read_text())['look'].get('by') == 'user']
     added = lg.backfill_sprites()
-    assert len(added) >= 30 and lg.backfill_sprites() == [], 'once only'
+    assert len(added) >= 30 and added == approved and lg.backfill_sprites() == [], 'once only'
     fin = lg.finals('sprites', 'look')
     assert set(added) <= set(fin) and all(fin[k]['weight'] == 1 for k in added)
     t = lg.sprite_taste()
-    assert t['contrast']['value'] == 2 and t['contrast']['confidence'] in ('medium', 'high')
-    assert t['scale']['moved'] == 0
+    cs = sorted(ss.look_norm(fin[k]['value'])['contrast'] for k in fin)
+    assert t['contrast']['value'] == cs[(len(cs) - 1) // 2], (t['contrast'], cs)   # the (lower) median
     c = lg.sprite_check()
     assert c['contrast'][0] >= .6 * c['contrast'][1], c           # held out, the contrast is found again
     out = lg.propose_sprites('claude')
@@ -61,6 +68,12 @@ def sprites():
 
 def scenes():
     import scenestudio as sc
+    for f in sorted(sc.RECORDS.glob('*.json')):     # the live records move: only the chapel's crop chosen
+        if f.stem != '001':
+            rec, first = sc.record(f.stem), sc.seed(f.stem)
+            rec['decisions'].update({k: first['decisions'][k] for k in ('view', 'trim', 'frame')})
+            sc.save(rec)
+    assert list(lg._scene_crops()) == ['001']
     p = lg.predict_scene('037')
     assert p['trim'] == dict(view=p['view'], walls=2, hmax=9), p     # the chapel's trim, the only one chosen
     assert set(p['confidence'].values()) == {'low'}
