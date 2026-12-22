@@ -156,6 +156,11 @@ def test_links_and_views():
     v = batch.views(dict(studio='maps', subject='16', key='orientations', value=[0, 2]))
     assert [x['kept'] for x in v] == [True, False, True, False] and '&look=' not in v[0]['ti']
     assert len(batch.views(dict(studio='effects', subject='E025', key='verdict', ps1='a', ti='b'))) == 1
+    # the name a person reads beside the id (the user, 2026-12-22: « 083 c'est Zirekile Falls »)
+    name = lambda studio, subject: batch.name(dict(studio=studio, subject=subject))   # noqa: E731
+    assert name('maps', '83') == name('maps', 83) == 'Zirekile Falls'
+    assert name('scenes', '001') == 'Chapel of Orbonne Monastery' and name('sprites', 'ramza') == 'Ramza'
+    assert name('effects', 'E025') == 'Ice 2' and name('maps', '999') == ''
 
 
 def test_corrected_in_studio():

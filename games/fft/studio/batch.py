@@ -507,15 +507,51 @@ def views(e):
     return [dict(rot=None, ps1=e.get('ps1') or '', ti=e.get('ti') or '', kept=True)]
 
 
+_names = {}
+
+
+def names(studio):
+    """{subject: the name a person reads} of a Studio's catalogue, read once: a map's
+    (catalog.json), a scene's place, a person's, an effect's (its plan name, else the first
+    ability that plays it)."""
+    if studio not in _names:
+        if studio == 'maps':
+            import catalog
+            n = {'%03d' % r['map']: r['name'] for r in json.loads(catalog.CATALOG.read_text())['maps']}
+        elif studio == 'scenes':
+            import scenestudio as sc
+            n = {r['scene']: r['name'] for r in sc.catalogue()}
+        elif studio == 'sprites':
+            import spritestudio as ss
+            n = {p['key']: p['name'] for p in ss.persons()}
+        else:
+            import fxstudio as F
+            t = F.disc_tables()
+            n = {'E%03d' % e: t['names'][a] for a, e in reversed(list(enumerate(t['effect'][:len(t['names'])]))) if e >= 0}
+            n.update({r['id']: r['name'] for r in F.catalogue(t)})
+        _names[studio] = n
+    return _names[studio]
+
+
+def name(e):
+    """The human name of an entry's subject ('Zirekile Falls' for map:083), '' if unknown."""
+    s = e['subject']
+    try:
+        return names(e['studio']).get('%03d' % int(s) if e['studio'] == 'maps' else str(s), '')
+    except Exception:                   # noqa: BLE001  a catalogue this tree has not built: no name
+        return ''
+
+
 def view(bid):
     """The record with each item's live state (`pending`: why it can no longer be judged),
-    its Studio page (`href`) and its detail's pictures (`views`)."""
+    its Studio page (`href`), its detail's pictures (`views`) and its subject's name."""
     rec = load(bid)
     _state(rec)
     for e in rec['items']:
         e['now'] = pending(e)
         e['href'] = studio_href(e)
         e['views'] = views(e)
+        e['name'] = name(e)
     rec['replay_ok'] = replay(rec) == rec['sample']
     return rec
 

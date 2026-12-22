@@ -29,6 +29,7 @@ h2 { font-size:15px; margin:18px 0 8px; }
 .pair .none { display:flex; align-items:center; justify-content:center; color:var(--dim); font-size:12px; border:1px dashed var(--line); min-height:40px; }
 .lab { font-size:12px; margin-top:5px; word-break:break-word; }
 .lab b { color:var(--acc); }
+.nm { font-weight:600; }
 .conf { font-size:11px; padding:1px 6px; border-radius:8px; border:1px solid var(--line); }
 .acts { display:flex; gap:6px; margin-top:6px; }
 .banner { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:8px 0; }
@@ -88,7 +89,7 @@ function card(e, i, small) {
     : `<span class="dim">sauté : ${esc(v.why)}</span>`) : e.now ? `<span class="dim">dépassée : ${esc(e.now)}</span>` : '';
   return `<div class="card ${v ? 'done-' + v.value : ''} ${e.now && !v ? 'stale' : ''}" onclick="detail(${i})" title="détail et zoom">
     <div class="pair">${pic(e.ps1, 'PS1')}${pic(e.ti, 'TI')}</div>
-    <div class="lab"><b>${esc(e.item)}</b> ${esc(e.key)} → ${esc(val(e.value))}
+    <div class="lab"><b>${esc(e.item)}</b>${e.name ? ` <span class="nm">${esc(e.name)}</span>` : ''} ${esc(e.key)} → ${esc(val(e.value))}
       <span class="conf">${CONF[e.confidence] || e.confidence}</span>
       ${e.family ? `<span class="dim">famille ${esc(e.family)}, chef ${esc(e.rep)}</span>` : ''}</div>
     ${small ? '' : `<div class="lab dim">${esc(e.why)}</div>`}
@@ -126,7 +127,7 @@ function drawDetail() {
       <figure><figcaption>TI${x.rot !== null ? ' · vue ' + x.rot : ''}${x.kept ? '' : ' · non gardée'}</figcaption>${pic(x.ti, 'TI')}</figure>
     </div>`).join('');
   d.innerHTML = `<div class="box" onclick="event.stopPropagation()">
-    <h3><b>${esc(e.item)}</b> ${esc(e.key)} <span class="conf">${CONF[e.confidence] || e.confidence}</span>
+    <h3><b>${esc(e.item)}</b>${e.name ? ` <span class="nm">${esc(e.name)}</span>` : ''} ${esc(e.key)} <span class="conf">${CONF[e.confidence] || e.confidence}</span>
       ${e.family ? `<span class="dim">famille ${esc(e.family)}, chef ${esc(e.rep)}</span>` : ''}</h3>
     <div class="dim">Valeur proposée :</div><pre>${esc(typeof e.value === 'object' ? JSON.stringify(e.value, null, 1) : String(e.value))}</pre>
     <div class="dim">Pourquoi :</div><pre>${esc(e.why || '—')}</pre>
