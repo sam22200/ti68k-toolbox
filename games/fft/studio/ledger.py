@@ -31,6 +31,7 @@ FOLD = 600                      # seconds: slider moves on one subject and key c
 WEAK = .25                      # a default or a proposal left in force at a ship: a quarter of a choice
 NOTE = "Proposé d'après tes choix précédents"   # the prefix the clients show on a ledger proposal
 VIA = contextvars.ContextVar('ledger_via', default='cli')   # web | 3ds | cli, set by the server / the sync
+BATCH = contextvars.ContextVar('ledger_batch', default=None)  # the batch a verdict was given in (batch.py)
 _lock = threading.Lock()
 _build = None
 
@@ -89,6 +90,8 @@ def write(studio, subject, key, act, chosen, author='user', offered=None, reject
         if v not in (None, [], {}, ''):
             line[k] = v
     line['via'] = VIA.get() if source == 'live' else None
+    if BATCH.get() and source == 'live':
+        line['batch'] = BATCH.get()
     line['source'] = source
     p = where()
     p.parent.mkdir(parents=True, exist_ok=True)

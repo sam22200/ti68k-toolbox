@@ -12,7 +12,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 PORT = 8091
 # prefix: (module with its Handler, name on the page)
 STUDIOS = dict(maps=('server', 'Cartes'), sprites=('sprite_server', 'Sprites'),
-               scenes=('sceneserver', 'Scènes'), effects=('fxserver', 'Effets de combat'))
+               scenes=('sceneserver', 'Scènes'), effects=('fxserver', 'Effets de combat'),
+               batch=('batchserver', 'Lots à valider'))
 OLD_PORTS = dict(sprites=8096, scenes=8093, effects=8095)    # the map Studio's was already 8091
 
 PAGE = """<!doctype html><html lang="fr"><head><meta charset="utf-8">

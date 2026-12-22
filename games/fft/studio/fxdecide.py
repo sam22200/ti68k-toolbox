@@ -113,6 +113,18 @@ def approve(eid, by='user'):
     return v
 
 
+def reject(eid, by='user'):
+    """The user turns down Claude's proposal: no verdict again (the batch's reject)."""
+    rec = load(eid)
+    v = rec['verdict']
+    if not v or v['state'] != 'proposed':
+        raise ValueError('%s : aucune proposition à refuser' % eid)
+    rec['verdict'] = None
+    save(rec)
+    _ledger(eid, 'reject', None, v, None)
+    return None
+
+
 def annotate(eid, text, by='user', extra=None):
     """A note; `extra` is the shared Studio reporter's dict (kind, side, x, y, region,
     context: studio/reports.py), kept as it is."""

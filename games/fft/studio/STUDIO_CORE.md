@@ -50,6 +50,7 @@ still triggers a reconstruction from the disc (nightly since 2026-12-21, `campai
 | S5c | Console: the map Studio's notes in the shared reporter's shape (side, rot, x/y/region); they stay pinned on the zoomed view (user 2026-12-20) | Studio-only, new .3dsx | done |
 | S5d | A hub "À faire" list on the console: the notes Claude answered and the decisions it proposed, a tap opens the item (`studio/todo.py`) | Studio-only, new .3dsx | done |
 | S6 | Combat effects: records, decisions and 3DS pull on the core; the shared reporter in the effects mode (it needs their records) | Studio-only, new .3dsx | |
+| P1-M1 | Batch approval for the four Studios: `studio/batch.py`, `/batch/` on the hub (rip-tooling review P1, user 2026-12-22) | Studio-only | done |
 
 Rules for the whole project:
 - No bulk rewrite of records. Each step is tested on a copy of the user's records.
@@ -221,3 +222,45 @@ player. `/studio?act=hubgo&i=N` does the same for QA. The effects join it with S
 
 Checked in Azahar (2026-12-20): three rows drawn, the first opens Mina in the Sprite Studio.
 
+
+## P1-M1: batch approval
+
+The user's rule (2026-12-22): the proposals Claude is sure of are approved in a batch, on a
+PS1 | TI contact sheet, once a sample drawn at random has been checked; the doubts are seen
+one by one. `studio/batch.py` does it for the four Studios; `/batch/` on the hub
+(`batchserver.py`, `web/batch.html`) is the user's page.
+
+A batch is a record in `manifest/batches/bNNN.json`:
+- `items`: each proposal with its id (`items.py`), Studio, subject, key, proposed value,
+  confidence, why, and its two pictures (the Studios' own URLs). The `high` ones make the
+  block; `medium` and `low` ones are doubts.
+- `seed` and `sample`: the sample is `random.Random(seed).sample` over the block, at least
+  3 or a tenth of it. `batch.replay` draws it again from the record alone; the page says
+  whether it matches.
+- `verdicts` and `state`:
+
+| State | Meaning |
+|---|---|
+| sampling | the sample is being judged; the block button is closed |
+| open | every sample item approved: « Valider le bloc » approves the rest |
+| review | a sample item rejected: no block, every item one by one |
+| doubts | the block approved; doubts left to judge one by one |
+| closed | every item judged |
+
+Each verdict goes through the Studio's own functions, so through `decision_rule`, undo and
+the ledger, whose lines carry the batch id (`ledger.BATCH`):
+
+| Studio | Approve | Reject |
+|---|---|---|
+| maps, scenes | `set_state(…, 'approved')` | `set_state(…, 'rejected')` (the value before comes back) |
+| sprites: pose, costume, animation | `approve` / `decide_anim` | the other verdict (kept ↔ dropped), by the user |
+| sprites: look | `set_look(by='user')` | `reject_look` (the proposal goes) |
+| effects | `fxdecide.approve` | `fxdecide.reject` (no verdict again) |
+
+A proposal that changed since the batch was made (no longer proposed, another value) is
+skipped, never approved. Only the user judges: `judge` and `approve_block` refuse any other
+author, and `fft-studio batch` only lists, makes and shows batches.
+
+Confidence comes from the proposer: a decision's `confidence`, else
+`batch.from_ledger` for the ledger's own map proposals (the prediction's confidence).
+`make studio-test` runs `studio/test_batch.py` on sandbox copies.

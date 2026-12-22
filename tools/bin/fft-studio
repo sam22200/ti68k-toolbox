@@ -54,6 +54,13 @@ The user's side is the web client (`fft-studio serve`); both read and write the 
   fft-studio ledger tail [--tail 20]      the last acts, folded
   fft-studio ledger backfill [--maps LOG]... [--scenes LOG]... [--since ISO] [--dry]
                                           fill it from event logs and the records (idempotent)
+  fft-studio batch                        the batches to approve (studio/batch.py): state, judged, seed
+  fft-studio batch new STUDIO [--subject K] [--title T] [--seed N]
+                                          Claude's pending proposals of a Studio as a batch: the sure
+                                          ones (the decision's confidence, else the ledger's) in the
+                                          block with its random sample, the others doubts; the user
+                                          judges them on /batch/ (never this CLI)
+  fft-studio batch show ID                its items, sample and verdicts; the draw replayed from the seed
 """
 import argparse
 import json
@@ -184,6 +191,8 @@ def main():
     p.add_argument('--no-run', action='store_true'); p.add_argument('--tail', type=int, default=20)
     p.add_argument('--maps', action='append', default=[]); p.add_argument('--scenes', action='append', default=[])
     p.add_argument('--since')
+    p = sub.add_parser('batch'); p.add_argument('what', nargs='?', default='list', choices=('list', 'new', 'show'))
+    p.add_argument('arg', nargs='?'); p.add_argument('--subject'); p.add_argument('--title'); p.add_argument('--seed', type=int)
     a = ap.parse_args()
 
     if a.cmd == 'serve':
@@ -595,6 +604,31 @@ def main():
                                                         ' « %s »' % x['words'][:60] if x.get('words') else ''))
         elif a.what == 'backfill':
             print(json.dumps(ledger.backfill(a.maps, a.scenes, dry=a.dry, since=a.since), indent=1))
+    elif a.cmd == 'batch':
+        import batch
+        if a.what == 'list':
+            for r in reversed(batch.all_batches()):
+                x = batch.summary(r)
+                print('%(id)s %(state)-8s %(judged)3d/%(items)-3d bloc %(block)d (échantillon %(sample)d, graine %(seed)d), '
+                      'doutes %(doubt)d  %(title)s' % x)
+        elif a.what == 'new':
+            if a.arg not in batch.STUDIOS:
+                sys.exit('fft-studio batch new %s' % '|'.join(batch.STUDIOS))
+            es = batch.collect(a.arg, a.subject, confidence=batch.from_ledger)
+            if not es:
+                sys.exit('aucune proposition en attente dans le Studio %s' % a.arg)
+            r = batch.create(es, a.title or '%s : %d propositions' % (a.arg, len(es)), seed=a.seed)
+            x = batch.summary(r)
+            print('%(id)s : bloc %(block)d (échantillon %(sample)d, graine %(seed)d), doutes %(doubt)d' % x)
+            print('  à valider sur http://%s:8091/batch/?batch=%s' % (__import__('server').lan_ip(), r['id']))
+        else:
+            r = batch.view(a.arg)
+            print('%s %s, graine %d, échantillon %s (rejoué : %s)' % (r['id'], r['state'], r['seed'], r['sample'],
+                                                                    'identique' if r['replay_ok'] else 'DIFFÉRENT'))
+            for i, e in enumerate(r['items']):
+                v = r['verdicts'].get(str(i), {})
+                print('%3d %-5s %-6s %-22s %-10s %-8s %s' % (i, e['part'], e['confidence'], e['item'], e['key'],
+                                                          v.get('value', '-'), e['now'] or json.dumps(e['value'], ensure_ascii=False)[:50]))
     elif a.cmd == 'events':
         try:
             for line in ms.EVENTS.read_text().splitlines()[-a.tail:]:

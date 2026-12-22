@@ -155,6 +155,11 @@ converter, costume) as its bucket, so the ledger learns which of Claude's drops 
 - `make -C games/fft sprite-studio-test` (~2 s, the local disc): SEQ idle timing, TI frames
   = `fftu.bin` byte for byte, Chapter I's 617 EVTCHR frames, clusters, verdict rules.
 
+Bulk proposals (a person's poses) go to the shared batch approval, not a screen of their
+own: entries from `batch.entry('sprites', person, 'pose:PID', verdict, confidence, why)` (or
+`'anim:AKEY'`, `'look'`), then `batch.create`; the user judges them on `/batch/`
+(`STUDIO_CORE.md` § P1-M1).
+
 ## 6. Milestones
 
 | # | Milestone | Done when |
