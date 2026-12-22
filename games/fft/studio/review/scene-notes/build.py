@@ -2,11 +2,13 @@
 from the scene session's worktree. Per scene: its lines in time order, each with the PS1 picture
 where it opens (track lines' i), the TI frame where it opens and where its key closes it (32 Hz),
 and the battle stretches the TI cuts (from_i..to_i on the PS1 film, collapsed to one TI moment)."""
-import json, sys
+import json, subprocess, sys
 from pathlib import Path
 import numpy as np
 
 SRC = Path(sys.argv[1])                     # games/fft of the scene worktree
+# The films' commit names the results file: remarks on new films never join an older card's.
+CARD = subprocess.check_output(['/usr/bin/git', '-C', str(SRC), 'rev-parse', '--short=7', 'HEAD'], text=True).strip()
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parents[3] / 'x/review/scene-notes'
 OUT.mkdir(parents=True, exist_ok=True)
 W = SRC / 'x/studio/scenes'
@@ -56,7 +58,7 @@ for sid in sorted(rows, key=lambda s: int(s, 16)):
         del l['sec']
     out.append(dict(id=sid, name=name, kind=kind, ps1_n=tr['n'], ps1_fps=tr['fps'], ti_n=nti, ti_fps=TI_HZ,
                     lines=lines, cuts=cuts))
-json.dump(dict(card='47c2092', src=str(W), scenes=out), open(OUT / 'scenes.json', 'w'), ensure_ascii=False, indent=1)
+json.dump(dict(card=CARD, src=str(W), scenes=out), open(OUT / 'scenes.json', 'w'), ensure_ascii=False, indent=1)
 print(len(out), 'scènes', sum(len(s['lines']) for s in out), 'répliques',
       sum(1 for s in out for l in s['lines'] if l['ti'] is None), 'sans TI', sum(len(s['cuts']) for s in out), 'coupes')
 for s in out:
