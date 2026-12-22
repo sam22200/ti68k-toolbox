@@ -256,6 +256,25 @@ def ask(eid, what='variants', by='user'):
     return x
 
 
+def ask_start(eid, what='variants'):
+    """Claude has taken the request: the console says « Claude y travaille »."""
+    rec = load(eid)
+    n = 0
+    for x in rec.get('asks', []):
+        if x['state'] == 'pending' and x['what'] == what:
+            x['state'] = 'working'
+            n += 1
+    if n:
+        save(rec)
+    return n
+
+
+def ask_state(eid, what='variants'):
+    """The last such request's state (pending, working, done), '' none: ID.txt's line 19."""
+    xs = [x for x in load(eid).get('asks', []) if x['what'] == what]
+    return xs[-1]['state'] if xs else ''
+
+
 def ask_done(eid, what=None, ident=None, by='claude'):
     import core
     rec = load(eid)
@@ -291,6 +310,7 @@ def claude_variants(eid, sets, workers=3, log=print):
     Claude and filmed at most `workers` at once (settings already filmed are served again),
     then the request closed. Returns {name: meta or the error}."""
     from concurrent.futures import ThreadPoolExecutor
+    ask_start(eid)
     for name, args, pool in sets:
         add_variant(eid, name, args, pool, by='claude')
     rows = F.catalogue()
@@ -447,11 +467,13 @@ def detail(eid):
 
 
 def console_variants(eid, top=4):
-    """The console's view of the variants: ID.txt's line 17 "name|light|bytes|fps;..." (the
-    filmed ones, at most `top`, the last made first) and their films {name: ti.fxa bytes}."""
+    """The console's view of the variants: ID.txt's line 17 "name|light|bytes|fps|peak;..." (the
+    filmed ones, at most `top`, the last made first; peak: the 68000's cycles, '' until
+    fxcycles has measured it) and their films {name: ti.fxa bytes}."""
     vs = [v for v in variants(eid) if not v['own'] and v['filmed']][::-1][:top]
-    line = ';'.join('%s|%s|%d|%.1f' % (re.sub(r'[^\w.-]+', '_', v['name']), (v['light'] or {}).get('color', '-')[0],
-                                       v['bytes'] or 0, v['fps_ti'] or 0) for v in vs)
+    line = ';'.join('%s|%s|%d|%.1f|%s' % (re.sub(r'[^\w.-]+', '_', v['name']), (v['light'] or {}).get('color', '-')[0],
+                                          v['bytes'] or 0, v['fps_ti'] or 0, (v['cycles'] or {}).get('peak') or '')
+                    for v in vs)
     films = {}
     for v in vs:
         f = variant_dir(eid, v['name']) / 'ti.fxa'

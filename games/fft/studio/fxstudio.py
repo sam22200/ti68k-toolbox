@@ -404,6 +404,33 @@ def _ps1(r, d, log):
     return ps, seen, st
 
 
+CARRIERS = FFT / 'x/studio/carriers'
+
+
+def carrier(abil, extra=()):
+    """effect_review.build_carrier, built once per ability: the bank is data, so every
+    variant of an effect is filmed by the same binary (18 s of the 27.5 s a variant took,
+    Fire 2, 2026-12-21). Keyed by the ability, the defines, the commit and what is not
+    committed under games/fft and runtime, so any change to the code builds it again."""
+    import hashlib
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    import effect_review as R
+    git = lambda *a: subprocess.run(['git', '-C', str(ROOT), *a], capture_output=True).stdout
+    key = hashlib.sha1(b'|'.join([str(abil).encode(), ' '.join(extra).encode(), git('rev-parse', 'HEAD'),
+                                  git('diff', 'HEAD', '--', 'games/fft', 'runtime')])).hexdigest()[:16]
+    binary = CARRIERS / ('render-%s' % key)
+    if not binary.exists():
+        CARRIERS.mkdir(parents=True, exist_ok=True)
+        work = Path(tempfile.mkdtemp(prefix='carrier-', dir=CARRIERS))
+        built = R.build_carrier(abil, work, list(extra))
+        os.replace(built, binary)                      # atomic: parallel films share it
+        shutil.rmtree(work, ignore_errors=True)
+    return binary
+
+
 def _ti(r, log, args=None, pool=None, variant=None):
     """The engine's battle frame with the bank staged: (frames, meta) or raises. `args`,
     `pool` and `variant` film another export of the same effect (E3's variants)."""
@@ -429,7 +456,7 @@ def _ti(r, log, args=None, pool=None, variant=None):
         sys.path.insert(0, str(R.CAMPAIGN))
         import check_core_boundaries
         check_core_boundaries.descriptor13 = S.duel_board
-        binary = R.build_carrier(abil, work, ['-DCAP_FX_TRACE'])
+        binary = carrier(abil, ['-DCAP_FX_TRACE'])
         ti, peak, shown = R.film(binary, work, "cmp", eid, abil, min(head or 82, R.CAM_REACH), bank, False,
                                  max(150, (ticks or 0) + 60), trace=True)
         # the window is KNOWN (effect_review.ti_span): the action starts on the carrier's
@@ -1012,7 +1039,8 @@ def push_3ds(keys=None, host=None, log=print):
                     ' '.join(f['args']), f.get('ti_error') or '',
                     ' · '.join('%s %.2f' % (n['name'], n['score']) for n in r['near']))
                     + fxdecide.console_lines(r) + ' '.join(fxcatalog.similar(r['id'], rows)) + '\n'
-                    + vline + '\n' + fxai.console_line(r['id'], recs, fams) + '\n').encode()
+                    + vline + '\n' + fxai.console_line(r['id'], recs, fams) + '\n'
+                    + fxdecide.ask_state(r['id']) + '\n').encode()
     sent = tds.push_index('studio/efx', files, host, token)[1]
     log('3DS %s: %d files, %d bytes sent' % (host, len(files), sent))
     return sent

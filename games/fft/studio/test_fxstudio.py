@@ -301,6 +301,7 @@ def test_console_pull():
         '3.json': dict(type='verdict', key='E017', value='keep', **{'from': '3ds'}),
         '4.json': dict(type='ask', key='E017', value='variants', **{'from': '3ds'}),
         '5.json': dict(type='bogus', key='E017', **{'from': '3ds'}),
+        '6.json': dict(type='tone', key='E017', value='1,0', **{'from': '3ds'}),
         '0.json.err': 'an earlier answer, for the console only',
     }
     gone, put = [], {}
@@ -316,15 +317,19 @@ def test_console_pull():
             return 200, b''
         gone.append(name)
         return 200, b''
-    keep = tds.target, tds.req, F.catalogue
+    import fxlayers
+    keep = tds.target, tds.req, F.catalogue, fxlayers.tone_variant
     tds.target, tds.req = (lambda h=None: ('h', 't')), req
     F.catalogue = lambda: [dict(id='E017', effect=17), dict(id='E019', effect=19)]   # no disc in the test
+    fxlayers.tone_variant = lambda eid, v: 'ton-l%sc%s' % tuple(v.split(','))       # no export in the test
     try:
         r = fxtds.pull()
     finally:
-        tds.target, tds.req, F.catalogue = keep
+        tds.target, tds.req, F.catalogue, fxlayers.tone_variant = keep
     # a failure is said back to the console (NAME.err, its strip) and the request deleted, not retried
-    assert len(r['errors']) == 1 and sorted(gone) == ['1.json', '2.json', '3.json', '4.json', '5.json'], r
+    assert len(r['errors']) == 1 and sorted(gone) == ['1.json', '2.json', '3.json', '4.json', '5.json', '6.json'], r
+    assert r['made'] == [('E017', 'ton-l1c0')], r                  # sync_once measures its cycles next
+    assert D.ask_state('E017') == 'pending' and D.ask_state('E019') == ''   # ID.txt line 19
     assert list(put) == ['5.json.err'] and 'bogus' in put['5.json.err'], put
     assert [(e, x['what']) for e, x in D.asks()] == [('E017', 'variants')]
     n = D.load('E017')['notes'][-1]
@@ -332,6 +337,57 @@ def test_console_pull():
     assert n['report']['context'] == dict(frame_ps=3, frame_ti=7) and len(n['report']['region']) == 3, n
     assert D.load('E019')['verdict']['share_with'] == 'E017'        # both planned: E019 borrows
     assert D.load('E017')['verdict']['value'] == 'keep'
+
+
+def test_console_sync_cycles():
+    """A variant the console asked for is pushed at once; its 68000 cycles are measured in a
+    thread (the loop's next push carries them); a failed measure is logged, the film stays."""
+    import time
+    import fxcycles
+    import fxtds
+    calls, logs = [], []
+    keep = fxtds.pull, F.push_3ds, fxcycles.measure
+    fxtds.pull = lambda host=None: dict(done=['E017 ton : ton-l1c0'], errors=[], made=[('E017', 'ton-l1c0'), ('E019', 'x')])
+    F.push_3ds = lambda *a, **k: calls.append('push') or 1
+
+    def measure(eid, variant, log=None):
+        time.sleep(0.05)
+        calls.append((eid, variant))
+        if eid == 'E019':
+            raise RuntimeError('carrier: boom')
+    fxcycles.measure = measure
+    try:
+        fxtds.sync_once(log=logs.append)
+        assert calls[0] == 'push', calls                             # the film first, not after 22 s
+        for _ in range(100):
+            if len(calls) == 3 and any('cycles' in m for m in logs):
+                break
+            time.sleep(0.02)
+    finally:
+        fxtds.pull, F.push_3ds, fxcycles.measure = keep
+    assert calls == ['push', ('E017', 'ton-l1c0'), ('E019', 'x')], calls
+    assert any('E019 x cycles: carrier: boom' in m for m in logs), logs
+
+
+def test_carrier_cache():
+    """The battle-fx carrier is built once per ability and defines (18 s of a variant's 27.5 s,
+    Fire 2): the bank is data, every variant is filmed by the same binary."""
+    import tempfile
+    import effect_review as R
+    built = []
+
+    def fake(abil, work, extra=(), name='render'):
+        built.append(abil)
+        (work / name).write_text('bin')
+        return work / name
+    keep = F.CARRIERS, R.build_carrier
+    F.CARRIERS, R.build_carrier = Path(tempfile.mkdtemp(prefix='carriers-')), fake
+    try:
+        a, b, c = F.carrier(17, ['-DCAP_FX_TRACE']), F.carrier(17, ['-DCAP_FX_TRACE']), F.carrier(18, ['-DCAP_FX_TRACE'])
+        assert built == [17, 18] and a == b != c and a.read_text() == 'bin', built
+        assert sorted(p.name.split('-')[0] for p in F.CARRIERS.iterdir()) == ['render', 'render']   # no work dir left
+    finally:
+        F.CARRIERS, R.build_carrier = keep
 
 
 def test_console_api():
@@ -365,6 +421,7 @@ def test_native_entry():
 def test_claude_variants():
     """Point 7: a click asks once; Claude's three renders are filmed, a known setting is served
     again without filming, the request is closed, the console gets the variants' line and films."""
+    import json
     import tempfile
     import fxdecide as D
     import fxstudio as F
@@ -376,6 +433,7 @@ def test_claude_variants():
 
     def fake_ti(r, log, args=None, pool=None, variant=None):
         filmed.append(variant)
+        assert D.ask_state('E019') == 'working'                       # « Claude y travaille »
         return [Image.new('RGB', (160, 100), 'white')] * 3, dict(variant=variant, bytes=2048 + 100 * len(args),
                                                                   images=12, ticks=30, head=60, peak=None, args=args)
     keep = F.OUT, F._ti, F.catalogue
@@ -385,14 +443,18 @@ def test_claude_variants():
         out = D.claude_variants('E019', [('petit', ['--scale', '0.6'], 'fx'), ('court', ['--keep', '0,2'], 'fx'),
                                          ('vif', ['--step', '1'], 'fx')])
         assert sorted(filmed) == ['court', 'petit', 'vif'] and all('error' not in m for m in out.values()), out
-        assert not D.asks() and D.load('E019')['asks'][0]['state'] == 'done'
+        assert not D.asks() and D.load('E019')['asks'][0]['state'] == 'done' and D.ask_state('E019') == 'done'
         D.add_variant('E019', 'encore', ['--scale', '0.6'], 'fx')       # petit's settings again
         m = D.film_variant('E019', 'encore')
         assert len(filmed) == 3 and m['name'] == 'encore' and m['hash'] == out['petit']['hash']
         vs = {v['name']: v for v in D.variants('E019')}
         assert vs['petit']['light']['color'] == 'green' and vs['petit']['by'] == 'claude'
+        mp = D.variant_dir('E019', 'petit') / 'meta.json'                # fxcycles' figures, measured after
+        mp.write_text(json.dumps(dict(json.loads(mp.read_text()), cycles=dict(peak=287410))))
         line, films = D.console_variants('E019')
         assert line.split(';')[0].startswith('encore|g|') and len(films) == 4 and len(line.split(';')) == 4, line
+        vs = {v.split('|')[0]: v.split('|') for v in line.split(';')}
+        assert vs['petit'][4] == '287410' and vs['encore'][4] == '', line      # name|light|bytes|fps|peak
     finally:
         F.OUT, F._ti, F.catalogue = keep
 
