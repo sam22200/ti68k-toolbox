@@ -28,9 +28,9 @@
    half a second after the last press), A records the crop (trim and frame, "type": "set"),
    X goes back to the crop proposed or in force, B back to the scene page. Y opens page 4.
    Outline page (« Détourage », scene_picture.outline): every object found, named P1.. (main),
-   S1.. (secondary), L1.. (runs along a wall), each with its own ring style; on the bottom
+   S1.. (secondary), C1.. (columns), V1.. (windows), D1.. (doors), T1.. (carpets), M1.. (set into a wall), L1.. (runs along a wall), each with its own ring style; on the bottom
    screen the list (Contour on/off, Tous les P / S / L, then each object), up/down the row,
-   left/right its style (a group's sets them all); on top the outlined TI window at 2x with
+   left/right its style (a group's sets them all; Tous les P / S / C / V / D / T / M / L); on top the outlined TI window at 2x with
    the names, the selected one in yellow (R: its name alone; L: the source colours instead,
    outlined objects tinted red); A records the outline ("type": "outline"), X back to the proposal, B to the
    crop page. */
@@ -452,15 +452,24 @@ static void scn_crop_change(int k, int dir)
 
 /* the outline page's rows: 0 Contour, then a row per group present (P, S, L), then the
    objects; ROW_G (letter) or the object's index */
-static int scn_ogroups(char *g)
+static const char *scn_okind(char l)            /* what a letter names, for its group row */
+{
+    switch (l) {
+    case 'P': return "principaux"; case 'S': return "secondaires"; case 'C': return "colonnes";
+    case 'V': return "vitres"; case 'D': return "portes"; case 'T': return "tapis";
+    case 'M': return "au mur"; default: return "lambris";
+    }
+}
+
+static int scn_ogroups(char *g)                 /* g: 8 letters at most */
 {
     int i, n = 0;
     const char *l;
-    for (l = "PSL"; *l; l++)
+    for (l = "PSCVDTML"; *l; l++)
         for (i = 0; i < scn_onum; i++) if (scn_oname[i][0] == *l) { g[n++] = *l; break; }
     return n;
 }
-static int scn_orows(void) { char g[3]; return 1 + scn_ogroups(g) + scn_onum; }
+static int scn_orows(void) { char g[8]; return 1 + scn_ogroups(g) + scn_onum; }
 /* the style a group shows: its objects' common one, -1 mixed */
 static int scn_ogroup_style(char letter)
 {
@@ -471,7 +480,7 @@ static int scn_ogroup_style(char letter)
 }
 static void scn_orow_select(int r)
 {
-    char g[3];
+    char g[8];
     int ng = scn_ogroups(g), n = scn_orows();
     scn_orow = r < 0 ? 0 : r >= n ? n - 1 : r;
     if (scn_orow < scn_otop) scn_otop = scn_orow;
@@ -485,7 +494,7 @@ static void scn_orow_select(int r)
    a style turns the outline on */
 static void scn_outline_change(int dir)
 {
-    char g[3];
+    char g[8];
     int ng, i, r = scn_orow, st;
     if (!scn_oknown) return;
     ng = scn_ogroups(g);
@@ -770,7 +779,7 @@ static void scn_draw_bottom(void)
     if (rep_active()) { rep_draw(); return; }
     if (scn_page == 2) { scn_draw_scene_page(); return; }
     if (scn_page == 4) {                           /* the outline: every object and its style */
-        char g[3];
+        char g[8];
         int ng = scn_ogroups(g), n = scn_orows(), r, y, waiting = scn_cdirty || scn_cgot != scn_cseq;
         fill(0, 0, BOT_W, 26, C_SURF);
         fill(0, 26, BOT_W, 1, C_BORDER);
@@ -790,7 +799,7 @@ static void scn_draw_bottom(void)
             } else if (r <= ng) {
                 int k, c = 0;
                 for (k = 0; k < scn_onum; k++) c += scn_oname[k][0] == g[r - 1];
-                snprintf(v, sizeof v, "Tous les %c (%d)", g[r - 1], c);
+                snprintf(v, sizeof v, "Tous les %c · %s (%d)", g[r - 1], scn_okind(g[r - 1]), c);
                 text(&font_body, 8, y, v, C_TXT);
                 st = scn_ogroup_style(g[r - 1]);
                 snprintf(v, sizeof v, "%s", st < 0 ? "mixte" : scn_style_text[st]);
@@ -804,7 +813,7 @@ static void scn_draw_bottom(void)
             else text_r(&font_small, BOT_W - 8, y + 2, v, r && !scn_oon ? C_BORDER : C_TXT);
         }
         fill(0, 227, BOT_W, 13, C_SURF);
-        snprintf(t, sizeof t, "%d objets · P principaux, S secondaires, L le long d'un mur", scn_onum);
+        snprintf(t, sizeof t, "%d objets trouvés sur la carte", scn_onum);
         text(&font_small, 4, 228, t, C_MUTED);
         return;
     }
