@@ -161,6 +161,7 @@ fft-studio push-3ds N | pull-3ds          # one push (pulls first) | one pull
 fft-studio 3ds state|open|rot to=1|zoom z=1..4|pan dy=|tap x= y=|stroke pts=x,y;x,y;...|note text=...|side side=ps1|page p=0..8|ask map=N|decide key= state=|shot --shot DIR
 fft-effects 3ds state|open|sel id=|play [id=]|tap x= y=|key k=X|replay|slow|var k=|verdict v=keep|note text=...|pick|psel id=|cmp|legend|share|confirm|close|shot [--shot DIR]   # the « Studio effets »
 fft-effects combos [ID ...] [--most 6]   # every layer combination filmed ahead (≤6 layers, resumable, under systemd-run): Couches plays them at once
+fft-effects renders [ID ...]             # every filmed effect's decoder render kept (x/studio/renders): a console Ton in ~3 s
 ```
 
 Scope, the console's pages and keys, the Effets page: `references/3ds-client.md`.

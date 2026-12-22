@@ -80,6 +80,7 @@ static u8 efx_lay_buf[100][160];                          /* a composite: 0 none
 static struct { int mask, bytes, fps10; } efx_cmbs[EFX_CMB_MAX];
 static int efx_cmb_n, efx_cmb_mask = -1, efx_cmb_i = -1;
 static StFxAnim efx_cmb;
+static int efx_lay_done;   /* the PC's exact film of the ticked set came back: shown with its figures */
 static int efx_loaded = -1, efx_slow, efx_dirty_top = 1, efx_menu, efx_msel, efx_sent, efx_pick;   /* efx_pick: the share picker over the decision */
 static unsigned long long efx_t0;
 static int efx_last_ps = -1, efx_last_ti = -1, efx_prev_speed = 1;
@@ -233,6 +234,7 @@ static void efx_var_show(int k)
     u8 *b;
     u32 n;
     if (k < 0 || k > efx_nvar || k == efx_var || efx_loaded < 0) return;
+    efx_lay_done = 0;
     free(efx_ti.fr); memset(&efx_ti, 0, sizeof efx_ti);
     if (k) snprintf(path, sizeof path, EFX_DIR "/%s~%s.fxa", efx_rows[efx_loaded].id, efx_vars[k - 1].name);
     else snprintf(path, sizeof path, EFX_DIR "/%s.fxa", efx_rows[efx_loaded].id);
@@ -535,8 +537,8 @@ static void efx_scroll_to(void)
 
 /* the last request, followed until the PC has done it (user 2026-12-21: "il faut absolument
    un spinner ou indicateur clair"): 1 written, the PC has not taken it (fxtds.pull deletes it
-   once applied; a failure comes back as NAME.err); 2 taken, a variant is being filmed and
-   pushed (~10 s: export + film, the carrier cached); 3 done; 4 the PC's error. A tone, layers, images or variants
+   once applied, a slow one as soon as taken; a failure comes back as NAME.err); 2 taken, a
+   variant is being filmed and pushed (Ton ~3 s on a kept render, Couches ~5-10 s); 3 done; 4 the PC's error. A tone, layers, images or variants
    request waits for the effect's ID.txt to change, then shows the new film by itself. */
 typedef struct { char path[120], key[24], type[12], label[64], expect[28], err[120], ask[16]; unsigned long long t; long stamp; int state, nvar; } EfxJob;   /* ask: the request's state on the PC, line 19 */
 static EfxJob efx_job;
@@ -609,13 +611,13 @@ static u16 efx_light_c(char l) { return l == 'g' ? C_OK : l == 'o' ? C_WARN : l 
 static const char *efx_light_w(char l) { return l == 'g' ? "vert" : l == 'o' ? "orange" : l == 'r' ? "rouge" : ""; }
 
 static void efx_var_show(int k);
-/* twice a second: has the PC taken the request, failed, or pushed the new film? */
+/* four times a second: has the PC taken the request, failed, or pushed the new film? */
 static void efx_job_poll(void)
 {
     char e[132];
     FILE *f;
     struct stat st;
-    if (efx_job.state == 1) {
+    if (efx_job.state == 1 || efx_job.state == 2) {    /* a slow request is taken before it is computed */
         snprintf(e, sizeof e, "%s.err", efx_job.path);
         if ((f = fopen(e, "r"))) {
             if (!fgets(efx_job.err, sizeof efx_job.err, f)) snprintf(efx_job.err, sizeof efx_job.err, "erreur inconnue");
@@ -623,7 +625,11 @@ static void efx_job_poll(void)
             fclose(f); remove(e);
             efx_job.state = 4; bot_dirty = 1;
             say("Le PC a refusé la demande : voir en bas");
-        } else if (stat(efx_job.path, &st)) {               /* applied and deleted by the PC */
+            return;
+        }
+    }
+    if (efx_job.state == 1) {
+        if (stat(efx_job.path, &st)) {                      /* taken (slow) or applied, and deleted by the PC */
             efx_job.state = efx_job_slow() ? 2 : 3; bot_dirty = 1;
             if (efx_job.state == 3) say("Appliqué par le PC");
         }
@@ -650,6 +656,7 @@ static void efx_job_poll(void)
             for (k = 0; k < efx_nvar && efx_job.expect[0] && strcmp(efx_vars[k].name, efx_job.expect); k++) {}
             if (k < efx_nvar) efx_var_show(k + 1);   /* the expected one, else the newest (line 17: last made first) */
             else if (efx_nvar) efx_var_show(1);
+            efx_lay_done = !strcmp(efx_job.type, "layers") && efx_var > 0;
         }
         say(!strcmp(efx_job.type, "ask") ? "Prêt : les variantes de Claude sont là" : "Prêt : le nouveau film TI est affiché");
     }
@@ -667,7 +674,7 @@ static const char *efx_job_words(char *t, size_t n)
     case 2: if (!strcmp(efx_job.type, "ask"))
                 snprintf(t, n, !strcmp(efx_job.ask, "working") ? "Claude y travaille (3 variantes, export + film)… %u s"
                                                                 : "Demandé à Claude : en attente qu'il le prenne… %u s", s);
-            else snprintf(t, n, "%s : calcul sur le PC (export + film, ~10 s)… %u s", what, s);
+            else snprintf(t, n, "%s : le PC calcule (export + film)… %u s", what, s);
             break;
     case 3: snprintf(t, n, !strcmp(efx_job.type, "ask") ? "Prêt : les variantes de Claude sont là (◀▶)"
                            : efx_job_slow() ? "%s : prêt, le film TI est à jour" : "%s : appliqué par le PC", what); break;
@@ -1297,13 +1304,14 @@ static void efx_draw_decision_top(void)
     const int px = 2 * FX_W, pw = TOP_W - px, ph = 80;
     efx_frames(&ps, &ti);
     ti = efx_img_frame(ti);                         /* the kept images only, when some are dropped */
-    if (efx_lay_page && efx_lay_n && efx_cmb_i >= 0) {   /* filmed ahead by the PC: the exact film, at once */
+    int lay = efx_lay_page && efx_lay_n && !efx_lay_done;   /* the composite or a combo, until the PC's film is back */
+    if (lay && efx_cmb_i >= 0) {                    /* filmed ahead by the PC: the exact film, at once */
         unsigned long long t = (efx_frozen ? efx_held : osGetTime() - efx_t0) / (efx_slow ? 4 : 1)
                                % ((unsigned long long)efx_cmb.n * efx_cmb.ms + 800);
         int f = (int)(t / efx_cmb.ms < (unsigned)efx_cmb.n ? t / efx_cmb.ms : (unsigned)efx_cmb.n - 1);
         st_fx_blit(&efx_cmb, f, 0, 0, FX_W, FX_H, 0, 20, 2);
         text(&font_small, 4, 20 + 2 * FX_H - 14, "film TI exact (calculé d'avance) · Y : le retenir", C_OK);
-    } else if (efx_lay_page && efx_lay_n) {
+    } else if (lay) {
         efx_lay_blit(0, 20, 2);                     /* the ticked layers, an approximation */
         text(&font_small, 4, 20 + 2 * FX_H - 14, "aperçu console (approché) · Y : rendu exact sur le PC", C_WARN);
     } else if (efx_ti.fr) {
@@ -1333,7 +1341,7 @@ static void efx_draw_decision_top(void)
             y += font_small.line + 2;
         }
     }
-    if (efx_lay_page && efx_lay_n && efx_cmb_i >= 0) {
+    if (lay && efx_cmb_i >= 0) {
         int by = efx_cmbs[efx_cmb_i].bytes, fp = efx_cmbs[efx_cmb_i].fps10;
         int r = fp >= 100 ? 0 : fp < 60 ? 2 : 1, i = by <= 4096 ? 0 : by > 6144 ? 2 : 1;
         char l = "gor"[r > i ? r : i];
@@ -1342,7 +1350,7 @@ static void efx_draw_decision_top(void)
         snprintf(t, sizeof t, "%d,%d fps", fp / 10, fp % 10); text(&font_small, k, y, t, C_TXT); y += font_small.line;
         snprintf(t, sizeof t, "%d o", by); text(&font_small, k, y, t, C_TXT); y += font_small.line;
         text(&font_small, k, y, "exact", C_OK); y += font_small.line;
-    } else if (efx_lay_page && efx_lay_n) {
+    } else if (lay) {
         round_rect(k, y + 2, 9, 9, 4, efx_light_c(efx_lay_light));
         snprintf(t, sizeof t, "%d/%d couches", efx_lay_ticked(), efx_lay_n); text(&font_small, k + 13, y, t, efx_light_c(efx_lay_light)); y += font_small.line;
         snprintf(t, sizeof t, "~%d/%d img", efx_lay_imgs, efx_lay_frames); text(&font_small, k, y, t, C_TXT); y += font_small.line;
@@ -1482,7 +1490,7 @@ static void efx_img_apply(void)
     v[0] = 0;
     for (i = 0; i < efx_img_n; i++)
         if (efx_img_keep[i]) n += snprintf(v + n, sizeof v - n, "%s%d", n ? "," : "", efx_img_src[i]);
-    if (!efx_out("frames", v, NULL, NULL)) say("Images envoyées : le PC calcule le film exact (~10 s)");
+    if (!efx_out("frames", v, NULL, NULL)) say("Images envoyées : le PC calcule le film exact (~3 s)");
 }
 
 static void efx_img_keys(u32 down)
@@ -1559,18 +1567,18 @@ static void efx_lay_apply(void)
     if (!n) { say("Aucune couche cochée"); return; }
     if (!efx_out("layers", v, NULL, NULL))
         say(efx_cmb_i >= 0 ? "Couches retenues : le PC les enregistre (film déjà calculé)"
-                           : "Couches envoyées : le PC calcule le film exact (~10 s)");
+                           : "Couches envoyées : le PC calcule le film exact (~5-10 s)");
 }
 
 static void efx_lay_keys(u32 down)
 {
-    if (down & KEY_B) { efx_lay_page = 0; bot_dirty = 1; efx_dirty_top = 1; return; }
+    if (down & KEY_B) { efx_lay_page = efx_lay_done = 0; bot_dirty = 1; efx_dirty_top = 1; return; }
     if (down & (KEY_DDOWN | KEY_CPAD_DOWN) && efx_lay_sel < efx_lay_n - 1) efx_lay_sel++;
     if (down & (KEY_DUP | KEY_CPAD_UP) && efx_lay_sel > 0) efx_lay_sel--;
     if (efx_lay_sel < efx_lay_top) efx_lay_top = efx_lay_sel;
     if (efx_lay_sel >= efx_lay_top + EFX_LAY_ROWS) efx_lay_top = efx_lay_sel - EFX_LAY_ROWS + 1;
-    if (down & KEY_A) { efx_lays[efx_lay_sel].tick ^= 1; efx_lay_estimate(); efx_cmb_pick(); efx_t0 = osGetTime(); }
-    if (down & KEY_X) { efx_lay_loaded = -1; efx_lay_load(); efx_lay_page = 1; }   /* back to the proposal */
+    if (down & KEY_A) { efx_lay_done = 0; efx_lays[efx_lay_sel].tick ^= 1; efx_lay_estimate(); efx_cmb_pick(); efx_t0 = osGetTime(); }
+    if (down & KEY_X) { efx_lay_done = 0; efx_lay_loaded = -1; efx_lay_load(); efx_lay_page = 1; }   /* back to the proposal */
     if (down & KEY_Y) efx_lay_apply();
     if (down) { bot_dirty = 1; efx_dirty_top = 1; }
 }
@@ -1604,7 +1612,7 @@ static void efx_tone_draw(void)
             text_c(&font_small, x, y + 4, 18, i ? t : "0", i == efx_tone[k] ? RGB(255, 255, 255) : C_MUTED);
         }
     }
-    text(&font_small, 16, 152, "Le ton se calcule sur le PC (export + film, ~10 s) :", C_MUTED);
+    text(&font_small, 16, 152, "Le ton se calcule sur le PC (export + film, ~3 s) :", C_MUTED);
     text(&font_small, 16, 166, "A lance le calcul ; le nouveau film TI s'affiche seul,", C_MUTED);
     text(&font_small, 16, 180, "avec sa taille et ses fps (en haut).", C_MUTED);
     efx_job_draw(200);
@@ -1624,7 +1632,7 @@ static void efx_tone_keys(u32 down)
         if (!efx_tone[0] && !efx_tone[1]) say("Ton neutre : c'est la banque filmée");
         else {
             snprintf(val, sizeof val, "%d,%d", efx_tone[0], efx_tone[1]);
-            if (!efx_out("tone", val, NULL, NULL)) say("Ton envoyé : le PC calcule le film (~10 s)");
+            if (!efx_out("tone", val, NULL, NULL)) say("Ton envoyé : le PC calcule le film (~3 s)");
         }
     }
     if (down) bot_dirty = 1;
@@ -1701,7 +1709,7 @@ static void efx_tick(void)
 {
     static int last_sel = -1;
     static unsigned long long poll_t, spin_t;
-    if (efx_job.state && osGetTime() - poll_t > 500) { poll_t = osGetTime(); efx_job_poll(); }
+    if (efx_job.state && osGetTime() - poll_t > 250) { poll_t = osGetTime(); efx_job_poll(); }
     if ((efx_job.state == 1 || efx_job.state == 2) && osGetTime() - spin_t > 150) { spin_t = osGetTime(); bot_dirty = 1; }
     if (efx_page == 0 && efx_n) {                 /* autoplay: the chosen film, once the cursor rests */
         if (efx_sel != last_sel) { last_sel = efx_sel; efx_sel_t = osGetTime(); }

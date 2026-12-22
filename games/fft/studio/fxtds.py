@@ -2,7 +2,9 @@
 fxstudio.push_3ds (studio/efx/: the list, the films, each effect's ID.txt with its verdict,
 last note, coverage, 68000 peak and share candidate); the console writes one JSON file per
 request in studio/efx/out/, which `pull` applies as the user's and deletes (a failure: its
-reason written back as NAME.err, which the console's strip shows, and the request deleted):
+reason written back as NAME.err, which the console's strip shows, and the request deleted; a
+tone, layers or frames request is deleted as soon as it is taken, so the console's strip says
+the PC is computing during the film):
   verdict {key, value keep|share|drop, share_with?}   approve {key}   note {key, text}
   share {key, with}: picked by hand in the whole game's list (fxcatalog.share_pick decides
   which of the two plays the other's bank)
@@ -24,7 +26,7 @@ def pull(host=None):
     st, body = tds.req(host, token, 'GET', DIR + '/out')
     if st != 200:
         return dict(done=[], errors=[])
-    done, errors, made = [], [], []
+    done, errors, made, keys = [], [], [], []
     for e in sorted(json.loads(body).get('entries', []), key=lambda e: e['name']):
         if e.get('dir') or not e['name'].endswith('.json'):   # NAME.err: an answer for the console
             continue
@@ -32,6 +34,9 @@ def pull(host=None):
         try:
             o = json.loads(raw)
             key, t = o.get('key') or o.get('effect'), o['type']   # the shared reporter puts "effect" first-level
+            keys.append(key)
+            if t in ('tone', 'layers', 'frames'):     # taken now: the console says « le PC calcule »
+                tds.req(host, token, 'DELETE', '%s/out/%s' % (DIR, e['name']))
             if t == 'verdict':
                 D.decide(key, o['value'], 'user', o.get('variant') or None, share_with=o.get('share_with') or None)
                 done.append('%s %s' % (key, o['value']))
@@ -74,7 +79,7 @@ def pull(host=None):
             tds.req(host, token, 'DELETE', '%s/out/%s' % (DIR, e['name']))
             continue
         tds.req(host, token, 'DELETE', '%s/out/%s' % (DIR, e['name']))
-    return dict(done=done, errors=errors, made=made)
+    return dict(done=done, errors=errors, made=made, keys=sorted(set(k for k in keys if k)))
 
 
 _cycles = None                                         # (queue, thread): fxcycles off the loop
@@ -110,14 +115,18 @@ PUSH_EVERY = 5.0                                       # s: push_3ds hashes ever
 
 
 def sync_once(host=None, log=print):
-    """Pull the console's requests (each second), push at once when one was applied, else
-    every PUSH_EVERY seconds (the cycles measured in the background, the combos filmed)."""
+    """Pull the console's requests (each POLL seconds), push at once the effects they named
+    when one was applied (push_3ds(keys): ~0.3 s, not the ~2 s of hashing every film), and
+    everything every PUSH_EVERY seconds (the cycles measured in the background, the combos
+    filmed)."""
     import time
     p = pull(host)
     if p.get('made'):
         measure_later(p['made'], log)
     sent = 0
-    if p['done'] or p['errors'] or time.time() - _pushed[0] >= PUSH_EVERY:
+    if (p['done'] or p['errors']) and p.get('keys'):
+        sent = F.push_3ds(p['keys'], host, log=lambda m: None)
+    elif p['done'] or p['errors'] or time.time() - _pushed[0] >= PUSH_EVERY:
         sent = F.push_3ds(None, host, log=lambda m: None)
         _pushed[0] = time.time()
     if p['done'] or p['errors'] or sent:
@@ -126,7 +135,10 @@ def sync_once(host=None, log=print):
     return dict(pulled=p, sent=sent)
 
 
-def sync(host=None, interval=1.0, log=print):
+POLL = 0.25                                            # s: a request is taken within a quarter second
+
+
+def sync(host=None, interval=POLL, log=print):
     """The loop: a console away or asleep is waited for."""
     down = False
     while True:

@@ -2317,6 +2317,50 @@ def render(raw, fr, seqs, cs, size, anchor, scale, raw_sections=None, scatter=Tr
     return out
 
 
+_render_drawn = render
+
+
+def render(*args, **kw):                                # noqa: F811
+    """`render`, kept on disk when $FFT_RENDER_CACHE names a folder (the Effects Studio's:
+    its Ton re-quantises a kept render, ~1 s, instead of drawing it again, 7 of Fire 2's
+    8.6 s). The key is every argument but the scene (`over`: never kept) and the parsed
+    sections (the effect file says them), plus this decoder's own sources; the frames come
+    back byte for byte. Unset: drawn every time, as before."""
+    import inspect
+    cache = os.environ.get('FFT_RENDER_CACHE')
+    b = inspect.signature(_render_drawn).bind(*args, **kw)
+    b.apply_defaults()
+    p = b.arguments
+    if not cache or p['over'] is not None:
+        return _render_drawn(*args, **kw)
+    key = [p['raw'], p['size'], p['anchor'], p['scale'], p['scatter'], p['grow'], p['effect_id'],
+           p['eye'], p['centre'], sorted(p['keep'], key=str) if p['keep'] is not None else None]
+    return cached(cache, key, lambda: _render_drawn(*args, **kw))
+
+
+def cached(cache, key, draw):
+    """draw() (a list of uint8 RGB frames), kept in `cache` as one .npz named by the sha1 of
+    `key` and of the decoder's sources (effect_anim, effect_mesh, effect_rip): a decoder
+    change draws again. Written atomically, so parallel exports share it."""
+    import hashlib
+    import numpy as np
+    h = hashlib.sha1(repr([k if isinstance(k, bytes) else repr(k) for k in key]).encode())
+    for m in ('effect_anim', 'effect_mesh', 'effect_rip'):
+        h.update((HERE / (m + '.py')).read_bytes())
+    f = Path(cache) / (h.hexdigest()[:20] + '.npz')
+    if f.exists():
+        with np.load(f) as z:
+            return list(z['ims'])
+    ims = draw()
+    if not ims:
+        return ims
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name('%s.%d.tmp.npz' % (f.stem, os.getpid()))
+    np.savez_compressed(tmp, ims=np.array(ims, np.uint8))
+    os.replace(tmp, f)
+    return ims
+
+
 SCREEN_ORIGIN_X = -0x80   # battle draw env: SetDefDrawEnv(env, -0x80, 0, ...)
 TI_W, TI_H = 160, 100
 TI_SCALE = 0.55                  # the original's 256-wide picture onto 160 px

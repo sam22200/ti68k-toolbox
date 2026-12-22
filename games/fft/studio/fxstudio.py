@@ -13,6 +13,7 @@ never committed.
     push_3ds(ids)     the list and the films to the console's SD (studio/efx/)
 """
 import json
+import os
 import re
 import struct
 import sys
@@ -405,22 +406,27 @@ def _ps1(r, d, log):
 
 
 CARRIERS = FFT / 'x/studio/carriers'
+RENDERS = FFT / 'x/studio/renders'    # the decoder's frames (effect_anim.render): a Ton re-quantises them
+os.environ.setdefault('FFT_RENDER_CACHE', str(RENDERS))   # every export the Studio runs keeps its render
 
 
 def carrier(abil, extra=()):
     """effect_review.build_carrier, built once per ability: the bank is data, so every
     variant of an effect is filmed by the same binary (18 s of the 27.5 s a variant took,
-    Fire 2, 2026-12-21). Keyed by the ability, the defines, the commit and what is not
-    committed under games/fft and runtime, so any change to the code builds it again."""
+    Fire 2, 2026-12-21). Keyed by the ability, the defines and what it is built from: the
+    C of games/fft and runtime and effect_review.py (its flags): their indexed blobs and
+    their uncommitted diff. Nothing else: a Studio decision rewrites a tracked record
+    (ledger.jsonl) and a merge moves the commit, and either rebuilt it (+17 s on the next
+    variant) when the key held the commit and every diff under games/fft."""
     import hashlib
-    import os
     import shutil
     import subprocess
     import tempfile
     import effect_review as R
     git = lambda *a: subprocess.run(['git', '-C', str(ROOT), *a], capture_output=True).stdout
-    key = hashlib.sha1(b'|'.join([str(abil).encode(), ' '.join(extra).encode(), git('rev-parse', 'HEAD'),
-                                  git('diff', 'HEAD', '--', 'games/fft', 'runtime')])).hexdigest()[:16]
+    code = [':(glob)games/fft/**/*.%s' % x for x in ('c', 'h', 'inc', 's')] + ['runtime', 'games/fft/tools/effect_review.py']
+    key = hashlib.sha1(b'|'.join([str(abil).encode(), ' '.join(extra).encode(), git('ls-files', '-s', '--', *code),
+                                  git('diff', 'HEAD', '--', *code)])).hexdigest()[:16]
     binary = CARRIERS / ('render-%s' % key)
     if not binary.exists():
         CARRIERS.mkdir(parents=True, exist_ok=True)

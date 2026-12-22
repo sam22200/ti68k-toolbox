@@ -393,8 +393,9 @@ next to the measured neighbours (`fxai.neighbours`, `cover_score`).
 - **Every console request says where it is** (user 2026-12-21: "il faut absolument un
   spinner ou indicateur clair"): the Decision panel and the Ton, Couches and Images pages
   show a strip for the last request: three turning dots and « envoyé au PC… N s » while the
-  JSON is on the SD (after 15 s: is `fft-effects sync` running?), « calcul sur le PC (export
-  + film, ~10 s)… » once `pull` took a ton, layers or images request, then ✓ « prêt » when
+  JSON is on the SD (after 15 s: is `fft-effects sync` running?), « le PC calcule (export
+  + film)… » once `pull` took a ton, layers or images request (deleted as soon as taken, its
+  `.err` read in that state too), then ✓ « prêt » when
   the effect's ID.txt changes (an FNV hash of the file: the SD's stat has no mtime): the
   new variant is reloaded and shown by itself. A failed request comes back as
   `out/NAME.json.err` (fxtds.pull writes it, deletes the request): ✕ and the PC's reason.
@@ -411,6 +412,20 @@ next to the measured neighbours (`fxai.neighbours`, `cover_score`).
   until the next push carries it, as line 17's fifth field, coloured against the 310k
   author budget and the 418,810 accepted peak. The pull reads the console each second; the
   push (it hashes every film, ~250 MB) goes at once after a request, else every 5 s.
+  **Second pass** (2026-12-22, user's « B+C+H et les bugs », « Aussi le cache D »), measured
+  click to picture in Azahar, carrier built: Ton 13.2 → 3.8 s (Fire 2), 15.2 → 6.3 s
+  (Reflect); a set with no combo 12.5 → 9.8 s; retaining a combo 2.9 → 2.0 s. What moved:
+  the decoder's render (`effect_anim.render`, 7 of the export's 8.6 s) is kept on disk when
+  `$FFT_RENDER_CACHE` names a folder (`fxstudio` sets `x/studio/renders/`, ~80 KB an
+  effect): a Ton re-quantises a kept render (export 8.6 → 1.2 s, the bank byte for byte the
+  same); `fft-effects renders` keeps every filmed effect's render ahead (~6 s each). The
+  carrier's key is now the C it is built from (games/fft and runtime, indexed blobs and
+  diff, plus effect_review.py): a Studio decision (a tracked `ledger.jsonl` line) or a
+  Python change no longer rebuilds it (+17 s). After a request the push sends that effect
+  only (`push_3ds(keys)`, ~0.2 s of CPU; Azahar's HTTP ~0.5 s a file); the web's PNGs and
+  GIF are written behind (`fxdecide.web_later`, 1.6 s). The PC reads the console every
+  0.25 s, the console its job every 0.25 s. On the Couches page, once the PC's film of a set
+  with no combo is back, the top plays it with its exact bytes, fps and cycles.
   **Layer combinations filmed ahead** (the user, 2026-12-21, « Oui, lance-le »): every
   combination is out of reach (80 effects with layers, 179,212; E027 alone 32,767), so
   `fft-effects combos` films those of the 49 effects with at most six layers, 939 films
