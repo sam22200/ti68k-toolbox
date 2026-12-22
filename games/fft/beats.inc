@@ -5,8 +5,10 @@
 // otherwise over the battle map, its camera and its cover masks.
 #ifdef BEATS_PICTURE
 #define ON_PICTURE 1
+#define PIC_VPAN st.open_vpan
 #else
 #define ON_PICTURE 0
+#define PIC_VPAN 0
 #endif
 static const u8 *opening_beat(void)
 {
@@ -98,11 +100,22 @@ static void opening_layout(void)
 
 static void opening_positions(void)
 {
-    const u8 *b=opening_beat(),*a=b+4;u8 i;
+    const u8 *b=opening_beat(),*a=b+4;u8 i,enter=0;
+    if(b[1]&&(a[0]&15)==12){
+        // the placement extractor's beats (every actor gfx 12) reuse a slot once its actor
+        // has left: a slot this beat does not hold is forgotten, its next actor placed at once
+        u16 here=0x8000;
+        for(i=0;i<b[1];i++)here|=(u16)(1U<<(a[i*8]>>4));
+        st.open_seen&=here;
+    }
     for(i=0;i<b[1];i++,a+=8){
         u8 slot=a[0]>>4,gfx=a[0]&15;
         s16 x=(s16)RD16(a+2,0),y=(s16)RD16(a+4,0);
         if(!(st.open_seen&(1U<<slot))){
+            // one placement-extractor actor enters a frame: a new actor always decodes its
+            // pose (actors.inc), and 035's seven at once cost 522k cycles; the others wait
+            // unseen, so undrawn (scene.c), a frame each
+            if(gfx==12&&enter++)continue;
             W->actor_key[slot]=0xFFFF; // a scripted role never borrows a battle actor's body
             W->feet[slot].x=x;W->feet[slot].y=y;
             if(ON_PICTURE&&gfx<9){W->feet[slot].x-=40;W->feet[slot].y+=20;}
@@ -128,8 +141,17 @@ static void opening_positions(void)
     if(!ON_PICTURE&&b[3])st.open_seen|=0x8000;
     if(ON_PICTURE && !(st.tick&3)){
         // A partial final step must land on the target, not oscillate around it.
-        if(st.open_pan<b[3])st.open_pan=b[3]-st.open_pan>8?st.open_pan+8:b[3];
-        else if(st.open_pan>b[3])st.open_pan=st.open_pan-b[3]>8?st.open_pan-8:b[3];
+        // A tall picture (scene.c pan_jump): across the multiples of 8, down the low 3 bits.
+        u8 to=b[3];
+#ifdef BEATS_PICTURE
+        if(PIC_TALL){
+            u8 v=(u8)((b[3]&7)<<3);
+            if(st.open_vpan<v)st.open_vpan+=8;else if(st.open_vpan>v)st.open_vpan-=8;
+            to&=~7;
+        }
+#endif
+        if(st.open_pan<to)st.open_pan=to-st.open_pan>8?st.open_pan+8:to;
+        else if(st.open_pan>to)st.open_pan=st.open_pan-to>8?st.open_pan-8:to;
     }
 }
 
@@ -158,7 +180,7 @@ static void opening_actor(u8 gfx,u8 slot,s16 x,s16 y,u8 face,u16 logical)
             s16 sy=y-UNIT_FOOT+r;u32 bits=0;u8 j;
             for(j=0;j<3;j++){
                 u8 bit=0;s16 sx=bx+j;
-                if((u16)sy<100&&(u16)sx<CHAPEL_STRIDE){
+                if((u16)sy<CHAPEL_ROWS&&(u16)sx<CHAPEL_STRIDE){
                     u16 at=(u16)(sy*CHAPEL_STRIDE+sx);
                     if(vbuf[2*CHAPEL_PLANE+at]>depth)bit|=vbuf[3*CHAPEL_PLANE+at];
                     if(vbuf[4*CHAPEL_PLANE+at]>depth)bit|=vbuf[5*CHAPEL_PLANE+at];
@@ -186,7 +208,7 @@ static void opening_actor(u8 gfx,u8 slot,s16 x,s16 y,u8 face,u16 logical)
             f2f_clip(l,d,m,UNIT_SH,opening_clip==1?lx-1-x0:lx+2-x0,(s16)(14*sy%99),y0<0?-y0:0,opening_clip==1?0:0xFFFF);
     }
 #endif
-    sp.w=16;sp.h=UNIT_SH;sp.light=l;sp.dark=d;sp.mask=m;draw_sprite(x-8-(ON_PICTURE?st.open_pan:st.camx),y-UNIT_FOOT-(ON_PICTURE?0:st.camy),&sp);
+    sp.w=16;sp.h=UNIT_SH;sp.light=l;sp.dark=d;sp.mask=m;draw_sprite(x-8-(ON_PICTURE?st.open_pan:st.camx),y-UNIT_FOOT-(ON_PICTURE?PIC_VPAN:st.camy),&sp);
 }
 
 static void opening_copy_rect(s16 x,s16 y,u8 w,u8 h)

@@ -42,6 +42,7 @@ typedef struct {
     u8 step, open_stage, open_beat, open_clock, open_white;
     u16 open_reveal, open_offset, open_seen, tick;
     u8 open_pan, open_fade, open_next, done;
+    u8 open_vpan;                       // rows scrolled down a tall picture (beats.inc)
     u8 open_top;                        // the dialogue box at the top (beats.inc DLG_TOP_KEY)
     s16 camx, camy;                     // (beats.inc: map scenes only)
     u8 choice_row,choice_error,choice_armed;
@@ -82,9 +83,29 @@ static u8 scene_set_id;
 static const u8 *scene_water;
 static u8 water_ph;                     // the rope phase last written into the picture (255: none)
 #define PIC_STRIDE_MAX 40                // a picture is 320 pixels wide at most
-static u16 pic_stride, pic_plane, picture_bytes;
+static u16 pic_stride, pic_plane, picture_bytes, pic_word;
+static u8 pic_rows;
 #define CHAPEL_STRIDE pic_stride
 #define CHAPEL_PLANE pic_plane
+#define CHAPEL_ROWS pic_rows
+// A STORY picture's stride word: its byte columns, and in its high byte the 8-row steps it
+// is taller than the screen (the placement extractor's vertical scroll; 0: 100 rows).
+#define PIC_COLS(w) ((u16)((w) & 255))
+#define PIC_ROWS(w) ((u8)(100 + ((w) >> 8) * 8))
+static void pic_shape(u16 w)
+{
+    pic_word = w; pic_stride = PIC_COLS(w); pic_rows = PIC_ROWS(w);
+    pic_plane = (u16)(pic_stride * pic_rows);
+}
+// A beat's pan byte: across in pixels (multiples of 8), down in its low 3 bits (8 rows each).
+// A beat's pan byte: on a 100-row picture the column (any value, settled exactly); on a
+// tall one (the placement extractor's) its multiple of 8 across and its low 3 bits x 8 rows
+#define PIC_TALL (pic_rows > 100)
+static void pan_jump(u8 p)
+{
+    if (PIC_TALL) { st.open_pan = p & ~7; st.open_vpan = (u8)((p & 7) << 3); }
+    else { st.open_pan = p; st.open_vpan = 0; }
+}
 #define OPENING_BEATS RD16(opening_story, 0)
 #define UI_SHARED(s) (cgfx + UIC_##s)
 static const u8 walk_seq[16] = { 2, 1, 1, 0, 0, 0, 1, 1, 2, 3, 3, 4, 4, 4, 3, 3 };
@@ -160,12 +181,12 @@ static void step_start(void)
             // The immediately preceding story supplies the visible question,
             // including its portrait and final actor positions when skipped.
             {const u8 *prior=step_at((u8)(st.step-1));u8 i;const u8 *b,*a;
-             if(picture_source!=scene_assets+RD16(prior,1)||pic_stride!=RD16(prior,2)){
-                 pic_stride=RD16(prior,2);pic_plane=pic_stride*100U;
+             if(picture_source!=scene_assets+RD16(prior,1)||pic_word!=RD16(prior,2)){
+                 pic_shape(RD16(prior,2));
                  zx0_unpack(scene_assets+RD16(prior,1),vbuf);picture_source=scene_assets+RD16(prior,1);
              }
              opening_story=scene_assets+RD16(prior,3);st.open_beat=(u8)(OPENING_BEATS-1);
-             b=opening_beat();a=b+4;st.open_pan=b[3];st.open_offset=0;
+             b=opening_beat();a=b+4;pan_jump(b[3]);st.open_offset=0;
              st.open_seen=0;for(i=0;i<b[1];i++,a+=8){u8 slot=a[0]>>4;
                  W->feet[slot].x=(s16)RD16(a+2,0);W->feet[slot].y=(s16)RD16(a+4,0);
                  W->feet_k[slot]=0;W->cover[slot].rot=255;
@@ -183,7 +204,7 @@ static void step_start(void)
         if (s[0] == STEP_TITLE) { st.open_stage = OPEN_TITLE; opening_title = scene_assets + RD16(s, 1); return; }
         if (s[0] == STEP_STORY||s[0]==STEP_NARRATE||s[0]==STEP_OVERLAY) {
             opening_story = scene_assets + RD16(s, 3);
-            pic_stride = RD16(s, 2); pic_plane = (u16)(pic_stride * 100);
+            pic_shape(RD16(s, 2));
             zx0_unpack(scene_assets + RD16(s, 1), vbuf);
             picture_source=scene_assets+RD16(s,1);
             if (!st.step || step_at((u8)(st.step - 1))[0] != STEP_WATER) scene_water = RT_NULL;
@@ -192,7 +213,7 @@ static void step_start(void)
             if(s[0]!=STEP_OVERLAY){opening_find(opening_story[RD16(opening_story, 1)]);st.open_top=opening_beat()[0]>>7;}
             else st.open_stage=OPEN_DONE;
             // NARRATE bit0 means fade-in, not a one-pixel camera offset.
-            st.open_pan = s[0]==STEP_STORY?s[1]:0;
+            pan_jump(s[0]==STEP_STORY?s[1]:0);
             return;
         }
         if (s[0] == STEP_CARD) { st.open_stage = OPEN_DONE; return; }
@@ -301,7 +322,7 @@ void game_scenario(u16 n)
             at=RD16(beats,(u16)RD16(beats,0));
             if((at&1)||at<2+2*RD16(beats,0)||at>asset_size-q||asset_size-q-at<4){set=RT_NULL;return;}
             b=beats+at;at=(u16)(q+at+4);
-            if(b[2]||b[3]>(RD16(prior,2)-RT_W/8)*8U||b[1]>NUNIT||b[1]>(asset_size-at)/8){set=RT_NULL;return;}
+            if(b[2]||(b[3]&~7)>(PIC_COLS(RD16(prior,2))-RT_W/8)*8U||((b[3]&7)<<3)>PIC_ROWS(RD16(prior,2))-100||b[1]>NUNIT||b[1]>(asset_size-at)/8){set=RT_NULL;return;}
             for(j=0;j<b[1];j++)if(b[4+8*j]>>4>=NUNIT){set=RT_NULL;return;}
             at+=(u16)b[1]*8;
             for(j=0;j<2;j++){
@@ -316,7 +337,7 @@ void game_scenario(u16 n)
         if(s[0]==STEP_WATER){            // falls inside the next STORY's colour plane, glints on it
             const u8 *w;u16 at=RD16(s,1),k,plane;u8 ph;
             if(i+1>=RD16(set,5)||step_at((u8)(i+1))[0]!=STEP_STORY||(at&1)||at>asset_size-2){set=RT_NULL;return;}
-            w=scene_assets+at;plane=RD16(step_at((u8)(i+1)),2)*100U;
+            w=scene_assets+at;plane=PIC_COLS(RD16(step_at((u8)(i+1)),2))*PIC_ROWS(RD16(step_at((u8)(i+1)),2));
             if(at>asset_size-4||w[0]>7||w[1]>7){set=RT_NULL;return;}
             w+=2;at+=2;
             if(RD16(w,0)>(asset_size-at-2-224)/4){set=RT_NULL;return;}
@@ -331,9 +352,10 @@ void game_scenario(u16 n)
         }
         if(s[0]<STEP_TITLE||s[0]>STEP_OVERLAY||RD16(s,1)>=asset_size||
            ((s[0]==STEP_STORY||s[0]==STEP_NARRATE||s[0]==STEP_OVERLAY)&&
-            (RD16(s,2)<RT_W/8||RD16(s,2)>PIC_STRIDE_MAX||RD16(s,3)>=asset_size))){set=RT_NULL;return;}
+            (PIC_COLS(RD16(s,2))<RT_W/8||PIC_COLS(RD16(s,2))>PIC_STRIDE_MAX||(RD16(s,2)>>8)>7||
+             RD16(s,3)>=asset_size))){set=RT_NULL;return;}
         if(s[0]==STEP_STORY||s[0]==STEP_NARRATE||s[0]==STEP_OVERLAY){
-            u16 bytes=RD16(s,2)*600U;
+            u16 bytes=(u16)(PIC_COLS(RD16(s,2))*6U*PIC_ROWS(RD16(s,2)));
             if(bytes>required)required=bytes;
         }
     }
@@ -478,7 +500,7 @@ static void overlay_wipe(u8 y0, u8 y1, s16 front)
     if (front <= 0) return;
     for (row = y0; row < y1 && row < 100; row++) {
         u8 *l = (u8 *)rt_light + (u16)row * RT_PBYTES, *d = (u8 *)rt_dark + (u16)row * RT_PBYTES;
-        u16 at = (u16)row * pic_stride + (st.open_pan >> 3);
+        u16 at = (u16)(row + st.open_vpan) * pic_stride + (st.open_pan >> 3);
         for (k = 0; k < 20; k++) {                       /* draw_picture's row, then qshade */
             u8 a = vbuf[at + k], b = vbuf[pic_plane + at + k];
             bl[k] = (u8)(b | ~a); bd[k] = (u8)(b | a);
@@ -536,7 +558,7 @@ static void draw_picture(void)
 {
     u8 i;
     for(i=0;i<100;i++) {
-        u16 at=(u16)i*pic_stride+(st.open_pan>>3);
+        u16 at=(u16)(i+st.open_vpan)*pic_stride+(st.open_pan>>3);
         memcpy((u8 *)rt_light+(u16)i*RT_PBYTES,vbuf+at,20);
         memcpy((u8 *)rt_dark+(u16)i*RT_PBYTES,vbuf+pic_plane+at,20);
     }
@@ -573,11 +595,11 @@ static void water_glints(void)
     while (ph--) p += 2 + 2 * RD16(p, 0);
     n = RD16(p, 0); p += 2;
     while (n--) {
-        s16 x = (s16)(p[0] << 1) - st.open_pan;
-        u16 o = (u16)(p[1] * RT_PBYTES + (x >> 3));
+        s16 x = (s16)(p[0] << 1) - st.open_pan, y = (s16)p[1] - st.open_vpan;
+        u16 o = (u16)(y * RT_PBYTES + (x >> 3));
         u8 b = (u8)~(0xC0 >> (x & 7));          // x even: both pixels in one byte
         p += 2;
-        if (x < 0 || x >= RT_W) continue;
+        if (x < 0 || x >= RT_W || y < 0 || y >= 100) continue;
         ((u8 *)rt_light)[o] &= b; ((u8 *)rt_dark)[o] &= b;
     }
 }
@@ -624,12 +646,17 @@ void game_render(void)
         ZB(24); if (scene_water) water_glints(); ZE(24);
         for (i = 0; i < b[1]; i++, a += 8) {
             u8 slot = a[0] >> 4;
+            // a placement-extractor actor entering on this frame's beat change: not placed
+            // yet (opening_positions runs before advance), so drawn from the next frame on,
+            // never once at its slot's old feet
+            if ((a[0] & 15) == 12 && !(st.open_seen & (1U << slot))) continue;
             opening_actor(a[0] & 15, slot, W->feet[slot].x, W->feet[slot].y, a[1], RD16(a + 6, 0));
 #if !defined(__m68k__) && defined(TILOG_H)
             // the scene pilot's trace of the real player (studio/scenepilot_ti.py), PC only
-            tilog("act %u %u %u %d %d %u %u %u %u %u",(unsigned)rt_frame,(unsigned)st.open_beat,(unsigned)slot,
+            tilog("act %u %u %u %d %d %u %u %u %u %u %u",(unsigned)rt_frame,(unsigned)st.open_beat,(unsigned)slot,
                   W->feet[slot].x,W->feet[slot].y,(unsigned)a[1],(unsigned)RD16(a+6,0),
-                  (unsigned)W->feet_k[slot],(unsigned)W->actor_key[slot],(unsigned)st.open_pan);
+                  (unsigned)W->feet_k[slot],(unsigned)W->actor_key[slot],(unsigned)st.open_pan,
+                  (unsigned)st.open_vpan);
 #endif
         }
 #if !defined(__m68k__) && defined(TILOG_H)
@@ -639,7 +666,10 @@ void game_render(void)
         if(step_at(st.step)[0]==STEP_NARRATE){qshade();draw_narration();}
         else if (!b[2]) {
             if (W->dialog_key != st.open_beat) opening_layout();
-            ZB(22); opening_dialog_draw(); ZE(22);
+            // A box opening cold (frame, name tab, portrait: up to 193k cycles) waits for a
+            // frame without a pose decode (the actors: up to 240k; 02c peaked at 435k with
+            // both): a frame or two later, never both in one frame.
+            if (W->dialog_drawn != 0xFFFF || W->actor_budget) { ZB(22); opening_dialog_draw(); ZE(22); }
         }
     }
     if (st.open_fade) fade_draw(st.open_fade);
