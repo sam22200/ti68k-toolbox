@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E104",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "object",
+  "motion": "rise",
+  "element": "status",
+  "scale": "target",
+  "summary": "Des cœurs roses sortent d'un point et s'envolent en s'écartant.",
+  "family": {
+   "id": "token-scatter",
+   "head": "E103",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

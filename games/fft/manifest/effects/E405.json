@@ -10,5 +10,94 @@
   "share_with": "E406"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "aura",
+  "motion": "rise",
+  "element": "status",
+  "scale": "target",
+  "summary": "Une forme vaporeuse cyan s'élève sur la cible puis se mue en anneaux violets.",
+  "family": {
+   "id": "rising-mist-wisp",
+   "head": "E405",
+   "confidence": 0.65
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Petits anneaux bleus",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "1": {
+   "title": "Anneaux bleus en grappe",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "2": {
+   "title": "Anneau violet, cœur rose",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "3": {
+   "title": "Paillettes blanches",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "4": {
+   "title": "Presque invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "6": {
+   "title": "Lueur bleue faible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "7": {
+   "title": "Volute cyan montante",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "8": {
+   "title": "Vapeur cyan qui s'élève",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "9": {
+   "title": "Volute cyan",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "11": {
+   "title": "Volute bleue",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "12": {
+   "title": "Volute cyan tardive",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "13": {
+   "title": "Nuée violette",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  }
+ }
 }

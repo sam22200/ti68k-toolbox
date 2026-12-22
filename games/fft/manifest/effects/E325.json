@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E325",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "scatter",
+  "element": "dark",
+  "scale": "target",
+  "summary": "Un éclat rouge, une lueur violette, puis des gouttes rouges s'éparpillent autour.",
+  "family": {
+   "id": "droplet-spatter",
+   "head": "E210",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E065",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "creature",
+  "motion": "fall",
+  "element": "ice",
+  "scale": "area",
+  "summary": "Une créature tournoie puis s'élève, et une pluie d'orbes bleus retombe sur la zone.",
+  "family": {
+   "id": "creature-orb-rain",
+   "head": "E065",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

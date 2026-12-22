@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E458",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "expand",
+  "element": "fire",
+  "scale": "screen",
+  "summary": "Une énorme boule de feu blanche entourée de flammèches occupe l'écran puis s'éteint.",
+  "family": {
+   "id": "swelling-glow-orb",
+   "head": "E031",
+   "confidence": 0.55
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

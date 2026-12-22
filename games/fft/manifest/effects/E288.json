@@ -10,5 +10,100 @@
   "share_with": "E406"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "aura",
+  "motion": "still",
+  "element": "status",
+  "scale": "target",
+  "summary": "Un éclair blanc jaillit avec des rayons vers le haut, puis un halo bleu reste posé sur la cible.",
+  "family": {
+   "id": "flash-halo-cap",
+   "head": "E288",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Petit trait, presque rien",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  },
+  "1": {
+   "title": "Un point, presque invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  },
+  "2": {
+   "title": "Petit éclat blanc",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  },
+  "4": {
+   "title": "Rayons fins dispersés",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  },
+  "6": {
+   "title": "Halo pâle bref",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  },
+  "7": {
+   "title": "Halo bleu posé sur la cible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": true
+  },
+  "8": {
+   "title": "Éclair blanc",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": true
+  },
+  "9": {
+   "title": "Cloche pâle brève",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  },
+  "10": {
+   "title": "Boule pâle et cercle",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  },
+  "11": {
+   "title": "Halo sombre bref",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  },
+  "12": {
+   "title": "Étincelles blanches",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  },
+  "13": {
+   "title": "Grappe d'étincelles",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  },
+  "14": {
+   "title": "Rayons rouges vers le haut",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  }
+ }
 }

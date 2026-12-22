@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E177",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "bolt",
+  "motion": "fall",
+  "element": "lightning",
+  "scale": "target",
+  "summary": "Des volutes dorées apparaissent puis un éclair sinueux tombe sous des lueurs jaunes.",
+  "family": {
+   "id": "lightning-strike",
+   "head": "E021",
+   "confidence": 0.65
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

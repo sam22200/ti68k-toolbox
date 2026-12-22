@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E125",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "expand",
+  "element": "earth",
+  "scale": "target",
+  "summary": "Un nuage de poussière rougeâtre gonfle et projette des rochers sombres.",
+  "family": {
+   "id": "grainy-haze-swirl",
+   "head": "E124",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

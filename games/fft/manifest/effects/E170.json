@@ -1,0 +1,78 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E170",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "slash",
+  "motion": "sweep",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Un contour de lame courbe frappe dans un nuage bleu avec des volutes bleues au-dessus.",
+  "family": {
+   "id": "crescent-blade-slash",
+   "head": "E168",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Rien de visible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:51",
+   "core": false
+  },
+  "1": {
+   "title": "Nuage bleu de l'impact",
+   "by": "claude",
+   "at": "2026-12-21T10:42:51",
+   "core": true
+  },
+  "2": {
+   "title": "Petit nuage bleu",
+   "by": "claude",
+   "at": "2026-12-21T10:42:51",
+   "core": false
+  },
+  "3": {
+   "title": "Nuage bleu tardif",
+   "by": "claude",
+   "at": "2026-12-21T10:42:51",
+   "core": false
+  },
+  "5": {
+   "title": "Contour de lame courbe",
+   "by": "claude",
+   "at": "2026-12-21T10:42:51",
+   "core": true
+  },
+  "6": {
+   "title": "Quelques points, invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:51",
+   "core": false
+  },
+  "7": {
+   "title": "Points bleus épars",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "8": {
+   "title": "Volutes bleues finales",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "9": {
+   "title": "Volute bleue au-dessus",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  }
+ }
+}

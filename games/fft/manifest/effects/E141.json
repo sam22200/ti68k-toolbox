@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E141",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "rise",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Des points verts encerclent la cible, une flamme jaillit puis des étincelles retombent.",
+  "family": {
+   "id": "spark-flare-sequence",
+   "head": "E141",
+   "confidence": 0.55
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

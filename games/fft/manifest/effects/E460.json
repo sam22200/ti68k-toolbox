@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E460",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "bolt",
+  "motion": "rise",
+  "element": "lightning",
+  "scale": "screen",
+  "summary": "Des éclairs bleus crépitent autour d'un nuage, des étincelles fusent puis un éclair monte d'un point.",
+  "family": {
+   "id": "point-beam-rise",
+   "head": "E480",
+   "confidence": 0.5
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

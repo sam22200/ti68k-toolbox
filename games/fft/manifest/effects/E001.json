@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E001",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "rise",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Une étoile scintillante bleue monte lentement puis se divise en petits éclats.",
+  "family": {
+   "id": "rising-star-sparkles",
+   "head": "E002",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

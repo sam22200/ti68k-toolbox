@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E063",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "creature",
+  "motion": "orbit",
+  "element": "healing",
+  "scale": "area",
+  "summary": "Un petit personnage volant tournoie au-dessus de la zone en semant des points bleus.",
+  "family": {
+   "id": "flying-sprite-sparkles",
+   "head": "E063",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

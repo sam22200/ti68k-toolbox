@@ -1,0 +1,108 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E406",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "aura",
+  "motion": "still",
+  "element": "status",
+  "scale": "target",
+  "summary": "Une cloche lumineuse bleue et verte enveloppe la cible et persiste.",
+  "family": {
+   "id": "light-bell-aura",
+   "head": "E404",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Rien de visible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": false
+  },
+  "1": {
+   "title": "Petite boule bleue",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": false
+  },
+  "2": {
+   "title": "Presque invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": false
+  },
+  "3": {
+   "title": "Presque invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": false
+  },
+  "4": {
+   "title": "Presque invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:58",
+   "core": false
+  },
+  "6": {
+   "title": "Presque invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:58",
+   "core": false
+  },
+  "7": {
+   "title": "Presque invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:58",
+   "core": false
+  },
+  "8": {
+   "title": "Petite étincelle",
+   "by": "claude",
+   "at": "2026-12-21T10:42:58",
+   "core": false
+  },
+  "10": {
+   "title": "Cloche bleue initiale",
+   "by": "claude",
+   "at": "2026-12-21T10:42:58",
+   "core": false
+  },
+  "11": {
+   "title": "Cloche bleue initiale",
+   "by": "claude",
+   "at": "2026-12-21T10:42:58",
+   "core": false
+  },
+  "12": {
+   "title": "Cloche bleue puis éclat",
+   "by": "claude",
+   "at": "2026-12-21T10:42:58",
+   "core": false
+  },
+  "13": {
+   "title": "Éclats blancs",
+   "by": "claude",
+   "at": "2026-12-21T10:42:58",
+   "core": false
+  },
+  "14": {
+   "title": "Quelques points colorés",
+   "by": "claude",
+   "at": "2026-12-21T10:42:58",
+   "core": false
+  },
+  "15": {
+   "title": "Cloche bleue et verte",
+   "by": "claude",
+   "at": "2026-12-21T10:42:58",
+   "core": true
+  }
+ }
+}

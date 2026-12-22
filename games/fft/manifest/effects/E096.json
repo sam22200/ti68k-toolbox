@@ -10,5 +10,34 @@
   "share_with": "E032"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "scatter",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Des boules lumineuses éclatent puis une pluie d'étincelles dorées s'éparpille.",
+  "family": {
+   "id": "impact-star-sparks",
+   "head": "E341",
+   "confidence": 0.55
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Boules de lumière éclatées",
+   "by": "claude",
+   "at": "2026-12-21T10:42:50",
+   "core": true
+  },
+  "1": {
+   "title": "Pluie d'étincelles dorées",
+   "by": "claude",
+   "at": "2026-12-21T10:42:50",
+   "core": true
+  }
+ }
 }

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E485",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "rain",
+  "motion": "fall",
+  "element": "neutral",
+  "scale": "target",
+  "summary": "Des traits bleus verticaux tombent comme une pluie et éclatent en petites étoiles au sol.",
+  "family": {
+   "id": "streak-rain-splash",
+   "head": "E451",
+   "confidence": 0.95
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

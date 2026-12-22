@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E358",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "pulse",
+  "element": "status",
+  "scale": "target",
+  "summary": "De petits éclats orangés scintillent un à un autour de la cible.",
+  "family": {
+   "id": "blinking-glow-orbs",
+   "head": "E352",
+   "confidence": 0.45
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

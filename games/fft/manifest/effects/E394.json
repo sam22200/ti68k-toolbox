@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E394",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "pillar",
+  "motion": "rise",
+  "element": "fire",
+  "scale": "target",
+  "summary": "Une colonne de flammes s'élève en tourbillonnant au-dessus de la cible puis se dissipe.",
+  "family": {
+   "id": "flame-column-swirl",
+   "head": "E394",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

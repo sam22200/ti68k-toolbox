@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E256",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "rain",
+  "motion": "fall",
+  "element": "fire",
+  "scale": "screen",
+  "summary": "Un cône de feu et un grand octogone, puis des météores tombent en pluie sur la zone.",
+  "family": {
+   "id": "meteor-rain",
+   "head": "E256",
+   "confidence": 0.7
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

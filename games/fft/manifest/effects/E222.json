@@ -1,0 +1,42 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E222",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "aura",
+  "motion": "implode",
+  "element": "status",
+  "scale": "target",
+  "summary": "Des étincelles s'agglutinent, un anneau tourne puis un dôme translucide recouvre la cible.",
+  "family": {
+   "id": "barrier-dome",
+   "head": "E222",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Dôme translucide",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  },
+  "1": {
+   "title": "Anneau qui s'élargit",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": false
+  },
+  "2": {
+   "title": "Étincelles agglutinées",
+   "by": "claude",
+   "at": "2026-12-21T10:42:55",
+   "core": true
+  }
+ }
+}

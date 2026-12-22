@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E239",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "flash",
+  "motion": "scatter",
+  "element": "status",
+  "scale": "area",
+  "summary": "Une grande étoile blanche clignote puis éclate en nuée de petites étoiles dorées qui s'éparpillent.",
+  "family": {
+   "id": "flash-shard-scatter",
+   "head": "E239",
+   "confidence": 0.75
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -10,5 +10,46 @@
   "share_with": "E032"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "flash",
+  "motion": "fall",
+  "element": "time",
+  "scale": "target",
+  "summary": "Des traînées vertes tombent sur une boule pixelisée qui éclate en flash étoilé.",
+  "family": {
+   "id": "impact-star-sparks",
+   "head": "E341",
+   "confidence": 0.5
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Flash étoilé blanc",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "1": {
+   "title": "Étincelles dorées",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": false
+  },
+  "2": {
+   "title": "Boule pixelisée verte",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  },
+  "3": {
+   "title": "Traînées vertes et rouges",
+   "by": "claude",
+   "at": "2026-12-21T10:42:52",
+   "core": true
+  }
+ }
 }

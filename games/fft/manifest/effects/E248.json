@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E248",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "flash",
+  "motion": "travel",
+  "element": "lightning",
+  "scale": "target",
+  "summary": "De petites étoiles bleues scintillent et filent brièvement vers la cible.",
+  "family": {
+   "id": "star-glint-twinkle",
+   "head": "E479",
+   "confidence": 0.5
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

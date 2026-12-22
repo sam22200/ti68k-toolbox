@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E033",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ring",
+  "motion": "still",
+  "element": "time",
+  "scale": "area",
+  "summary": "Un large disque troué apparaît au sol et s'estompe du jaune au vert en semant des points.",
+  "family": {
+   "id": "dotted-ring-disc",
+   "head": "E033",
+   "confidence": 0.55
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

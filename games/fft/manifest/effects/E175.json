@@ -1,0 +1,54 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E175",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "shards",
+  "motion": "fall",
+  "element": "dark",
+  "scale": "target",
+  "summary": "Des traits bleus tombent puis un essaim d'éclats pointus grouille sur la cible.",
+  "family": {
+   "id": "falling-streaks-cluster",
+   "head": "E175",
+   "confidence": 0.65
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Traits bleus tombants",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": true
+  },
+  "1": {
+   "title": "Petit éclat bleu",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  },
+  "2": {
+   "title": "Essaim d'éclats bleus",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": true
+  },
+  "3": {
+   "title": "Essaim d'éclats violets",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": true
+  },
+  "5": {
+   "title": "Petites flammèches bleues",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  }
+ }
+}

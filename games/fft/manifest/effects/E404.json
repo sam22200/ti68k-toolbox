@@ -10,5 +10,112 @@
   "share_with": "E406"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "aura",
+  "motion": "still",
+  "element": "status",
+  "scale": "target",
+  "summary": "Une cloche de lumière bleue coiffe la cible tandis que des étincelles retombent.",
+  "family": {
+   "id": "light-bell-aura",
+   "head": "E404",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Petite grappe rose",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "1": {
+   "title": "Petit trait rose",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "2": {
+   "title": "Éclats bleus vifs",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "3": {
+   "title": "Trait rouge qui retombe",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "4": {
+   "title": "Second trait rouge",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "5": {
+   "title": "Cloche pâle d'ouverture",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "6": {
+   "title": "Cloche de lumière bleue",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "7": {
+   "title": "Flash bref, hors aperçu",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "8": {
+   "title": "Flash bref, hors aperçu",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "9": {
+   "title": "Bulles colorées éparses",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "10": {
+   "title": "Point blanc bref",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "11": {
+   "title": "Point blanc, presque rien",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "12": {
+   "title": "Fumée bleue sombre",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "13": {
+   "title": "Petite boucle violette",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "14": {
+   "title": "Quelques points bleus",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  }
+ }
 }

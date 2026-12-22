@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E156",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "pulse",
+  "element": "healing",
+  "scale": "target",
+  "summary": "Des points lumineux s'amassent en grappe bleue scintillante sur la cible puis s'éteignent.",
+  "family": {
+   "id": "gathering-glow-cluster",
+   "head": "E269",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

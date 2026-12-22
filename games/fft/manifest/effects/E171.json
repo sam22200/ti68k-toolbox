@@ -1,0 +1,48 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E171",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "pillar",
+  "motion": "rise",
+  "element": "ice",
+  "scale": "target",
+  "summary": "Un cristal violet en pointe surgit du sol et s'élève sur la cible puis se dissipe.",
+  "family": {
+   "id": "rising-spire",
+   "head": "E163",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Cristal violet montant",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": true
+  },
+  "1": {
+   "title": "Traînée violette pâle",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": true
+  },
+  "4": {
+   "title": "Lueur violette en boule",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  },
+  "5": {
+   "title": "Points épars, discret",
+   "by": "claude",
+   "at": "2026-12-21T10:42:53",
+   "core": false
+  }
+ }
+}

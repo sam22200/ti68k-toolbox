@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E471",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "expand",
+  "element": "status",
+  "scale": "screen",
+  "summary": "Une petite lueur rouge s'ouvre soudain en gerbe de longs rayons rouges puis s'éteint.",
+  "family": {
+   "id": "radiating-ray-burst",
+   "head": "E471",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

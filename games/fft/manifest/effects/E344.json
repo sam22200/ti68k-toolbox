@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E344",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "projectile",
+  "motion": "fall",
+  "element": "ice",
+  "scale": "target",
+  "summary": "Un orbe bleu tombe d'en haut et éclate en étoile de givre sur la cible.",
+  "family": {
+   "id": "orb-rise-and-drop",
+   "head": "E342",
+   "confidence": 0.65
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

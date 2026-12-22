@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E018",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "fall",
+  "element": "fire",
+  "scale": "area",
+  "summary": "Des boules de feu tombent en chapelet puis explosent en grosse masse flamboyante.",
+  "family": {
+   "id": "fire-cloud-explosion",
+   "head": "E019",
+   "confidence": 0.65
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

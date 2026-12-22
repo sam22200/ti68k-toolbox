@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E474",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "aura",
+  "motion": "implode",
+  "element": "status",
+  "scale": "screen",
+  "summary": "Des points convergent, un dôme bleu crépitant d'éclairs se forme puis se réduit en petite lueur.",
+  "family": {
+   "id": "crackling-dome",
+   "head": "E474",
+   "confidence": 0.95
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E352",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "pulse",
+  "element": "status",
+  "scale": "target",
+  "summary": "Des points s'allument en cercle puis deviennent des orbes lumineux qui clignotent.",
+  "family": {
+   "id": "blinking-glow-orbs",
+   "head": "E352",
+   "confidence": 0.55
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

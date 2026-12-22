@@ -10,5 +10,64 @@
   "share_with": "E336"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "expand",
+  "element": "physical",
+  "scale": "target",
+  "summary": "Un trait en zigzag frappe, une boule de choc éclate puis un nuage pâle s'efface.",
+  "family": {
+   "id": "impact-flash-puff",
+   "head": "E321",
+   "confidence": 0.85
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Coup violet en arc",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "1": {
+   "title": "Boule de choc brève",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "3": {
+   "title": "Nuage pâle qui s'efface",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "4": {
+   "title": "Coup rose et orange",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "5": {
+   "title": "Boule de choc éclatante",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "6": {
+   "title": "Points pâles épars",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "7": {
+   "title": "Griffure en biais",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  }
+ }
 }

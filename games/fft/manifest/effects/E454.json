@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E454",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "burst",
+  "motion": "expand",
+  "element": "neutral",
+  "scale": "area",
+  "summary": "De fins traits verticaux tombent, puis une étoile de rayons verts très ténue s'ouvre et disparaît.",
+  "family": {
+   "id": "radiating-ray-burst",
+   "head": "E471",
+   "confidence": 0.6
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

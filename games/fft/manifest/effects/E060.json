@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E060",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "fall",
+  "element": "status",
+  "scale": "target",
+  "summary": "Une traînée d'étincelles tombe puis éclate en étoiles bleues sur la cible.",
+  "family": {
+   "id": "falling-star-burst",
+   "head": "E058",
+   "confidence": 0.55
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

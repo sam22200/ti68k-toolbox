@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E062",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "ball",
+  "motion": "fall",
+  "element": "ice",
+  "scale": "target",
+  "summary": "Des étincelles scintillent puis une boule bleue à traîne tombe et s'effrite sur la cible.",
+  "family": {
+   "id": "falling-orb-splash",
+   "head": "E122",
+   "confidence": 0.5
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

@@ -10,5 +10,88 @@
   "share_with": "E170"
  },
  "variants": {},
- "notes": []
+ "notes": [],
+ "ai": {
+  "shape": "projectile",
+  "motion": "travel",
+  "element": "lightning",
+  "scale": "target",
+  "summary": "Une boule bleue s'élève en arc puis retombe et crépite d'arcs électriques à l'impact.",
+  "family": {
+   "id": "orb-rise-and-drop",
+   "head": "E342",
+   "confidence": 0.8
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Arcs électriques à l'impact",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": true
+  },
+  "1": {
+   "title": "Points violets",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": false
+  },
+  "2": {
+   "title": "Boule bleue en croissant",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": false
+  },
+  "3": {
+   "title": "Boule bleue cerclée",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": false
+  },
+  "4": {
+   "title": "Petite boule violette",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": false
+  },
+  "5": {
+   "title": "Boule bleue en arc",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": true
+  },
+  "6": {
+   "title": "Point violet, presque rien",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": false
+  },
+  "7": {
+   "title": "Point blanc rosé",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": false
+  },
+  "8": {
+   "title": "Point lumineux bref",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": false
+  },
+  "9": {
+   "title": "Point violet, presque rien",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": false
+  },
+  "10": {
+   "title": "Presque invisible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:57",
+   "core": false
+  }
+ }
 }

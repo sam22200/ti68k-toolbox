@@ -1,0 +1,22 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E108",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "cloud",
+  "motion": "expand",
+  "element": "neutral",
+  "scale": "target",
+  "summary": "Une bouffée de bulles jaunes lumineuses gonfle sur la cible puis se dissipe en points.",
+  "family": {
+   "id": "bubble-puff",
+   "head": "E105",
+   "confidence": 0.95
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ }
+}

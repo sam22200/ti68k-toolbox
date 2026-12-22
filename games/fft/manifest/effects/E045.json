@@ -1,0 +1,48 @@
+{
+ "schema": "FFT_EFFECT_1",
+ "id": "E045",
+ "verdict": null,
+ "variants": {},
+ "notes": [],
+ "ai": {
+  "shape": "particles",
+  "motion": "implode",
+  "element": "dark",
+  "scale": "area",
+  "summary": "Des lueurs violettes sombres se rassemblent en un amas bleu sur la cible.",
+  "family": {
+   "id": "drifting-glow-orbs",
+   "head": "E045",
+   "confidence": 0.65
+  },
+  "by": "claude",
+  "at": "2026-12-21T09:01:15",
+  "state": "proposed"
+ },
+ "layers": {
+  "0": {
+   "title": "Rien de visible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "1": {
+   "title": "Rien de visible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": false
+  },
+  "3": {
+   "title": "Amas bleu sur la cible",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  },
+  "4": {
+   "title": "Lueurs violettes éparses",
+   "by": "claude",
+   "at": "2026-12-21T10:42:54",
+   "core": true
+  }
+ }
+}
