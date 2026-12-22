@@ -41,7 +41,9 @@
    cancels the trial, Y tries the look shipped today (S2), R the animations. Animation page:
    the animation plays on both screens, its poses below; A keeps it, X drops it (the PC writes
    it down to its poses) and the next one comes, SELECT shows only those still to decide
-   (S16), Y its poses, L the look. Pose page (1): the PS1 pose on the top screen
+   (S16), Y its poses, L the look. A monster (FMB1) opens on its animations and never on a
+   look page, by L, the Look button or a kept page; its 64 x 64 frames play there cut to the
+   rectangle all its frames use, at 2x and 1x. Pose page (1): the PS1 pose on the top screen
    (large) beside its facts, the TI pose below on the LCD's greys; d-pad left/right the
    previous/next pose, up/down or L/R the previous/next pose with no verdict of the user's,
    A keeps, X drops, Y plays an animation of the pose (L/R then another one), SELECT
@@ -533,10 +535,20 @@ static int spr_shown(void)
 
 static void spr_portrait(const char *type, const char *value, const char *msg);
 
+/* a monster: the game's own FMB1 body, so no look page (its 64 x 64 frames would not fit it) */
+static int spr_monster(void) { return spr_loaded >= 0 && !strcmp(spr_rows[spr_loaded].fam, "FMB1"); }
+
 static int spr_look_done(void)
 {
     return spr_loaded >= 0 && (!strcmp(spr_lstate, "approved") || !strcmp(spr_rows[spr_loaded].look, "approved")
-                               || !strcmp(spr_rows[spr_loaded].fam, "FMB1"));   /* a monster: the game's body, no look */
+                               || spr_monster());
+}
+
+/* L or the Look button: the look page, refused for a monster */
+static void spr_open_look(void)
+{
+    if (spr_monster()) { say("Monstre : le corps FMB1 du jeu, pas de look à régler"); return; }
+    spr_page = 2; spr_dirty_top = 1; bot_dirty = 1;
 }
 
 static void spr_look_try(int dir)
@@ -772,21 +784,53 @@ static void spr_open_character(int i)
 
 /* ---- drawing ---- */
 
-static void spr_blitm(const SprPics *c, int f, int x0, int y0, int s, int bg, int mirror)
+/* the frames' rectangle bx, by, bw, bh drawn at x0, y0, s times (mirrored inside it) */
+static void spr_blitr(const SprPics *c, int f, int x0, int y0, int s, int bg, int mirror, int bx, int by, int bw, int bh)
 {
     int x, y, i, j;
     const u8 *fr;
     if (f < 0 || f >= c->n) return;
     fr = c->fr + (size_t)f * c->w * c->h;
-    for (y = 0; y < c->h; y++)
-        for (x = 0; x < c->w; x++) {
-            u8 k = fr[y * c->w + (mirror ? c->w - 1 - x : x)];
+    for (y = 0; y < bh; y++)
+        for (x = 0; x < bw; x++) {
+            u8 k = fr[(by + y) * c->w + bx + (mirror ? bw - 1 - x : x)];
             if (!k) { if (bg >= 0) fill(x0 + x * s, y0 + y * s, s, s, (u16)bg); continue; }
             for (j = 0; j < s; j++)
                 for (i = 0; i < s; i++) *at(x0 + x * s + i, y0 + y * s + j) = c->pal[k];
         }
 }
+static void spr_blitm(const SprPics *c, int f, int x0, int y0, int s, int bg, int mirror)
+{
+    spr_blitr(c, f, x0, y0, s, bg, mirror, 0, 0, c->w, c->h);
+}
 static void spr_blit(const SprPics *c, int f, int x0, int y0, int s, int bg) { spr_blitm(c, f, x0, y0, s, bg, 0); }
+
+/* a monster's 64 x 64 FMB1 frames have wide empty margins: the rectangle every frame's
+   pixels fit in, worked out once per set of frames (a human's 16 x 26 frame stays whole) */
+static void spr_used(const SprPics *c, int *bx, int *by, int *bw, int *bh)
+{
+    static const u8 *seen; static int sn, sl = -1, r[4];
+    int f, x, y, x0, y0, x1, y1;
+    if (c->w <= 32 || !c->n) { *bx = *by = 0; *bw = c->w; *bh = c->h; return; }
+    if (seen != c->fr || sn != c->n || sl != spr_loaded) {
+        x0 = c->w; y0 = c->h; x1 = y1 = -1;
+        for (f = 0; f < c->n; f++) {
+            const u8 *fr = c->fr + (size_t)f * c->w * c->h;
+            for (y = 0; y < c->h; y++)
+                for (x = 0; x < c->w; x++)
+                    if (fr[y * c->w + x]) {
+                        if (x < x0) x0 = x;
+                        if (x > x1) x1 = x;
+                        if (y < y0) y0 = y;
+                        if (y > y1) y1 = y;
+                    }
+        }
+        if (x1 < 0) { x0 = y0 = 0; x1 = c->w - 1; y1 = c->h - 1; }
+        r[0] = x0; r[1] = y0; r[2] = x1 - x0 + 1; r[3] = y1 - y0 + 1;
+        seen = c->fr; sn = c->n; sl = spr_loaded;
+    }
+    *bx = r[0]; *by = r[1]; *bw = r[2]; *bh = r[3];
+}
 
 static const char *spr_verdict_fr(const SprPose *q)
 {
@@ -964,7 +1008,9 @@ static void spr_top_anims(void)
     y += 2 + text_wrap(&font_small, x, y, w, 4, it->kind[0] == 'C' ? "Combat : poses du jeu de base, les mêmes que "
                        "celles des métiers génériques (décompilation : tables d'actions du combat)."
                        : "Scène : poses des banques d'évènements, jouées seulement en cinématique.", C_ACCENT2) * font_small.line;
-    text_wrap(&font_small, x, y, w, (SCR_H - y) / font_small.line, "En bas : la même animation sur la TI (3x). "
+    text_wrap(&font_small, x, y, w, (SCR_H - y) / font_small.line, spr_monster() ? "En bas : la même animation sur la TI (2x, "
+              "corps FMB1 sans ses marges). Garder garde ses poses ; écarter les retire, sauf les livrées et celles gardées ailleurs."
+              : "En bas : la même animation sur la TI (3x). "
               "Garder garde ses poses ; écarter les retire, sauf les livrées et celles gardées ailleurs.", C_MUTED);
     target(bot_img, BOT_W);
 }
@@ -973,6 +1019,7 @@ static void spr_draw_top(void)
 {
     char t[160];
     int x = 236, y = 8, w = TOP_W - x - 6, k;
+    if (spr_page == 2 && spr_monster()) spr_page = 3;     /* a monster has no look page */
     target(studio_top, TOP_W);
     fill(0, 0, TOP_W, SCR_H, C_BG);
     if (spr_page == 0) {
@@ -1090,17 +1137,25 @@ static void spr_bot_anims(void)
     header(t, spr_look_done() ? C_OK : C_WARN);
     text_r(&font_small, BOT_W - 6, 8, "Signaler · START", C_MUTED);
     if (it && spr_ready()) {
-        int p = it->n ? spr_istep_pose[spr_isel][spr_istep] : -1;
-        fill(6, 28, spr_ti.w * 3 + 8, spr_ti.h * 3 + 6, LCD);
-        if (p >= 0) spr_blitm(&spr_ti, p, 10, 31, 3, -1, spr_istep_flip[spr_isel][spr_istep]);
-        for (i = 0; i < it->npo && i < 6; i++) {          /* its poses, small */
-            int x = 72 + i * 40;
-            fill(x - 2, 28, spr_ti.w * 2 + 4, spr_ti.h * 2 + 4, LCD);
-            spr_blit(&spr_ti, it->po[i], x, 30, 2, -1);
-            fill(x - 2, 28 + spr_ti.h * 2 + 6, spr_ti.w * 2 + 4, 3, spr_pose_c(it->po[i]));
+        /* the band above the list is 80 pixels high: a human's 16 x 26 frame plays at 3x and
+           its poses at 2x; a monster's FMB1 frame, its empty margins cut, at 2x and 1x, with
+           as many poses as fit */
+        int p = it->n ? spr_istep_pose[spr_isel][spr_istep] : -1, bx, by, bw, bh, sb, ss, x0, dx, nf;
+        spr_used(&spr_ti, &bx, &by, &bw, &bh);
+        sb = bh * 3 <= 80 ? 3 : bh * 2 <= 80 ? 2 : 1; ss = sb > 1 ? sb - 1 : 1;
+        x0 = 6 + bw * sb + 18; dx = bw * ss + 8; nf = (BOT_W - x0 + 8) / dx;
+        if (nf > 6) nf = 6;
+        fill(6, 28, bw * sb + 8, bh * sb + 6, LCD);
+        if (p >= 0) spr_blitr(&spr_ti, p, 10, 31, sb, -1, spr_istep_flip[spr_isel][spr_istep], bx, by, bw, bh);
+        for (i = 0; i < it->npo && i < nf; i++) {          /* its poses, small */
+            int x = x0 + i * dx;
+            fill(x - 2, 28, bw * ss + 4, bh * ss + 4, LCD);
+            spr_blitr(&spr_ti, it->po[i], x, 30, ss, -1, 0, bx, by, bw, bh);
+            fill(x - 2, 28 + bh * ss + 6, bw * ss + 4, 3, spr_pose_c(it->po[i]));
         }
-        if (it->npo > 6) { snprintf(t, sizeof t, "+%d", it->npo - 6); text(&font_small, 72 + 6 * 40 - 8, 50, t, C_MUTED); }
-        text(&font_small, 70, 92, "ses poses 2x : vert livrée, orange nouvelle, rouge retirable", C_MUTED);
+        if (it->npo > nf) { snprintf(t, sizeof t, "+%d", it->npo - nf); text_r(&font_small, BOT_W - 4, 28 + bh * ss + 12, t, C_MUTED); }
+        snprintf(t, sizeof t, "ses poses %dx : vert livrée, orange nouvelle, rouge retirable", ss);
+        text_wrap(&font_small, x0 - 2, 28 + bh * ss + 12, BOT_W - x0 - 20, 2, t, C_MUTED);
     } else if (!spr_ready()) text_c(&font_body, 0, 60, BOT_W, "le PC prépare les poses…", C_MUTED);
     for (i = 0; i < SPR_IROWS && spr_itop + i < spr_ni; i++) {
         const SprItem *r = &spr_it[spr_itop + i];
@@ -1114,16 +1169,19 @@ static void spr_bot_anims(void)
     button(2, 197, 76, 28, "Garder", 3);
     button(81, 197, 76, 28, "Écarter", 2);
     button(160, 197, 76, 28, "Poses", 0);
-    button(239, 197, 79, 28, "◀ Look", 0);
+    if (!spr_monster()) button(239, 197, 79, 28, "◀ Look", 0);   /* a monster has no look */
     fill(0, 227, BOT_W, 13, C_SURF);
-    text(&font_small, 4, 228, spr_todo ? "A garder · X écarter · SELECT tout voir · Y poses · L look"
-                                       : "A garder · X écarter · SELECT à trier seul · Y poses · L look", C_MUTED);
+    text(&font_small, 4, 228, spr_todo ? (spr_monster() ? "A garder · X écarter · SELECT tout voir · Y poses"
+                                                         : "A garder · X écarter · SELECT tout voir · Y poses · L look")
+                                       : (spr_monster() ? "A garder · X écarter · SELECT à trier seul · Y poses"
+                                                        : "A garder · X écarter · SELECT à trier seul · Y poses · L look"), C_MUTED);
 }
 
 static void spr_draw_bottom(void)
 {
     int i;
     char t[96];
+    if (spr_page == 2 && spr_monster()) spr_page = 3;     /* a monster has no look page */
     if (rep_active()) { rep_draw(); return; }
     if (spr_page == 0) {
         snprintf(t, sizeof t, "Studio sprites · %d", spr_n);
@@ -1274,8 +1332,7 @@ static void spr_keys(u32 down, u32 held)
         if (down & KEY_A) spr_anim_verdict("kept");
         if (down & KEY_X) spr_anim_verdict("dropped");
         if (down & KEY_Y) spr_iposes();
-        if ((down & KEY_L) && !strcmp(spr_rows[spr_loaded].fam, "FMB1")) say("Monstre : le corps FMB1 du jeu, pas de look à régler");
-        else if (down & KEY_L) { spr_page = 2; spr_dirty_top = 1; bot_dirty = 1; }
+        if (down & KEY_L) spr_open_look();
         return;
     }
     if (spr_page == 1) {
@@ -1345,7 +1402,7 @@ static void spr_touch(int x, int y, int down_edge)
             if (x < 80) spr_anim_verdict("kept");
             else if (x < 159) spr_anim_verdict("dropped");
             else if (x < 238) spr_iposes();
-            else spr_page = 2;
+            else spr_open_look();
         } else if (y >= 113 && y < 113 + 13 * SPR_IROWS) spr_ipick(spr_itop + (y - 113) / 13);
         spr_dirty_top = 1; bot_dirty = 1;
         return;
