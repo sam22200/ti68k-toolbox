@@ -363,9 +363,16 @@ def collect(studio, subject=None, confidence=None):
 def from_ledger(e):
     """A proposal's confidence when the decision ledger made it (its note starts with
     ledger.NOTE, DECISION_LEDGER.md): a map's look or key, a person's look, a scene's crop;
+    a pose verdict the pack I allocator proposed (allocator.NOTE): high, low near the line;
     the prediction's confidence today, provided it still predicts the proposed value, else
     None (the decision's own, or low)."""
     import ledger
+    import allocator
+    if e['studio'] == 'sprites' and e['key'].startswith('pose:') and (e.get('why') or '').startswith(allocator.NOTE):
+        try:
+            return allocator.confidence(e['subject'], e['key'][5:])
+        except Exception:               # noqa: BLE001  the poses not measured: low (a doubt)
+            return None
     if not (e.get('why') or '').startswith(ledger.NOTE):
         return None
     try:

@@ -145,9 +145,9 @@ the ledger; the user decides each one. A new decision path calls `ledger.write` 
 needs, the queue sorted by what unblocks the most (`studio/chantier.py`, `STUDIO_CORE.md`
 § P1-M3). Rows marked « à proposer » are Claude's: start there when asked what to rip next.
 
-Predictions (`DECISION_LEDGER.md` § 6): `fft-studio ledger sprites|scenes --propose`, then
-`fft-studio batch new sprites|scenes`. `ledger weights`: the map auto score ranks the user's
-choices at chance, so never trust a variant's score over their eye.
+Predictions (`DECISION_LEDGER.md` § 6): `ledger sprites|scenes --propose`, then `batch new`;
+the map auto score ranks the user's choices at chance (`ledger weights`): trust their eye.
+Pack I's scene poses: `fft-studio budget` (cut line, `/budget/`), then `budget propose`.
 
 ## Batches: many sure proposals, one gesture of the user
 

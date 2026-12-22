@@ -48,13 +48,15 @@ LAN, `studio/hub.py`) serves the four Studios under `/maps/`, `/sprites/`, `/sce
 (`studio/items.py`: `map:091`, `pose:ramza/32`, `scene:001`…) with its page, and the scene
 preconditions and the map sheet link across Studios.
 
-**Rip-tooling review P1 (2026-12-22, `studio/STUDIO_CORE.md` P1-M1, P1-M3).** The hub's front
+**Rip-tooling review P1 (2026-12-22, `studio/STUDIO_CORE.md` P1-M1 to P1-M4).** The hub's front
 page `/` is the chapter's worksite (`studio/chantier.py`): each Chapter I scene and battle with
 what it still needs (map, view, looks, portraits, poses; combat effects frozen), the queue
 sorted by what unblocks the most, its head also first in the 3DS « À faire ». Sure proposals
 from any Studio go to the user as one batch (`studio/batch.py`, `/batch/`): a seeded random
 sample to validate first, then one gesture for the block, doubts one by one; each verdict
-goes through the Studio's own decision functions and the ledger.
+goes through the Studio's own decision functions and the ledger. The ledger predicts persons'
+looks and scenes' crops too (P1-M2, `studio/DECISION_LEDGER.md` § 6). `/budget/` ranks pack
+I's scene-only poses by value per byte for the user's cut line (P1-M4, about 3/4 cut).
 
 **The map Studio (P2, v1 + later lots up to 2026-12-15).** One server
 (`fft-studio serve`, port 8091 under `/maps/`, LAN), three interchangeable clients: the web page (Preact,

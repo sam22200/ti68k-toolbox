@@ -24,7 +24,7 @@ if [ "$1" = --if-needed ]; then
     *) INPUTS='^games/fft/(tools/|studio/|manifest/|campaign/water_dump\.c$|fft\.[ch]$|config\.inc$|setup_glyphs\.inc$|window_label\.inc$|[a-z_]*_art\.(h|inc)$|art\.h$|core_limits\.h$|chapters?\.h$|ui_common\.h$|ct_recip\.h$|tables\.c$|surface[a-z_]*\.(h|inc)$)|^lib/.*\.py$|^runtime/(core|platform-sw|tools)/|^tools/(fetch-decomp|build-pcsx)\.sh$|^\.claude/skills/ti-port-ps1/scripts/'
        # the check and review tools living beside the generators
        # and the Studios' servers, 3DS bridges and common catalogue (no generator imports them)
-       CHECKS='^games/fft/manifest/golden\.json$|^games/fft/studio/web/|^games/fft/studio/(hub|items|server|sprite_server|sceneserver|fxserver|tds|sprite_tds|scenetds|sync3ds|todo|reports|batch|batchserver|chantier)\.py$|^games/fft/manifest/batches/|/(test_|check_|run_checks|probe_|ti3ds_|bench_|fftmem|fftwork|doc_index|golden)[a-z_0-9]*\.py$|_(review|demo|audit)\.py$'
+       CHECKS='^games/fft/manifest/golden\.json$|^games/fft/studio/web/|^games/fft/studio/(hub|items|server|sprite_server|sceneserver|fxserver|tds|sprite_tds|scenetds|sync3ds|todo|reports|batch|batchserver|chantier|allocator|allocserver)\.py$|^games/fft/manifest/(batches|allocator)/|/(test_|check_|run_checks|probe_|ti3ds_|bench_|fftmem|fftwork|doc_index|golden)[a-z_0-9]*\.py$|_(review|demo|audit)\.py$'
        hits=$(git -C "$REPO" diff --name-only "$2" HEAD | grep -E "$INPUTS" | grep -Ev "$CHECKS" || true)
        if [ -z "$hits" ]; then echo "golden-refresh: no extractor input changed since $2, skipped"; exit 0; fi
        echo "golden-refresh: extractor inputs changed since $2:"; echo "$hits" | head -8 | sed 's/^/  /' ;;

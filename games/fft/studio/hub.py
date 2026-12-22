@@ -16,7 +16,7 @@ WEB = Path(__file__).resolve().parent / 'web'
 # prefix: (module with its Handler, name on the page)
 STUDIOS = dict(maps=('server', 'Cartes'), sprites=('sprite_server', 'Sprites'),
                scenes=('sceneserver', 'Scènes'), effects=('fxserver', 'Effets de combat'),
-               batch=('batchserver', 'Lots à valider'))
+               batch=('batchserver', 'Lots à valider'), budget=('allocserver', 'Budget du pack I'))
 OLD_PORTS = dict(sprites=8096, scenes=8093, effects=8095)    # the map Studio's was already 8091
 
 PAGE = """<!doctype html><html lang="fr"><head><meta charset="utf-8">
