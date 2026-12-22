@@ -151,7 +151,7 @@ beats, timing and the simplifications, as decisions in the record (M5), rebuilt 
 | | Milestone | State |
 |---|---|---|
 | **M1** | Orbonne chapel (scenario 001, events 1-2, map 62): map step (four views PS1/TI, the view to rip, trim, TI frame), one-view rip measured; PS1 film headless; TI film; timeline; notes both ways (web, CLI) | **done 2026-12-19** |
-| M2a | Actors in the PS1 film: the actor table (`opening_scene_oracle.actors`) at each line and every 0.5 s (`cast.json`), the sheets named from the disc (`units.sheet_table`), the player's "Acteurs (PS1)" panel | **done 2026-12-19** |
+| M2a | Actors in the PS1 film: the actor table (`opening_scene_oracle.actors`) at each line and every 0.5 s (`cast.json`; every 0.1 s when an actor appears, leaves or crosses a tile, `PS1_MOVE`), the sheets named from the disc (`units.sheet_table`), the player's "Acteurs (PS1)" panel | **done 2026-12-19** |
 | M2c | The rip gains its two coverage-depth layers and becomes the scene set's picture: one recipe (`tools/scene_picture.py`, the shipped chapel's), and the round-trip: the chapel's `ffoch` rebuilt from the record, byte for byte | **done 2026-12-19** |
 | M2g | The three gates in the Studio: per scene the view (approved record), the characters and the poses (read from the Sprite Studio's approved records; its scene-pose census lists which scene uses which pose), green / missing with links; the scene rip refused until all are green | **done 2026-12-19** (live once the Sprite Studio is merged) |
 | M2b | Igros citadel (01c, events 0x1C/0x1D, map 9, view 2), once its three gates are green: the scene extractor's first piece, a generator in `from-iso` reading the committed record. Beats from the PS1 film (M2a's actors at each line: tiles, facings, poses; speakers and their portraits; text from the disc) on the ripped view (M2c's picture) with Igros's water kept (the user, 2026-12-21): `ffs3`'s falls as swaying white ropes and its still water with the chapel's glints (WATERFALL.md, picked 2026-12-06; masks read from the disc by `tools/igros_scene.py`, which the generator reuses), all three falls inside the proposed frame (x 128, y 48), the palette to settle at the rip (the scene recipe's 25/55/82 against the C2 10/34/65 picked for Igros); played by `fftscn_pc` so the timeline gets its TI side. Starts only when `fft-scenes gates 01c` passes: Algus, Zalbag, Alma, Teta, Ramza and Delita with their looks and poses approved in the Sprite Studio, and their portraits (none on the TI yet) | next, gated |
@@ -250,9 +250,9 @@ not under the box, PS1 against TI (tile, facing, pose within 8 px); off-map unit
 overlays; a still tail after the scene (the replay's cap) is cut. `scenepilot_ti.py S [--rows N] [play|measure|compare|gifs]` feeds the real
 player (FSC1/B0: ffs3, ffp3, ffcc, ffcp) under `x/studio/scenes/S/ti-real/`: 00d plays 103 s
 (PS1 102), PC = 68000 checksums. Three box rows, the text pre-drawn half a row a frame; bit 7
-of a beat's event puts its box at the top. Beats aim at their end, gfx 12 actors glide; a line page shows one stage. `frame_windows`: the picture is the scene's reach (160 px across, 56 rows
-down; a tall picture's pan byte = x | rows/8, scene.c `pan_jump`), window and box side chosen
-per line, centred on the action first (`FOCUS`: the actors that move, during holds only (lines keep their box placement); a still hold takes the movers of a beat within 3 s; still actors weigh 0.5 out of frame), then on the PS1 camera (`cam` in each cast snapshot: g_battle_camera_integer_coords, 0x800f5b9c; a hold ends at each 8 px step of it, « hors cadre » counts only actors the PS1 shows;
+of a beat's event puts its box at the top. Beats aim at their end, gfx 12 actors glide; a line page shows one stage. `frame_windows`: the picture is the scene's reach (160 px across, 348 rows
+down and 248 of white sky above, drawn, unstored: 9 of the 17 chapter I scenes open in the sky or end there, 035 by 260 rows; a beat's 8-row step from the sky's top, low 3 bits in its pan byte and high 4 in its actor count's high nibble, scene.c `beat_vpan`: no byte more; the stage opens as the PS1 picture lights up, `scenepilot.lit_time`, 16 scenes had actors popping in in the dark), window and box side chosen
+per line (`scenepilot.tracks` reads the trace first: a walk cycle on the spot shows the actor's next standing pose; an actor leaving mid-scene runs to the map's edge along its facing, 035's chocobo), centred on the action first (`FOCUS`: the actors that move, during holds only (lines keep their box placement); a still hold takes the movers of a beat within 3 s; still actors weigh 0.5 out of frame), then on the PS1 camera (`cam` in each cast snapshot: g_battle_camera_integer_coords, 0x800f5b9c; a hold ends at each 8 px step of it, « hors cadre » counts only actors the PS1 shows;
 01c pans up 41-42.5 s and back 46.5-48.5 s as the PS1; what the PS1 does not frame together is not split, FACE_TO_FACE.md). Slots by presence (13), one actor enters a frame; FMB1 bodies as two 16 x 26 strips;
 faces from EVTFACE.BIN (Balbanes 0, Death Corps fencer 48) or `BY_NAME`. `scenebatch.py [CH]`
 runs it on a chapter's traced scenes (not battles): view rule (the yaw while lines are read)
@@ -268,7 +268,7 @@ that tile), not a face lying in the map's edge plane, joined by shared vertices,
 tiles; each object is keyed by its middle tile (`x.z`), gets a proposed category and a
 name the user reads: P1, P2.. main (at least 3 tall or 2 tiles; a long table or a bench up
 to 16 tiles, at most 3 tall and 3 across), S1.. secondary, C1.. a free-standing column (floor
-all round, 5 tall or more, slender), L1.. a thin run along a wall (wainscot), numbered left
+all round, 5 tall or more, slender; up to 40 tall, keyed `c` + tile: 035's cypress `c2.5`), L1.. a thin run along a wall (wainscot), numbered left
 to right on the picture (`scene_picture.named`). Then what is set into a wall with its own
 palette (`wall_features`: upright, beside a wall, a palette under a fifth of the upright
 area, a frame and its glass joined): V1.. a window (bright, bluish, see-through or stained

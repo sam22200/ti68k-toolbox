@@ -98,13 +98,86 @@ def pose_of(who, frame):
 
 # ---------------------------------------------------------------- the trace, played
 
+WALK = (6, 7)              # the sheets' walk cycles, facing the camera and away (frames 9-13, 14-18)
+RUN_OUT = 8 * 28           # units a second an actor that leaves mid-scene runs out of the map
+# a facing's step on the map (x, z), from the trace: facing 0 walks z down, 3072 x up (035's chocobos)
+STEP = {0: (0, -1), 1024: (-1, 0), 2048: (0, 1), 3072: (1, 0)}
+
+
 def tracks(sid):
-    """Per cast id, the samples in time order: t (s), x, y, z, facing, frame, anim, line."""
+    """Per cast id, the samples in time order: t (s), x, y, z, facing, frame, anim, line.
+    Two readings of the trace: a walk cycle on the spot shows the pose the actor stands in
+    next (035: everyone steps in place from 10 to 26.5 s, unseen on the PS1, its camera in the
+    sky); an actor that leaves mid-scene from inside the map runs out of it along its facing
+    (035: a chocobo gallops off between two samples, its tile unchanged in the actor table)."""
+    snaps = sc.cast(sid)['cast']
     out = {}
-    for snap in sc.cast(sid)['cast']:
+    for snap in snaps:
         for u in snap['units']:
-            out.setdefault(u['id'], []).append(dict(u, t=snap['f'] / T60, line=snap['line']))
+            if u['facing'] < 4096:     # a facing past a turn: the table caught being rewritten (035, 34.6 s)
+                out.setdefault(u['id'], []).append(dict(u, t=snap['f'] / T60, line=snap['line']))
+    for v in out.values():
+        for k, s in enumerate(v):
+            if s['anim'] not in WALK:
+                continue
+            j = k
+            while j < len(v) and v[j]['anim'] in WALK and (v[j]['x'], v[j]['z']) == (s['x'], s['z']):
+                j += 1
+            if j < len(v) and (v[j]['x'], v[j]['z']) == (s['x'], s['z']) and v[j]['anim'] not in WALK:
+                s['anim'], s['frame'] = v[j]['anim'], v[j]['frame']
+    if not snaps:
+        return out
+    end = snaps[-1]['f'] / T60
+    import scenecrop
+    nx, nz, _ = scenecrop._geometry(sc.scene(sid)['map'])
+    reach = (nx * 28, nz * 28)                 # the map's size on each axis, x then z
+    times = [snap['f'] / T60 for snap in snaps]
+    for cid, v in out.items():
+        # each leave: the last sample before a second or more off stage, or before the end
+        leaves = [k for k in range(len(v)) if (k + 1 < len(v) and v[k + 1]['t'] - v[k]['t'] > 1) or
+                  (k + 1 == len(v) and v[k]['t'] < end - 1e-6)]
+        add = []
+        for k in leaves:
+            add += run_out(v[k], v[k + 1]['t'] if k + 1 < len(v) else end, times, reach)
+        if add:
+            out[cid] = sorted(v + add, key=lambda s: s['t'])
     return out
+
+
+def run_out(last, back, times, reach):
+    """The samples of an actor leaving the stage after its sample last: along its facing to
+    the map's edge tile, at RUN_OUT, before it is back on stage at back."""
+    if (last['facing'] // 1024 * 1024) not in STEP:
+        return []
+    dx, dz = STEP[last['facing'] // 1024 * 1024]
+    # units to the map's edge tile along its facing (its middle: Stage drops an actor with a
+    # sample off the map, an overlay's mark)
+    left = (last['x'] if dx < 0 else reach[0] - last['x'] if dx > 0 else
+            last['z'] if dz < 0 else reach[1] - last['z']) - 14
+    if not 28 <= left <= max(reach):           # inside the map, a tile or more from its edge
+        return []
+    nxt = next((t for t in times if t > last['t'] + 1e-6), last['t'] + .1)
+    n = max(1, int(math.ceil(left / RUN_OUT / .1)))
+    return [dict(last, x=last['x'] + dx * d, z=last['z'] + dz * d, tile=[(last['x'] + dx * d) // 28,
+                 (last['z'] + dz * d) // 28], t=nxt + .1 * (i - 1), line=None, out=True)
+            for i in range(1, n + 1) for d in [min(left, RUN_OUT * .1 * i)] if nxt + .1 * (i - 1) < back - .05]
+
+
+def lit_time(st, level=4):
+    """When the PS1 picture first lights up (a frame's mean grey over level), from the film's
+    pictures and their (i, f) pairs (black reads 0-1.1, 00d and 001's dim interiors 3 to 6 as they
+    light up); the first sample's time without pictures."""
+    from PIL import Image
+    first = min(s['t'] for v in st.tr.values() for s in v)
+    root = sc.WORK / st.sid / 'ps1'
+    ps = sorted((root / 'frames').glob('*.jpg'))
+    fi = sorted({(snap['i'], snap['f']) for snap in sc.cast(st.sid)['cast']})
+    if not ps or len(fi) < 2:
+        return first
+    for n in range(0, len(ps), 3):
+        if np.asarray(Image.open(ps[n]).convert('L')).mean() > level:
+            return float(np.interp(n, [i for i, _ in fi], [f / T60 for _, f in fi]))
+    return first
 
 
 def runs(samples):
@@ -406,12 +479,14 @@ class Stage:
         return c if c is not None else (self.ps1_cam[0][1:] if self.ps1_cam else None)
 
     def ps1_sees(self, t, sx, sy, view=None):
-        """Whether feet at (sx, sy) on the canvas are on the PS1's screen at t: within its
-        view around the camera's centre (PS1_VIEW, canvas pixels; view: another half size),
-        True without a camera."""
+        """Whether feet at (sx, sy) on the canvas are on the PS1's screen at t: the body's
+        middle (13 px above the feet) within its view around the camera's centre (PS1_VIEW,
+        canvas pixels; view: another half size), True without a camera. A head peeping in at
+        the screen's foot is not seen (035: three guards under the sky at 14-31 s, counted
+        out of the TI's frame while the PS1 showed only the towers)."""
         c = self.cam_at(t)
         vx, vy = view or PS1_VIEW
-        return c is None or (abs(sx - c[0]) <= vx and -vy <= sy - c[1] <= vy + 21)
+        return c is None or (abs(sx - c[0]) <= vx and -vy <= sy - 13 - c[1] <= vy)
 
     def window(self, t, boxes):
         """The window's top-left: the script camera's last point, moved as little as needed

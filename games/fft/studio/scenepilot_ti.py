@@ -13,9 +13,9 @@ written under x/studio/scenes/S/ti-real/, never into a package, and nothing here
 - ffcp: the core's portraits with the speakers' added from their sheets (common_portraits),
   for this trial only.
 
-What B0 cannot say (the user's decision whether to extend it): a vertical scroll (the window
-stays at the crop's row), the box's side per line (the player keeps it at the bottom; a key
-moves it), a gesture inside a line (one pose per actor per beat), walking frames for actors
+B0 grew a vertical scroll over a tall picture with a blank sky above it (scene.c PIC_ROWS,
+PIC_SKY, beat_vpan) and the box's side per line (bit 7 of a beat's event). What it cannot say
+(the user's decision whether to extend it): a gesture inside a line (one pose per actor per beat), walking frames for actors
 outside the chapel's sprite groups (gfx >= 11 slide without a walk cycle)."""
 import json
 import math
@@ -176,8 +176,10 @@ def box_hides(states, parts, top):
     return out
 
 
-PAN_X, PAN_Y = 160, 56     # the player's reach: a picture 320 wide at most (PIC_STRIDE_MAX),
-                           # 8 rows a step in a beat's pan byte's low 3 bits (scene.c)
+PAN_X, PAN_Y = 160, 352    # the player's reach: a picture 320 wide at most (PIC_STRIDE_MAX),
+                           # 348 rows tall and 248 rows of sky above it (scene.c PIC_ROWS, PIC_SKY):
+                           # the PS1 camera's openings in the sky and returns to it (035: 260 rows)
+ROWS_MAX, SKY_MAX = 348, 248
 FOCUS = .1                 # a window 8 px off the action's centre (movers, speaker) costs this:
                            # the action first, then the PS1 camera (the user, 2026-12-22, 01c)
 TALK_FOCUS = 0             # none while a line is open: its box placement frames the speaker (02a: 28
@@ -204,6 +206,10 @@ def action(b):
     a0 = {a[0] >> 4: a for a in b['ends'][0]} if b.get('ends') else {}
     a1 = {a[0] >> 4: a for a in b['ends'][1]} if b.get('ends') else {}
     movers = {k for k in a0.keys() & a1.keys() if abs(a0[k][2] - a1[k][2]) + abs(a0[k][3] - a1[k][3]) >= 4}
+    # only what the PS1 shows is the action (035: its camera in the sky while the guards walk
+    # below, unseen; the window went down 8 s before the PS1's)
+    if b.get('seen'):
+        movers &= {a[0] >> 4 for a, v in zip(b['actors'], b['seen']) if v}
     b['movers'] = movers
     pts = [((a0[k][2] + a1[k][2]) / 2, (a0[k][3] + a1[k][3]) / 2 - 13) for k in movers]
     if b.get('who') is not None:
@@ -398,8 +404,14 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             table.append(known[rec])
         return strips[k]
 
+    # the stage before the PS1 picture lights up is the one it lights up on: every actor the
+    # event places in the dark is there from the TI's first image (16 of the 17 chapter I
+    # scenes had their actors pop in one by one, the PS1 still black: the user, 035)
+    lit = sp.lit_time(st)
+
     def state(t):
         acts = []
+        t = max(t, lit)
         for cid in cast:
             a = st.actor(cid, t)
             if a is None:
@@ -519,8 +531,11 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         c = st.cam_at(b['tc'])
         b['cam'] = (c[0] - fx, c[1] - fy) if c else None
         # a hold follows the PS1 camera: only actors in a TI-sized view around its centre
-        # count (the PS1's screen is taller: its top actors would pull the window early)
-        b['seen'] = tuple(st.ps1_sees(b['tc'], a[2] + fx, a[3] + fy, None if b['text'] else (80, 50))
+        # count (the PS1's screen is taller: its top actors would pull the window early); so
+        # does a narration, nobody on stage speaking it (035's « Meanwhile at Igros » went
+        # 56 rows down out of the PS1's sky for the guards at its screen's foot)
+        b['seen'] = tuple(st.ps1_sees(b['tc'], a[2] + fx, a[3] + fy,
+                                      None if b['text'] and b.get('who') is not None else (80, 50))
                           for a in b['actors'])
         b['focus'] = action(b)
     # a still hold keeps the action of the nearest beat that has movers within 3 s (01c: the
@@ -536,15 +551,27 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                     b['movers'] = set(ks)
                     b['focus'] = (sum(here[k][2] for k in ks) / len(ks), sum(here[k][3] - 13 for k in ks) / len(ks))
     ox, oy, pw, ph = frame_windows(beats)
+    # the windows' rows above the scenery's top are sky: white, drawn by the player, not
+    # stored (scene.c PIC_SKY, 8 rows a step); the picture starts below it, the actors in its
+    # coordinates
+    blank = np.flatnonzero(p['planes'].reshape(p['planes'].shape[0], p['planes'].shape[1], -1).any(axis=(0, 2)))
+    top = (int(blank[0]) if len(blank) else 0) - fy
+    sky = max(0, min(SKY_MAX, (top - oy) // 8 * 8, ph - 100))
+    if ph - sky > ROWS_MAX:
+        raise ValueError('%s: a picture of %d rows (scene.c: %d at most)' % (sid, ph - sky, ROWS_MAX))
     for b in beats:
-        b['pan'] = (b['win'][0] - ox) | (b['win'][1] - oy) >> 3
-        b['actors'] = tuple((g, f, x - ox, y - oy, q) for g, f, x, y, q in b['actors'])
-    picture = extract.zx0pack.pack(spic.window(p['planes'], fx + ox, fy + oy, pw, ph).tobytes())
-    stride = pw // 8 | (ph - 100) // 8 << 8
+        # a beat's 8-row step from the sky's top: its low 3 bits in the pan byte, its high 4
+        # in the actor count's high nibble (scene.c beat_vpan)
+        b['vstep'] = (b['win'][1] - oy) >> 3
+        b['pan'] = (b['win'][0] - ox) | b['vstep'] & 7
+        b['actors'] = tuple((g, f, x - ox, y - oy - sky, q) for g, f, x, y, q in b['actors'])
+    picture = extract.zx0pack.pack(spic.window(p['planes'], fx + ox, fy + oy + sky, pw, ph - sky).tobytes())
+    stride = pw // 8 | (ph - sky - 100) // 8 << 8 | (sky // 8 & 7) << 13 | (sky // 8 >> 3) << 6
     # the beats' bank (opening_assets.dialogue's layout), one STORY step
     blob = []
     for b in beats:
-        r = bytearray((b['event'], len(b['actors']), b['hold'], b['pan']))
+        assert len(b['actors']) <= 13 and b['vstep'] < 128
+        r = bytearray((b['event'], len(b['actors']) | b['vstep'] >> 3 << 4, b['hold'], b['pan']))
         for g, face, x, y, pose in b['actors']:
             r += struct.pack('>BBhhH', g, face, x, y, pose)
         r += b['speaker'].encode('ascii') + b'\0' + b['text'].encode('ascii') + b'\0'
@@ -565,7 +592,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     files = {SET: scene, TABLE: table_raw, BANK: bank, 'ffcp': ffcp}
     for name, raw in files.items():
         (out / (name + '.bin')).write_bytes(raw)
-    info = dict(scene=sid, view=st.rot, window=dict(x=fx + ox, y=fy + oy, w=pw, h=ph), beats=len(beats),
+    info = dict(scene=sid, view=st.rot, window=dict(x=fx + ox, y=fy + oy + sky, w=pw, h=ph - sky, sky=sky), beats=len(beats),
                 dialogue=sum(1 for b in beats if not b['hold']), silent=sum(1 for b in beats if b['hold']),
                 logical=len(table), new_frames=len(new), reused_frames=len(table) - len(new),
                 bytes={SET: len(scene), TABLE: len(table_raw), BANK: len(bank), 'picture': len(picture),
@@ -731,7 +758,7 @@ def compare(sid='00d', st=None, bud=None, log=print):
     log_ = (out / 'player.log').read_text()
     ti = {}
     beat_at = {}
-    for m in re.finditer(r'tilog: act (\d+) (\d+) (\d+) (-?\d+) (-?\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)', log_):
+    for m in re.finditer(r'tilog: act (\d+) (\d+) (\d+) (-?\d+) (-?\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (-?\d+)', log_):
         f, beat, slot, x, y, face, lg, walk, drawn, pan, vpan = map(int, m.groups())
         ti.setdefault(f, {})[slot] = dict(x=x, y=y, face=face, logical=lg, walk=walk, drawn=drawn, pan=pan,
                                           vpan=vpan)
@@ -760,7 +787,10 @@ def compare(sid='00d', st=None, bud=None, log=print):
         nxt = min((beat_at[j] for j in beat_at if j > k), default=10 ** 6)
         return min(beat_at[k] + int(round((t - info['trace'][k]['t']) * TI_HZ)), nxt - 1)
     gaps, stats = [], dict(samples=0, position=0, pose=0, flip=0, drawn=0, missing=0, extra=0)
-    times = sorted({smp['t'] for v in st.tr.values() for smp in v})
+    # from the moment the PS1 picture lights up: before it, the PS1 places its actors in the
+    # dark and the TI already shows the stage it lights up on (build's lit_time)
+    lit = sp.lit_time(st)
+    times = sorted({smp['t'] for v in st.tr.values() for smp in v if smp['t'] >= lit - 1e-6})
     walk_px = []
     for t in times:
         img, acts, ln = st.shot(t, bud['sub'])
@@ -790,9 +820,11 @@ def compare(sid='00d', st=None, bud=None, log=print):
             seen.add(slot_of[a['cid']])
             # on the calculator's screen: its 16 x 26 rectangle inside the 160 x 100 window,
             # when the PS1 shows it then (an actor off the PS1's screen may be off the TI's)
+            # (an actor running out after the PS1 dropped it, scenepilot.run_out: off its screen too)
             sx, sy = r['x'] - r['pan'], r['y'] - r['vpan']
+            last = [smp for smp in st.tr[a['cid']] if smp['t'] <= t + 1e-6]
             if (max(0, min(sx + 8, 160) - max(sx - 8, 0)) * max(0, min(sy + 5, 100) - max(sy - 21, 0))) / 416 < .9 \
-                    and st.ps1_sees(t, a['ox'] + 8, a['oy'] + 21):
+                    and st.ps1_sees(t, a['ox'] + 8, a['oy'] + 21) and not (last and last[-1].get('out')):
                 gaps.append((t, who, 'hors cadre', cause))
                 stats['frame'] = stats.get('frame', 0) + 1
             px, py = a['ox'] + 8, a['oy'] + 21

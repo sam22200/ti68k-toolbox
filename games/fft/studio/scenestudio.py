@@ -55,6 +55,8 @@ PORT = 8093                       # the map Studio is 8091
 GREYS = np.array([255, 170, 85, 0], np.uint8)
 
 PS1_STEP = 2                      # a PS1 picture kept every 2 frames: 30 a second
+PS1_MOVE = 6                      # 0.1 s: a snapshot between two when an actor appears, leaves
+                                  # or crosses a tile (035: a chocobo ran off between 32.0 and 32.5 s)
 PS1_HOLD = 30                     # 0.5 s at 60 Hz between two CIRCLE presses
 PS1_LAPSE = 30                    # a story battle between its dialogues: a picture every 30 frames
 PS1_QUIET = 120                   # (15x faster), once no box has been open for 2 s
@@ -479,6 +481,14 @@ def line_text(event_id, mid):
         return '', '(texte illisible : %s)' % e
 
 
+def moved(was, now):
+    """An actor appeared or left, or one stands a tile (28 units) or more from its last snapshot."""
+    w = {u['id']: u for u in was if u['facing'] < 4096}       # past a turn: a unit being rewritten
+    n = {u['id']: u for u in now if u['facing'] < 4096}
+    return w.keys() != n.keys() or any(abs(u['x'] - w[k]['x']) + abs(u['z'] - w[k]['z']) >= 28
+                                       for k, u in n.items())
+
+
 def ps1_actors(p):
     """The actors on stage, compact: the chapel's reader (opening_scene_oracle.actors, the PS1
     actor table) without its sprite copies. x, z in source units (28 a tile), y the height
@@ -612,8 +622,9 @@ def record_ps1(sid, limit=None, log=print):
         for key in opened:
             speaker, text = texts[key]
             lines.append(dict(i=n, f=f, event=key[0], message=key[1], speaker=speaker, text=text))
-        if opened or f % PS1_HOLD == 0:
-            cast.append(dict(i=n, f=f, line=len(lines) - 1 if opened else None, units=ps1_actors(p),
+        units = ps1_actors(p) if opened or f % PS1_HOLD == 0 or f % PS1_MOVE == 0 else None
+        if units is not None and (opened or f % PS1_HOLD == 0 or moved(cast[-1]['units'] if cast else [], units)):
+            cast.append(dict(i=n, f=f, line=len(lines) - 1 if opened else None, units=units,
                              cam=[p.read(PS1_CAMERA + 2 * k, 2, True) for k in range(3)]))
         since = 0 if now_ != active else since + 1
         active = now_

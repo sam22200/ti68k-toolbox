@@ -54,6 +54,7 @@ def decisions(sid):
     return rec['map'], in_force(d['view']), in_force(d['trim']), in_force(d['frame'])
 
 
+TALL_REACH = 40           # a column taller than FLOOR_REACH (035's cypresses: hidden behind, never proposed)
 FLOOR_REACH = 8          # an object rises at most this many levels above the floor around it
 EDGE = .05               # a polygon lying this close to the grid's edge plane is the wall itself
 WIDEST = 6               # an object over more tiles is a dais or a wall run, not furniture
@@ -78,7 +79,7 @@ WET = (2, 1)             # glass at most 2 levels tall and at most 1 over the fl
 DOOR = (3, .6, 2, 1)     # a door: from the floor, 3 levels tall or more, .6 to 2 tiles wide, 1 level of wall above
 
 
-def objects(polys, top, nx, nz):
+def objects(polys, top, nx, nz, reach=None):
     """The furniture: polygons standing over the floor of their tile (its lowest top around,
     by more than half a level and at most FLOOR_REACH; not a face lying in the grid's edge
     plane, a wall: a vase against it stays), joined by shared vertices, an object over more
@@ -95,7 +96,7 @@ def objects(polys, top, nx, nz):
             continue
         near = [top[(tz + dz) * nx + tx + dx] for dz in (-1, 0, 1) for dx in (-1, 0, 1)
                 if 0 <= tx + dx < nx and 0 <= tz + dz < nz and top[(tz + dz) * nx + tx + dx] is not None]
-        if near and min(near) + .5 < h.max() <= min(near) + FLOOR_REACH and h.min() >= min(near) - .1:
+        if near and min(near) + .5 < h.max() <= min(near) + (reach or FLOOR_REACH) and h.min() >= min(near) - .1:
             cand.append(i)
     parent = {i: i for i in cand}
 
@@ -140,6 +141,18 @@ def objects(polys, top, nx, nz):
     return out
 
 
+def furniture(polys, tex, pal, top, nx, nz):
+    """objects(), the wall features and carpets, then the columns taller than FLOOR_REACH
+    (key 'c' + their tile: 035's cypress 'c2.5' hid Alma and the thieves)."""
+    objs = objects(polys, top, nx, nz)
+    objs += wall_features(polys, tex, pal, {i for o in objs for i in o['polys']}, top, nx, nz)
+    objs += carpets(polys, tex, pal, {i for o in objs for i in o['polys']}, top, nx, nz)
+    used = {i for o in objs for i in o['polys']}
+    objs += [dict(o, key='c' + o['key']) for o in objects(polys, top, nx, nz, TALL_REACH)
+             if o['level'] == 7 and o['tall'] > FLOOR_REACH and not used & set(o['polys'])]
+    return objs
+
+
 def render(disc, files, m, rot, trim=None, canvas=None, found=False):
     """(lum, diag, cidx, pal, (SC_OY, rows)) of map m's view rot at K x the TI's pixels, its
     trim in force, on a canvas that holds the whole trimmed map (the chapel's 320 x 212 at
@@ -165,9 +178,7 @@ def render(disc, files, m, rot, trim=None, canvas=None, found=False):
         polys = extract.shipped_polygons(mesh, nx, nz, m)
         if remove:                          # the scene's « retirer » (scenebatch's proposals)
             top = extract.terrain(mesh, nx, nz)[1]
-            objs = objects(polys, top, nx, nz)
-            objs += wall_features(polys, tex, pal, {i for o in objs for i in o['polys']}, top, nx, nz)
-            objs += carpets(polys, tex, pal, {i for o in objs for i in o['polys']}, top, nx, nz)
+            objs = furniture(polys, tex, pal, top, nx, nz)
             gone = {i for o in objs if o['key'] in remove for i in o['polys']}
             polys = [q for i, q in enumerate(polys) if i not in gone]
         ys = []
@@ -187,9 +198,7 @@ def render(disc, files, m, rot, trim=None, canvas=None, found=False):
         if found:
             K = extract.K
             top = extract.terrain(mesh, nx, nz)[1]
-            objs = objects(polys, top, nx, nz)
-            objs += wall_features(polys, tex, pal, {i for o in objs for i in o['polys']}, top, nx, nz)
-            objs += carpets(polys, tex, pal, {i for o in objs for i in o['polys']}, top, nx, nz)
+            objs = furniture(polys, tex, pal, top, nx, nz)
             of = np.full(len(polys) + 1, -1, np.int16)
             for k, o in enumerate(objs):
                 of[o['polys']] = k
