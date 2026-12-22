@@ -41,6 +41,7 @@ for (const line of readFileSync(process.argv[2], 'utf8').split('\n')) {
       look.views[f[b]] = {relight: Number(f[b + 1]), relight_view: Number(f[b + 2])};
     }
     look.under = Number(f[20 + 2 * n + 2 * ne + 3 * nv]);
+    look.thresholds = Number(f[21 + 2 * n + 2 * ne + 3 * nv]);
     const g = render(kit, look), px = g && rgba(kit, g), size = kit.W * kit.rows;
     let diff = g ? 0 : -1;
     if (g) for (let i = 0; i < size; i++) if (px[4 * i] !== exp[li * size + i]) diff++;

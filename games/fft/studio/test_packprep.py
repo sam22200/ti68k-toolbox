@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Pack proposals (studio/packprep.py) on scratch records (make studio-test, under a second):
-a proposal carries its confidence and a decision of the user's never does; a knob agrees with
-the user's choices within TOL or when it moves their way; a map's confidence is its weakest
-part's; the summary counts what it says; a proposal posted to a Studio server (--api) keeps
+a proposal carries its confidence and a decision of the user's never does; a calibrated look's
+confidence follows its distance to the user's greys and its views' tone gap; a map's
+confidence is its weakest part's; the summary counts what it says; a proposal posted to a Studio server (--api) keeps
 its confidence as far as batch approval (batch.collect).
 
 usage: test_packprep.py        (make -C games/fft studio-test)
@@ -18,20 +18,9 @@ import mapstudio as ms   # noqa: E402
 import packprep as pp    # noqa: E402
 
 
-def taste(value, up, down, conf='medium'):
-    return dict(value=value, up=up, down=down, confidence=conf, agree=.6)
-
-
-def test_agrees():
-    pred = dict(knobs={})
-    t = dict(brightness=taste(0.0, 0, 4), contrast=taste(.75, 5, 2, 'low'), crisp=taste(.25, 6, 0),
-             percentiles=taste([25.0, 55.0, 82.0], 0, 0, 'high'))
-    assert pp._agrees('brightness', -1.0, t, pred), 'lower, the way the user always moved it'
-    assert not pp._agrees('brightness', 1.0, t, pred), 'higher: never their way'
-    assert pp._agrees('contrast', .85, t, pred) and pp._agrees('contrast', .75, t, pred)
-    assert not pp._agrees('contrast', .45, t, pred), '2 moves down against 5 up'
-    assert pp._agrees('percentiles', [25, 55, 82], t, pred), '25 and 25.0 alike'
-    assert not pp._agrees('crisp', 0.0, t, dict(knobs=dict(crisp=dict(value=.25)))), 'default left against a prediction'
+def test_fit_level():
+    assert pp._fit_level(.20, .1) == 'high' and pp._fit_level(.20, .3) == 'medium', 'views apart: not sure'
+    assert pp._fit_level(.30, .1) == 'medium' and pp._fit_level(.38, .1) == 'low'
     assert pp._weakest(['high', 'medium', 'high']) == 'medium' and pp._weakest(['high']) == 'high'
 
 
@@ -88,11 +77,11 @@ def main():
         ms.extract.RECORDS = str(ms.RECORDS)
         lg.LEDGER = tmp / 'ledger.jsonl'
         ms.water_seed = lambda m: ('none', 'scratch')     # the disc's water detection: seconds
-        test_agrees()
+        test_fit_level()
         test_confidence_on_proposals(tmp)
         ms.decide(72, 'orientations', [0, 1, 2, 3], 'claude', note='', confidence='medium')
         test_api_confidence()
-    print('packprep-test: knob agreement, weakest part, confidence on proposals only, summary, '
+    print('packprep-test: confidence from the fit, weakest part, confidence on proposals only, summary, '
           'confidence through the server to batch.collect hold')
 
 

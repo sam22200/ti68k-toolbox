@@ -809,6 +809,64 @@ def _right(rows, w):
     return sum(sum(w[k] * (a[k] - b[k]) for k in look.SCORE_TERMS) > 0 for a, b, _ in rows)
 
 
+# ---------------------------------------------------------------- the user's greys, measured (2026-12-22)
+
+_target = [None, None]
+
+
+def target_path():
+    return where().parent / 'look_target.json'
+
+
+def look_target():
+    """The greys look.fit() aims at: look_target.json beside the ledger (retarget(adopt=True)),
+    else look.TARGET0. Read again when the file changes."""
+    import look
+    f = target_path()
+    st = f.stat().st_mtime if f.exists() else None
+    if _target[0] != (f, st):
+        t = dict(look.TARGET0)
+        if st is not None:
+            t.update({k: v for k, v in json.loads(f.read_text()).items() if k in ('floor', 'wall', 'tone', 'maps')})
+        _target[:] = [(f, st), t]
+    return _target[1]
+
+
+def retarget(path=None, adopt=False):
+    """The user's greys measured again on their final looks (finals: weight 1, a C2 look, not
+    the bank): per map the floor and wall shares and the mean tone over the four views (the
+    terrain less the underside, look.parts), averaged over the maps. adopt=True writes
+    look_target.json. Returns {floor, wall, tone, maps, per_map}."""
+    import look
+    import numpy as np
+    per = {}
+    for s, f in sorted(finals('maps', 'look', path).items(), key=lambda kv: _order(kv[0])):
+        if f['weight'] < 1 or not str(s).isdigit():
+            continue
+        try:
+            p = look.normal(f['value'])
+            if p['style'] == 'bank':
+                continue
+            fl, wa, tone = [], [], []
+            for r in range(4):
+                g = look.view(int(s), r, p)['grey']
+                mf, mw, mt = look.parts(int(s), r)
+                fl.append(look._shares(g[mf])); wa.append(look._shares(g[mw]))
+                tone.append(float((look._shares(g[mt]) * np.arange(4)).sum()))
+        except Exception:               # a map the disc or the kit cannot draw today
+            continue
+        per[s] = dict(floor=np.mean(fl, 0).round(3).tolist(), wall=np.mean(wa, 0).round(3).tolist(),
+                      tone=round(float(np.mean(tone)), 3))
+    if not per:
+        return dict(look.TARGET0, per_map={}, adopted=False)
+    out = dict(floor=np.mean([x['floor'] for x in per.values()], 0).round(3).tolist(),
+               wall=np.mean([x['wall'] for x in per.values()], 0).round(3).tolist(),
+               tone=round(float(np.mean([x['tone'] for x in per.values()])), 3), maps=[int(s) for s in per])
+    if adopt:
+        target_path().write_text(json.dumps(out, indent=1) + '\n')
+    return dict(out, per_map=per, adopted=adopt)
+
+
 def recalibrate(path=None, adopt=False, cache_file=None):
     """The auto score against the user's choices: per pair, does the score rank the kept look
     above the rejected one? With the starting weights, then with weights fitted on the other
