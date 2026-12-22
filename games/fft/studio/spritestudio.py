@@ -167,21 +167,23 @@ def sheets():
 # manque le père de Ramza »). Identified from the scenes' dialogue (Chapter I).
 EVENT_PERSONS = [('balbanes', 'Balbanes', 3, 0),           # 00D: his deathbed, on Alma's body
                  # 045, the windmill shed: Wiegraf's men (ENTD 10D units 130 and 131, no name;
-                 # the scene's text calls them « Soldier »), on a monk's body
-                 ('soldat_moulin_1', 'Soldat du moulin 1', 26, 2),
-                 ('soldat_moulin_2', 'Soldat du moulin 2', 26, 3)]
+                 # the scene's text calls them « Soldier »), on a monk's body. An archer's and
+                 # a squire's design (user 2026-12-21): kept for their own scene poses only,
+                 # bank 26 frames 217/226 and 211/227, never the job's battle sheet
+                 ('soldat_moulin_1', 'Soldat du moulin (archer)', 26, 2),
+                 ('soldat_moulin_2', 'Soldat du moulin (écuyer)', 26, 3),
+                 # 035: Golagros carrying Teta off (bank 14 CLUT 1, on a thief's body), his one
+                 # pose of his own: in battle he is a knight recoloured, not ripped
+                 ('golagros', 'Golagros', 14, 1)]
 EVT_SHEET = 1000
 # A known person's scene poses a scene draws the same way, kept on that person's page in the
-# bank's colours: Dycedarg wounded in bed (037, on Alma's body), Golagros carrying Teta off
-# (035, on a thief's), Teta held at the windmill (045, unit 129, on a monk's).
-EVENT_POSES = {'dycedarg': [(25, 0)], 'golagros': [(14, 1)], 'teta': [(26, 4)]}
-# Named people the ENTD draws on a job's body in a palette of their own (its name_id 0x02 and
-# palette 0x17, read on the disc): their own person, the job's sheet in that palette
-# (user 2026-12-21: « Oui, tous »), group as the census shows them (Gustav never fights).
-PALETTE_PERSONS = [('gustav', 'Gustav', 'KNIGHT_M', 3, 'S'),      # ENTD 18A unit 130 (02B)
-                   ('miluda', 'Miluda', 'KNIGHT_W', 3, 'B'),      # ENTD 18B, 18C, 18F
-                   ('golagros', 'Golagros', 'KNIGHT_M', 3, 'B')]  # ENTD 10D, 18D, 191
-PAL_SHEET = 1100
+# bank's colours: Dycedarg wounded in bed (037, on Alma's body), Teta held at the windmill
+# (045, unit 129, on a monk's).
+EVENT_POSES = {'dycedarg': [(25, 0)], 'teta': [(26, 4)]}
+# One version of a design, never a colour swap (user 2026-12-21: « on ne gérera pas les color
+# swap (sprites, portrait), on rip qu'une version »): the people the ENTD draws on a job's
+# body in a palette of their own (Gustav, Miluda, Golagros: a knight recoloured, the
+# knight's face as portrait) have no page; only their own scene poses do.
 
 
 def _event_sheets(real):
@@ -193,9 +195,6 @@ def _event_sheets(real):
         b = real[us[0]['sheet']]
         out.append(dict(b, id=EVT_SHEET + n, label=key, same_as=None, opens=True, evt=(bank, clut),
                         chapters=sorted({u['chapter'] for u in us})))
-    for n, (key, _, name, pal, _) in enumerate(PALETTE_PERSONS):
-        b = next(x for x in real.values() if x['name'] == name and not x['same_as'])
-        out.append(dict(b, id=PAL_SHEET + n, label=key, same_as=None, pal=pal, chapters=[1]))
     return out
 
 
@@ -284,7 +283,7 @@ def persons():
         p['chapters'] = sorted(p['chapters'])
         p['opens'] = sheet(p['canonical'])['opens']
         p['named'] = not k.startswith(('fixed_', 'generic_'))
-    for key, name, *_ in EVENT_PERSONS + PALETTE_PERSONS:
+    for key, name, *_ in EVENT_PERSONS:
         if key in out:
             out[key]['name'] = name
     _c['persons'] = sorted(out.values(), key=lambda p: (not p['named'], p['chapters'][:1] or [9], p['canonical']))
@@ -480,8 +479,6 @@ def source(i, pid):
         if clut is not None:                    # the bank CLUT the scene gives this person
             spr = np.asarray(e['cluts'][clut], '<u2').tobytes() + spr[32:]
         out = (spr, e['frames'][k], _unpack(spr[512:], 256))
-    if s.get('pal') and (bank is None or clut is None):   # its own palette as palette 0
-        out = (out[0][32 * s['pal']:32 * s['pal'] + 32] + out[0][32:],) + out[1:]
     if s.get('fmb') and bank is None and s['fmb'][1]:     # the family's palette as palette 0
         out = (out[0][32 * s['fmb'][1]:32 * s['fmb'][1] + 32] + out[0][32:],) + out[1:]
     _c[key] = out
@@ -1189,8 +1186,7 @@ def record(key):
 
 def save(key, rec):
     rec['disc'], rec['converter'] = disc_hash(), converter_hash()
-    rec['sheets'] = [('EVT%d_%d' % evt_of(i)) if evt_of(i) else
-                     ('%s@%d' % (sheet(i)['name'], sheet(i)['pal'])) if sheet(i).get('pal') else sheet(i)['name']
+    rec['sheets'] = [('EVT%d_%d' % evt_of(i)) if evt_of(i) else sheet(i)['name']
                      for i in person(key)['sheets']]   # units.approved_look reads it: never the job's
     core.write_json(path(key), rec)       # whole or not at all
 
@@ -1612,8 +1608,6 @@ def group(p, chapter=1):
     s = sheet(p['canonical'])
     if s.get('evt'):                                # a scene's person on a borrowed body
         return 'S', p['name']
-    if s.get('pal'):                                # a named person on a job's body
-        return next(g for k, *_, g in PALETTE_PERSONS if k == p['key']), p['name']
     j = _job(s['name'])
     if j:
         return 'J', j[1]

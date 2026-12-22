@@ -531,22 +531,20 @@ def test_scene_people():
     a = ss.ps1_rgba(i, ss.idle_pose(i))
     assert a[..., 3].any() and ss.ti_frame(i, '9')[0] is None           # no battle frame
     assert any(q['pose'].startswith('E25:') for q in ss.character('dycedarg')['poses'])
-    for k in ('soldat_moulin_1', 'soldat_moulin_2'):
-        assert ss.group(ss.person(k))[0] == 'S' and ss.character(k)['poses']
+    for k, frames in (('soldat_moulin_1', {'E26:217', 'E26:226'}), ('soldat_moulin_2', {'E26:211', 'E26:227'})):
+        ch = ss.character(k)                 # a job's design: its own scene poses only
+        assert ss.group(ss.person(k))[0] == 'S' and {q['pose'] for q in ch['poses']} == frames
+        assert all(a['kind'] == 'scene' for a in ch['anims'])
     assert any(q['pose'].startswith('E26:') for q in ss.character('teta')['poses'])
-    # named people on a job's body, in their own palette (ENTD name_id and palette 3):
-    # Golagros also keeps his scene pose (bank 14, carrying Teta off)
-    assert ss.group(ss.person('miluda')) == ('B', 'Miluda') and ss.group(ss.person('gustav'))[0] == 'S'
-    g = ss.person('golagros')
-    assert ss.group(g) == ('B', 'Golagros') and any(q['pose'].startswith('E14:') for q in ss.character('golagros')['poses'])
-    kn = next(s for s in ss.sheets() if s['name'] == 'KNIGHT_W' and not s['same_as'] and not s.get('pal'))['id']
-    mi = ss.person('miluda')['canonical']
-    assert (ss.palette(mi, '9') != ss.palette(kn, '9')).any() and ss.ti_frame(mi, '9')[0] is not None
+    # no colour swap (user 2026-12-21): a knight recoloured has no page; Golagros keeps only
+    # his own scene pose (bank 14, carrying Teta off)
+    assert not any(s.get('label') in ('gustav', 'miluda') or s.get('pal') for s in ss.sheets())
+    g = ss.character('golagros')
+    assert ss.group(ss.person('golagros')) == ('S', 'Golagros')
+    assert g['poses'] and all(q['pose'].startswith('E14:') for q in g['poses'])
     # its record names the bank, never the borrowed body: Alma's shipped look stays hers
     ss.set_look('balbanes', dict(contrast=1), by='user')
     assert ss.record('balbanes')['sheets'] == ['EVT3_0']
-    ss.set_look('miluda', dict(contrast=1), by='user')
-    assert ss.record('miluda')['sheets'] == ['KNIGHT_W@3']
     os.environ['FFT_SPRITE_RECORDS'] = str(ss.RECORDS)
     units._approved.clear()
     try:

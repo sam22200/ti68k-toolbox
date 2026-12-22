@@ -353,15 +353,16 @@ stays reproducible by `make from-iso` + golden.
     whole from an EVTCHR bank on a borrowed body has no sheet; `EVENT_PERSONS` gives each a
     virtual sheet (`EVT_SHEET` + n) in its bank's CLUT, scene poses only, its record naming
     the bank (`EVT3_0`), never the body. Chapter I: Balbanes (bank 3 on Alma's body, 00D),
-    Wiegraf's two unnamed men at the windmill (bank 26 CLUTs 2-3 on a monk's, 045).
+    Wiegraf's two unnamed men at the windmill (bank 26 CLUTs 2-3 on a monk's, 045): an
+    archer's and a squire's design, so their pages hold only their own scene poses;
+    Golagros carrying Teta off (bank 14 CLUT 1 on a thief's, 035), his only pose of his own.
     `EVENT_POSES` keeps a known person's such poses on its page: Dycedarg wounded in bed
-    (bank 25, 037), Golagros carrying Teta off (bank 14, 035), Teta held at the windmill
-    (bank 26 CLUT 4).
-  - Named people on a job's body in a palette of their own (user 2026-12-21: « Oui, tous »):
-    `PALETTE_PERSONS`, read on the ENTD (name_id 0x02, palette 0x17): Gustav (KNIGHT_M 3,
-    18A, scenes only), Miluda (KNIGHT_W 3) and Golagros (KNIGHT_M 3) in battle. Each is a
-    virtual sheet (`PAL_SHEET` + n), the job's frames in that palette as palette 0; its record
-    names `KNIGHT_W@3`, so the job's shipped look is untouched.
+    (bank 25, 037), Teta held at the windmill (bank 26 CLUT 4).
+  - One version of a design, never a colour swap (user 2026-12-21: « on ne gérera pas les
+    color swap (sprites, portrait), on rip qu'une version »): Gustav, Miluda and Golagros
+    in battle are a knight in another palette (ENTD palette 3), their portrait the knight's
+    face recoloured, so they have no page of their own; each monster family is one sheet in
+    one palette.
   - Monsters Chapter I's census meets head the list in their own titled group « Monstres du
     chapitre 1 » (group C, web and 3DS); the others stay under « Monstres » (X).
   - S2 (monsters, 2026-12-21; user: « Les deux, groupe d'abord »): the sixteen ordinary
