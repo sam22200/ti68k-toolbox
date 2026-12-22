@@ -409,9 +409,19 @@ next to the measured neighbours (`fxai.neighbours`, `cover_score`).
   before). The 68000's peak of each variant (`fxcycles.measure`, ~22 s) runs in a thread
   after the film is pushed (`fxtds.measure_later`): the console says « cycles : mesure… »
   until the next push carries it, as line 17's fifth field, coloured against the 310k
-  author budget and the 418,810 accepted peak. Precomputing every layer combination is out
-  of reach (80 effects with layers, 179,212 combinations; E027 alone 32,767); for the 49
-  effects of at most six layers it is 939 films, ~94 CPU minutes and ~20 MB of SD. The
+  author budget and the 418,810 accepted peak. The pull reads the console each second; the
+  push (it hashes every film, ~250 MB) goes at once after a request, else every 5 s.
+  **Layer combinations filmed ahead** (the user, 2026-12-21, « Oui, lance-le »): every
+  combination is out of reach (80 effects with layers, 179,212; E027 alone 32,767), so
+  `fft-effects combos` films those of the 49 effects with at most six layers, 939 films
+  (~35 min on three workers, ~20 MB: Fire 2's 63 are 1.34 MB), resumable, into
+  `EID/combos/<mask hex>/` (mask bit i = layers.json's i-th layer). The push sends `ID.cmb`
+  ("mask bytes fps" a line; a combo whose layers changed is left out) and `ID_K<mask>.fxa`;
+  on the console's Couches page the ticked set's film plays at once with its exact bytes and
+  fps (« film TI exact (calculé d'avance) »), no strip; Y retains it, the PC serving the
+  combo's film without filming again (`_filmed_with` looks in combos/ too). A set with no
+  combo keeps the composite and the strip. Combos carry no cycles (939 x 22 s); a retained
+  one is measured like any variant. The
   exact render cannot run on the console: the bank is built by the Python exporter from the
   PS1 source; the console's immediate approximation is the layers' composite. Rows that can
   do nothing are grey with the reason (no proposal from Claude, no description yet, an
