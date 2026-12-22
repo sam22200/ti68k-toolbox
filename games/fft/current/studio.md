@@ -74,7 +74,10 @@ and the CLI `tools/bin/fft-studio` for Claude. All share `studio/mapstudio.py`, 
   order, the kept views and the ledger's effects, each PROPOSED with a `confidence`
   (high / medium / low) and its reason, which batch approval (`batch.py`) collects;
   `boards` draws each map's PS1 | TI views. A view with under 30 % of middle greys on
-  its terrain is pale (every view of the approved maps keeps 31 % or more).
+  its terrain is pale (every view of the approved maps keeps 31 % or more). On the live
+  Studio: `FFT_STUDIO_SANDBOX=DIR packprep.py propose --api http://127.0.0.1:8091 II-A`
+  copies each map's record from the server, computes there and posts the proposals back
+  (`POST /api/maps/N/decisions` keeps `confidence`): the server stays the one writer.
 - The TI look as decisions (`studio/look.py`): style, contrast, brightness, per-material
   offsets, colour, matter, under, relight / master view / per-view lighting, crisp,
   seams, features and elements, volumes and fold, outline, rim. Computed identically by
