@@ -541,7 +541,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     # too), and an actor off the PS1's screen is not missed when it is off the TI's
     for b in beats:
         c = st.cam_at(b['tc'])
-        b['cam'] = (c[0] - fx, c[1] - fy) if c else None
+        b['cam'] = (c[0] - fx, c[1] - fy - st.rise(b['tc'])) if c else None
         # a hold follows the PS1 camera: only actors in a TI-sized view around its centre
         # count (the PS1's screen is taller: its top actors would pull the window early); so
         # does a narration, nobody on stage speaking it (035's « Meanwhile at Igros » went

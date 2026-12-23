@@ -502,6 +502,23 @@ class Stage:
             c = (sx, sy)
         return c if c is not None else (self.ps1_cam[0][1:] if self.ps1_cam else None)
 
+    def rise(self, t):
+        """Rows the closing shot shows higher at t: a camera that pulls back after the last
+        line (001: zoom 4096 -> 2656, tilted up to the chapel's vault) lifts the PS1's top edge
+        by what it adds to its view; the TI has no zoom, its window goes up instead."""
+        import scenecam
+        scenecam.sc = sc
+        ks = [k for k in scenecam.keyframes(self.sid) if k['zoom']]
+        if len(ks) < 2 or not self.lines or ks[-1]['zoom'] >= ks[-2]['zoom'] or not self.ps1_cam:
+            return 0
+        close = self.line_close(len(self.lines) - 1)
+        rest = [c for c in self.ps1_cam if c[0] >= close]
+        moved = [b[0] for a, b in zip(rest, rest[1:]) if a[1:] != b[1:]]
+        if not moved or t < moved[0]:
+            return 0
+        k = min(1, (t - moved[0]) * T60 / max(1, ks[-1]['frames']))
+        return PS1_VIEW[1] * (ks[-2]['zoom'] / ks[-1]['zoom'] - 1) * k
+
     def ps1_sees(self, t, sx, sy, view=None):
         """Whether feet at (sx, sy) on the canvas are on the PS1's screen at t: the body's
         middle (13 px above the feet) within its view around the camera's centre (PS1_VIEW,
