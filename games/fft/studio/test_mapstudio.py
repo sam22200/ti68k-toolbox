@@ -726,11 +726,19 @@ def main():
         assert con.fs['studio/trial.txt'] == '✓ essai\nt\ninfo\tVerdict\trippée, pas jouée\n'.encode()
         # the Résultat page's rows, the list's pictos, the proposed look in force by name
         rows = trial.report(dict(passed=True, fails=[], seconds=19, author='user', at='2026-12-10T10:29',
-                                 sizes=dict(real=dict(views=41620, map_data=7766, total=49386),
+                                 sizes=dict(codec='RC', real=dict(views=41620, map_data=7766, total=49386),
                                             estimate=dict(views=39338, map_data=8071, total=47409),
                                             delta=dict(total=1977), delta_pct=4.2)))
         assert [(x['level'], x['label']) for x in rows][:3] == [('ok', 'Verdict'), ('info', 'Taille réelle'), ('ok', 'Estimation PACK1')]
         assert rows[2]['value'] == '47 409 o, écart +1 977 o (+4,2 %)' and rows[-1]['value'] == '19 s · toi · 2026-12-10 10:29'
+        # a trial from before the views went by columns: its views scaled, both sides, and said so
+        old = dict(passed=True, sizes=dict(real=dict(views=448281, map_data=1000, total=449281, ti=449181),
+                                           estimate=dict(views=448281, map_data=1000, total=449281), delta=dict(total=0), delta_pct=0.0))
+        now = trial.scaled(old)['sizes']
+        assert (now['real']['views'], now['real']['total'], now['real']['ti'], now['delta_pct']) == (327146, 328146, 328046, 0.0)
+        assert old['sizes']['real']['views'] == 448281 and trial.scaled(dict(sizes=now)) != old, 'the record is not touched'
+        new = dict(sizes=dict(old['sizes'], codec='RC'))
+        assert trial.scaled(new) is new and trial.scaled({}) == {}
         f = cat.flags(56)
         assert f['trial'] is None and f['looks'] == len(ms.record(56).get('looks', []))
         look.propose(56, [dict(name='Plus clair', params=dict(brightness=1))])

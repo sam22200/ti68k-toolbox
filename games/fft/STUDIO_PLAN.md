@@ -276,7 +276,8 @@ the report's section 6.2.
 **1,644,254 bytes of content**. Core growth is paid by every pack.
 (`make packages` still prints a 2,700,000 *planning* budget; the ledger uses the measured one.)
 
-**Unit rates** (Chapter I, production codecs, 2026-12-04): battle map four RA views 35,399;
+**Unit rates** (Chapter I, production codecs, 2026-12-04): battle map four RA views 35,399
+(27,262 by columns, RC, since 2026-12-23);
 per-map data 8,140; random formation 1,806 (upper bound); narrative room 5,219; effect ~1,200 (the ledger now plans 6,000 per shipped effect, `campaign/BUDGET_LEDGER.md`);
 actor frame 161 (mean LZSA1 stream 158.6 over 597 frames + its offset); **pose 322** (two drawn
 facings, the others mirrored); portrait 348; archive header 23; LZSA1/ZX0 actor ratio 1.137.

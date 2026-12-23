@@ -390,13 +390,16 @@ The views now ship banded (RA: LZSA1 colour bands, LZSA1 depth) instead of raw R
 colours, and the actor frames and blades are LZSA1. The twelve maps were re-extracted
 with today's `extract.views()` (four greys, first `SC_HMAX` rows, underside per
 `KEEP_UNDERSIDE`) and converted by `band_views.py lzsa1 --rows 16`; the FC02 contour
-tail is not counted, the packager strips it. (2026-12-23: the views now ship by columns, RC,
-about a quarter smaller; the lines below and the ledger still count RA, not re-measured.)
+tail is not counted, the packager strips it.
+
+The views were measured again on 2026-12-23, stored by columns (RC): the same twelve maps weigh
+863,986 as R4, 448,281 by rows (RA, what the 424,789 of 2026-12-04 had become) and 327,146 by
+columns. Per map RC / RA is 0.69 to 0.78, 0.73 together. The map lines and the totals below are RC.
 
 | Line | Bytes | How |
 |---|---:|---|
 | Core, 51 variables | 780,399 | Measured, `make packages` |
-| 12 battle maps, four RA views | 424,789 | **Measured**: 842,031 as R4 |
+| 12 battle maps, four RC views | 327,146 | **Measured**: 863,986 as R4 |
 | Per-map data, 12 x 8,071 | 97,680 | Section 7 |
 | Random formations, 33 x 1,806 | 59,598 | Upper bound: one `ffgi` each |
 | Actor frames, full cast, LZSA1 | 288,773 | 253,813 x the measured 1.137 |
@@ -404,8 +407,8 @@ about a quarter smaller; the lines below and the ledger still count RA, not re-m
 | Event text | 18,547 | Section 1 |
 | Missing portraits | 2,784 | Section 7 |
 | Scripts, flow, world map, rumors, save | 41,681 | Today's chapter package |
-| **Total** | **1,761,219** | 23-byte header per variable included |
-| **Margin** against 2,424,754 | **663,535** | 421,535..529,535 after section 1's unmeasured 134..242 KB |
+| **Total** | **1,663,576** | 23-byte header per variable included |
+| **Margin** against 2,424,754 | **761,178** | 519,178..627,178 after section 1's unmeasured 134..242 KB |
 
 The random fields are Mandalia, Fovoham, Sweegy, Lenalia and Zeklaus (`TOWN_SERVICES.md`):
 three are story maps already counted, Fovoham (072) and Zeklaus (076) are the two extra.

@@ -46,8 +46,8 @@ fast lanes after it trialled only the maps whose banks moved (2026-12-22). This 
 replayed on 22939659 (8e9f3921 merged, its own trial) is red on map 34 alone, rot
 [0, 0, 1, 2, 3], in 437 s; the six other maps and `test guard` green.
 
-**Golden per merge.** The generated files the inputs rebuilt (or whose golden entry the
-merge changed) are compared with `golden.json`; one the build moved is re-recorded and the
+**Golden per merge.** The generated files the inputs rebuilt, in this run or in a red one
+before it (`x/ship-gate/owed.json`), or whose golden entry the merge changed, are compared with `golden.json`; one the build moved is re-recorded and the
 keeper commits it on the merge (`chore(fft): golden.json after BRANCH`); the moved list is in
 `x/ship-gate/result.json`. A golden entry the merge changed for a file the build did not
 remake is red: a missing make dependency or a stale tree, which from-iso would not reproduce.

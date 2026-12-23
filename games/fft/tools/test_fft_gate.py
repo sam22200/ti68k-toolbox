@@ -83,6 +83,29 @@ class Trials(unittest.TestCase):
         self.assertTrue(sg.trial_every('all', []))
 
 
+class Golden(unittest.TestCase):
+    def test_owed_after_a_red_run(self):
+        sys.argv, argv = ['ship_gate'], sys.argv
+        try:
+            import ship_gate as sg
+        finally:
+            sys.argv = argv
+        want = {'files': {'a': {'sha256': 'old'}, 'b': {'sha256': 'b'}, 'c': {'sha256': 'c'}}}
+        names, out = list('abc'), sg.OUT
+        sg.OUT = Path(tempfile.mkdtemp(prefix='ship-gate-test-'))
+        try:
+            now = {'a': 'new', 'b': 'b', 'c': 'leftover'}
+            self.assertEqual(sg.owed(names, dict(now, a='old'), now, want), {'a'})      # the red run builds it
+            self.assertEqual(sg.owed(names, now, now, want), {'a'}, 'the next run, nothing rebuilt')
+            want['files']['a']['sha256'] = 'new'                                        # recorded
+            self.assertEqual(sg.owed(names, now, now, want), set())
+            want['files']['a']['sha256'] = 'old'
+            self.assertEqual(sg.owed(names, now, now, want), set(), 'forgotten once it matched')
+        finally:
+            subprocess.run(['rm', '-rf', str(sg.OUT)])
+            sg.OUT = out
+
+
 def load_gate():
     path = REPO / 'tools/bin/fft-gate'
     loader = importlib.machinery.SourceFileLoader('fft_gate', str(path))

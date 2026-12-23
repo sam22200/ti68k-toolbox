@@ -25,6 +25,7 @@ Records: manifest/allocator/pack1.json (FFT_STUDIO_SANDBOX/allocator: tests).
 import hashlib
 import json
 import os
+import re
 import threading
 from pathlib import Path
 
@@ -39,7 +40,8 @@ KEEP_SHARE = .25                 # the user's decision: about 3/4 of the scene p
 IMPORTANCE = dict(M=3, B=2, S=1.5, J=1, C=1, X=1)   # spritestudio.GROUPS: main cast, secondary...
 NEAR = .1                        # share of the ranked poses on each side of the line: doubts
 NOTE = "Ligne de coupe du pack I"
-FREE_PACK1 = 20189               # BUDGET_LEDGER.md, pack I « Free », 2026-12-22 (event poses at 77,171 measured)
+# pack I's « Free », read from the generated ledger (tools/budget_ledger.py)
+FREE_PACK1 = int(re.search(r'^\| I \|(?:[^|]*\|){5} ([-\d,]+) \|', (FFT / 'campaign/BUDGET_LEDGER.md').read_text(), re.M)[1].replace(',', ''))
 _lock = threading.Lock()
 
 

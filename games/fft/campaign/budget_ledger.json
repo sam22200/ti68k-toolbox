@@ -5,7 +5,7 @@
  "reserve": 131072,
  "calibration": 1.12,
  "rates": {
-  "battle_map": 35399,
+  "battle_map": 27262,
   "map_data": 8140,
   "formation": 1806,
   "room": 5219,
@@ -21,7 +21,7 @@
   "lzsa1_over_zx0": 1.137
  },
  "rate_sources": {
-  "battle_map": "four RA views (LZSA1 bands + depth): 424,789 / 12 Chapter I maps, PACK1 section 9",
+  "battle_map": "four RC views (LZSA1 bands + depth, by columns): 327,146 / 12 Chapter I maps, PACK1 section 9",
   "map_data": "geometry and descriptors: 97,680 / 12, PACK1 section 9",
   "formation": "upper bound, one ffgi per random formation, PACK1 section 9; 4 formations a field door (Chapter I: 20 over 5 doors, census)",
   "room": "narrative room, one direction, 320 px, ZX0: 46,968 / 9, PACK1 section 4",
@@ -44,10 +44,10 @@
    "note": "Lines from PACK1_INVENTORY.md section 9 (2026-12-04). The actor line is the full stable cast as LZSA1, so part of later chapters' cast is already paid here (about 33 KB in the ZX0 count).",
    "lines": [
     {
-     "name": "12 battle maps, four RA views",
+     "name": "12 battle maps, four RC views",
      "estimate": 424789,
-     "measured": 424789,
-     "source": "PACK1 section 9, measured"
+     "measured": 327146,
+     "source": "estimate: by rows, RA, 2026-12-04; measured by columns, RC, 2026-12-23, PACK1 section 9"
     },
     {
      "name": "per-map data, 12 maps",

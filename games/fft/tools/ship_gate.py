@@ -198,6 +198,19 @@ def golden_at(ref):
         return {}
 
 
+def owed(names, before, after, want):
+    """The files built since golden.json last held them, by this run or an earlier one: a red run
+    re-records golden.json, the keeper drops that with the merge, and the next run has nothing
+    left to rebuild (2026-12-23: 72 views merged, "every rebuilt file = golden"). Kept in
+    x/ship-gate/owed.json until each file equals its golden entry."""
+    path = OUT / 'owed.json'
+    kept = set(json.loads(path.read_text())) if path.is_file() else set()
+    out = {n for n in names if n in after and (n in kept or after[n] != before.get(n))
+           and after[n] != want['files'][n]['sha256']}
+    path.write_text(json.dumps(sorted(out), indent=1) + '\n')
+    return out
+
+
 def inputs(g, base):
     """Build every input of both suites serially; then the golden comparison. Returns the
     generated files the build moved."""
@@ -212,8 +225,9 @@ def inputs(g, base):
     after = hashes(names)
     was = golden_at(base)
     moved, stale, rec = [], [], []
+    due = owed(names, before, after, want)
     for n in names:
-        built = after.get(n) != before.get(n)
+        built = n in due
         merged = want['files'][n].get('sha256') != was.get(n, {}).get('sha256')
         if not (built or merged) or after.get(n) == want['files'][n]['sha256']:
             continue
