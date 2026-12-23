@@ -1097,12 +1097,12 @@
    "sha256": "94b557b4250f6fef5c6a9bdea7002aaa372f6d7d88885a28eb4c4c7ee694c8ea"
   },
   "games/fft/opening/data/ffs0.89y": {
-   "bytes": 8663,
-   "sha256": "fd8d509144f04436e3fbd3dd3228b28ad65b8d959c1771a152013d9d0c018a92"
+   "bytes": 5777,
+   "sha256": "b0362a19b816d3c5c33fc91770c28e1fe7c69bc8208267935820f2f12ddb6dd6"
   },
   "games/fft/opening/data/ffs0.bin": {
-   "bytes": 8567,
-   "sha256": "61162dd5d796a046a32513db488c533a6f314490afd1c86db6f64db5469cf3d6"
+   "bytes": 5681,
+   "sha256": "2b3bb8dc7cf5d6b71c75acff753a8a008ca9272c23d2863a07acf4ecf7a92bc2"
   },
   "games/fft/opening/data/interface.h": {
    "bytes": 444,
