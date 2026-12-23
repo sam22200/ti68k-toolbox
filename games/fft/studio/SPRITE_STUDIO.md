@@ -160,6 +160,24 @@ own: entries from `batch.entry('sprites', person, 'pose:PID', verdict, confidenc
 `'anim:AKEY'`, `'look'`), then `batch.create`; the user judges them on `/batch/`
 (`STUDIO_CORE.md` § P1-M1).
 
+**A look approved makes that batch on its own** (`lookposes.py`, user 2026-12-23): from the web,
+the console or a batch, the live hub proposes the character's poses at once, and only the ones
+the TI draws (`manifest/useful_poses.json`):
+- battle: native30, already shipped and under the approved look. The engine plays nothing else,
+  so no other battle pose is ever proposed;
+- scenes: the event poses left on screen after the chapter's budget (P2 below), the ones already
+  seen in a film left out (`manifest/scene_poses.json`). An approved one is drawn at the next build
+  of its scene (`lookposes.allowed`).
+- Chapter I, 2026-12-23: 43 poses to show in all, 29 for the ten approved characters that have
+  any, out of some 200 to 500 poses each.
+Every other pose is `useless` (hidden on the web unless asked, `Poses` filter; not on the
+console; no scene gate waits for it) or `later` (a scene not traced yet, a story battle's lines).
+After new traces or a budget change: `lookposes.py --refresh CHAPTER` (~5 min); `--list` shows
+what is left, `--all` runs the chain for every approved look.
+
+A sheet the disc holds under two ids (KNIGHT_M is 61 and 100; seven of Chapter I's jobs) has one
+owner (`person()['twins']`): in the scenes too it follows its approved look and the budget.
+
 ## 6. Milestones
 
 | # | Milestone | Done when |
