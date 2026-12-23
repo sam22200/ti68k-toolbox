@@ -276,6 +276,12 @@ stays reproducible by `make from-iso` + golden.
     saved. The page shows how many poses the frame cuts under the trial against the look
     in force (0.7 s).
     - Ramza: scale 0.5 cuts 35 poses, 0.6 cuts 120, 0.65 cuts 423, 0.7 cuts 511 (of 534).
+    - The console draws the trial itself on each press (2026-12-23), portrait included:
+      `tools/ti3ds/src/studio_sprlook.inc`, the C twin of `units.sprite` and
+      `common_portraits.convert`, on `looksrc.spp` / `psrc.spp` (the source drawings). 3 ms in
+      Azahar; it was 3 s through the PC (polled every 2 s). The PC gets the trial after half a
+      second of rest and still counts the cut poses. **A rule changed in `units.sprite` is
+      changed there too**: `make -C games/fft sprlook-test`.
   - A validates the look: `set_look(by='user')`, then the ledger.
   - A cut pose stays listed with its warning. Only a converter error hides one: before
     this, a scale change silently hid the poses it cut, and their animations with them.
