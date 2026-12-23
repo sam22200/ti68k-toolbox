@@ -640,6 +640,8 @@ LOOK_KNOBS = [
          help='la peau du visage éclaircie de N gris'),
     dict(key='eyes', label='Yeux replacés', values=[True, False], names=['oui', 'non'],
          help='les yeux redessinés un par un (la réduction les fond en barre)'),
+    dict(key='eye_guard', label='Yeux protégés', values=[True, False], names=['oui', 'non'],
+         help='les deux yeux sur une même ligne, fixes par rapport à la tête pendant la marche, et rien de noir collé à côté'),
     # S7, S6 (user 2026-12-21): the head lighter, the clothes darker, the materials marked
     dict(key='hair', label='Tête éclaircie', values=[0, 1, 2], names=['non', '1 gris', '2 gris'],
          help='cheveux et coiffe (au-dessus du menton) plus clairs de N gris, la peau à part'),

@@ -13,6 +13,7 @@ from pathlib import Path
 os.environ['FFT_SPRITE_SANDBOX'] = tempfile.mkdtemp(prefix='sprite-studio-')
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import spritestudio as ss  # noqa: E402
+import numpy as np  # noqa: E402
 import units  # noqa: E402
 
 
@@ -356,6 +357,22 @@ def test_list_groups():
     line = t.list_text(rows).decode().splitlines()[0].split('\t')
     assert len(line) == 11 and line[9] == 'C' and line[10] in '01'
 
+
+
+def test_eye_guard():
+    # user 2026-12-23: no 2 x 2 or L eye, no eye jumping against the head during the walk
+    def eyes(i, q, on):
+        """Dark pixels the guard's twin look without redrawn eyes does not have, and the hair's top row."""
+        lk = dict(ss.look_norm(None), eye_guard=on)
+        f, bare = ss.ti_frame(i, q, lk)[0], ss.ti_frame(i, q, dict(lk, eyes=False))[0]
+        return f, sorted(zip(*np.nonzero((f == 3) & (bare != 3)))), np.nonzero((bare >= 0).sum(1) > 4)[0][0]
+    for i in (1, 23, 52):                       # Ramza, Gafgarion, Agrias
+        rows = set()
+        for q in ('10', '11', '12'):
+            f, e, _ = eyes(i, q, True)
+            assert e and all(f[y, x - 1] != 3 and f[y, x + 1] != 3 for y, x in e), (i, q, e)
+            rows.add(len({y for y, _ in e}))
+        assert rows == {2}, 'both eyes on the same two rows'
 
 
 def test_scene_only_and_steps():

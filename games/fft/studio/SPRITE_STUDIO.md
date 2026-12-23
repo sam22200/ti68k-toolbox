@@ -346,6 +346,13 @@ stays reproducible by `make from-iso` + golden.
       (`units.ramps`) and darkens the cells where two of them meet.
     - S8: the height, gap and row of the redrawn eyes.
     - S9: Reflet blanc des yeux makes FFT's white CRT glint in the face (colour 2) skin.
+- **Yeux protégés** (`eye_guard`, user 2026-12-23, on in `units.LOOK`): « éviter les yeux en carré
+  noir 2x2 ou en L », and the ones that swing during the walk; the model is Delita's walk.
+  - Both eyes on one row, at one height under the TI's hair top on every frame; nothing black
+    beside them (the skin's grey in the face, dark grey on the outline).
+  - Front walk frames 9-13 of the 89 bodies: uneven eyes 240 of 445 frames -> 0, a black pixel
+    beside an eye 370 -> 0, bodies whose eye jumps against the head 75 -> 3 (Izlude, Cloud,
+    KASANEK_M); 107 bytes more on all their native30 poses together.
   - S10: S8 and S9 are « Avancé » knobs: SELECT on the look page switches lists, and the
     list scrolls (9 rows).
   - S3: the look page's Claude button (L) asks the Claude session left open on the PC for a

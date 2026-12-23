@@ -177,7 +177,8 @@ LOOK = dict(scale=SCALE, light=0, contrast=0, fill=.5, vote='majority', line=Tru
             ffline=True, skin=SKIN_STEP, eyes=True,
             # the Sprite Studio's later knobs, neutral here: the shipped frames do not move
             # until a look the user approves uses them (user 2026-12-21, S6-S9)
-            hair=0, clothes=0, materials=0, eye_h=EYE_H, eye_gap=2, eye_dy=0, glint=False)
+            hair=0, clothes=0, materials=0, eye_h=EYE_H, eye_gap=2, eye_dy=0, glint=False,
+            eye_guard=True)                 # on for every body (user 2026-12-23)
 
 
 def ramps(pal):
@@ -330,10 +331,27 @@ def sprite(spr, tiles, lift=0, look=None):
     pos.sort(key=lambda e: e[1])
     if len(pos) == 2 and pos[1][1] - pos[0][1] < lk['eye_gap']:     # S8: the gap and height
         pos[1][1] = pos[0][1] + lk['eye_gap']
+    if lk['eye_guard'] and pos:
+        # the eyes guarded (user 2026-12-23, after Delita's walk): both on one row, at the same
+        # height under the TI's own hair top on every frame (rounded apart, one eye jumped a row
+        # against the head from a step to the next)...
+        src = np.mean([np.nonzero(lab == i)[0].min() for i in groups]) - top
+        y = np.nonzero(m.sum(1) > 2)[0][0] + int(np.rint(src * scale)) + lk['eye_dy']
+        pos = [[y, x] for _, x in pos]
+    drawn = []
     for y, x in pos:
         for r in range(lk['eye_h']):
             if 0 <= y + r < H and 0 <= x < W and m[y + r, x] and not edge[y + r, x]:
                 out[y + r, x] = 3
+                drawn.append((y + r, x))
+    if lk['eye_guard'] and drawn:
+        # ...and nothing black beside them (a 2 x 2 block, an L): hair or line in the face takes
+        # the skin's grey, the figure's outline the dark grey
+        tone = int(np.bincount(g[m & isskin & ~edge & (g < 3)], minlength=1).argmax()) if (m & isskin & ~edge & (g < 3)).any() else 1
+        for y, x in drawn:
+            for c in (x - 1, x + 1):
+                if out[y, c] == 3 and (y, c) not in drawn:
+                    out[y, c] = 2 if edge[y, c] else tone
     ring = (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & ~m
     out[ring] = 0                                                   # white outline
     return out
