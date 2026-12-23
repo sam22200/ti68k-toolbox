@@ -26,6 +26,15 @@ static const u8 *actor_frame(u16 logical, u8 slot)
             if (unused >= best) { best = unused; victim = e; }
         }
         e = victim;
+#ifdef ACTOR_OWN                        // a story scene's own poses, already in RAM (scene.c)
+        if (ACTOR_OWN(id)) {
+#ifdef __m68k__
+            if (frame_key & 0x8000) SpriteX8_MIRROR_H_R(UNIT_FB / 2, ACTOR_OWN(id), 2, (u8 *)acache[e]);
+            else
+#endif
+            memcpy(acache[e], ACTOR_OWN(id), UNIT_FB);
+        } else
+#endif
         {   // frames are numbered across ffca then ffcb, LZSA1 streams (tools/common_actors.py)
             const u8 *const *k = abank, *b; u16 r = id;
             while (r >= RD16(*k, 0) && k[1]) { r -= RD16(*k, 0); k++; }   // its bank, its index there

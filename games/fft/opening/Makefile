@@ -128,7 +128,7 @@ data/ffod.bin: ../tools/chapter_desc.py ../tools/scene_staging.py $(wildcard ../
 data/ffcp.bin: ../tools/common_portraits.py ../tools/identity_assets.py ../tools/management_data.py $(wildcard ../manifest/sprites/*.json)
 	$(MAKE) -C ../campaign ../opening/data/ffcp.bin
 
-data/ffs0.bin: ../tools/scenes.py data/ffost.bin data/story.h
+data/ffs0.bin: ../tools/scenes.py ../tools/scene_pack.py data/ffost.bin data/story.h
 	$(PY) ../tools/scenes.py
 
 data/ffcj.bin: ../tools/common_tables.py ../tools/battle.py ../tools/management_data.py

@@ -248,6 +248,11 @@ bases at entry. FSP1 is magic4, blob count2, `(offset2,length2)` directory entri
 then even-aligned exact payloads. Its directory allows deterministic rebuilding;
 the runtime renders through direct pointers and allocates no pool buffer.
 
+Step9 PLAY is a packed STORY (`tools/scene_pack.py` owns the layout; `check_scene_pack.py`
+checks the rebuilt bytes): picture by columns, script by columns, and the scene's own poses
+taken from an FPP1 bank shared by the chapter. It is rebuilt into one RAM block sized for the
+set's largest step. Orbonne's chapel uses it (`ffs0` 8,567 -> 5,681 bytes, no pose of its own).
+
 ABI80/ModCtx348/signature0A92 has27 executable images. RESOURCES26 owns cold
 encounter load10 and route query11; it returns before PARTY12 executes. This
 keeps reference parsing out of hot images and the existing8,690-byte execution
