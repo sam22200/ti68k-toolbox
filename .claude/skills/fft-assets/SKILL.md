@@ -101,7 +101,7 @@ everything must read at a glance.
   on mid-grey scenery; measured, not guessed.
 - **Human faces get their own treatment.** `units.py` lightens the face one grey
   and places the eyes by hand, because scaling merged them into a bar; `eye_guard` keeps
-  both on one row, steady in the walk, with nothing black beside them. That code
+  both on one row, the head still in the walk, nothing black beside or under them. That code
   is for humans only (see the trap below).
 
 ## The TI frame record

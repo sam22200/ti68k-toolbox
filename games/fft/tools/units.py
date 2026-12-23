@@ -279,7 +279,14 @@ def sprite(spr, tiles, lift=0, look=None):
     # every source pixel into its TI cell
     ys, xs = np.mgrid[:128, :128]
     dx, dy = lk.get('shift') or (0, 0)                              # S7: the pose moved in its cell
-    ty = np.floor((ys + .5 - oy) * scale).astype(int) + FOOT - lift + dy
+    up = ys
+    if lk['eye_guard'] and not lift:
+        # the walk's (and idle's) head is one drawing raised 0, 1 or 2 source pixels: cut into TI
+        # rows where it stands, or 0.6 cuts it another way on each frame and the face flickers
+        # (Delita, user 2026-12-23); the neck takes up the difference
+        bob = next((-33 - t[1] for t in tiles if t[0] == -17 and t[4:6] == (32, 40) and -35 <= t[1] < -33), 0)
+        up = np.where(ys < top + 14, ys + bob, ys)
+    ty = np.floor((up + .5 - oy) * scale).astype(int) + FOOT - lift + dy
     tx = np.floor((xs + .5 - ox) * scale).astype(int) + W // 2 + dx
     ok = (ty >= 1) & (ty < H) & (tx >= 1) & (tx < W - 1)            # room for the outline (a raised
                                                                     # hand's top row cut in 7 swing frames)
@@ -352,6 +359,11 @@ def sprite(spr, tiles, lift=0, look=None):
             for c in (x - 1, x + 1):
                 if out[y, c] == 3 and (y, c) not in drawn:
                     out[y, c] = 2 if edge[y, c] else tone
+        # ...and a light row under them: a dark collar or chin there made them longer (Algus)
+        y, x0, x1 = max(y for y, _ in drawn) + 1, min(x for _, x in drawn), max(x for _, x in drawn)
+        for x in range(x0, x1 + 1):
+            if y < H and m[y, x] and not edge[y, x]:
+                out[y, x] = min(out[y, x], tone)
     ring = (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & ~m
     out[ring] = 0                                                   # white outline
     return out

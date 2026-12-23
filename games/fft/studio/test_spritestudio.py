@@ -360,13 +360,19 @@ def test_list_groups():
 
 
 def test_eye_guard():
-    # user 2026-12-23: no 2 x 2 or L eye, both on one row, in Ramza's, Gafgarion's and Agrias's walk
-    for i in (1, 23, 52):
-        for q in ('10', '11', '12'):
+    # user 2026-12-23: no 2 x 2 or L eye, both on one row, still during the walk, a light row
+    # under them: Ramza, Delita, Algus, Gafgarion, Agrias
+    for i in (1, 4, 7, 23, 52):
+        rows = set()
+        for q in ('9', '10', '11', '12', '13'):
             f, bare = (ss.ti_frame(i, q, dict(eye_guard=True, eyes=on))[0] for on in (True, False))
             e = list(zip(*np.nonzero((f == 3) & (bare != 3))))          # the redrawn eyes' own pixels
             assert e and all(f[y, x - 1] != 3 and f[y, x + 1] != 3 for y, x in e), (i, q, e)
-            assert max(y for y, _ in e) - min(y for y, _ in e) <= 1, (i, q, e)
+            low = max(y for y, _ in e)
+            assert low - min(y for y, _ in e) <= 1, (i, q, e)
+            assert all(f[low + 1, x] < 2 for _, x in e), (i, q, 'dark under an eye')
+            rows.add(low)
+        assert len(rows) == 1, (i, 'the eyes move during the walk', rows)
 
 
 def test_scene_only_and_steps():
