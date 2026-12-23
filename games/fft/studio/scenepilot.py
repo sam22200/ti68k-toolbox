@@ -30,6 +30,7 @@ from pathlib import Path
 
 import numpy as np
 
+import posebudget as pb
 import scenestudio as sc
 import spritestudio as ss
 
@@ -68,40 +69,18 @@ def mirror(rot, facing):
 # ---------------------------------------------------------------- who is who
 
 def persons(sid):
-    """cast id -> (sprite sheet for the TI frame, person key, EVTCHR bank or None). An event
-    extra on a borrowed body (Balbanes on Alma's sheet) is the Sprite Studio's virtual sheet:
-    the unit whose gestures are the extra's uses."""
-    uses = [u for u in ss._scene_uses() if u['scenario'].lower() == sid]
-    extra = {}
-    for u in uses:
-        if ss.extra(u):
-            extra.setdefault((u['sheet'], u['clut_bank'], u['clut']), set()).add(u['anim'])
-    banks = {u['sheet']: u['bank'] for u in uses if u['bank'] is not None}
-    virt = {s['evt']: s['id'] for s in ss.sheets() if s.get('evt')}
-    out, anims = {}, {}
-    for snap in sc.cast(sid)['cast']:
-        for u in snap['units']:
-            anims.setdefault((u['id'], u['sheet']), set()).add(u['anim'])
-    for (cid, sheet), an in anims.items():
-        i, key = sheet, ss._owner(sheet)
-        for (s, cb, cl), ea in extra.items():
-            if s == sheet and len(an & ea) * 2 > len(an & {a for a in an if a >= 600}) and (cb, cl) in virt:
-                i = virt[(cb, cl)]
-                key = ss.sheet(i)['label']
-        out[cid] = dict(sheet=i, key=key, bank=banks.get(sheet))
-    return out
+    """cast id -> (sprite sheet for the TI frame, person key, EVTCHR banks): posebudget.actors,
+    the budget's own reading."""
+    return pb.actors(sid)
 
 
-def pose_of(who, frame):
-    return ss.pose_id(frame, who['bank'])
+def pose_of(who, frame, anim):
+    return ss.pose_id(frame, pb.bank_of(who, anim))
 
 
 # ---------------------------------------------------------------- the trace, played
 
 WALK = (6, 7)              # the sheets' walk cycles, facing the camera and away (frames 9-13, 14-18)
-RUN_OUT = 8 * 28           # units a second an actor that leaves mid-scene runs out of the map
-# a facing's step on the map (x, z), from the trace: facing 0 walks z down, 3072 x up (035's chocobos)
-STEP = {0: (0, -1), 1024: (-1, 0), 2048: (0, 1), 3072: (1, 0)}
 
 
 CUT_KEEP = 1.                  # s of a cut fight kept on each side
@@ -161,18 +140,15 @@ def unclock(cs, t):
 
 def tracks(sid):
     """Per cast id, the samples in time order: t (s), x, y, z, facing, frame, anim, line.
-    Two readings of the trace: a walk cycle on the spot shows the pose the actor stands in
-    next (035: everyone steps in place from 10 to 26.5 s, unseen on the PS1, its camera in the
-    sky); an actor that leaves mid-scene from inside the map runs out of it along its facing
-    (035: a chocobo gallops off between two samples, its tile unchanged in the actor table)."""
+    A walk cycle on the spot shows the pose the actor stands in next (035: everyone steps in
+    place from 10 to 26.5 s, unseen on the PS1, its camera in the sky)."""
     clk = clock(sid)
-    snaps = [dict(s, t=clk(s['f'] / T60)) for s in sc.cast(sid)['cast']]
+    snaps = [dict(s, t=clk(s['f'] / T60)) for s in pb.snapshots(sid)]
     snaps = [s for s in snaps if s['t'] is not None]
     out = {}
     for snap in snaps:
         for u in snap['units']:
-            if u['facing'] < 4096:     # a facing past a turn: the table caught being rewritten (035, 34.6 s)
-                out.setdefault(u['id'], []).append(dict(u, t=snap['t'], line=snap['line']))
+            out.setdefault(u['id'], []).append(dict(u, t=snap['t'], line=snap['line']))
     for v in out.values():
         for k, s in enumerate(v):
             if s['anim'] not in WALK:
@@ -182,42 +158,32 @@ def tracks(sid):
                 j += 1
             if j < len(v) and (v[j]['x'], v[j]['z']) == (s['x'], s['z']) and v[j]['anim'] not in WALK:
                 s['anim'], s['frame'] = v[j]['anim'], v[j]['frame']
-    if not snaps:
-        return out
-    end = snaps[-1]['t']
-    import scenecrop
-    nx, nz, _ = scenecrop._geometry(sc.scene(sid)['map'])
-    reach = (nx * 28, nz * 28)                 # the map's size on each axis, x then z
-    times = [snap['t'] for snap in snaps]
-    for cid, v in out.items():
-        # each leave: the last sample before a second or more off stage, or before the end
-        leaves = [k for k in range(len(v)) if (k + 1 < len(v) and v[k + 1]['t'] - v[k]['t'] > 1) or
-                  (k + 1 == len(v) and v[k]['t'] < end - 1e-6)]
-        add = []
-        for k in leaves:
-            add += run_out(v[k], v[k + 1]['t'] if k + 1 < len(v) else end, times, reach)
-        if add:
-            out[cid] = sorted(v + add, key=lambda s: s['t'])
     return out
 
 
-def run_out(last, back, times, reach):
-    """The samples of an actor leaving the stage after its sample last: along its facing to
-    the map's edge tile, at RUN_OUT, before it is back on stage at back."""
-    if (last['facing'] // 1024 * 1024) not in STEP:
-        return []
-    dx, dz = STEP[last['facing'] // 1024 * 1024]
-    # units to the map's edge tile along its facing (its middle: Stage drops an actor with a
-    # sample off the map, an overlay's mark)
-    left = (last['x'] if dx < 0 else reach[0] - last['x'] if dx > 0 else
-            last['z'] if dz < 0 else reach[1] - last['z']) - 14
-    if not 28 <= left <= max(reach):           # inside the map, a tile or more from its edge
-        return []
-    nxt = next((t for t in times if t > last['t'] + 1e-6), last['t'] + .1)
-    n = max(1, int(math.ceil(left / RUN_OUT / .1)))
-    return [dict(last, x=last['x'] + dx * d, z=last['z'] + dz * d, tile=[(last['x'] + dx * d) // 28,
-                 (last['z'] + dz * d) // 28], t=nxt + .1 * (i - 1), line=None, out=True)
-            for i in range(1, n + 1) for d in [min(left, RUN_OUT * .1 * i)] if nxt + .1 * (i - 1) < back - .05]
+# which script the game plays for a unit seen from the camera (fft_decomp
+# battle_gfx_update_and_animate_unit_wep_eff.c): its facing + the camera's yaw, by sixteenth of
+# a turn for a unit that stands (scripts 1-5, from its front to its back), else by quadrant
+# (an animation's even script faces the camera, its odd one is seen from behind)
+STAND_BY_SIXTEENTH = (1, 2, 2, 3, 3, 4, 4, 5, 5, 4, 4, 3, 3, 2, 2, 1)
+AWAY_BY_QUADRANT = (0, 1, 1, 0)
+
+
+def seen_from(rot, samples, seq):
+    """The samples as the game would draw them from view rot. The trace holds what the PS1's
+    camera saw: 001's turns to view 1 while the TI keeps view 2, so three sprites in five
+    showed their back for their front, and Ramza's turn to Gafgarion did not show. An event
+    gesture (500 and over) has one side only."""
+    out = []
+    for s in samples:
+        if s['anim'] < 500:
+            d = 512 + 1024 * (1 - rot) + s['facing'] & 4095
+            to = STAND_BY_SIXTEENTH[d // 256] if s['anim'] < 6 else s['anim'] & ~1 | AWAY_BY_QUADRANT[d // 1024]
+            was, now = ([st['frame'] for st in ss.timeline(seq, k)['steps']] for k in (s['anim'], to))
+            if to != s['anim'] and s['frame'] in was and was.index(s['frame']) < len(now):
+                s = dict(s, anim=to, frame=now[was.index(s['frame'])])
+        out.append(s)
+    return out
 
 
 def lit_time(st, level=4):
@@ -253,13 +219,7 @@ def runs(samples):
     return out
 
 
-def gesture(who, anim):
-    """An EVTCHR gesture's steps [(frame, seconds)] and whether it ends held; None for a
-    sheet animation (its frame is taken from the samples)."""
-    if anim < 500 or who['bank'] is None:
-        return None
-    tl = ss.timeline('E%d' % who['bank'], anim - (500 if anim < 600 else 600))
-    return [(st['frame'], st['wait'] / ss.TICKS) for st in tl['steps']] or None
+gesture = pb.gesture       # an EVTCHR gesture's steps [(frame, seconds)], None for a sheet animation
 
 
 def frame_at(who, run, t):
@@ -283,16 +243,16 @@ def screen_time(sid, who, tr):
         for run in runs(samples):
             steps = gesture(w, run[0])
             if steps:
-                gest.setdefault((cid, run[0]), [pose_of(w, f) for f, _ in steps])
+                gest.setdefault((cid, run[0]), [pose_of(w, f, run[0]) for f, _ in steps])
                 at = run[1]
                 for k, (f, d) in enumerate(steps):
                     d = max(0., min(d if k < len(steps) - 1 else run[2] - at, run[2] - at))
-                    tm[(cid, pose_of(w, f))] = tm.get((cid, pose_of(w, f)), 0) + d
+                    tm[(cid, pose_of(w, f, run[0]))] = tm.get((cid, pose_of(w, f, run[0])), 0) + d
                     at += d
             else:
                 for k, f in enumerate(run[3]):
                     d = (run[4][k + 1] if k + 1 < len(run[4]) else run[2]) - run[4][k]
-                    tm[(cid, pose_of(w, f))] = tm.get((cid, pose_of(w, f)), 0) + d
+                    tm[(cid, pose_of(w, f, run[0]))] = tm.get((cid, pose_of(w, f, run[0])), 0) + d
     return tm, gest
 
 
@@ -435,14 +395,17 @@ class Stage:
         self.yaws = [k['yaw'] for k in scenecam.keyframes(sid) if k['yaw'] is not None]
         self.track = sc.track(sid, 'ps1')
         self.tr = tracks(sid)
-        # units off the map (an overlay the event draws, not an actor: 00d's KASANEM)
-        self.off = sorted({u['sheet'] for v in self.tr.values() for u in v
-                           if not (0 <= u['tile'][0] < self.nx and 0 <= u['tile'][1] < self.nz)})
-        self.tr = {cid: v for cid, v in self.tr.items()
-                   if all(0 <= u['tile'][0] < self.nx and 0 <= u['tile'][1] < self.nz for u in v)}
+        # never on the map: not an actor (an overlay the event draws). One that comes from or
+        # leaves past the edge stays (035: people run in from behind the door; 003's chocobo)
+        on = lambda u: 0 <= u['tile'][0] < self.nx and 0 <= u['tile'][1] < self.nz   # noqa: E731
+        self.off = sorted({v[0]['sheet'] for v in self.tr.values() if not any(map(on, v))})
+        self.tr = {cid: v for cid, v in self.tr.items() if any(map(on, v))}
         self.side = {}
         self.missing = {}
         self.who = persons(sid)
+        seqs = {i['id']: i['seq'] for i in ss.sheets()}
+        self.tr = {cid: seen_from(self.rot, v, seqs[self.who[cid]['sheet']]) if self.who[cid]['sheet'] in seqs else v
+                   for cid, v in self.tr.items()}
         self.lines = [dict(ln, t=clk(ln['f'] / T60)) for ln in self.track['lines']]
         self.end = max(s['t'] for v in self.tr.values() for s in v)
         # a replay that ran into its frame cap (059: 40000 frames, the scene over at 52 s)
@@ -583,7 +546,7 @@ class Stage:
             if a is None:
                 continue
             x, y, z, facing, frame, smp = a
-            pid = pose_of(self.who[cid], frame)
+            pid = pose_of(self.who[cid], frame, smp['anim'])
             shown = sub.get((self.who[cid]['sheet'], pid), pid) if sub else pid
             sx, sy, dep = self.place(x, y, z)
             flip = mirror(self.rot, facing)

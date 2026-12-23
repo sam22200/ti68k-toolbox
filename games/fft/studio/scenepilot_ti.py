@@ -366,7 +366,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             if not ss.fmb_of(i):
                 return False
             for smp in st.tr[cid]:
-                g, _ = ss.ti_frame(i, sp.pose_of(st.who[cid], smp['frame']))
+                g, _ = ss.ti_frame(i, sp.pose_of(st.who[cid], smp['frame'], smp['anim']))
                 if g is None:
                     continue
                 r, c = np.nonzero(g >= 0)
@@ -427,7 +427,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             if a is None:
                 continue
             x, y, z, facing, frame, smp = a
-            pid = sp.pose_of(st.who[cid], frame)
+            pid = sp.pose_of(st.who[cid], frame, smp['anim'])
             shown = bud['sub'].get((st.who[cid]['sheet'], pid), pid)
             sx, sy, dep = st.place(x, y, z)
             flip = sp.mirror(st.rot, facing)
@@ -831,11 +831,9 @@ def compare(sid='00d', st=None, bud=None, log=print):
             seen.add(slot_of[a['cid']])
             # on the calculator's screen: its 16 x 26 rectangle inside the 160 x 100 window,
             # when the PS1 shows it then (an actor off the PS1's screen may be off the TI's)
-            # (an actor running out after the PS1 dropped it, scenepilot.run_out: off its screen too)
             sx, sy = r['x'] - r['pan'], r['y'] - r['vpan']
-            last = [smp for smp in st.tr[a['cid']] if smp['t'] <= t + 1e-6]
             if (max(0, min(sx + 8, 160) - max(sx - 8, 0)) * max(0, min(sy + 5, 100) - max(sy - 21, 0))) / 416 < .9 \
-                    and st.ps1_sees(t, a['ox'] + 8, a['oy'] + 21) and not (last and last[-1].get('out')):
+                    and st.ps1_sees(t, a['ox'] + 8, a['oy'] + 21):
                 gaps.append((t, who, 'hors cadre', cause))
                 stats['frame'] = stats.get('frame', 0) + 1
             px, py = a['ox'] + 8, a['oy'] + 21
