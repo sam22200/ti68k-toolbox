@@ -164,7 +164,7 @@ Source facts (OBSERVED on the disc or STATIC in the decompilation; CORE_AUDIT, 2
   whole-frame/stack/fragmentation certificate yet.
 - Fidelity: exact PS1 AI (future-turn, Calculator, economic choices; the AI never picks breaks,
   steals or Ruins), exact ballistics, full action RNG parity, proc/summon animations, status art
-  (frog, stone, sleep), Brave/Faith campaign carry-over, base/effective stat split.
+  (frog, stone, sleep), base/effective stat split.
 - Formats and tools: FCD5/FSV9/R4-R5 are current formats, none is a frozen map/scene v1;
   minimum map/scene editors open. Content then goes in batches of 5 maps with feature
   checks and per-batch size/RAM/CPU reports. "Core complete" is said only when that gate is

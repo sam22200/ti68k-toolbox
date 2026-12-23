@@ -6,9 +6,9 @@
 // in place from ffmg's roster section after Remove Unit's thirteen entries: per notice twelve
 // generic lines (man, woman, monster; the variant is the unit's slot & 3, as the source's
 // battle slot & 3), then the story characters' "Name\nline" entries, found by the unit's name.
-// Their image is MOD_MASTERY's, cold and small (6.4 KB): in MOD_RESULTS they took the largest
-// image, the execution zone, from 9.6 to 11.2 KB, and MOD_BEATS from 8.9 to 10.2 KB (measured
-// 2026-12-21); there the zone does not move.
+// Their image is MOD_CONFIG's, cold and small (4.4 KB; MOD_MASTERY's until the recruits' pages
+// filled it, 2026-12-23): in MOD_RESULTS they took the largest image, the execution zone, from
+// 9.6 to 11.2 KB, and MOD_BEATS from 8.9 to 10.2 KB (measured 2026-12-21); there it stays.
 #include "../brave_faith.h"
 #include "qshade.inc"
 #ifndef FFT_DIALOGUE_BOX_INC
@@ -44,16 +44,13 @@ static const char *bf_text(u8 i,u8 kind)
 static u8 bf_adv(u8 ch){return UI_SHARED(ADV)[ch>=32&&ch<=126?ch-32:'?'-32];}
 
 // Words fitted with the glyphs' own advances, a source line break kept as one; over the
-// shaded battlefield, as the spoils' pages.
-static void bf_page(u8 k)
+// shaded battlefield, as the spoils' pages; `dy` moves the box off the middle.
+static void bf_box(const char *name,const u8 *face,const char *s,s16 dy)
 {
     char rows[BF_ROWS][48];
-    u8 i=bf_next(&k),n=0,w=0,nw,r;
-    const char *s,*name;
+    u8 n=0,w=0,nw,r;
     s16 x,y;
-    if(i==255)return;
     qshade();
-    s=bf_text(i&31,(u8)(i>>5));i&=31;name=unit_name(i);
     while(*s&&n<BF_ROWS) {
         u8 len=0,cut=0,lw=0,cw=0;
         while(s[len]&&s[len]!='\n'&&len<47) {
@@ -71,34 +68,46 @@ static void bf_page(u8 k)
     for(nw=8,r=0;name[r];r++)nw+=bf_adv((u8)name[r]);
     w=(u8)(w+8);if(w<nw)w=nw;
     x=DLG_FACE_W+2+((RT_W-DLG_FACE_W-2-w)>>1);
-    y=(s16)((RT_H-(6+7*n)+11)>>1);
+    y=(s16)(((RT_H-(6+7*n)+11)>>1)+dy);
     dlg_frame(x,y,w,(u8)(6+7*n),0);
     dlg_name(x,(s16)(y-11),nw,name,0);
     for(r=0;r<n;r++)ui_text(x+4,y+4+r*7,rows[r],C_WHITE,156);
-    dlg_face(identity_portrait(pgfx,pgfx[UI_PORTRAITS+GFX_PORTRAIT(st.unit[i].gfx)]),(s16)(x-DLG_FACE_W-2),(s16)(y-11),0);
+    if(face)dlg_face(face,(s16)(x-DLG_FACE_W-2),(s16)(y-11),0);
 }
-static void bf_notice_draw(void){bf_page((u8)(st.reward_page-3));}
+static const u8 *bf_face(u8 i){return identity_portrait(pgfx,pgfx[UI_PORTRAITS+GFX_PORTRAIT(st.unit[i].gfx)]);}
+#include "recruit_ui.inc"
+static void bf_notice_draw(void)
+{
+    u8 k=(u8)(st.reward_page-3),i=bf_next(&k);
+    if(i==255)recruit_page((u8)(st.reward_page-3-bf_pages()));   // the notices are all read
+    else bf_box(unit_name(i&31),bf_face(i&31),bf_text(i&31,(u8)(i>>5)),0);
+}
 
 // The results' keys (fft.c update, M_END), cold code kept out of the resident: the spoils'
 // three pages (result_ui.inc: [ESC] skips them, [UP]/[DOWN] scroll the items), then a notice
-// a page, which [ESC] does not skip, a unit leaving says so. 0 once the last is read: the
+// a page, which [ESC] does not skip, a unit leaving says so, then a question a recruit
+// (recruit_ui.inc). 0 once the last is read: the
 // leavers are then marked gone (bf_send_away), and the save takes them out.
 static u8 result_keys(void)
 {
     u8 n=bf_pages();
     if(st.reward_page<3) {
-        if(input_pressed(K_ESC))st.reward_page=3;
+        if(input_pressed(K_ESC)){st.reward_page=3;st.reward_scroll=0;}
         else {
             if(st.open_clock<250)st.open_clock++;
             if(st.reward_page==2) {
                 if(input_pressed(K_UP)&&st.reward_scroll)st.reward_scroll--;
                 if(input_pressed(K_DOWN)&&st.reward_scroll+4<st.reward_n)st.reward_scroll++;
             }
-            if(input_pressed(K_A|K_ENTER)){st.open_clock=0;st.reward_page++;}
+            if(input_pressed(K_A|K_ENTER)){st.open_clock=0;if(++st.reward_page==3)st.reward_scroll=0;}
             if(st.reward_page<3)return 1;
         }
+    } else if((u8)(st.reward_page-3)>=n) {
+        if(recruit_keys((u8)(st.reward_page-3-n)))return 1;
+        bf_send_away();
+        return 0;
     } else if(input_pressed(K_A|K_ENTER))st.reward_page++;
-    if((u8)(st.reward_page-3)<n)return 1;
+    if((u8)(st.reward_page-3)<n||recruit_next((u8)(st.reward_page-3-n))!=255)return 1;
     bf_send_away();
     return 0;
 }

@@ -186,6 +186,10 @@ campaign-traps-check:
 	$(PY) ../tools/trap_oracle.py
 	$(PY) check_traps.py
 	$(PY) check_campaign_prerequisites.py --only raw-management --out x/tile-traps/raw-management
+# Every shipped map's traps and Move-Find items, walked on in the real battle (~20 s).
+.PHONY: ground-check
+ground-check:
+	$(PY) check_ground.py
 .PHONY: campaign-traps-native-check
 TRAP_DATA_DIR ?= x/tile-traps/shipping-data
 campaign-traps-native-check:

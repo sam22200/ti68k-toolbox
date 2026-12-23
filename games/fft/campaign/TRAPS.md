@@ -107,4 +107,6 @@ Commands: `make campaign-traps-check` is PC/source-MIPS/sanitizers only.
 `check_traps.py --review` captures the box; `--native-numbers` explicitly opts
 into the independent numeric check. `check_traps_native.py --data-dir DIR`
 opts into the single actual-overlay carrier on normalized .bin/.89y data.
+`make ground-check` (~20 s) walks onto every trap and Move-Find tile of every shipped map in the real
+battle: the trap fires, the rare or common item is found once, and the save remembers it.
 See [the remaining user requests](../history/campaign/CAMPAIGN_PREREQUISITES.md) before route automation.

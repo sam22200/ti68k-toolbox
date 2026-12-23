@@ -58,9 +58,8 @@ control. Live TiEmu, user saves and the standard group remain untouched.
   through shared owned status effects and AI. Blue Invite converts are player-camp
   units with forced AI, preserving generic KO rules. Original retention of manual
   control for already player-controlled recipients is outside this native model.
-  Victory automatically enrols into a free roster slot, keeps a full roster intact,
-  and removes permanently enemy-converted members; source confirmation/dismissal
-  menus are not implemented. Four-camp/monster/Finger Guard and full original
+  Victory asks for each recruit, and in a full roster for the member who leaves
+  (campaign/CORE_ALLEGIANCE.md), and removes permanently enemy-converted members. Four-camp/monster/Finger Guard and full original
   action/menu/recruitment dispatch remain separate.5866 PC/sanitizer/68000 assertions
   and the affected closure pass; no live emulator or user save is used.
 

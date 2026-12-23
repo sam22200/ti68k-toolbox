@@ -37,7 +37,7 @@ The queue count byte has an explicit CTX_QUEUE_SELF permission bit, used only
 by Faith Up; its lower seven bits keep the same bounded actor count. Strict
 callers still reject the root actor and every secondary/nested enqueue. No
 new context fields or allocation are introduced.
-Permanent campaign Brave/Faith carry-over is outside this reaction slice.
+The permanent campaign carry-over (a quarter of the change) is `brave_faith.h`'s: `../current/campaign.md`.
 
 Sunken State requests canonical Transparent19 (byte2/bit0x10), with ordinary
 current/innate/immunity and late-commit filtering. An already-current request

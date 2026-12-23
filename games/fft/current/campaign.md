@@ -156,7 +156,7 @@ Measured allocation rules that stay:
   REQUIRE.OUT does, settled Brave 6..15 / Faith 85..94 warn and Brave < 6 (else Faith >= 95)
   leaves the roster, gear and all (the source returns nothing to the bag); Ramza, guests,
   joiners and lost units are exempt. One rule, `brave_faith.h`, drives a page per notice after
-  the spoils (`campaign/brave_faith_ui.inc` in MOD_MASTERY, with every results page's keys:
+  the spoils (`campaign/brave_faith_ui.inc` in MOD_CONFIG, with every results page's keys:
   [ESC] skips the spoils, not the notices; the source's lines from ffmg's roster section) and
   the removal on both save paths: closing the last page marks the leavers DC_GONE, which the
   save takes out as it always did. Resident 154 bytes under main's (64611), zone +2. Heap
@@ -166,7 +166,11 @@ Measured allocation rules that stay:
   took 182 frames for 80 (`fluidity-check`). `test_save.c`
   covers the thresholds, warnings, exemptions and lines. Not modelled: the story characters'
   Brave Story profile values (the source's 0xD/0xE), the Holy Dragon's own lines (a monster
-  is named by its job on the TI, so it speaks the generic monster's). Skip scene?
+  is named by its job on the TI, so it speaks the generic monster's). Recruits are asked for
+  after the notices, one page each, a full party choosing who leaves ([CORE_ALLEGIANCE](../campaign/CORE_ALLEGIANCE.md)). Every story
+  battle's goal, pay and roster change, from the disc: [BATTLES](../campaign/BATTLES.md); the shipped
+  maps still play the trial's 6 v 6, not those encounters, and no scene plays inside a battle.
+  Skip scene?
   (ESC, No by default) skips to the normal battle/aftermath handoff, never to the title.
 - Chains: consecutive battle steps with optional intermediate Save; a battle step's
   `skip_flag` must equal its descriptor's `WON` ([CHAINS.md](../campaign/CHAINS.md)).

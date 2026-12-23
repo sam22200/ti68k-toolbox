@@ -68,6 +68,12 @@ static void trials(void)
     for(i=1;i<NUNIT;i++)if(st.unit[i].team==TEAM_ENEMY&&i!=1)st.unit[i].hp=0;
     st.unit[1].statuses.inflicted[1]|=0x80;unit_status_refresh(&st.unit[1]);
     CHECK(outcome(),END_NONE);reset(); // Petrify of the living named target is insufficient
+    // A target beaten at 25 % of its HP (hp * 100 / (max + 1) <= 25), never by another's wounds.
+    {static u8 goal[16];memcpy(goal,W->goal,16);goal[1]=25;W->goal=goal;}
+    st.unit[1].max_hp=99;st.unit[1].hp=26;CHECK(outcome(),END_NONE);
+    st.unit[0].max_hp=99;st.unit[0].hp=1;CHECK(outcome(),END_NONE);
+    st.unit[1].hp=25;CHECK(outcome(),END_VICTORY);
+    st.unit[0].hp=0;CHECK(outcome(),END_DEFEAT);reset();
     // An actual lethal root impact must finish rewards/responses before ending.
     memset(st.reaction,0,sizeof st.reaction);memset(&W->mime,0,sizeof W->mime);
     attack(U_RAMZA,1);st.hit=1;st.dmg=999;st.push=st.self=0;
@@ -115,6 +121,8 @@ static void trials(void)
     bank=resource_file("ffgo",&size);bad=malloc(size);CHECK(bad!=RT_NULL,1);if(!bad)return;
     memcpy(bad,bank,size);bad[14]=bad[15]=0;CHECK(objective_bank_valid(bad,size),0);
     memcpy(bad,bank,size);bad[10]=0x80;CHECK(objective_bank_valid(bad,size),0);
+    memcpy(bad,bank,size);bad[9]=25;CHECK(objective_bank_valid(bad,size),1);
+    bad[9]=100;CHECK(objective_bank_valid(bad,size),0);
     free(bad);
 }
 #ifndef __m68k__
