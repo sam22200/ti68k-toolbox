@@ -48,6 +48,7 @@ first heading is its entry here, so make it say what the file is for.
   - [effect-to-ti.md](../../.claude/skills/fft-assets/references/effect-to-ti.md) -- Putting an FFT effect on the TI, end to end
   - [effects-on-ti.md](../../.claude/skills/fft-assets/references/effects-on-ti.md) -- Putting an original effect on the TI-89
   - [effects.md](../../.claude/skills/fft-assets/references/effects.md) -- Reading an original effect, and rebuilding it in four greys
+  - [faces-and-eyes.md](../../.claude/skills/fft-assets/references/faces-and-eyes.md) -- FFT faces and eyes on the TI
 - [fft-combat-checks](../../.claude/skills/fft-combat-checks/SKILL.md) -- FFT combat checks — a battle's actions, and above all: THE EFFECT MUST FIRE
 - [fft-debug](../../.claude/skills/fft-debug/SKILL.md) -- FFT debugging — find why the calculator shows something the PC does not
 - [fft-map-extraction](../../.claude/skills/fft-map-extraction/SKILL.md) -- FFT map extraction

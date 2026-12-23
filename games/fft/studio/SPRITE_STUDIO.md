@@ -368,9 +368,18 @@ stays reproducible by `make from-iso` + golden.
     them one grey lighter (Algus's brow and collar made them longer), and no other pixel of the
     face moves: a white cut there wiped its shades (user 2026-12-23, « trop violent »).
     Between the two eyes, light grey at most (Ramza, user 2026-12-23; 18 bodies).
+  - The eyes look ahead (user 2026-12-23: « on a voulu trop centrer les yeux »; the game's bodies
+    stand at 45 degrees): on a turned face the front eye is the one pushed, unless it would land on
+    the outline. Pose 2 is now pose 4's mirror on 84 bodies of 85, both eyes whole on about 75.
+    Pose 3, facing us, is centred.
+  - The other poses: the walk's face is searched in them (`find_walk_face`) and its eyes used;
+    Ramza's pose 36 had them on a shadow. No eyes on a body seen from the back.
+  - Knobs `eye_mid` (the darkest grey between the eyes), `eye_dx`, `eye_dy` (position, the greys
+    around them follow). All the eyes' knobs are in the « Yeux » list: a section of the web page,
+    SELECT on the console. The rules, to read first: `fft-assets`' `references/faces-and-eyes.md`.
   - Front walk, frames 9-13, without -> with: bodies whose eyes move 90 -> 8 (three of them
     beasts), a black pixel beside an eye 370 images of 445 -> 0.
-  - S10: S8 and S9 are « Avancé » knobs: SELECT on the look page switches lists, and the
+  - S10: S8 and S9 are the « Yeux » list's knobs (« Avancé » until 2026-12-23): SELECT on the look page switches lists, and the
     list scrolls (9 rows).
   - S3: the look page's Claude button (L) asks the Claude session left open on the PC for a
     look; no API credits are used. `ss.ask(key, 'look')` puts it in the record's `asks`,
@@ -416,6 +425,9 @@ stays reproducible by `make from-iso` + golden.
   - S5: ZR on the look page shows, at the top, the character under the look tried beside the
     characters already in the game (`units.CHARS`, each under its look in force), the same
     three poses (`ref.txt`, `ref.spp`).
+  - ZR again: the walk of the character and four others side by side, the PS1 drawing over the TI
+    one, drawn by the console under the knobs tried; ZL held shows each one's look in force
+    (`walk.txt`, `walk.spp`; user 2026-12-23: « cette vue est parfaite pour se rendre compte »).
   - S11: the portrait is SELECT's third list on the look page. Its knobs are clarté,
     contraste and visage éclairci (`ss.PORTRAIT_KNOBS`), tried, validated or reset like the
     look's.
