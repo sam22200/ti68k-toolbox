@@ -118,18 +118,18 @@ static void save_unit_progress(SaveUnit *s,Unit *u,u8 i,u8 slot)
 static void party_update(void)
 {
     Unit *u = st.unit;
-    u8 i, k, n = 0, lost[PARTY_MAX];
+    u8 i, k, n = 0, lost[32];
     memset(lost, 0, sizeof lost);
     for (i = 0; i < NUNIT; i++, u++) {
-        SaveUnit *s;
-        if (u->slot >= save.n) continue;
+        // a member's slot, or a recruit's: RECRUIT_FOR | the slot of the member dismissed for it
+        // (255 and the guests' fall past the party's sixteen, harmless)
+        u8 slot=u->slot,*l=&lost[slot&31];
         if(!unit_party_member(u)){
-            if(u->allegiance&ALLEGIANCE_INVITED)lost[u->slot]=1;
+            if(u->allegiance&ALLEGIANCE_INVITED)*l=1;
             continue;
         }
-        if (DC_OBJ(u->dc)) { lost[u->slot] = 1; continue; }
-        s = &save.unit[u->slot];
-        save_unit_progress(s,u,i,u->slot);
+        if(slot>=save.n||DC_OBJ(u->dc))*l=1;
+        else save_unit_progress(&save.unit[slot],u,i,slot);
     }
     for (k = 0; k < save.n; k++) {
         if(lost[k]){world_party_clear_slot(&save.world,k);lost[k]=255;continue;}
@@ -207,7 +207,7 @@ static void save_party(void)
     for (i = 0; i < NUNIT; i++, u++) {
         SaveUnit *s;
         if(!unit_party_member(u)||DC_OBJ(u->dc)||save.n==PARTY_MAX)continue;
-        if(st.party_in&&(u->slot!=255||!(u->allegiance&ALLEGIANCE_INVITED)))continue;
+        if(st.party_in&&(u->slot<RECRUIT_FOR||!(u->allegiance&ALLEGIANCE_INVITED)))continue;
         if(st.party_in)u->slot=save.n;
         s = &save.unit[save.n++];
         world_party_clear_slot(&save.world,(u8)(save.n-1));
@@ -362,7 +362,9 @@ static void party_load(void)
         const SaveUnit *s;
         u8 n;
         const u8 *place=RT_NULL;
-        if (u->team != TEAM_PLAYER) continue;
+        // An enemy or a guest is in no party slot: 0, its cleared value, is the first member's.
+        // A recruit gets a new one (save_party), a guest its own (guest_load, after this).
+        if (u->team != TEAM_PLAYER) { u->slot = 0xFF; continue; }
         if(deployed) {
             u8 j;n=255;
             for(j=0;j<save.deploy_n;j++)if(!(used&(1U<<j))&&((save.unit[save.deploy[j][0]].type==2)==(i==U_RAMZA))) {

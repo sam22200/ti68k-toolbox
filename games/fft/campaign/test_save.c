@@ -214,6 +214,104 @@ static void check_brave_faith(void)
     remove("ffsave.sav");
 }
 
+// A recruit is asked for after the notices (recruit.h, recruit_ui.inc): Join puts it in the
+// party, Refuse leaves it out, a full party takes it for a member dismissed; the save holds
+// what was answered.
+static u8 rc_key(u32 pressed){rt_prev=0;rt_keys=pressed;return result_keys();}
+static void check_recruits(void)
+{
+    u8 path,answer,i,a,b,n;
+    for(path=0;path<2;path++)for(answer=0;answer<4;answer++) {
+        Save s;u8 want;
+        remove("ffsave.sav");sw_init(61);if(path){save_campaign();party_load();assert(st.party_in);}
+        if(!flow_ui)flow_ui=rt_file("ffmg",RT_NULL);
+        for(n=0,i=0;i<NUNIT;i++)n+=unit_party_member(&st.unit[i])&&!W->guest_key[i];
+        for(a=0;st.unit[a].team!=TEAM_ENEMY;a++);
+        for(b=(u8)(a+1);st.unit[b].team!=TEAM_ENEMY;b++);
+        unit_allegiance(&st.unit[a],TEAM_PLAYER,1);unit_allegiance(&st.unit[b],TEAM_PLAYER,1);
+        if(path)assert(st.unit[a].slot==255&&st.unit[b].slot==255);        // 0 was Ramza's
+        assert(recruit_unit(a)&&recruit_unit(b)&&recruit_next(0)==a&&recruit_next(1)==b&&recruit_next(2)==255);
+        st.reward_page=2;st.reward_scroll=3;assert(rc_key(K_ENTER)&&st.reward_page==3&&!st.reward_scroll);
+        if(answer&1){assert(rc_key(K_DOWN)&&st.reward_scroll==1);}       // the first refused
+        assert(rc_key(K_ENTER)&&!st.reward_scroll&&recruit_unit(b));
+        assert(recruit_unit(a)==!(answer&1));
+        if(answer&2)assert(rc_key(K_ESC)&&st.reward_scroll==1);          // the second refused
+        assert(!rc_key(K_ENTER));
+        want=(u8)(n+!(answer&1)+!(answer&2));
+        save_campaign();assert(rt_load(SAVE_NAME,&s,sizeof s));assert(s.n==want);
+        for(i=0;i<want;i++)assert(s.unit[i].job);
+    }
+    // fifteen in the party and two recruits: one place, and Join on the second opens the members
+    {Save s;
+     remove("ffsave.sav");sw_init(61);save_campaign();assert(save_load(&s));
+     for(i=s.n;i<15;i++)s.unit[i]=s.unit[1];
+     s.n=15;assert(rt_save(SAVE_NAME,&s,sizeof s));party_load();
+     for(a=0;st.unit[a].team!=TEAM_ENEMY;a++);
+     for(b=(u8)(a+1);st.unit[b].team!=TEAM_ENEMY;b++);
+     unit_allegiance(&st.unit[a],TEAM_PLAYER,1);unit_allegiance(&st.unit[b],TEAM_PLAYER,1);
+     assert(recruit_room(0)&&!recruit_room(1));
+     for(i=0;i<NUNIT&&st.unit[i].slot!=1;i++);
+     assert(i<NUNIT);n=st.unit[i].dc;st.unit[i].dc=DC_CRYSTAL;assert(recruit_room(1)&&!recruit_room(2));st.unit[i].dc=n;
+     st.reward_page=3;st.reward_scroll=0;assert(rc_key(K_ENTER)&&st.reward_page==4);
+     assert(rc_key(K_ENTER)&&st.reward_page==4&&recruit_unit(b)&&st.reward_scroll==(RECRUIT_PICK|1));
+     assert(rc_key(K_ESC)&&!st.reward_scroll&&recruit_unit(b));         // back to the question
+     assert(rc_key(K_DOWN)&&!rc_key(K_ENTER)&&!recruit_unit(b));
+     save_campaign();assert(rt_load(SAVE_NAME,&s,sizeof s)&&s.n==16);}
+    remove("ffsave.sav");
+}
+
+// A full party and two recruits: each takes the place of a member dismissed, one who fought
+// and one who did not. Ramza, an egg and a member on a proposition are never offered; the
+// dismissed one's equipment is back in the bag, everyone else keeps his record.
+static void check_dismissals(void)
+{
+    Save base,s,again;u8 i,k,a,b,fought=1,bench=9,away=8,egg=7,want[256];
+    remove("ffsave.sav");sw_init(61);save_campaign();assert(save_load(&base));
+    if(!flow_ui)flow_ui=rt_file("ffmg",RT_NULL);
+    for(i=base.n;i<PARTY_MAX;i++){base.unit[i]=base.unit[2];base.unit[i].exp=i;base.unit[i].level=(u8)(20+i);}
+    base.n=PARTY_MAX;base.world.egg[egg]=0x21;base.unit[egg].type=3;base.unit[egg].job=94;save_generic_set(&base,egg,0);
+    base.missions.dispatches.n=1;
+    {PropositionJob *j=&base.missions.dispatches.job[0];
+     j->flags=PROP_SENT|PROP_RETURNED;j->id=30;j->days=j->elapsed=9;j->location=6;j->n=1;
+     j->unit[0]=away;j->unit[1]=j->unit[2]=255;
+     prop_set_status(&base.missions.dispatches,30,PROP_PROGRESS|PROP_ATTEMPTED);}
+    assert(rt_save(SAVE_NAME,&base,sizeof base));party_load();assert(st.party_in);
+    // the bag as this battle leaves it with nobody dismissed
+    save_campaign();assert(rt_load(SAVE_NAME,&s,sizeof s)&&s.n==PARTY_MAX);memcpy(want,s.inv,256);
+    assert(rt_save(SAVE_NAME,&base,sizeof base));remove("ffsave.sav");assert(rt_save(SAVE_NAME,&base,sizeof base));
+    sw_init(61);party_load();
+    for(a=0;st.unit[a].team!=TEAM_ENEMY;a++);
+    for(b=(u8)(a+1);st.unit[b].team!=TEAM_ENEMY;b++);
+    unit_allegiance(&st.unit[a],TEAM_PLAYER,1);unit_allegiance(&st.unit[b],TEAM_PLAYER,1);
+    for(i=0;st.unit[i].slot!=fought;i++);              // lost to the enemy, then won back
+    unit_allegiance(&st.unit[i],TEAM_ENEMY,1);assert(!recruit_dismissable(fought));
+    unit_allegiance(&st.unit[i],TEAM_PLAYER,1);assert(!recruit_unit(i));
+    assert(!recruit_room(0)&&!recruit_dismissable(0)&&!recruit_dismissable(egg)&&!recruit_dismissable(away));
+    assert(recruit_dismissable(fought)&&recruit_dismissable(bench)&&recruit_member(255,1)==1&&recruit_member(1,-1)==15);
+    st.reward_page=3;st.reward_scroll=0;
+    // the first recruit: the member who fought; Quit first, then Remove
+    assert(rc_key(K_ENTER)&&st.reward_scroll==(RECRUIT_PICK|1));
+    assert(rc_key(K_RIGHT)&&st.reward_scroll==(RECRUIT_PICK|2)&&rc_key(K_LEFT)&&st.reward_scroll==(RECRUIT_PICK|1));
+    assert(rc_key(K_ENTER)&&st.reward_scroll==(RECRUIT_ASK|1));
+    assert(rc_key(K_DOWN)&&st.reward_scroll==(RECRUIT_ASK|RECRUIT_QUIT|1)&&rc_key(K_ENTER)&&st.reward_scroll==(RECRUIT_PICK|1));
+    assert(recruit_unit(a)&&rc_key(K_ENTER)&&rc_key(K_ENTER)&&!recruit_unit(a)&&recruit_unit(b));
+    assert(st.reward_page==3&&!st.reward_scroll&&!recruit_dismissable(fought)&&!recruit_room(0));
+    // the second: 2..6, then past the egg and the one away to a member who did not fight
+    assert(rc_key(K_ENTER)&&st.reward_scroll==(RECRUIT_PICK|2));
+    for(i=0;i<5;i++)assert(rc_key(K_RIGHT));
+    assert(st.reward_scroll==(RECRUIT_PICK|bench)&&rc_key(K_ENTER)&&!rc_key(K_ENTER));
+    save_campaign();assert(rt_load(SAVE_NAME,&s,sizeof s)&&s.n==PARTY_MAX&&save_world_valid(&s));
+    for(k=0;k<5;k++){u8 id=base.unit[fought].eq[k];if(id&&want[id]<99)want[id]++;id=base.unit[bench].eq[k];if(id&&want[id]<99)want[id]++;}
+    assert(!memcmp(s.inv,want,256));
+    assert(s.unit[0].type==2&&s.unit[1].name==base.unit[2].name);        // the others move up
+    for(i=10;i<PARTY_MAX;i++)assert(s.unit[i-2].exp==i&&s.unit[i-2].level==20+i);
+    assert(s.unit[14].job==st.unit[a].job&&s.unit[14].name==st.unit[a].name);
+    assert(s.unit[15].job==st.unit[b].job&&s.unit[15].name==st.unit[b].name);
+    assert(s.missions.dispatches.job[0].unit[0]==away-1&&s.world.egg[egg-1]==0x21);
+    save_campaign();assert(rt_load(SAVE_NAME,&again,sizeof again)&&!memcmp(&s,&again,sizeof s));   // a repeated exit
+    remove("ffsave.sav");
+}
+
 static void check_away_compaction(void)
 {
     Save a,b;u8 actor,slot,k;
@@ -250,6 +348,8 @@ int main(void)
     check_permanent_stats();
     check_away_compaction();
     check_brave_faith();
+    check_recruits();
+    check_dismissals();
     remove("ffsave.sav");
     // A crystal teaches EVERY ability it lists, not only the one picked, and only
     // for a skill set the taker has held: a set it never unlocked is the job FFT

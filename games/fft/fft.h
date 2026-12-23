@@ -189,7 +189,8 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
 #define MOD_SURF 32                        // the water and terrain surface effects (surface.inc): their
                                            // own heap block, only when the map chose one (surface_door.inc)
 #define MOD_CONFIG 33                      // the settings and the hidden DEBUG page (config.inc,
-                                           // debug_battle.inc): out of SCREENS, which then holds the
+                                           // debug_battle.inc), and the pages after the spoils
+                                           // (brave_faith_ui.inc): out of SCREENS, which then holds the
                                            // Status sheet's plate and tab bar instead of the resident
 #define MOD_SCENARIO 15                    // a battle's cold load: chapter_load and the party/objective
                                            // binding (scenario_load.inc), run from the view buffer,
@@ -511,6 +512,8 @@ typedef struct {
                                        // k-th, 0x80 Defend)
     u8 slot;                           // its record in the campaign save, when the battle took the
                                        // party from it (st.party_in; 0xFF: none)
+#define RECRUIT_FOR 0x80               // ...or a recruit's, with the slot of the member dismissed for
+                                       // it (recruit.h), until the victory's save (party_update)
 #ifdef FFT_CHAPTER
     u8 war_trophy,money_modifier;       // live source result fields; removed units contribute none
 #endif

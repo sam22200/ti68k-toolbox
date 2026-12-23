@@ -4902,8 +4902,17 @@ static u8 ai_think(void)
 }
 static void draw_turn(void) { mod_call(MOD_TURN, 0, 0); }
 #ifdef FFT_CHAPTER                          // the Brave/Faith pages after the spoils (brave_faith_ui.inc)
-#define RESULT_KEYS() ((u8)mod_call(MOD_MASTERY,6,0))
-static void draw_end(void) { mod_call(st.reward_page>=3?MOD_MASTERY:MOD_RESULTS, 0, 0); }
+#define RESULT_KEYS() ((u8)mod_call(MOD_CONFIG,6,0))
+static void draw_end(void)
+{
+    u8 id=MOD_RESULTS;
+#ifdef __m68k__      // two ids in a row: GCC computes the choice (scc, a saved register), 6 bytes more
+    if(st.reward_page>=3)asm("moveq %1,%0":"=d"(id):"i"(MOD_CONFIG));
+#else
+    if(st.reward_page>=3)id=MOD_CONFIG;
+#endif
+    mod_call(id,0,0);
+}
 #else
 static void draw_end(void) { mod_call(MOD_RESULTS, 0, 0); }
 #endif
@@ -7828,7 +7837,7 @@ static u8 update(u8 fast)
 #ifdef FFT_CHAPTER                                 // (a chapter: back to the campaign)
         if(flow_bank&&st.end==END_VICTORY&&st.reward_ready) {
             // the spoils' three pages, then a page per Brave/Faith notice: cold, their keys
-            // are MOD_MASTERY's (brave_faith_ui.inc result_keys)
+            // are MOD_CONFIG's (brave_faith_ui.inc result_keys)
             return RESULT_KEYS();
         }
         if(input_pressed(K_A|K_ENTER|K_ESC))return 0;
@@ -8975,7 +8984,7 @@ static u8 status_hand_row(void)
 static s16 status_hand_x(void) { return st.page ? US_SET_HAND_X : US_EQ_HAND_X; }
 #if defined(FFT_CHAPTER) && MOD_CORE
 #include "mastery.inc"                  // the job mastery: with modules, MOD_MASTERY's image
-#include "campaign/brave_faith_ui.inc"  // ...and so are the Brave/Faith notices
+#include "campaign/brave_faith_ui.inc"  // the Brave/Faith notices and recruits: MOD_CONFIG's
 #endif
 
 static void draw_status(void)
@@ -9068,9 +9077,18 @@ u16 mod_entry(u8 op,u8 a)
 #if !MOD_CORE && MOD_PART(MOD_CONFIG)
 #if defined(FFT_CHAPTER) && defined(FFT_REACH_CONTOUR)
 #include "config.inc"
+#define CHOICE_TEXT(x,y,s,c,l) ui_text(x,y,s,c,l)
+#define CHOICE_WIDTH(s) ui_width(s)
+#if defined(__m68k__) && defined(FFT_REACH_CONTOUR)
+#define hand_gfx CONTOUR_REF_hand_gfx
+#endif
+#include "choice_menu.inc"
+#include "campaign/brave_faith_ui.inc"       // the Brave/Faith notices and recruits: cold, and room here
 u16 mod_entry(u8 op, u8 a)
 {
     (void)a;
+    if (op == 0) { bf_notice_draw(); return 0; }  // draw_end's notice page
+    if (op == 6) return result_keys();            // the results' keys (update, M_END)
     if (op == 2) return config_update();
     if (op == 3) { config_draw(); return 0; }
     debug_hit(); return 0;                       // 14
@@ -9089,14 +9107,11 @@ u16 mod_entry(u8 op, u8 a) { (void)op; (void)a; return 0; }
 #if !MOD_CORE && MOD_PART(MOD_MASTERY)         // the job mastery's image (mastery.inc)
 #ifdef FFT_CHAPTER
 #include "mastery.inc"
-#include "campaign/brave_faith_ui.inc"       // the Brave/Faith notices: cold, and room here
 u16 mod_entry(u8 op, u8 a)
 {
     (void)a;
-    if (op == 6) return result_keys();     // the results' keys (fft.c update, M_END)
     if (op == 2) return mastery_keys();
-    if (op) mastery_draw(); else bf_notice_draw();   // 0: draw_end's notice page
-    return 0;
+    mastery_draw(); return 0;
 }
 #else
 u16 mod_entry(u8 op, u8 a) { (void)op; (void)a; return 0; }
