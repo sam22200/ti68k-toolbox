@@ -5,7 +5,8 @@ Usage: objective_bank.py objectives.json ffgo.bin
 Input: [{"route":"g", "target":{"slot":1,"name":"Keane"},
          "protect":{"slot":0,"name":"Delita"}}, ...]
 Names must match the final encounter identities; runtime rejects mismatches.
-Randomly named targets require an authored fixed name before using this format.
+A target's "hp" is the percent of its HP that ends the battle (Wiegraf at the Windmill: 25;
+absent: its KO). Randomly named targets require an authored fixed name before using this format.
 """
 import json
 from pathlib import Path
@@ -26,9 +27,9 @@ def validate(raw, routes=None):
     seen = set()
     for i in range(count):
         at = 8+16*i
-        route, zero, target, protect, first, second, w0, w1, tn, pn = struct.unpack_from('>BB4H2B2H', raw, at)
+        route, percent, target, protect, first, second, w0, w1, tn, pn = struct.unpack_from('>BB4H2B2H', raw, at)
         route = chr(route)
-        if route not in 'abdefghijklmnopqrstuvwxyz0123456789' or route in seen or zero or (routes is not None and route not in routes):
+        if route not in 'abdefghijklmnopqrstuvwxyz0123456789' or route in seen or percent > 99 or (percent and not target) or (routes is not None and route not in routes):
             raise ValueError('Invalid FGO1 route')
         seen.add(route)
         if not target | protect or (target | protect) >= 8192 or target & protect or target & (target-1) or protect & (protect-1):
@@ -75,12 +76,15 @@ def build(entries):
             raise ValueError('Empty/overlapping objectives')
         texts = ([f'DEFEAT {tn}!', f'PROTECT {pn}!' if protect else ''] if target else
                  [f'PROTECT {pn}!', 'DEFEAT ALL FOES!'])
-        normalized.append((route, target, protect, tn, pn, texts))
+        percent = (entry.get('target') or {}).get('hp', 0)
+        if type(percent) is not int or not 0 <= percent <= 99:
+            raise ValueError('Invalid objective HP percent')
+        normalized.append((route, percent, target, protect, tn, pn, texts))
     chars = ''.join(sorted(set(banner.CHARS+''.join(''.join(e[-1]) for e in normalized)) - {' '}))
     glyphs = banner._font_outlines(banner.TTF, banner.FONT, chars, banner.CAP, banner.Y0)
     pool = BlobPool(bytes(8+16*len(entries)))
     records = []
-    for index, (route, target, protect, tn, pn, texts) in enumerate(normalized):
+    for index, (route, percent, target, protect, tn, pn, texts) in enumerate(normalized):
         lines = []
         for text, top in zip(texts, (4, 26)):
             for cap in (12, 11, 10):
@@ -103,7 +107,7 @@ def build(entries):
             _, _, rows, stride = packet[p:p+4]
             offsets.append(pool.add(packet[p:p+4+3*rows*stride])-at)
         names = [pool.add(name.encode()+b'\0')-at if name else 0 for name in (tn, pn)]
-        records.append(struct.pack('>BB4H2B2H', ord(route), 0, target, protect, *offsets,
+        records.append(struct.pack('>BB4H2B2H', ord(route), percent, target, protect, *offsets,
                                    widths[0], widths[1] if texts[1] else 0, *names))
     if len(pool.data) & 1: pool.data.append(0)
     if len(pool.data) > 65512: raise ValueError('Objective bank exceeds one archive variable')

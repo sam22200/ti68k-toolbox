@@ -39,6 +39,12 @@ alone still requires ordinary enemy elimination. Petrify alone is not the named
 HP predicate. Hidden, airborne or off-camera units are not permanent removals;
 current allegiance never changes the authored identities.
 
+**A share of HP (2026-12-23).** The entry's second byte is the target's percent of HP that ends the
+battle, 0 for its KO (`"target": {"slot": 1, "name": "Wiegraf", "hp": 25}`): the Windmill Shed ends
+at 25 %, others later at 20 %. The source's test, `hp * 100 / (max_hp + 1) <= percent` (condition
+8), is made without its division (`core_objective_hp`); only the target's own HP counts, and a
+protected ally's loss still wins. Which battle asks for what: [BATTLES.md](BATTLES.md).
+
 Outcome checks retain the existing root/response/reward/Mime settlement order.
 A temporary KO reversed before that boundary does not end the battle. Reraise
 is consumed on the KO actor's later CT pick in this engine: it is not immunity
@@ -57,7 +63,7 @@ uses explicit fixture identities at fixed seed61, not authored mission data.
 Future targets with random names need fixed authored identities first.
 
 FGO1 is magic4, raw size2, route count2, then16-byte entries:
-`route1,reserved1,target2,protect2,strip0_offset2,strip1_offset2,width0_1,width1_1,
+`route1,target_hp_percent1,target2,protect2,strip0_offset2,strip1_offset2,width0_1,width1_1,
  target_name_offset2,protect_name_offset2`. Offsets are positive/even relative
 to the entry. The final payload interns equal title strips and NUL-terminated
 uppercase identity strings across the whole chapter. Strip records reuse the

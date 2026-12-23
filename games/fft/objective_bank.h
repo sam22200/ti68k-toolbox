@@ -3,6 +3,7 @@
 #include "objective_rules.h"
 // FGO1: chapter-wide route directory, then interned named strips and identities.
 // All entry offsets are positive byte displacements from that entry. No RAM copy.
+#define GO_HP(g) ((g)[1])              // the target's percent of HP that ends it, 0: KO
 #define GO_TARGET(g) RD16(g,1)
 #define GO_PROTECT(g) RD16(g,2)
 static u8 objective_bank_valid(const u8 *bank,u16 size)
@@ -14,7 +15,7 @@ static u8 objective_bank_valid(const u8 *bank,u16 size)
     head=(u16)(8+16*count);
     for(i=0;i<count;i++){
         const u8 *e=bank+8+16*i;u16 target=GO_TARGET(e),protect=GO_PROTECT(e);
-        if(!((e[0]>='a'&&e[0]<='z'&&e[0]!='c')||(e[0]>='0'&&e[0]<='9'))||e[1]||
+        if(!((e[0]>='a'&&e[0]<='z'&&e[0]!='c')||(e[0]>='0'&&e[0]<='9'))||GO_HP(e)>99||(GO_HP(e)&&!target)||
            !(target|protect)||!core_objective_valid(target,protect,UNIT_CAPACITY)||
            (protect&(protect-1)))return 0;
         for(j=0;j<i;j++)if(bank[8+16*j]==e[0])return 0;

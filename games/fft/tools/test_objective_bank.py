@@ -14,6 +14,15 @@ class Objectives(unittest.TestCase):
     def test_valid(self):
         self.assertEqual(goals.validate(self.bank, {'g'}), {'g'})
 
+    def test_hp_percent(self):
+        bank = goals.build([dict(route='g', target=dict(slot=1, name='Wiegraf', hp=25))])
+        self.assertEqual((bank[9], goals.validate(bank)), (25, {'g'}))
+        bad = bytearray(bank); bad[9] = 100
+        with self.assertRaises(ValueError): goals.validate(bad)
+        for hp in (-1, 100, '25'):
+            with self.assertRaises(ValueError):
+                goals.build([dict(route='g', target=dict(slot=1, name='A', hp=hp))])
+
     def test_bad_spans(self):
         for offset, value in [(4, 0), (6, 255), (10, 8192), (12, 2), (14, 1), (16, 65534), (20, 1)]:
             bad = bytearray(self.bank); struct.pack_into('>H', bad, offset, value)
