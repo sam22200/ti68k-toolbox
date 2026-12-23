@@ -23,5 +23,15 @@
   "1000": ["E3:218", "E3:219", "E3:220", "E3:221", "E3:222", "E3:223", "E3:225"],
   "1001": ["E26:217", "E26:226"],
   "1002": ["E26:211", "E26:227"]
- }
+ },
+ "groups_about": "Pictures of glued bodies and of a weapon's blow (scenegroups.pic_id) the user approved: the only ones a scene may draw (« Oui, tout », card 263618f, 2026-12-23).",
+ "groups": [
+  "03c8037735", "0d06d9852e", "0fa2504b94", "1206ea4553", "13f245adec", "16676eed73", "166ec0d2b6", "1eca3db056",
+  "210b5fec4d", "299133578d", "2b707bd055", "3177246907", "32d1452cd3", "34af7ac054", "3a8ee004c6", "3de25f594a",
+  "405363fc42", "4d3cd68b60", "4f6008c4d6", "510c3b3d1d", "52708382e0", "626476d8ca", "7384c4abb4", "76b52f03b1",
+  "778f0035f4", "7a2ca74d3f", "7b66a8098d", "7be9a8dcac", "7def93a081", "854bec0d1d", "8c48823c93", "90b4126590",
+  "932298853e", "9347d68f8b", "9a931cd67f", "9abf84a531", "9b413ed656", "a2154d2222", "a2ec21a935", "a744eae1d6",
+  "a81027c0a2", "a93ca6c06c", "b671873d8c", "b87b9e5fe4", "bc45e705b0", "c5a7ad1c13", "c81ad23183", "dde11b1b9a",
+  "eb8c641ec9", "ec6407b3c8", "ecf551c5d2"
+ ]
 }

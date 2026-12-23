@@ -82,7 +82,7 @@ Studio's preview and measure. A shipped file that changes moves `manifest/golden
 
 | Scene | Shipped file | Reproduced from the ISO by | Reads the record? |
 |---|---|---|---|
-| 001 chapel | `opening/data/ffoch.bin` | `tools/opening_assets.py` (in `from-iso`), through `scene_picture.py` | yes: `manifest/scenes/001.json` (committed); same bytes as before, golden unchanged; a change of 001's view, trim or frame rebuilds the opening's assets |
+| 001 chapel | `opening/data/ffoch.bin` | `tools/opening_assets.py` (in `from-iso`), through `scene_picture.py` | yes: `manifest/scenes/001.json` (committed); view 1 for the whole scene since 2026-12-23 (the user), its people placed by `scenecrop.screen` and `scenepilot.seen_from`; a change of 001's view, trim or frame rebuilds the opening's assets |
 | 01c Igros | none (M2b) | M2b's scene generator, from a committed 01c.json | M2b ships nothing that the generator does not build |
 
 ## How each side is played
@@ -172,11 +172,11 @@ beats, timing and the simplifications, as decisions in the record (M5), rebuilt 
 | Rip, view 2, trim walls 2 / hmax 9, frame 160x100 at (88, 121) | 2,903 bytes ZX0 (4,000 raw colour planes), 13,332 trimmed pixels |
 | M2a: actors, chapel 001 | 20 / 20 lines equal to `x/opening/choreography/scene-02.json` (tile, height, facing, pose; off-map entries such as sheet 79 left out) |
 | M2a: actors, Igros 01c | 36 lines, 313 snapshots; film 8,299 frames in ~26-31 s (the table copied once a snapshot: per-byte reads took 41 s) |
-| M2c: rip of 001, view 2, trim walls 2 / hmax 9, 224x100 at (-24, 48) | 4,182 bytes ZX0 (16,800 raw, six planes): `opening/data/ffoch.bin` byte for byte; ~9 s |
+| M2c: rip of 001, view 1, trim walls [0, 4] / hmax 9, 224x100 at (48, 40) | 5,817 bytes ZX0 (16,800 raw, six planes): `opening/data/ffoch.bin` byte for byte (view 2, until 2026-12-23: 4,182) |
 | M2c: rip of 01c, view 2, default trim and frame, 160x100 at (104, 52) | 4,468 bytes ZX0 (12,000 raw, six planes); ~5 s |
 
-The default trim of 001 is the shipped chapel's (`opening_assets.map_assets`: camera-side
-walls within two tiles, nothing above height 9), now a decision (`extract.trimmed`, read by
+The trim of 001 is the shipped chapel's (`opening_assets.map_assets`: the near wall cut on
+four tiles, nothing above height 9), a decision (`extract.trimmed`, read by
 `shipped_polygons`; `None` for every combat map, so nothing else moves). A scene view is the
 whole canvas, not a battle view's `SC_HMAX` window: the 100-row TI frame is the window.
 
@@ -255,21 +255,65 @@ frame stays 160 or 224 x 100 until M5 decides the scrolls.
 
 `studio/scenepilot.py S [VIEW] [--no-gif]` places a filmed scene from its replayed RAM
 (`cast.json`); nothing ships. View: yaw Y -> (1 - (Y - 512) / 1024) mod 4 (INTERPRETATION:
-chapel 3584 / view 2; 00d 4608 / view 1, as on the PS1). Default crop, actors by `scenecrop.screen`, the chapel's mirroring. Poses: the chapter's budget
+chapel 3584 / view 2; 00d 4608 / view 1, as on the PS1). The record's approved crop, else the measured one; actors by `scenecrop.screen`, the PS1's mirror and order (below). Poses: the chapter's budget
 (frame rule: first, last, held, every other frame; side GIFs take PS1 images by the cast's (i, f)). Checks: in frame, not hidden (depth),
 not under the box, PS1 against TI (tile, facing, pose within 8 px); a unit never on the map is an
 overlay; a still tail after the scene (the replay's cap) is cut. `scenepilot_ti.py S [--rows N] [play|measure|compare|gifs]` feeds the real
 player (FSC1/B0: ffs3, ffp3, ffcc, ffcp) under `x/studio/scenes/S/ti-real/`: 00d plays 103 s
 (PS1 102), PC = 68000 checksums. Three box rows, the text pre-drawn half a row a frame; bit 7
 of a beat's event puts its box at the top. Beats aim at their end, gfx 12 actors glide; a line page shows one stage. `frame_windows`: the picture is the scene's reach (160 px across, 348 rows
-down and 248 of white sky above, drawn, unstored: 9 of the 17 chapter I scenes open in the sky or end there, 035 by 260 rows; a beat's 8-row step from the sky's top, low 3 bits in its pan byte and high 4 in its actor count's high nibble, scene.c `beat_vpan`: no byte more; a picture over 65,520 bytes shortens the windows' reach; a closing pull-back lifts the window, `Stage.rise`; the stage opens as the PS1 picture lights up, `scenepilot.lit_time`, 16 scenes had actors popping in in the dark), window and box side chosen
-per line (`scenepilot.tracks` reads the trace first: a walk cycle on the spot shows the actor's next standing pose; positions as drawn: +0x40 + script +0x50 + event +0x60; persons: `posebudget.snapshots`, 16 records, an id reused by another sheet is another person; front or back sprite by the game's rule for the kept view, `seen_from`), centred on the action first (`FOCUS`: the actors that move, during holds only (lines keep their box placement); a still hold takes the movers of a beat within 3 s; still actors weigh 0.5 out of frame), then on the PS1 camera (`cam` in each cast snapshot: g_battle_camera_integer_coords, 0x800f5b9c; a hold ends at each 8 px step of it, « hors cadre » counts only actors the PS1 shows;
+down and 248 of white sky above, drawn, unstored: 9 of the 17 chapter I scenes open in the sky or end there, 035 by 260 rows; a beat's 8-row step from the sky's top, low 3 bits in its pan byte and high 4 in its actor count's high nibble, scene.c `beat_vpan`: no byte more; a picture over 65,520 bytes shortens the windows' reach; a closing pull-back lifts the window, `Stage.rise`; the stage opens as the PS1 picture lights up, `scenepilot.lit_time`, 16 scenes had actors popping in in the dark), windows and box sides as below (`scenepilot.tracks` reads the trace first: a walk cycle on the spot shows the actor's next standing pose; positions as drawn: +0x40 + script +0x50 + event +0x60; persons: `posebudget.snapshots`, 16 records, an id reused by another sheet is another person; front or back sprite by the game's rule for the kept view, `seen_from`), centred on the action first (`FOCUS`: the actors that move, during holds only; a still hold takes the movers of a beat within 3 s; still actors weigh 0.5 out of frame), then on the PS1 camera (`cam` in each cast snapshot: g_battle_camera_integer_coords, 0x800f5b9c; a hold ends at each 8 px step of it, « hors cadre » counts only actors the PS1 shows;
 01c pans up 41-42.5 s and back 46.5-48.5 s as the PS1; what the PS1 does not frame together is not split, FACE_TO_FACE.md). Slots by presence (13), one actor enters a frame; FMB1 bodies as two 16 x 26 strips;
 faces from EVTFACE.BIN (Balbanes 0, Death Corps fencer 48) or `BY_NAME`. `scenebatch.py [CH]`
 runs it on a chapter's traced scenes (not battles): view rule (the yaw while lines are read)
 vs the record with a proof PNG, `posebudget.budget` (a trial; builds read `sprite_kept`),
 objects to remove or ring, a confidence and points to settle (`x/studio/scenes/placement/`);
 event poses not in `manifest/scene_poses.json` (seen by the user) are held: nearest battle pose.
+
+### Read from the game, not guessed: side, order, riders, glued bodies (2026-12-23)
+
+`scenestudio.ps1_actors` reads, for each actor, what the game draws it with (fft_decomp
+`battle_gfx_draw_unit_sprite_layers.c`): its screen place, ordering-table depth, mirror, and
+its rider / mount link; each snapshot holds the camera's yaw and zoom. From the PS1's view the
+TI takes them as they are; from another view `seen_from` applies the game's own tables (260 of
+120,849 recorded sprites off, corpses and units caught turning; the former rule: 2,344). The
+player draws a beat's actors in its order, so `Stage.near` sorts them back to front.
+
+`003@6` is event 6 of scene 003 as a scene of its own (`scenepilot.part`), in the view the PS1
+holds the longest in it (0: the abduction was hidden behind the chapel from view 2).
+
+People carried, hugged or riding are ripped as ONE picture (`scenegroups.py`): the bodies laid
+out at the source's size as the PS1 lays them out, each in its own palette, one white outline
+around the whole, cut in 16 x 26 strips the player draws as ordinary actors. A rider's frame is
+the SHP's second table, cut at the legs (`units.shp_frames(low=True)`). The strips enter behind
+the people they replace, then all change on one frame. Only while the TI has the PS1's view.
+Chapter I: 14 moments in 7 scenes. Pictures the user has not approved
+(`manifest/scene_poses.json`, `groups`) are not drawn; `scenebatch.py --all-groups` films them.
+
+### Fixed shots, dead time, blows (2026-12-23)
+
+The user on the first films: « il faut que ce soit fixe [...] trop de micro-mouvements ». The
+windows were chosen one line at a time: up for each box, back down after it. `shots` now picks
+the cheapest sequence of windows over the whole scene (dynamic programming): a move costs
+`SHOT`, more as a line opens, one under `NUDGE` px is never made, two are `SHOT_MIN` s apart at
+least; the box keeps its side unless it hides more there. Chapter I went from 525 moves (356 of
+them under 24 px) to 10. A camera that moves just before a line has arrived when its box opens.
+
+`scenepilot.stills` cuts a scene's dead time: the black before its first picture, and any
+silence over 2 s where the PS1's camera stands and nobody on its screen moves. A narration card
+keeps the PS1's framing, and once it is read the camera goes at once where the PS1's comes to
+rest (`settles`): 035 waited 13 s in the sky after « Meanwhile, at Igros ».
+
+A weapon is not part of its bearer's body: the game draws it, and the blow's trail, as layers
+of their own (`battle_unit_sprite_block_t`). `ps1_arms` records them (every other frame while a
+blade is out) and `scenegroups.blows` draws bearer, blade (white, two pixels, ringed in black)
+and trail as one picture, five at most, each held `BLOW` s: the PS1's swing lasts a third of a
+second. A new blow is a group picture: approved like the others. The 51 of chapter I are (« Oui,
+tout », 2026-12-23): 13.2 KB net, the people's own poses they replace deducted; the blow 1 KB.
+
+Sizes, 17 scenes and 003's two events: 288 KB as banks of their own (pictures 93, sequences and
+text 103, bodies 91). Not done yet: the sequences are stored raw (29 KB in ZX0), 20 KB of bodies
+are in two banks at once, and rooms and battle maps are not shared between scenes.
 
 ### The furniture outline, « Détourage » (2026-12-21)
 

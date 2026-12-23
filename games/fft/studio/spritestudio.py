@@ -216,10 +216,10 @@ def _spr(name):
     return _c[('spr', name)]
 
 
-def shp(name):
-    if ('shp', name) not in _c:
-        _c[('shp', name)] = units.shp_frames(read('BATTLE/%s.SHP' % name))
-    return _c[('shp', name)]
+def shp(name, low=False):
+    if ('shp', name, low) not in _c:
+        _c[('shp', name, low)] = units.shp_frames(read('BATTLE/%s.SHP' % name), low)
+    return _c[('shp', name, low)]
 
 
 def _seq(name):
@@ -426,6 +426,8 @@ def _split(pid):
     if pid.startswith('E'):
         b, f = pid[1:].split(':')
         return int(b), int(f)
+    if pid.startswith('M'):                       # M76: frame 76 in the saddle (SHP's second table)
+        return None, int(pid[1:])
     return None, int(pid)
 
 
@@ -448,7 +450,7 @@ def source(i, pid):
     if bank is None and s.get('evt'):
         raise KeyError('%s has no battle frame: a scene draws it from EVTCHR bank %d' % (s['label'], s['evt'][0]))
     if bank is None:
-        frames = shp(s['shp'])
+        frames = shp(s['shp'], low=str(pid).startswith('M'))
         if f >= len(frames):
             raise KeyError('frame %d absent from %s.SHP' % (f, s['shp']))
         attack, sp2 = shp_starts(s['shp'])

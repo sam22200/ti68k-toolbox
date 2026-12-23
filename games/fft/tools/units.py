@@ -133,13 +133,17 @@ def page(spr, shp, frame):
     return attack_page(spr) if frame >= attack else spr
 
 
-def shp_frames(d):
+def shp_frames(d, low=False):
+    """A SHP file's frames. low: its second table, the bodies cut at the legs, which the game
+    draws for a rider and in deep water (fft_decomp battle_gfx_unpack_unit_shp_data.c: at the
+    file's first word; battle_gfx_select_unit_shp_frame.c)."""
     out, i = [], 0
+    at = struct.unpack_from('<I', d)[0] if low else 8
     while True:
-        p = struct.unpack_from('<I', d, 8 + 4 * i)[0]
-        if i and not p:
+        p = struct.unpack_from('<I', d, at + 4 * i)[0]
+        if i and not p or i == 0xd0:
             return out
-        o = 0x40A + p
+        o = at + 0x402 + p
         tiles = []
         for j in range((d[o] & 7) + 1):
             sx, sy, fl = struct.unpack_from('<bbH', d, o + 2 + 4 * j)

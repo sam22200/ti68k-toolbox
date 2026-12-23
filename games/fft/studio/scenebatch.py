@@ -20,7 +20,8 @@ Per scene:
 
 The records are read from a copy (RECORDS), never from or into the Studio server's tree.
 
-  scenebatch.py [CHAPTER] [--records DIR] [--scenes S,S] [--no-cycles]
+  scenebatch.py [CHAPTER] [--records DIR] [--scenes S,S] [--no-cycles] [--all-groups]
+(a scene S or one event of it, 003@6; --all-groups: glued bodies not approved yet, to review)
 """
 import json
 import shutil
@@ -128,7 +129,9 @@ def hold(st, bud):
     """No event pose the user has not seen (SEEN): each one this scene would draw is replaced by
     its nearest battle pose, or left out for a body that has none (035: Teta over the rider's
     shoulder, her sheet is that one pose). {'person sheet:pose': (what is drawn, px)}."""
-    seen = {int(i): set(p) for i, p in json.loads(SEEN.read_text())['poses'].items()}
+    seen = json.loads(SEEN.read_text())
+    bud.setdefault('groups', set(seen.get('groups', ())))      # glued bodies' pictures, by id (scenegroups.pic_id)
+    seen = {int(i): set(p) for i, p in seen['poses'].items()}
     held = {}
     for cid, w in st.who.items():
         i, played = w['sheet'], set()
@@ -295,12 +298,18 @@ def confidence(r):
     return ('basse' if low else 'moyenne' if mid else 'haute'), low + mid
 
 
-def run_scene(sid, csub, cycles=True, log=print):
+def run_scene(sid, csub, cycles=True, log=print, groups=None):
+    """groups='all': glued bodies' pictures the user has not approved yet are drawn too (a film
+    to approve them from); None: only those of manifest/scene_poses.json."""
     t0 = time.time()
+    whole, event = sp.part(sid)
     st = sp.Stage(sid)
-    rule, votes, margin, yaws = view_proof(sid, st)
-    rec = sc.value(sid, 'view') if (sc.RECORDS / ('%s.json' % sid)).exists() else None
+    # a part keeps the view the PS1 holds in it (scenepilot.view_kept), the record's is the whole's
+    rule, votes, margin, yaws = view_proof(sid, st) if event is None else (None, {}, None, [])
+    rec = sc.value(whole, 'view') if event is None and (sc.RECORDS / ('%s.json' % whole)).exists() else None
     bud = scene_bud(st, csub)
+    if groups:
+        bud['groups'] = groups
     held = hold(st, bud)
     info = spt.build(sid, st=st, bud=bud, log=lambda *a: None)
     px, err, keys = spt.play(sid, log=lambda *a: None)
@@ -315,7 +324,7 @@ def run_scene(sid, csub, cycles=True, log=print):
     if (sc.FFT / ('manifest/maps/%03d.json' % st.s['map'])).exists():
         battle = 'fiche de carte %03d' % st.s['map']
     proof = None
-    shipped = rec is not None and (sc.record(sid)['decisions'].get('view') or {}).get('author') == 'shipped'
+    shipped = rec is not None and (sc.record(whole)['decisions'].get('view') or {}).get('author') == 'shipped'
     if rule is not None and rec is not None and rule != rec and not shipped:
         proof = str(proof_png(sid, st, rec, OUT / ('%s-vue.png' % sid)))
     r = dict(scene=sid, map=st.s['map'], name=st.s.get('name'), seconds_ps1=c['ps1_seconds'],
@@ -326,7 +335,7 @@ def run_scene(sid, csub, cycles=True, log=print):
              tail_cut=st.tail_cut, crop=dict(trim=st.trim, frame=st.frame), off_map=st.off, objects=objs, battle_map=battle,
              actors=len(st.tr), lines=len(st.lines), beats=info['beats'],
              bytes=dict(info['bytes'], pack_added=info['pack_added']), new_frames=info['new_frames'],
-             poses_held=held,
+             poses_held=held, groups=info['groups'], groups_left_out=info['groups_left_out'],
              portraits_missing=info['portraits_missing'], no_frame=info['no_frame'],
              compare={k: c[k] for k in ('stats', 'moments', 'box_hides', 'box_top_wanted', 'window_rows', 'late_max')},
              checks={k: len(sp.grouped(v)) for k, v in g.items()},
@@ -343,7 +352,7 @@ def run_scene(sid, csub, cycles=True, log=print):
     return r
 
 
-def chapter(ch=1, scenes=None, cycles=True, src=SERVER, log=print):
+def chapter(ch=1, scenes=None, cycles=True, src=SERVER, log=print, groups=None):
     t0 = time.time()
     OUT.mkdir(parents=True, exist_ok=True)
     records(src)
@@ -356,7 +365,7 @@ def chapter(ch=1, scenes=None, cycles=True, src=SERVER, log=print):
     res, failed = [], {}
     for sid in sids:
         try:
-            res.append(run_scene(sid, csub, cycles, log))
+            res.append(run_scene(sid, csub, cycles, log, groups))
         except Exception as e:                    # one scene's failure is a point, not the batch's end
             import traceback
             failed[sid] = '%s: %s' % (type(e).__name__, e)
@@ -391,4 +400,4 @@ if __name__ == '__main__':
     ch = int(args[0]) if args and args[0].isdigit() else 1
     src = Path(args[args.index('--records') + 1]) if '--records' in args else SERVER
     scenes = args[args.index('--scenes') + 1].split(',') if '--scenes' in args else None
-    chapter(ch, scenes, '--no-cycles' not in args, src)
+    chapter(ch, scenes, '--no-cycles' not in args, src, groups='all' if '--all-groups' in args else None)
