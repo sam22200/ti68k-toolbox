@@ -375,7 +375,7 @@ def test_eye_guard():
             assert len(cols) < 2 or all(f[y, min(cols) + 1] <= 1 for y, _ in e), (i, q, 'dark between the eyes')
             assert low - min(y for y, _ in e) <= 1, (i, q, e)
             assert all(f[low + 1, x] < 3 and f[low - 2, x] < 3 for _, x in e), (i, q, 'black under or over')
-            assert {int(x) for _, x in e} <= ({7, 9} if i == 1 else {6, 8}), (i, q, e)
+            assert {int(x) for _, x in e} <= {6, 8}, (i, q, e)          # against the face's edge, never moving
             rows.append(low)
         # the head bounces one whole row, its low frames 9 and 13 (user, « D »): no other motion
         assert [r - rows[1] for r in rows] == [1, 0, 0, 0, 1], (i, 'the eyes during the walk', rows)
@@ -401,7 +401,8 @@ def test_eyes_look_ahead():
     f, e = eyes(1, '10')
     for k, dy, dx in ('eye_dx', 0, 1), ('eye_dy', 1, 0):
         g, m = eyes(1, '10', **{k: 1})
-        assert m == [(y + dy, x + dx) for y, x in e], (k, e, m)
+        back = max(e)[1]                                                # the eye behind, whole
+        assert {(y + dy, x + dx) for y, x in e if x == back} <= set(m), (k, e, m)
         assert all(g[y, x - 1] != 3 and g[y, x + 1] != 3 for y, x in m), (k, 'a black clump')
     assert all(eyes(1, '10', eye_mid=0)[0][y, e[0][1] + 1] == 0 for y, _ in e)
 
@@ -414,7 +415,7 @@ def test_walk_side_by_side():
     assert len(rows) == 5 and rows[0].startswith('Delita')
     assert all(len(r.split('\t')[1].split(';')) == 5 and len(r.split('\t')[2].split('|')) == len(ss.LOOK_KNOBS) for r in rows)
     n, nc, w, h = (int.from_bytes(f['delita/walk.spp'][k:k + 2], 'little') for k in (4, 6, 8, 10))
-    assert (n, nc) == (25, 80) and w * 2 <= 79 and max(map(len, rows)) < 890      # what the console holds
+    assert (n, nc) == (25, 80) and w * 2 <= 79 and max(map(len, rows)) < 1500      # what the console holds
 
 
 def test_scene_only_and_steps():

@@ -23,20 +23,47 @@ typedef struct {
 /* a pose's face, found by the PC (units.pose_face): eyes = column, top row, middle row, centre
    of the pixels, from the feet's anchor. Used by the guarded eyes; without them, searched here. */
 enum { SF_OWN, SF_WALK, SF_FACE, SF_FRONT, SF_BACK };
-typedef struct { int lift, dx, dy, kind, turn, room, low, right, n; double eye[2][4]; } SprFace;
+#define SL_EDGE 12                                      /* units.EDGE */
+typedef struct { int lift, dx, dy, kind, turn, low, right, n, ne, row, edge[SL_EDGE]; double mid, eye[2][4]; } SprFace;
 
 /* its text, sprite_tds.look_src's: 0 when it is not one */
 static int spr_face_read(const char *s, SprFace *f)
 {
-    double v[16];
+    double v[8 + 2 + SL_EDGE + 8];
     char *e;
-    int n = 0;
-    do { v[n++] = strtod(s, &e); if (e == s) return 0; s = e + 1; } while (*e == ',' && n < 16);
-    if (n < 8 || (n - 8) % 4) return 0;
+    int n = 0, i, at = 8;
+    do { v[n++] = strtod(s, &e); if (e == s) return 0; s = e + 1; } while (*e == ',' && n < (int)(sizeof v / sizeof *v));
+    if (n < 8) return 0;
     f->lift = (int)v[0]; f->dx = (int)v[1]; f->dy = (int)v[2]; f->kind = (int)v[3]; f->turn = (int)v[4];
-    f->room = (int)v[5]; f->low = (int)v[6]; f->right = (int)v[7]; f->n = (n - 8) / 4;
-    memcpy(f->eye, v + 8, sizeof f->eye);
+    f->low = (int)v[5]; f->right = (int)v[6]; f->ne = (int)v[7];
+    if (f->ne) {
+        if (f->ne != SL_EDGE || n < 10 + SL_EDGE) return 0;
+        f->mid = v[8]; f->row = (int)v[9];
+        for (i = 0; i < SL_EDGE; i++) f->edge[i] = (int)v[10 + i];
+        at = 10 + SL_EDGE;
+    }
+    if ((n - at) % 4 || n - at > 8) return 0;
+    f->n = (n - at) / 4;
+    for (i = 0; i < n - at; i++) f->eye[i / 4][i % 4] = v[at + i];
     return 1;
+}
+
+/* units.front_column: the front eye's column, against the edge of a face turned left */
+static int sl_full(const SprFace *f, int y, int x, double scale, double fill)
+{
+    int i, c, n = 0, got = 0;
+    for (i = 0; i < f->ne; i++) if ((int)floor((f->row + i + .5) * scale) == y)
+        for (c = -24; c < 8; c++) if ((int)floor((c + .5) * scale) == x) { n++; got += c >= f->edge[i]; }
+    return n > 0 && (fill != .5 ? got >= n * fill : got * 2 >= n);
+}
+static int sl_front(const SprFace *f, double scale, double fill)
+{
+    int x, y = (int)rint(f->mid * scale - 1);
+#define F(yy, xx) sl_full(f, yy, xx, scale, fill)
+    for (x = -12; x < 4; x++)
+        if (F(y, x - 1) && F(y, x) && F(y + 1, x)) return x;
+#undef F
+    return 99;
 }
 
 typedef struct { int size, ymin, sx; } SlGroup;
@@ -225,12 +252,11 @@ static int spr_look_render(const unsigned char *src, int w, int h, int ox, int o
     }
     if (npos == 2 && pos[1][1] < pos[0][1])
         for (i = 0; i < 2; i++) { j = pos[0][i]; pos[0][i] = pos[1][i]; pos[1][i] = j; }
-    if (npos == 2 && pos[1][1] - pos[0][1] < k->eye_gap) {
-        int ahead = turn < 0;                           /* the front eye pushed, not onto the outline */
-        double front = turn ? e[turn < 0 ? 0 : 1][0] + side : 0;
-        if (turn < 0) ahead = pos[1][1] - k->eye_gap > ceil((front - f->room / 4.) * k->scale - .5) + SL_W / 2 + dx;
-        if (turn > 0) ahead = pos[0][1] + k->eye_gap >= floor((front + 1 + f->room / 4.) * k->scale - .5) + SL_W / 2 + dx;
-        if (ahead) pos[0][1] = pos[1][1] - k->eye_gap; else pos[1][1] = pos[0][1] + k->eye_gap;
+    if (npos == 2 && pos[1][1] - pos[0][1] < k->eye_gap) pos[1][1] = pos[0][1] + k->eye_gap;
+    if (turn && npos == 2 && (i = sl_front(f, k->scale, k->fill)) != 99) {  /* looking ahead */
+        i += (int)rint(f->right * k->scale) + SL_W / 2;
+        if (turn > 0) i = SL_W - 1 - i - k->eye_gap;
+        pos[0][1] = i + dx; pos[1][1] = i + k->eye_gap + dx;
     }
     if (guard && f->kind == SF_FRONT && npos == 2) {    /* facing us: in the head's middle */
         int a = -1, b = -1;
@@ -247,7 +273,8 @@ static int spr_look_render(const unsigned char *src, int w, int h, int ox, int o
     memset(eyepx, 0, sizeof eyepx);
     for (i = 0; i < npos; i++) for (r = 0; r < k->eye_h; r++) {
         y = pos[i][0] + r; x = pos[i][1];
-        if (y >= 0 && y < SL_H && x >= 0 && x < SL_W && M(y, x) && !edge[y][x]) { out[y][x] = 3; eyepx[y][x] = 1; }
+        if (y >= 0 && y < SL_H && x > 0 && x < SL_W - 1 && M(y, x)
+            && ((M(y, x - 1) && M(y, x + 1)) || (r && eyepx[y - 1][x]))) { out[y][x] = 3; eyepx[y][x] = 1; }
     }
     if (k->eye_guard)                                   /* no black stuck to an eye: one grey lighter */
         for (i = 0; i < npos; i++) for (r = 0; r < k->eye_h; r++) {

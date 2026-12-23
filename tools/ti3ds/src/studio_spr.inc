@@ -422,7 +422,8 @@ static int spr_look_local(void)
 
 static void spr_read_walk(const char *key)
 {
-    char path[120], t[900], *b, *p, *end, *s;
+    static char t[1600];
+    char path[120], *b, *p, *end, *s;
     u32 n;
     int i;
     spr_wk_n = 0;
@@ -447,7 +448,8 @@ static void spr_read_walk(const char *key)
 
 static void spr_read_look(const char *key)
 {
-    char path[120], t[900], vals[200], was[2][300], now[300], *b, *p, *end, *s;
+    static char t[1600];
+    char path[120], vals[200], was[2][300], now[300], *b, *p, *end, *s;
     u32 n;
     int first = 1, i;
     /* the keys are ahead of this file (15 s at most: a trial made meanwhile on the web wins) */

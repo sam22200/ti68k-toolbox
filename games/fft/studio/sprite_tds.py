@@ -412,10 +412,11 @@ def _face_meta(i, p):
     """A pose's face as the console's converter reads it (spr_face_read)."""
     bank, f = ss._split(p)
     spr, tiles = ss.source(i, p)[:2]
-    kind, *how, eyes = ss.units.pose_face(spr, tiles, ss.units.compose(spr, tiles))
+    kind, *how, eyes, edge = ss.units.pose_face(spr, tiles, ss.units.compose(spr, tiles))
     ax, ay = ss.units.AX, ss.units.AY
     return ','.join(['%d' % v for v in (ss.units.LIFT.get(f, 0) if bank is None else 0, *ss.shift_of(i, p),
-                                        FACES.index(kind), *how)]
+                                        FACES.index(kind), *how, len(edge[2]) if edge else 0)]
+                    + (['%r' % edge[0], '%d' % edge[1]] + ['%d' % v for v in edge[2]] if edge else [])
                     + ['%r' % float(v) for x, *ys in eyes for v in (x - ax, *(y - ay for y in ys))])
 
 
@@ -455,8 +456,9 @@ def look_src(i, pids):
     """What the console needs to render a look itself (tools/ti3ds/src/studio_sprlook.inc, the C
     twin of units.sprite): the poses' source drawings in palette indices on one box, the palette
     left in BGR555 (looksrc.spp), and their text 'ox,oy' (the feet anchor in the box) then a
-    pose's 'lift,dx,dy,kind,turn,room,low,right' and 'column,top,middle,centre' an eye
-    (units.pose_face: the console does not search the walk's face itself), from the anchor."""
+    pose's 'lift,dx,dy,kind,turn,low,right,N', of a turned face the walk's middle eye row, its
+    edge's first row and N columns, and 'column,top,middle,centre' an eye (units.pose_face:
+    the console does not search the walk's face itself), all from the anchor."""
     cvs = [ss.compose(i, p) for p in pids]
     ys, xs = np.nonzero(np.any([c > 0 for c in cvs], axis=0))
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
