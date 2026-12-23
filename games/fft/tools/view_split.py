@@ -2,7 +2,7 @@
 """Convert local chapter view banks (ffov0..3, ffgv0..3) to the ragged format of
 extract.view_bank (R4: raw colours/width mask, compressed ragged depth), from the former
 formats: one ZX0 stream of six planes, or V2/V3 (colours, then four full depth/mask planes
-with row-XORed masks), then bands the colour planes (tools/band_views.py: RA/RB, LZSA1; R6-R9 converted).
+with row-XORed masks), then bands the colour planes (tools/band_views.py: RC/RD, LZSA1 by columns; R6-RB converted).
 Colour/mask pixels are preserved exactly; the contour tail of view 0 is re-attached
 by tools/contour_assets.py. Idempotent: banded banks are skipped.
 usage: view_split.py opening|campaign ...
@@ -29,7 +29,7 @@ for chapter in sys.argv[1:]:
     for rot in range(4):
         path = HERE / chapter / 'data' / ('%s%d.bin' % (PREFIX[chapter], rot))
         data = path.read_bytes()
-        if data[:2] in (b'R6', b'R7', b'R8', b'R9', b'RA', b'RB'):
+        if data[:2] in (b'R6', b'R7', b'R8', b'R9', b'RA', b'RB', b'RC', b'RD'):
             wrap(path);print(path.name, 'already banded'); continue
         if data[:2] == b'R4':
             print(path.name, 'already R4'); continue
@@ -57,7 +57,6 @@ for chapter in sys.argv[1:]:
     # to be done first: band_views.py carries the tail across.
     for rot in range(4):
         path = HERE / chapter / 'data' / ('%s%d.bin' % (PREFIX[chapter], rot))
-        if path.read_bytes()[:2] in (b'RA', b'RB'): continue   # R6-R9: to LZSA1 (band_views.py)
-        subprocess.run([sys.executable, HERE / 'tools/band_views.py', 'lzsa1',
-                        '--rows', '16', path, path], check=True)
+        if path.read_bytes()[:2] in (b'RC', b'RD'): continue   # R6-RB: converted (band_views.py)
+        subprocess.run([sys.executable, HERE / 'tools/band_views.py', 'lzsa1', path, path], check=True)
         wrap(path)

@@ -1223,6 +1223,10 @@ Three things this measurement taught:
   downwards. Turning the planes back is C, once, with one plane of scratch. 16 x 26 sprites in groups
   of 32: by column, then row, then plane (the four plane bytes of a spot together) 44,398 -> 37,157
   (-16 %). Try both orders before choosing a codec.
+  The same with LZSA1 on 34 battle views (2026-12-23): colours by byte columns -21 %, depth and masks
+  by word columns XORed with the word above -31 %. Turning back: ~24 cycles a byte for byte columns
+  into rows a stride apart, ~18 for words at a per-row offset. Large data turned through a buffer
+  that is about to be overwritten anyway costs no RAM.
 
 The cost lands entirely on the frames that already decode a lot; the steady frame
 does not move (325,260 -> 325,270 cycles here). Check the worst case separately

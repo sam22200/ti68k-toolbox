@@ -8,7 +8,7 @@ engine would misread. Run by `make packed` (and the PC builds) in campaign and o
 - root weapons.h without BLADE_MARK: tools/weapons.py from the disc (fftw.bin with it);
 - opening/data/units.h without common_actors.LZSA1_MARK, or a ffcw that is not fftw's
   blades: tools/common_actors.py, which decodes the old ZX0 frames itself;
-then the rewritten banks' .89y. The views are tools/view_split.py's (R6-R9 -> RA/RB).
+then the rewritten banks' .89y. The views are tools/view_split.py's (R6-RB -> RC/RD).
 usage: lzsa1_data.py DISC
 """
 from pathlib import Path

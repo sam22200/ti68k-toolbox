@@ -237,14 +237,8 @@ static u16 vplane;                      // bytes of one plane of the unpacked ra
 // keeps the raw R4 control; the width-mask review has no banded form and keeps it too.
 #if !defined(FFT_RAW_VIEWS) && !defined(FFT_EDGE_WIDTH_REVIEW)
 #define FFT_BANDED_VIEWS
-#define FFT_BAND_LZSA1                 // half of ZX0's cycles for 597 bytes a map
-#ifndef FFT_BAND_SHIFT
-#define FFT_BAND_SHIFT 4
-#endif
-#ifndef FFT_BAND_SLOTS                 // 2 x 1,408 bytes: two slots freed for the map masks
-#define FFT_BAND_SLOTS 2               // (campaign/CORE_REACH_ARCHIVE.md, cost of 2 vs 4)
-#endif
-#define BAND_SHIFT FFT_BAND_SHIFT
+#define FFT_BAND_LZSA1                 // LZSA1, by columns (RC/RD: view_columns.inc)
+#define BAND_SHIFT 5                   // 32 rows, one buffer of 2,816 bytes (view_format.h)
 #define BAND_ROWS (1 << BAND_SHIFT)
 #define BAND_BYTES ((u16)(2 * BAND_ROWS * SC_BYTES_MAX))
 #endif
@@ -720,8 +714,7 @@ typedef char RotScratchFitsBg[sizeof(RotScratch) <= sizeof(((Work *)0)->bg) ? 1 
 // conditional definition (tools/effect_pool_check.py).
 #define NAV_FLOOR 3000U
 #define NAV_ENVELOPE ((u32)MAP_N * 20U < NAV_FLOOR ? (u32)NAV_FLOOR : (u32)MAP_N * 20U)
-// The banded colour cache shrinks to fit (band_reserve), so the guard counts the
-// one slot it never goes below. It used to count nothing at all, which is how a
+// The band buffer (band_reserve). The guard used to count nothing for it, which is how a
 // battle reaching its first reach drop with 2.5 KB free passed the guard and then
 // faulted on a cache that was never there (campaign/QA.md B09).
 #ifdef FFT_BANDED_VIEWS
@@ -2104,39 +2097,20 @@ static const u8 hide_pat[2] = { 0xCC, 0x33 };   // 2-pixel dashes (picked over t
 // instead of the whole plane. That is what makes compressing them possible at
 // all: the readers below want arbitrary rows, and a pristine copy of both
 // planes is 16,160 bytes against 9,606 free and a largest block of 9,600.
-// 16-row bands, four of them: at equal RAM, four 16-row slots beat two 32-row
-// ones (+3.6 % against +4.3 % on the reach case). Both stay overridable, which
-// is how the capacity curve of campaign/CORE_REACH_ARCHIVE.md was measured.
+// (Sizes and cycles measured: campaign/CORE_REACH_ARCHIVE.md.)
 #ifdef FFT_BAND_LZSA1
 #define BAND_UNPACK(s, d) lzsa1_asm((s), (d))
 #else
 #define BAND_UNPACK(s, d) zx0_unpack((s), (d))
 #endif
-static u8 *band_buf;                      // band_slots entries of BAND_BYTES
-static u8 band_slots;                     // what the battle left room for, 0 none
-static s16 band_key[FFT_BAND_SLOTS];      // the band each holds, -1 empty
-static u8 band_rot[FFT_BAND_SLOTS];
-static u16 band_age[FFT_BAND_SLOTS], band_clock;
-static void band_empty(void)
-{
-    u8 k; for (k = 0; k < FFT_BAND_SLOTS; k++) { band_key[k] = -1; band_age[k] = 0; }
-    band_clock = 0;
-}
-// Sized to what the battle actually left free, not to what the four slots want:
-// Orbonne reaches its first reach drop with ~2.5 KB free where FFT_BAND_SLOTS
-// wants 5,632, the lazy malloc failed there, and band_get() then decoded into
-// address 0 -- "Error: Protected memory" (campaign/QA.md B09). Halving down
-// keeps every map with the room on four slots; Orbonne runs on two.
+static u8 *band_buf;                      // one band of BAND_BYTES, or nothing
+static s16 band_key;                      // the band it holds, -1 empty
+static u8 band_rot;                       // of this view
+// Without room for it the caller keeps its rows: decoding anyway wrote at address 0 --
+// "Error: Protected memory" (campaign/QA.md B09).
 static u8 band_reserve(void)
 {
-    u8 k;
-    if (band_buf) return 1;
-    for (k = FFT_BAND_SLOTS; k; k >>= 1) {
-        band_buf = malloc((u32)k * BAND_BYTES);
-        if (band_buf) break;
-    }
-    band_slots = k;
-    band_empty();
+    if (!band_buf) { band_buf = malloc(BAND_BYTES); band_key = -1; }
     return band_buf != RT_NULL;
 }
 static u16 band_rows_of(s16 b)
@@ -2144,30 +2118,19 @@ static u16 band_rows_of(s16 b)
     s16 left = (s16)(SC_H - (s16)(b << BAND_SHIFT));
     return (u16)(left < BAND_ROWS ? left : BAND_ROWS);
 }
-// The entry holding band b of rot, decoding it if neither entry does. Both the
-// band AND the rotation are checked: a turn reuses the same band numbers, and
-// the other consumer of this cache can have replaced the entry since.
+// Band b of rot, decoded unless the buffer holds it. Both the band AND the rotation are
+// checked: a turn reuses the same band numbers.
 static u8 *band_get(u8 rot, s16 b, u16 *nrows)
 {
-    const u8 *v, *index, *base;
-    u16 nb; u8 k, worst;
-    if (!band_reserve()) return RT_NULL;  // no cache: the caller keeps its rows
-    if (++band_clock == 0) band_empty();  // the ages never outlive their counter
-    for (k = 0; k < band_slots; k++)
-        if (band_key[k] == b && band_rot[k] == rot) {
-            band_age[k] = band_clock; *nrows = band_rows_of(b);
-            return band_buf + k * BAND_BYTES;
-        }
-    worst = 0;                            // least recently used
-    for (k = 1; k < band_slots; k++) if (band_age[k] < band_age[worst]) worst = k;
-    k = worst;
-    v = views[rot];
-    nb = (u16)(((u16)SC_H + BAND_ROWS - 1) >> BAND_SHIFT);
-    index = v + 12; base = index + 2 * (nb + 1);
-    BAND_UNPACK(base + RD16(index, b), band_buf + k * BAND_BYTES);
-    band_key[k] = b; band_rot[k] = rot; band_age[k] = band_clock;
+    const u8 *index;
+    if (!band_reserve()) return RT_NULL;  // no buffer: the caller keeps its rows
     *nrows = band_rows_of(b);
-    return band_buf + k * BAND_BYTES;
+    if (band_key != b || band_rot != rot) {
+        index = views[rot] + 12;
+        BAND_UNPACK(index + 2 * ((((u16)SC_H + BAND_ROWS - 1) >> BAND_SHIFT) + 1) + RD16(index, b), band_buf);
+        band_key = b; band_rot = rot;
+    }
+    return band_buf;
 }
 #endif
 // The Move's dots are drawn whole where the scenery hides them: dashed, a dot behind a house
@@ -2203,6 +2166,7 @@ static void preview_iso_apply(u8 rot);
 #include "scene_asm.inc"
 
 #ifdef FFT_VIEW_SPLIT
+#ifndef FFT_BAND_LZSA1                   // (RC/RD: view_columns.inc turns the depth instead)
 // The ragged depth just unpacked (extract.ragged_depth): each row's offset, then its mask bytes
 // XORed back with the row above where both spans cover them, a word at a time (even spans)
 static void depth_rows(void)
@@ -2220,6 +2184,7 @@ static void depth_rows(void)
         if (lo < hi) depth_xor((u8 *)p, (const u8 *)q, (u16)(hi - lo) >> 1, 2 * (s32)vplane);
     }
 }
+#endif
 #endif
 
 
@@ -2262,6 +2227,9 @@ static u8 bk_save(s16 y)
 #ifndef FFT_ARCHIVE_COLOURS
 typedef char EdgeMaskFitsBackups[sizeof(W->bk) >= SC_BYTES_MAX*SC_HMAX ? 1 : -1];
 #endif
+#ifdef FFT_BAND_LZSA1
+#include "view_columns.inc"
+#endif
 static const u8 *unpack_colours(u8 rot)
 {
     const u8 *p=views[rot]+8,*mask;
@@ -2274,11 +2242,15 @@ static const u8 *unpack_colours(u8 rot)
         s16 b_,nb_=(s16)(((u16)SC_H+BAND_ROWS-1)>>BAND_SHIFT);
         for(b_=0;b_<nb_;b_++){
             u16 n_; u8 *d_=band_get(rot,b_,&n_);
-            u16 bytes_,o_;
+            u16 o_;
             if(!d_)break;                 // out of RAM: the rows already there stay
-            bytes_=(u16)(n_*SC_BYTES);o_=(u16)((u16)(b_<<BAND_SHIFT)*SC_BYTES);
-            memcpy(scene_l+o_,d_,bytes_);
-            memcpy(scene_d+o_,d_+bytes_,bytes_);
+            o_=(u16)((u16)(b_<<BAND_SHIFT)*SC_BYTES);
+#ifdef FFT_BAND_LZSA1
+            band_turn(d_,scene_l+o_,n_,n_);
+#else
+            memcpy(scene_l+o_,d_,(u16)(n_*SC_BYTES));
+            memcpy(scene_d+o_,d_+(u16)(n_*SC_BYTES),(u16)(n_*SC_BYTES));
+#endif
         }
     }
 #elif defined(FFT_ARCHIVE_COLOURS)
@@ -2317,8 +2289,8 @@ static void unpack_view(u8 rot)
     if (!band_reserve()) return;          // no cache, no colours: keep the picture
 #endif
 #if defined(FFT_BANDED_VIEWS) && defined(FFT_BAND_LZSA1)
-    lzsa1_asm(unpack_colours(rot),vbuf);  // RA/RB: the depth is LZSA1 too, 70 % of ZX0's cycles
-    depth_rows();
+    depth_columns(rot);                   // first: it goes through the scene's planes
+    unpack_colours(rot);
 #elif defined(FFT_VIEW_SPLIT)
     zx0_unpack(unpack_colours(rot),vbuf);
     depth_rows();
@@ -2505,14 +2477,19 @@ static void scene_rows(s16 y, s16 n)
     s16 end=(s16)(y+n);
     while(y<end){
         u16 bn_; u8 *d=band_get(scene_rot,(s16)(y>>BAND_SHIFT),&bn_);
-        s16 first,take; u16 off,bytes;
+        s16 first,take;
         if(!d)return;                     // out of RAM: the rows already there stay
         first=(s16)(y&~(BAND_ROWS-1));take=(s16)(first+(s16)bn_-y);
-        off=(u16)((u16)(y-first)*SC_BYTES);
         if(take>(s16)(end-y))take=(s16)(end-y);
-        bytes=(u16)(take*SC_BYTES);
-        memcpy(scene_l+(u16)(y*SC_BYTES),d+off,bytes);
-        memcpy(scene_d+(u16)(y*SC_BYTES),d+(u16)(bn_*SC_BYTES)+off,bytes);
+#ifdef FFT_BAND_LZSA1
+        band_turn(d+(y-first),scene_l+(u16)(y*SC_BYTES),bn_,(u16)take);
+#else
+        {
+            u16 off=(u16)((u16)(y-first)*SC_BYTES),bytes=(u16)(take*SC_BYTES);
+            memcpy(scene_l+(u16)(y*SC_BYTES),d+off,bytes);
+            memcpy(scene_d+(u16)(y*SC_BYTES),d+(u16)(bn_*SC_BYTES)+off,bytes);
+        }
+#endif
         y=(s16)(y+take);
     }
 #elif defined(FFT_ARCHIVE_COLOURS)
@@ -6681,7 +6658,7 @@ release(void)
     sbuf = vbuf = RT_NULL;
 #ifdef FFT_BANDED_VIEWS
     if (band_buf) free(band_buf);
-    band_buf = RT_NULL; band_slots = 0; band_empty();
+    band_buf = RT_NULL;
 #endif
 #ifdef FFT_CHAPTER
     scene_capacity=0;scene_shifts=0;
@@ -6752,7 +6729,7 @@ void game_init(void)
     navbuf=RT_NULL;nav_capacity=0;
     sbuf=vbuf=RT_NULL;acache=RT_NULL;
 #ifdef FFT_BANDED_VIEWS
-    band_buf=RT_NULL;band_slots=0;
+    band_buf=RT_NULL;
 #endif // reset before any allocation can fail
     scene_capacity=0;scene_shifts=0;
 #endif

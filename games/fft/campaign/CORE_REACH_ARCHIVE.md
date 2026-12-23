@@ -1,4 +1,34 @@
-# Banded colours in the archive (2026-12-01)
+# Banded colours in the archive (2026-12-01, by columns since 2026-12-23)
+
+## Stored by columns: a quarter less (2026-12-23)
+
+The views ship as **RC/RD**: the same bands and the same depth, stored by columns. A scenery byte
+repeats downwards, so LZSA1 finds longer matches. The layout is written in `tools/band_views.py`;
+`view_columns.inc` turns the bytes back into rows, so the scene, `vbuf` and every reader are
+unchanged. The sections below describe the by-rows RA/RB form it replaces.
+
+34 views, nine maps, whole files, and one view's load (`unpack_view`, ti-cycles, Orbonne / Gariland,
+mean of eight turns; the same turn checksums everywhere):
+
+| variant | bytes | load, cycles |
+|---|---:|---:|
+| RA, by rows, 16-row bands | 390,770 | 1,354,821 / 1,337,002 |
+| colours by byte columns | 343,860 | 1,548,318 / 1,588,825 |
+| depth by byte columns | 338,985 | 1,590,560 / 1,586,041 |
+| both, bytes, 16-row bands | 292,075 | 1,784,051 / 1,837,858 |
+| both, bytes, 32-row bands | 283,597 | 1,724,376 / 1,786,200 |
+| colours bytes, depth words, 32-row bands, loops unrolled | 295,081 | 1,501,057 / 1,558,957 |
+| **shipped: the same, depth planes XORed too, loops not unrolled** | **291,710** | **1,577,549 / 1,635,658** |
+
+- The depth goes through the scene's two planes, which the colours then fill: no RAM added. It is
+  cut in two streams because one is larger than those planes on most maps.
+- XORing planes 0 and 2 like the masks packs smaller and leaves one loop instead of two.
+- One 32-row buffer of 2,816 bytes replaces the cache of two 16-row ones, same RAM (`FFT_BAND_SLOTS`
+  is gone): the rings no longer read the view, so only a load and a large drop of rings decode a band.
+- The battle's resident: 64,843 -> 64,751 bytes, margin 674 -> 766: the cache's code going paid for
+  the turning code. (With the cache kept 544; with the loops unrolled too, 252.)
+- `profile_reach.py`'s run: only the first frame and the turn change (+226k cycles each); the
+  median and the count of frames over 360k are the same.
 
 A follow-up to the R4 decision below: the colour planes are **cut into bands and
 compressed**, and the engine decodes the band it needs into a small cache instead

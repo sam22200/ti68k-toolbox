@@ -201,7 +201,7 @@ first heading is its entry here, so make it say what the file is for.
 - [CORE_PERFORMANCE.md](campaign/CORE_PERFORMANCE.md) -- Songs and Dances: all fourteen persistent performances
 - [CORE_PROTECT.md](campaign/CORE_PROTECT.md) -- Protections: Reraise and Golem
 - [CORE_PUNCH_ART.md](campaign/CORE_PUNCH_ART.md) -- Punch Art: Stigma Magic, Chakra, Revive, Wave Fist and Repeating Fist
-- [CORE_REACH_ARCHIVE.md](campaign/CORE_REACH_ARCHIVE.md) -- Banded colours in the archive (2026-12-01)
+- [CORE_REACH_ARCHIVE.md](campaign/CORE_REACH_ARCHIVE.md) -- Banded colours in the archive (2026-12-01, by columns since 2026-12-23)
 - [CORE_REACTIONS.md](campaign/CORE_REACTIONS.md) -- Counter and Auto-Potion execution
 - [CORE_REFLECT.md](campaign/CORE_REFLECT.md) -- Reflect and the remaining offensive magic batch
 - [CORE_RESOURCES.md](campaign/CORE_RESOURCES.md) -- Shared campaign resources and shipping deduplication

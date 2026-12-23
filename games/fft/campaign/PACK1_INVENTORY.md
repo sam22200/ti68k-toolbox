@@ -390,7 +390,8 @@ The views now ship banded (RA: LZSA1 colour bands, LZSA1 depth) instead of raw R
 colours, and the actor frames and blades are LZSA1. The twelve maps were re-extracted
 with today's `extract.views()` (four greys, first `SC_HMAX` rows, underside per
 `KEEP_UNDERSIDE`) and converted by `band_views.py lzsa1 --rows 16`; the FC02 contour
-tail is not counted, the packager strips it.
+tail is not counted, the packager strips it. (2026-12-23: the views now ship by columns, RC,
+about a quarter smaller; the lines below and the ledger still count RA, not re-measured.)
 
 | Line | Bytes | How |
 |---|---:|---|

@@ -13,7 +13,7 @@ The campaign battle (`campaign/battle.c`, `native_battle.c`, `opening/opening.c`
 built with `FFT_BATTLE` + `FFT_SOURCE_CAMERA`. `fft.h` then defines `FFT_CHAPTER`,
 `FFT_TURN_LOWPOLY_NATIVE`, `FFT_REACH_CONTOUR`, `FFT_VIEW_SPLIT`, `FFT_WATER_BANK`,
 `FFT_TABLES_ARCHIVED`; `fft.c` adds `FFT_ARCHIVE_COLOURS`, `FFT_BANDED_VIEWS`
-(`FFT_BAND_LZSA1`, `FFT_BAND_SHIFT 4`, `FFT_BAND_SLOTS 2`), `FFT_SHARED_ROTATION_WORK`
+(`FFT_BAND_LZSA1`, `BAND_SHIFT 5`), `FFT_SHARED_ROTATION_WORK`
 and `FFT_ROT_IN_BG`. `FFT_EXPLORATION` (perspective) is a compile error in chapter
 packages: **no perspective, fixed inspection, cinematic camera or textured turn ships.**
 
@@ -36,12 +36,17 @@ packages: **no perspective, fixed inspection, cinematic camera or textured turn 
 |---|---|
 | R4 / R5 | raw colour planes, 320 px / 40-byte rows or 352 px / 44-byte rows; mask; ZX0 ragged depth |
 | R6 / R7 | banded colours, ZX0, narrow / wide |
-| RA / RB | banded colours **and** depth, LZSA1, narrow / wide (the shipping engine reads only these) |
+| RC / RD | banded colours **and** depth, LZSA1, stored by columns, narrow / wide (the shipping engine reads only these) |
+| RA / RB | the same by rows, until 2026-12-23; converted |
 
-- A band = 16 rows (light and dark planes together), independent stream; band index after
-  the R4 header. Cache: 2 slots of `2*16*SC_BYTES_MAX` = 1,408 bytes. The engine rejects a
-  view of the other codec/width. `tools/band_views.py` converts idempotently
+- A band = 32 rows (light and dark planes together), independent stream; band index after
+  the R4 header. One buffer of `2*32*SC_BYTES_MAX` = 2,816 bytes. The engine rejects a
+  view of the other codec/width. `tools/band_views.py` (the layout) converts idempotently
   (`view_split.py`, `make packed`); the generated banks stay out of git.
+- By columns since 2026-12-23 (`view_columns.inc` turns the bytes back; `make -C campaign
+  view-columns-test`): the 34 views of nine maps 390,770 -> 291,710 bytes, the chapter 1 package
+  581,189 -> 482,125, no pixel changed. A view loads in ~1.6 M cycles against ~1.35 M (+0.02 s);
+  steady frames do not move ([campaign/CORE_REACH_ARCHIVE.md](../campaign/CORE_REACH_ARCHIVE.md)).
 - Measured 2026-12-01: banding saved 69,750 bytes (Gariland four views 89,713 -> 54,405,
   Orbonne 86,478 -> 52,036). LZSA1 costs half of ZX0's cycles for 597 more bytes a map;
   LZSA1 depth (2026-12-04) made a rotation's depth decode x1.43 faster for +6.3 KB on

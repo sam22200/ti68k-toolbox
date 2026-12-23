@@ -96,13 +96,11 @@ fxdata:
 # STATUS_BLIT...) keeps its own build. A probe-SET target runs every time and rebuilds only
 # when the battle's preprocessed text or the flags changed. A new check on a set: its rule as
 # fx-twice-test's, `#ifdef FFT_PROBE` around its include as check_fx_twice.c's.
-PROBES := probe-ship probe-ship2 probe-keep probe-garfx probe-gar
+PROBES := probe-ship probe-keep probe-garfx probe-gar
 # Built by run_checks.py's parallel phase, after every serial input (they read its headers).
 PARALLEL_INPUTS := $(PROBES)
 PROBE_SRC_ship = battle.c
 PROBE_FLAGS_ship = -w -DRT_DRAW_ROWS=100 $(SHIP_FX)
-PROBE_SRC_ship2 = battle.c
-PROBE_FLAGS_ship2 = -w -DRT_DRAW_ROWS=100 $(SHIP_FX) -DFFT_BAND_SLOTS=2
 PROBE_SRC_keep = battle.c
 PROBE_FLAGS_keep = -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED
 PROBE_SRC_garfx = gariland.c
@@ -112,7 +110,7 @@ PROBE_FLAGS_gar =
 # battle.c's checks #define these two before it; gariland.c's nothing
 PROBE_DEFS = $(if $(filter battle.c,$(PROBE_SRC_$*)),--define FFT_CAMPAIGN_FLOW --define FFT_PRODUCTION_CORE)
 .PHONY: $(PROBES)
-probe-ship probe-ship2 probe-garfx: data/ffex.bin
+probe-ship probe-garfx: data/ffex.bin
 probe-gar: data/ffcj.bin data/ffgd.bin ../oracle.h
 $(PROBES): probe-%:
 	@$(PY) ../tools/probe_build.py --src $(PROBE_SRC_$*) --out x/probe/$* $(PROBE_DEFS) -- \
@@ -369,7 +367,14 @@ view-format-test:
 	@mkdir -p x/view-format
 	$(CC) -std=gnu99 -O1 -w -o x/view-format/check check_view_format.c
 	x/view-format/check
+	$(CC) -std=gnu99 -O1 -w -DFFT_BANDED_VIEWS -DFFT_BAND_LZSA1 -o x/view-format/banded check_view_format.c
+	x/view-format/banded
 test: view-format-test
+# RC/RD views packed and turned back into rows by the engine's code, PC and 68000. ~2 s.
+.PHONY: view-columns-test
+view-columns-test:
+	$(PY) check_view_columns.py
+test: view-columns-test
 
 .PHONY: debug-cast-test
 # The hidden DEBUG page's cast: an enemy handed the turn and one of its own actions, through
@@ -521,8 +526,8 @@ test: battle-live-test
 
 .PHONY: rotation-covers-test
 # After every camera turn the units' covers are the new view's from the first frame (B18).
-rotation-covers-test: probe-ship2 | fxdata
-	$(call probe_cc,ship2,x/qa/rotation-covers,check_rotation_covers.c)
+rotation-covers-test: probe-ship | fxdata
+	$(call probe_cc,ship,x/qa/rotation-covers,check_rotation_covers.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../rotation-covers
 test: rotation-covers-test
 
@@ -545,8 +550,8 @@ test: move-dots-test
 
 .PHONY: kept-views-test
 # A map shipping only some of its views: the camera never turns to a missing one (Studio orientations).
-kept-views-test: probe-ship2 | fxdata
-	$(call probe_cc,ship2,x/qa/kept-views,check_kept_views.c)
+kept-views-test: probe-ship | fxdata
+	$(call probe_cc,ship,x/qa/kept-views,check_kept_views.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../kept-views
 test: kept-views-test
 
@@ -1139,7 +1144,7 @@ STUDIO_VIEW_DEPS := ../tools/record_views.py ../studio/build.py ../studio/look.p
 data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin &: ../manifest/maps/022.json $(STUDIO_VIEW_DEPS)
 	$(PY) ../tools/record_views.py 22 data/ffgv
 	$(PY) ../tools/contour_assets.py --attach data/ffgv0.bin
-	for v in 0 1 2 3; do $(PY) ../tools/band_views.py lzsa1 --rows 16 data/ffgv$$v.bin data/ffgv$$v.bin; done
+	for v in 0 1 2 3; do $(PY) ../tools/band_views.py lzsa1 data/ffgv$$v.bin data/ffgv$$v.bin; done
 	touch data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin
 # ...and its turn frames' shades (record_views.py --tiles); `assets` makes the bank itself
 data/ffgi.bin: ../manifest/maps/022.json ../tools/record_views.py ../studio/trial.py ../studio/look.py

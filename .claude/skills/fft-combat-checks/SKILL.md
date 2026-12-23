@@ -217,7 +217,7 @@ same verdicts, line for line (checked 2026-12-04).
 **The battle is compiled once per flag set** (2026-12-15, `../tools/probe_build.py`): the
 seventeen checks that `#include` battle.c or gariland.c with the same flags and no hook of
 their own share one build of it, `x/probe/SET/` (PROBES in the Makefile: `ship` = SHIP_FX,
-`ship2` = SHIP_FX + `FFT_BAND_SLOTS=2`, `keep` = no `FFT_FX_BANKS`, `garfx` and `gar` for
+`keep` = no `FFT_FX_BANKS`, `garfx` and `gar` for
 gariland.c). Each `probe-SET` builds `battle.a` (the game at those flags, every file-scope
 static made global by objcopy) and `battle.h` (the same translation unit as declarations: no
 bodies, no initializers, the macros after it); the check compiles against the header with the
