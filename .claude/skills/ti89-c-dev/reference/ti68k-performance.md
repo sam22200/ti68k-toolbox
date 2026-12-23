@@ -1218,6 +1218,11 @@ Three things this measurement taught:
   slots in the same 5,120 bytes: +4.3 %.
 - **LZSA1 over ZX0 whenever the decode is on a frame path**: half the cycles
   (28.3 vs 56.6 c/o) for 1 % more bytes. Reserve ZX0 for what is decoded once.
+- **Pack a picture by columns, not by rows** (measured 2026-12-23, 19 FFT scene pictures, six planes
+  each, ZX0): 92,854 -> 67,347 bytes (-27 %) with no pixel changed, because a scenery byte repeats
+  downwards. Turning the planes back is C, once, with one plane of scratch. 16 x 26 sprites in groups
+  of 32: by column, then row, then plane (the four plane bytes of a spot together) 44,398 -> 37,157
+  (-16 %). Try both orders before choosing a codec.
 
 The cost lands entirely on the frames that already decode a lot; the steady frame
 does not move (325,260 -> 325,270 cycles here). Check the worst case separately

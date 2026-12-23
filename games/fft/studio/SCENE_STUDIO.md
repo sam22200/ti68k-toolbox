@@ -311,9 +311,33 @@ and trail as one picture, five at most, each held `BLOW` s: the PS1's swing last
 second. A new blow is a group picture: approved like the others. The 51 of chapter I are (« Oui,
 tout », 2026-12-23): 13.2 KB net, the people's own poses they replace deducted; the blow 1 KB.
 
-Sizes, 17 scenes and 003's two events: 288 KB as banks of their own (pictures 93, sequences and
-text 103, bodies 91). Not done yet: the sequences are stored raw (29 KB in ZX0), 20 KB of bodies
-are in two banks at once, and rooms and battle maps are not shared between scenes.
+### Storage (2026-12-23)
+
+A scene ships as one PLAY step (`tools/scene_pack.py`, `campaign/scene.c`): nothing is lost, the
+player rebuilds in RAM the bytes it used to read from the archive. 17 scenes and 003's two events,
+bytes:
+
+| | Before | Packed | How |
+|---|---:|---:|---|
+| pictures | 92,854 | 67,347 | ZX0, each plane column by column instead of row by row |
+| sequences, texts, pose tables | 104,466 | 23,708 | ZX0, a column per field, an actor against its last state |
+| bodies | 90,633 | 35,108 | each once for the chapter (588 -> 468), ZX0 by 48, by column then row then plane |
+| **total** (with the sets' headers) | **288 KB** | **126,163** | the ledger's lines for them: 142,686 |
+
+- The 19 films are the same pixel for pixel as before, alone and over the chapter's one pose bank
+  (`scenepilot_ti.pooled`), PC = TI. Frame peaks do not move (a pose is copied, not unpacked).
+- Entry, in the dark: 3.0 M cycles (01a, 0.25 s) to 9.8 M (035, 0.8 s; its picture alone was 2.1 M).
+- RAM: the script and the scene's own poses stay in one block, 35,056 bytes for 035. On the real AMS
+  (ti3ds-pc, `fftscn(3)` from HOME) 035 leaves 45 KB free, 003@6 59 KB; 035 played to its end.
+- The bodies were to be LZSA1 per frame, ZX0 kept for a pack that overflows (2026-12-21): pooled
+  in LZSA1 they are 70,525 bytes.
+- Tried, not kept: the texts of all scenes in one stream (-2.8 KB, 23 KB more to unpack a scene), planes
+  xor'ed or interleaved (0.5 KB at most), one picture for 044 and 04c, same room and view (-3 KB, but 5
+  rows apart: a framing would move).
+- Not done: the scenes on battle maps (018, 02a, 033, 03b, 059: 19.6 KB of pictures) reading their
+  colours from the map's own bank. Those maps are not ripped yet.
+- To try next, apart: the battle views' colour bands by columns, 57,945 -> 46,099 bytes for Gariland
+  and Orbonne's eight views (LZSA1, offline); each band read in a frame would have to be turned.
 
 ### The furniture outline, « Détourage » (2026-12-21)
 
