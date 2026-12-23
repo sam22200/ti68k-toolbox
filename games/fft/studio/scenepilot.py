@@ -62,6 +62,28 @@ def ps1_rot(yaw):
     return (1 - int(round((yaw - 512) / 1024))) % 4
 
 
+def yaw_of(rot):
+    """The PS1 camera's yaw that shows view rot (ps1_rot's inverse)."""
+    return 512 + 1024 * (1 - rot) & 4095
+
+
+def view_kept(sid):
+    """The view a scene is drawn from: the user's own decision, else the script's camera's
+    (view_of_camera); a part's, the one the PS1 holds the longest in it (the recorded yaws)."""
+    whole, ev = part(sid)
+    if ev is None:
+        d = sc.record(whole)['decisions'].get('view') or {} if (sc.RECORDS / (whole + '.json')).exists() else {}
+        if d.get('author') == 'user' and d.get('state') in ('approved', 'locked'):
+            return d['value']
+        return view_of_camera(whole)
+    clk, held = clock(sid), {}
+    snaps = [(clk(s['f'] / T60), s['yaw']) for s in sc.cast(whole)['cast'] if 'yaw' in s]
+    snaps = [s for s in snaps if s[0] is not None]
+    for (a, y), (b, _) in zip(snaps, snaps[1:]):
+        held[ps1_rot(y)] = held.get(ps1_rot(y), 0) + b - a
+    return max(held, key=held.get)
+
+
 def mirror(rot, facing):
     return bool((DIRECTION[rot][FACE[(facing // 1024) & 3]] ^ 2) & 2)
 
@@ -83,7 +105,18 @@ def pose_of(who, frame, anim):
 WALK = (6, 7)              # the sheets' walk cycles, facing the camera and away (frames 9-13, 14-18)
 
 
+PART_LEAD = 2.                 # s a part starts before its first line
 CUT_KEEP = 1.                  # s of a cut fight kept on each side
+STILL = 2.                     # s: a longer silence where the PS1's screen shows nothing new is cut...
+STILL_KEEP = .6                # ...to this much on each side
+CARD_KEEP = .1                 # ...and to this after a narration card: read, the scene goes on
+
+
+def part(sid):
+    """'003@6' -> ('003', 6): one event of a scene as a scene of its own (a story battle's end,
+    the PS1 looking from another view than at its opening), or (sid, None)."""
+    sid, _, ev = str(sid).partition('@')
+    return sid, int(ev) if ev else None
 
 
 def cuts(sid):
@@ -92,8 +125,9 @@ def cuts(sid):
     events' lines or after the last line, less CUT_KEEP on each side. A silence inside one
     event is its cinematic and stays (003: 328 s of fight between events 5 and 6, its 9 lines
     after it past the TI film's end; 03d: four fights between events 63 and 67)."""
+    sid = part(sid)[0]
     if sc.scene(sid).get('kind') != 'battle':
-        return []
+        return stills(sid)
     tr = sc.track(sid, 'ps1') or {}
     lines = tr.get('lines', [])
     fi = sorted({(s['i'], s['f']) for s in sc.cast(sid)['cast']})
@@ -110,6 +144,53 @@ def cuts(sid):
     return out
 
 
+def stills(sid):
+    """A scene's dead times: [(a, b)] PS1 seconds, less STILL_KEEP on each side: the black before
+    its first picture, and each silence longer than STILL where the PS1's camera stands and
+    nobody on its screen moves or changes gesture (035, « Meanwhile, at Igros »: read in 2 s,
+    then 13 s of empty sky while the guards walk below it; the user, 2026-12-23: « une fois que
+    tu as validé le dialogue, ça scrolle vers le bas »)."""
+    snaps, track = sc.cast(sid)['cast'], sc.track(sid, 'ps1') or {}
+    lines = [(ln['f'] / T60, ln['f'] / T60 + .75 + len(ln['text']) / 45, not ln.get('speaker')) for ln in track.get('lines', [])]
+    if len(snaps) < 2 or not lines:
+        return []
+
+    def shows(s):
+        on = [u for u in s['units'] if 'sx' in u and 128 - 12 <= u['sx'] <= 384 + 12 and 0 <= u['sy'] - 13 <= 240]
+        return (tuple(s.get('cam') or ()), s.get('yaw'), s.get('zoom'),
+                tuple((u['id'], u['sx'], u['sy'], u['anim'], u['frame'] if u['anim'] >= 500 else 0) for u in on))
+    dark = dark_until(sid)
+    still, out = [], []
+    t, shown = [s['f'] / T60 for s in snaps], [shows(s) for s in snaps]
+    if not any('sx' in u for s in snaps for u in s['units']):       # a trace from before 2026-12-23
+        return []
+    a = 0.
+    for k in range(1, len(snaps)):
+        if shown[k] != shown[k - 1] and t[k] > dark:
+            still.append((a, t[k - 1]))
+            a = t[k]
+    still.append((a, t[-1]))
+    for a, b in still:
+        # the lines open inside a still stretch part it: their own time stays
+        keep = STILL_KEEP
+        for la, lb, card in [ln for ln in lines if ln[0] < b and ln[1] > a] + [(b, b, False)]:
+            if la - a > STILL:
+                out.append((0. if a == 0 else a + keep, la - min(keep, STILL_KEEP)))
+            a, keep = max(a, lb), CARD_KEEP if card else STILL_KEEP
+    return out
+
+
+def dark_until(sid, level=4):
+    """PS1 seconds when its picture first lights up (lit_time's rule), 0 without pictures."""
+    from PIL import Image
+    ps = sorted((sc.WORK / sid / 'ps1' / 'frames').glob('*.jpg'))
+    fi = sorted({(s['i'], s['f'] / T60) for s in sc.cast(sid)['cast']})
+    for n in range(0, len(ps), 3):
+        if np.asarray(Image.open(ps[n]).convert('L')).mean() > level:
+            return float(np.interp(n, [i for i, _ in fi], [t for _, t in fi]))
+    return 0.
+
+
 def cut_list(sid, cs):
     """The cuts for the files: seconds and the PS1 film's pictures (track.json lines[].i), a
     reader skips from_i to to_i on the PS1 side."""
@@ -118,15 +199,32 @@ def cut_list(sid, cs):
     return [dict(a=round(a, 2), b=round(b, 2), from_i=at(a), to_i=at(b)) for a, b in cs]
 
 
+def span(sid):
+    """The stage seconds a part plays: from its event's first line, less PART_LEAD, to the next
+    event's first line; (0, None) for a whole scene."""
+    sid, ev = part(sid)
+    if ev is None:
+        return 0, None
+    whole, lines = clock(sid), sc.track(sid, 'ps1')['lines']
+    t0 = [ln['f'] / T60 for ln in lines if ln['event'] == ev]
+    after = [ln['f'] / T60 for ln in lines if ln['f'] / T60 > t0[-1] and ln['event'] != ev]
+    before = [ln['f'] / T60 for ln in lines if ln['f'] / T60 < t0[0]]
+    start = max([0, whole(t0[0]) - PART_LEAD] + [whole(b) for b in before[-1:]])
+    return start, whole(after[0]) if after else None
+
+
 def clock(sid):
-    """PS1 seconds -> the stage's (the fights cut: cuts), None inside a cut."""
+    """PS1 seconds -> the stage's (the fights cut: cuts; a part from its own start), None inside
+    a cut or outside the part."""
     cs = cuts(sid)
+    a0, a1 = span(sid) if part(sid)[1] is not None else (0, None)
 
     def t(sec):
         for a, b in cs:
             if a < sec < b:
                 return None
-        return sec - sum(b - a for a, b in cs if b <= sec)
+        v = sec - sum(b - a for a, b in cs if b <= sec)
+        return v - a0 if v >= a0 and (a1 is None or v < a1) else None
     return t
 
 
@@ -143,12 +241,13 @@ def tracks(sid):
     A walk cycle on the spot shows the pose the actor stands in next (035: everyone steps in
     place from 10 to 26.5 s, unseen on the PS1, its camera in the sky)."""
     clk = clock(sid)
-    snaps = [dict(s, t=clk(s['f'] / T60)) for s in pb.snapshots(sid)]
+    snaps = [dict(s, t=clk(s['f'] / T60)) for s in pb.snapshots(part(sid)[0])]
     snaps = [s for s in snaps if s['t'] is not None]
     out = {}
     for snap in snaps:
         for u in snap['units']:
-            out.setdefault(u['id'], []).append(dict(u, t=snap['t'], line=snap['line']))
+            out.setdefault(u['id'], []).append(dict(u, t=snap['t'], line=snap['line'], yaw=snap.get('yaw'),
+                                                    zoom=snap.get('zoom') or 4096, between=snap.get('between', False)))
     for v in out.values():
         for k, s in enumerate(v):
             if s['anim'] not in WALK:
@@ -167,17 +266,36 @@ def tracks(sid):
 # (an animation's even script faces the camera, its odd one is seen from behind)
 STAND_BY_SIXTEENTH = (1, 2, 2, 3, 3, 4, 4, 5, 5, 4, 4, 3, 3, 2, 2, 1)
 AWAY_BY_QUADRANT = (0, 1, 1, 0)
+# ...and whether it mirrors the sprite (the same function): checked on 120 849 recorded sprites
+# of chapter I, 260 off (bodies on the ground, which stop turning, and units caught turning)
+# where the rule guessed before (mirror) was 2344 off
+FLIP_BY_SIXTEENTH = (0,) * 9 + (1,) * 6 + (0,)
+FLIP_BY_QUADRANT = (0, 0, 1, 1)
+
+
+def flipped(yaw, facing, anim):
+    d = yaw + facing & 4095
+    return FLIP_BY_SIXTEENTH[d // 256] if anim < 6 else FLIP_BY_QUADRANT[d // 1024]
 
 
 def seen_from(rot, samples, seq):
     """The samples as the game would draw them from view rot. The trace holds what the PS1's
     camera saw: 001's turns to view 1 while the TI keeps view 2, so three sprites in five
     showed their back for their front, and Ramza's turn to Gafgarion did not show. An event
-    gesture (500 and over) has one side only."""
+    gesture (500 and over) has one side only. Each sample says whether the PS1 looked from that
+    view then (same) and whether its sprite is mirrored (mir): as recorded then, else by the
+    game's own rule from this view and the mirror its facing does not explain (own)."""
     out = []
     for s in samples:
+        if s.get('yaw') is not None and 'flip' in s:
+            same = ps1_rot(s['yaw']) == rot
+            mir = s['flip'] if same else flipped(yaw_of(rot), s['facing'], s['anim']) ^ s['own']
+            s = dict(s, same=same, mir=bool(mir))
+            if same:
+                out.append(s)
+                continue
         if s['anim'] < 500:
-            d = 512 + 1024 * (1 - rot) + s['facing'] & 4095
+            d = yaw_of(rot) + s['facing'] & 4095
             to = STAND_BY_SIXTEENTH[d // 256] if s['anim'] < 6 else s['anim'] & ~1 | AWAY_BY_QUADRANT[d // 1024]
             was, now = ([st['frame'] for st in ss.timeline(seq, k)['steps']] for k in (s['anim'], to))
             if to != s['anim'] and s['frame'] in was and was.index(s['frame']) < len(now):
@@ -192,11 +310,13 @@ def lit_time(st, level=4):
     light up); the first sample's time without pictures."""
     from PIL import Image
     first = min(s['t'] for v in st.tr.values() for s in v)
+    if part(st.part)[1] is not None:               # inside a scene: lit from its start
+        return first
     root = sc.WORK / st.sid / 'ps1'
     ps = sorted((root / 'frames').glob('*.jpg'))
     clk = clock(st.sid)
-    fi = sorted({(snap['i'], clk(snap['f'] / T60)) for snap in sc.cast(st.sid)['cast']})
-    fi = [(i, t) for i, t in fi if t is not None]
+    fi = {(snap['i'], clk(snap['f'] / T60)) for snap in sc.cast(st.sid)['cast']}
+    fi = sorted((i, t) for i, t in fi if t is not None)
     if not ps or len(fi) < 2:
         return first
     for n in range(0, len(ps), 3):
@@ -370,10 +490,14 @@ class Stage:
         import scenecam
         import scenecrop
         scenecrop.sc = scenecam.sc = sc
+        self.part, (sid, ev) = sid, part(sid)
         self.sid, self.s = sid, sc.scene(sid)
-        self.rot = view_of_camera(sid) if rot is None else rot
+        self.rot = view_kept(self.part) if rot is None else rot
         self.crop = scenecrop.measure(sid, self.rot)
         self.trim, self.frame = self.crop['trim'], self.crop['frame']
+        cut = sc.value(sid, 'trim')                 # the record's own (001), over the measured one
+        if cut and cut['view'] == self.rot:
+            self.trim, self.frame = cut, scenecrop.frame_on(sid, cut, self.rot)
         self.nx, self.nz, _ = scenecrop._geometry(self.s['map'])
         self.outline = sc.value(sid, 'outline')     # the objects ringed or taken out (035's cypress)
         p = sc.scene_picture(sid, self.rot, trim=self.trim, outline=self.outline)
@@ -384,7 +508,7 @@ class Stage:
         # g_battle_camera_integer_coords = -(x, z, y) / 4 of the script's point; [0, 0, 0]
         # before the scene sets it); empty for a film recorded before it was read
         self.ps1_cam = []
-        clk = self.clock = clock(sid)
+        clk = self.clock = clock(self.part)
         self.cuts = cuts(sid)
         for snap in sc.cast(sid)['cast']:
             c = snap.get('cam')
@@ -394,7 +518,7 @@ class Stage:
                 self.ps1_cam.append((clk(snap['f'] / T60), sx, sy))
         self.yaws = [k['yaw'] for k in scenecam.keyframes(sid) if k['yaw'] is not None]
         self.track = sc.track(sid, 'ps1')
-        self.tr = tracks(sid)
+        self.tr = tracks(self.part)
         # never on the map: not an actor (an overlay the event draws). One that comes from or
         # leaves past the edge stays (035: people run in from behind the door; 003's chocobo)
         on = lambda u: 0 <= u['tile'][0] < self.nx and 0 <= u['tile'][1] < self.nz   # noqa: E731
@@ -406,7 +530,7 @@ class Stage:
         seqs = {i['id']: i['seq'] for i in ss.sheets()}
         self.tr = {cid: seen_from(self.rot, v, seqs[self.who[cid]['sheet']]) if self.who[cid]['sheet'] in seqs else v
                    for cid, v in self.tr.items()}
-        self.lines = [dict(ln, t=clk(ln['f'] / T60)) for ln in self.track['lines']]
+        self.lines = [dict(ln, t=clk(ln['f'] / T60)) for ln in self.track['lines'] if ev is None or ln['event'] == ev]
         self.end = max(s['t'] for v in self.tr.values() for s in v)
         # a replay that ran into its frame cap (059: 40000 frames, the scene over at 52 s)
         # leaves a last sample long after anything moved: the scene ends a second after the
@@ -477,6 +601,19 @@ class Stage:
         sx, sy = scenecrop.screen(t, -y / 12, self.rot, self.nx, self.nz, self.oy)
         u, w = scenecrop.uw((int(x // 28), int(z // 28)), self.rot, self.nx, self.nz)
         return sx, sy, int(math.floor(u)) + int(math.floor(w))
+
+    def mirrored(self, smp):
+        """Whether an actor's sprite is mirrored at a sample (seen_from; a trace recorded before
+        2026-12-23 holds no mirror: the facing's quadrant alone)."""
+        return smp['mir'] if 'mir' in smp else mirror(self.rot, smp['facing'])
+
+    def near(self, a):
+        """Back to front: the PS1's own order from its view (its ordering table; at one depth
+        the later record first, a rider after its mount), else by depth, nearer drawn later."""
+        x, y, z, _, _, smp = a
+        if smp.get('same'):
+            return -smp['ot'], smp['mount'] == 1, -smp['slot']
+        return self.place(x, y, z)[2], smp.get('mount') == 1, -smp['slot']
 
     def sprite(self, cid, pid, flip):
         """The TI frame; a pose the body has no frame for (Balbanes's battle frames: his
@@ -568,21 +705,21 @@ class Stage:
             if shown is None:              # a part of a held composite (scenebatch.hold)
                 continue
             sx, sy, dep = self.place(x, y, z)
-            flip = mirror(self.rot, facing)
+            flip = self.mirrored(smp)
             spr = self.sprite(cid, shown, flip)
             if spr is None:
                 continue
             import units
             ox, oy = int(round(sx)) - units.W // 2, int(round(sy)) - units.FOOT
             boxes[cid] = (ox, oy, ox + spr.shape[1], oy + spr.shape[0])
-            acts.append(dict(cid=cid, pid=pid, shown=shown, spr=spr, ox=ox, oy=oy, dep=dep, flip=flip,
+            acts.append(dict(cid=cid, pid=pid, shown=shown, spr=spr, ox=ox, oy=oy, dep=dep, flip=flip, near=self.near(a),
                              facing=facing, tile=(int(x // 28), int(z // 28)), sample=smp))
         wx, wy = self.window(t, boxes)
         img = np.full((100, 160), 0, np.int8)
         ya, yb, xa, xb = max(0, wy), min(self.rows, wy + 100), max(0, wx), min(self.grey.shape[1], wx + 160)
         img[ya - wy:yb - wy, xa - wx:xb - wx] = self.grey[ya:yb, xa:xb]
         K = self.K
-        for a in sorted(acts, key=lambda a: a['dep']):
+        for a in sorted(acts, key=lambda a: a['near']):
             h, w = a['spr'].shape
             ys, xs = np.nonzero(a['spr'] >= 0)
             cy, cx = ys + a['oy'], xs + a['ox']
@@ -645,7 +782,6 @@ def checks(st, bud):
                 st.shot(t_prev + k / FPS, sub)
         t_prev = t
         img, acts, ln = st.shot(t, sub)
-        ps1 = ps1_rot(st.yaws[0]) if st.yaws else st.rot
         for a in acts:
             who = st.who[a['cid']]['key']
             if a['in_frame'] < .9:
@@ -658,7 +794,7 @@ def checks(st, bud):
             bad = []
             if a['tile'] != tuple(smp['tile']):
                 bad.append('case %s / %s' % (a['tile'], tuple(smp['tile'])))
-            if mirror(ps1, smp['facing']) != a['flip']:
+            if smp.get('same') and smp['flip'] != a['flip']:      # seen from the PS1's own view
                 bad.append('orientation')
             if a['shown'] != a['pid']:
                 q = bud['poses'].get((st.who[a['cid']]['sheet'], a['pid']))

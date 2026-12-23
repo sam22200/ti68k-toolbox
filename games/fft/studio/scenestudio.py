@@ -498,7 +498,43 @@ def moved(was, now):
                                        for k, u in n.items())
 
 
+def gestured(was, now):
+    """An event gesture (500 and over) shows another frame, a rider gets on or off, a weapon
+    or its trail changes: the snapshots glued bodies are composed from (scenegroups.py)."""
+    w = {u['id']: u for u in was}
+    return any(u['id'] in w and (u['mount'] != w[u['id']]['mount'] or u.get('arms') != w[u['id']].get('arms') or
+                                 u['anim'] >= 500 and u['frame'] != w[u['id']]['frame']) for u in now)
+
+
 ACTORS = 16                       # g_battle_unit_misc_data's records (fft_decomp battle.h)
+LAYERS = 0x80094548               # g_battle_gfx_animation_layer_priorities: [row][4], 0 the body, n its block n - 1
+
+
+def ps1_arms(p, t, b):
+    """What actor record b draws besides its body: its weapon, the blow's trail (fft_decomp
+    battle_unit_sprite_block_t, three at 0x208; battle_gfx_draw_unit_sprite_layers.c), the
+    nearest first. page the VRAM page (9 the weapons, 8 the trails: WEP.SPR), over whether it
+    is drawn over the body, rot its turn in 1/4096, parts as the game holds them, clut its 16
+    colours. t the actor table's copy (ps1_actors)."""
+    out, over = [], True
+    if not any(t.read(b + 0x208 + 0x30 * n, 2) for n in range(3)):
+        return out
+    row = t.read(b + 0x14, 2)
+    for i in range(4):
+        n = p.read(LAYERS + 16 * row + 4 * i, 4)
+        if n == 0:
+            over = False
+        if not 1 <= n <= 3 or not t.read(b + 0x208 + 0x30 * (n - 1), 2):
+            continue
+        d = t.read(b + 0x208 + 0x30 * (n - 1) + 0x24, 4)
+        count, page, clut = p.read(d + 3), p.read(d + 4, 2) & 31, p.read(d + 6, 2)
+        if not 1 <= count <= 3 or page not in (8, 9):
+            continue
+        parts = [[p.read(d + 0x0e + 7 * j + k, 1, k < 2) for k in range(7)] for j in range(count)]
+        at = 2 * ((clut >> 6) * 1024 + (clut & 63) * 16)
+        out.append(dict(page=page, over=over, rot=p.read(d + 0x0c, 2, True), parts=parts,
+                        clut=np.frombuffer(bytes(p.vram[at:at + 32]), '<u2').tolist()))
+    return out
 
 
 def ps1_actors(p):
@@ -508,7 +544,12 @@ def ps1_actors(p):
     The position is the one the game draws (battle_unit_copy_misc_data_xyz_values): the
     actor's own (+0x40) plus what its animation's script moved it by (+0x50, SEQ MoveUnit:
     Simon's step, Zalbag's run in 035) and the event's SpriteMove (+0x60: Agrias's run out).
-    The table has 16 records; past them the reader saw other data as actors."""
+    The table has 16 records; past them the reader saw other data as actors.
+    What the game draws it with, read, not guessed (fft_decomp battle_unit_misc_data_t,
+    battle_gfx_draw_unit_sprite_layers.c): sx, sy its place on the PS1's screen, ot its depth
+    in the ordering table (the smaller, the nearer; 1 to 383, else not drawn), flip whether
+    its body is mirrored, own the part of that mirror its facing does not explain (the event's
+    MirrorSprite, its animation's), mount 1 a rider / 2 a mount and mate the other's id."""
     import opening_scene_oracle
 
     class Table:                    # the actor table copied once: per-byte reads of the live RAM
@@ -524,14 +565,23 @@ def ps1_actors(p):
             continue
         b = t.base + 0x440 * u['slot']
         x, y, z = (u['xyz'][k] + t.read(b + 0x50 + 2 * k, 2, True) + t.read(b + 0x60 + 2 * k, 2, True) for k in range(3))
+        mount = t.read(b + 0x130)
+        own = t.read(b + 0x13f) ^ (0 if mount else t.read(b + 0x1f0, 2))     # a mounted pair skips the animation's
+        if mount == 1:
+            own = 0                                # a rider: its display flags alone
         out.append(dict(slot=u['slot'], id=u['id'], sheet=u['sheet'], x=x, y=y, z=z, tile=[x // 28, z // 28],
-                        facing=u['facing'], frame=u['frame'], anim=u['animation'], pal=t.read(b + 7)))
+                        facing=u['facing'], frame=u['frame'], anim=u['animation'], pal=t.read(b + 7),
+                        sx=t.read(b + 0x120, 2, True), sy=t.read(b + 0x122, 2, True), ot=t.read(b + 0x128, 4),
+                        flip=(t.read(b + 0x12, 2) ^ own) >> 1 & 1, own=own >> 1 & 1, mount=mount,
+                        **(dict(mate=t.read(b + 0x131)) if mount else {}),
+                        **(dict(arms=arms) if (arms := ps1_arms(p, t, b)) else {})))
     return out
 
 
 # the point the PS1 camera centres, g_battle_camera_integer_coords (fft_decomp battle.yaml):
 # an SVECTOR x, y, z, recorded in each cast snapshot (the TI windows follow it)
 PS1_CAMERA = 0x800f5b9c
+PS1_YAW, PS1_ZOOM = 0x800a7786, 0x800c7ca0     # g_battle_camera_render_state.vy, g_battle_camera_zoom.vx
 PARTY, PARTY_SIZE, PARTY_SLOTS = 0x80057f74, 0x100, 20    # g_main_party_data (fft_decomp unit.h)
 LOAD_FORMATION = 0x08                                       # entd unit_flags: taken from the roster
 
@@ -643,10 +693,16 @@ def record_ps1(sid, limit=None, log=print):
         for key in opened:
             speaker, text = texts[key]
             lines.append(dict(i=n, f=f, event=key[0], message=key[1], speaker=speaker, text=text))
-        units = ps1_actors(p) if opened or f % PS1_HOLD == 0 or f % PS1_MOVE == 0 else None
-        if units is not None and (opened or f % PS1_HOLD == 0 or moved(cast[-1]['units'] if cast else [], units)):
+        was = cast[-1]['units'] if cast else []
+        blow = f % 2 == 0 and any(u.get('arms') for u in was)       # a blade's frames last 2 or 4
+        units = ps1_actors(p) if opened or f % PS1_HOLD == 0 or f % PS1_MOVE == 0 or blow else None
+        full = opened or f % PS1_HOLD == 0 or units is not None and moved(was, units)
+        if units is not None and (full or gestured(was, units)):
             cast.append(dict(i=n, f=f, line=len(lines) - 1 if opened else None, units=units,
-                             cam=[p.read(PS1_CAMERA + 2 * k, 2, True) for k in range(3)]))
+                             cam=[p.read(PS1_CAMERA + 2 * k, 2, True) for k in range(3)],
+                             yaw=p.read(PS1_YAW, 2, True), zoom=p.read(PS1_ZOOM, 2, True)))
+            if not full:
+                cast[-1]['between'] = True         # only a gesture's frame changed
         since = 0 if now_ != active else since + 1
         active = now_
         down = bool(active) and since >= PS1_HOLD and (since - PS1_HOLD) % PS1_HOLD < 4

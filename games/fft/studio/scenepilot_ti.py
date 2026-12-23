@@ -193,11 +193,16 @@ ROWS_MAX, SKY_MAX = 348, 248
 PICTURE_MAX = 0xFFF0       # its six planes, one malloc block (scene.c game_scenario): 268 rows at 320 wide
 FOCUS = .1                 # a window 8 px off the action's centre (movers, speaker) costs this:
                            # the action first, then the PS1 camera (the user, 2026-12-22, 01c)
-TALK_FOCUS = 0             # none while a line is open: its box placement frames the speaker (02a: 28
-                           # actors under the box at FOCUS, 21 at a quarter, 13 at none)
 CAM = .05                  # a window 8 px off the PS1 camera's framing costs this
-                           # (an actor out of frame 2, a box hide up to 1)
-MOVE = .02                 # a window's cost per 8 px moved: it stays unless it has to
+                           # (an actor out of frame 2, a box hide up to 1), each a second
+CARD = 1.                  # the same under a narration card: it opens where the PS1's does (035: in the
+                           # sky, then the camera comes down on the garden)
+SHOT = 8                   # a move of the camera: as an actor out of frame for four seconds
+TALK_SHOT = 4              # more when it would come as a line opens after a silence
+NUDGE = 24                 # px: a shorter move is never made
+SHOT_MIN = 2.              # s between two moves at least
+MOVE = .02                 # and 8 px of it cost this
+FLIP = .15                 # a box changes side to hide this much less of the actors
 
 
 def outside(acts, wx, wy):
@@ -230,9 +235,112 @@ def action(b):
     return sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
 
 
+def shots(groups, wins, near=None):
+    """The window of each group: the cheapest sequence of fixed shots over the whole scene, the
+    camera still through a conversation and its silences (the user, 2026-12-23: « il faut que
+    ce soit fixe [...] ça fait trop de micro-mouvements »; one group at a time, it went up for
+    each box and back down after it). A window costs its seconds of actors out of frame or under
+    the box and of distance to the action; a move costs SHOT, more as a line opens, and one
+    shorter than NUDGE is never made (near: the reach's first pass, moves of any size alike)."""
+    wx, wy = np.array([w[0] for w in wins], float), np.array([w[1] for w in wins], float)
+    ys = sorted({w[1] for w in wins})
+    row = np.array([ys.index(w[1]) for w in wins])
+
+    def out_of(acts):
+        o = np.zeros(len(wins))
+        for a in acts:
+            iw = np.clip(np.minimum(a[2] + 8, wx + 160) - np.maximum(a[2] - 8, wx), 0, None)
+            ih = np.clip(np.minimum(a[3] + 5, wy + 100) - np.maximum(a[3] - 21, wy), 0, None)
+            o += 1 - iw * ih / 416.
+        return o
+    costs, sides, lasts = [], [], []
+    for g in groups:
+        talk, c = bool(g[0]['text']), np.zeros(len(wins))
+        for b in g:
+            seen = [a for a, v in zip(b['actors'], b.get('seen') or [True] * len(b['actors'])) if v]
+            movers = b.get('movers')
+            # an actor out of frame is lost for the beat, one under the box only while the line
+            # is open: twice the weight (02c: Larg scrolled out for a free box)
+            c += 2 * out_of([a for a in seen if not movers or a[0] >> 4 in movers])
+            c += .5 * out_of([a for a in seen if movers and a[0] >> 4 not in movers])
+            if b.get('cam'):
+                c += (CARD if talk and not b.get('speaker') else CAM) * (abs(wx - b['cam'][0] + 80) + abs(wy - b['cam'][1] + 50)) / 8
+            if b.get('focus') and not talk:
+                c += FOCUS * (abs(wx + 80 - b['focus'][0]) + abs(wy + 50 - b['focus'][1])) / 8
+        side = None
+        if talk:
+            side = np.array([[box_hides([[tuple(a[:3] + (a[3] - y,) + a[4:]) for a in b['actors']] for b in g],
+                                        [b['text'] for b in g], top) for y in ys] for top in (False, True)])[:, row]
+            c += side.min(0)
+        secs = max(.5, sum(b.get('hold') or b.get('dwell') or TI_HZ for b in g) / TI_HZ)
+        costs.append(c / len(g) * secs)
+        lasts.append(secs)
+        sides.append(side)
+    move = None
+    if near is None:
+        far = np.maximum(abs(wx[:, None] - wx), abs(wy[:, None] - wy))
+        move = SHOT + MOVE * (abs(wx[:, None] - wx) + abs(wy[:, None] - wy)) / 8
+        move[far < NUDGE] = np.inf
+        np.fill_diagonal(move, 0)
+    at = path(groups, costs, move)
+    # a shot too short to be looked at joins the next one: two moves in a row are a jitter too
+    joined = set()
+    while move is not None:
+        cuts = [0] + [k for k in range(1, len(at)) if at[k] != at[k - 1]] + [len(at)]
+        k = next((b for a, b in zip(cuts, cuts[1:-1]) if sum(lasts[a:b]) < SHOT_MIN), None)
+        if k is None:
+            break
+        joined.add(k)
+        at = path(groups, costs, move, joined)
+    # a line's box keeps the side of the one before it, unless it hides more there
+    tops, top = [], False
+    for k, side in zip(at, sides):
+        if side is not None and side[int(top), k] > side[int(not top), k] + FLIP:
+            top = not top
+        tops.append(top)
+    return [wins[k] for k in at], tops
+
+
+def path(groups, costs, move, joined=()):
+    """The cheapest window of each group (shots): costs a group's per window, move a move's
+    per pair of windows (None: SHOT whatever its length); no move into a joined group."""
+    total, back, same = costs[0], [], np.arange(len(costs[0]))
+    for k, c in enumerate(costs[1:], 1):
+        if k in joined:
+            back.append(same)
+            total = total + c
+            continue
+        late = TALK_SHOT if groups[k][0]['text'] and not groups[k - 1][0]['text'] else 0
+        if move is None:
+            m = int(total.argmin())
+            stay = total <= total[m] + SHOT + late
+            back.append(np.where(stay, same, m))
+            total = np.where(stay, total, total[m] + SHOT + late) + c
+        else:
+            t = total[:, None] + move + late * (move > 0)
+            back.append(t.argmin(0))
+            total = t.min(0) + c
+    at = [int(total.argmin())]
+    for b in reversed(back):
+        at.append(int(b[at[-1]]))
+    return at[::-1]
+
+
+def settles(st, t, within=6., still=.5):
+    """When the PS1's camera comes to rest after its next move past t; None if it stands."""
+    at = [(u, st.cam_at(u)) for u in np.arange(t, min(st.end, t + within), .1)]
+    at = [(u, c) for u, c in at if c]
+    far = lambda a, b: abs(a[0] - b[0]) + abs(a[1] - b[1])                                               # noqa: E731
+    if not at or max(far(c, at[0][1]) for _, c in at) < NUDGE:
+        return None
+    gone = next(k for k, (_, c) in enumerate(at) if far(c, at[0][1]) >= NUDGE)
+    return next((u for k, (u, c) in enumerate(at) if k >= gone and
+                 all(far(c, d) < 8 for v, d in at[k:] if v <= u + still)), at[-1][0])
+
+
 def frame_windows(beats, pan_y=PAN_Y):
     """A window per beat (a line's pages share theirs and their box's side): its actors in
-    frame and clear of the box, moving only when it must, within the player's reach.
+    frame and clear of the box, in fixed shots (shots), within the player's reach.
     beats' actors are in the scene frame's coordinates; returns the picture's origin and
     size (ox, oy, w, h) in them, each beat with its 'win' and its line's box side."""
     groups = []
@@ -242,66 +350,40 @@ def frame_windows(beats, pan_y=PAN_Y):
         else:
             groups.append([b])
 
-    def best(g, xs, ys, prev):
-        talk = bool(g[0]['text'])
-        cands = []
-        for wx in xs:
-            for wy in ys:
-                # an actor out of frame is lost for the beat, one under the box only while
-                # the line is open: twice the weight (02c: Larg scrolled out for a free box)
-                o = sum(2 * outside([a for a in seen(b) if not b.get('movers') or a[0] >> 4 in b['movers']], wx, wy)
-                        + .5 * outside([a for a in seen(b) if b.get('movers') and a[0] >> 4 not in b['movers']], wx, wy)
-                        for b in g) / len(g)
-                m = MOVE * (abs(wx - prev[0]) + abs(wy - prev[1])) / 8 if prev else 0
-                m += sum(CAM * (abs(wx - b['cam'][0] + 80) + abs(wy - b['cam'][1] + 50)) / 8
-                         for b in g if b.get('cam')) / len(g)
-                for top in ((False, True) if talk else (False,)):
-                    hide = box_hides([[tuple(a[:3] + (a[3] - wy,) + a[4:]) for a in b['actors']] for b in g],
-                                     [b['text'] for b in g], top) / len(g) if talk else 0
-                    # the action centred in the band the box leaves (rows 38-100 with the box at
-                    # the top, 0-62 at the bottom), in the screen's middle without a box
-                    cy = (69 if top else 31) if talk else 50
-                    f = sum((TALK_FOCUS if talk else FOCUS) * (abs(wx + 80 - b['focus'][0]) + abs(wy + cy - b['focus'][1])) / 8
-                            for b in g if b.get('focus')) / len(g)
-                    cands.append((o + hide + m + f, top, wx, wy))
-        return min(cands)
-
-    def seen(b):
-        return [a for a, v in zip(b['actors'], b.get('seen') or [True] * len(b['actors'])) if v]
-
     def span(g):
-        acts = [a for b in g for a in seen(b)]
+        acts = [a for b in g for a, v in zip(b['actors'], b.get('seen') or [True] * len(b['actors'])) if v]
         cams = [(int(b['cam'][0] - 80) // 8 * 8, int(b['cam'][1] - 50) // 8 * 8) for b in g if b.get('cam')]
         cams += [(int(b['focus'][0] - 80) // 8 * 8, int(b['focus'][1] - cy) // 8 * 8)
                  for b in g if b.get('focus') for cy in (31, 50, 69)]
-        if not acts:
-            return [c[0] for c in cams] or [0], [c[1] for c in cams] or [0]
-        x0, x1 = min(a[2] for a in acts), max(a[2] for a in acts)
-        y0, y1 = min(a[3] for a in acts), max(a[3] for a in acts)
-        return (sorted(set(range((x1 + 8 - 160) // 8 * 8, (x0 - 8) // 8 * 8 + 9, 8)) | {c[0] for c in cams}) or [0],
-                sorted(set(range((y1 + 5 - 100) // 8 * 8, (y0 - 21) // 8 * 8 + 9, 8)) | {c[1] for c in cams}) or [0])
-    # 1: where each group would like its window, then the reach that holds the most of them
-    want, prev = [], (0, 0)
-    for g in groups:
-        xs, ys = span(g)
-        c = best(g, sorted(set(xs) | {prev[0]}), sorted(set(ys) | {prev[1]}), prev)
-        prev = c[2:]
-        want.append(prev)
+        if acts:
+            x0, x1 = min(a[2] for a in acts), max(a[2] for a in acts)
+            y0, y1 = min(a[3] for a in acts), max(a[3] for a in acts)
+            cams += [((x1 + 8 - 160) // 8 * 8, (y1 + 5 - 100) // 8 * 8), ((x0 - 8) // 8 * 8, (y0 - 21) // 8 * 8)]
+        return cams or [(0, 0)]
+    # 1: where the shots would like to be, then the reach that holds the most of them
+    pts = [p for g in groups for p in span(g)]
+    grid = lambda lo, hi: range(int(lo), int(hi) + 1, 8)                                                 # noqa: E731
+    want, _ = shots(groups, [(x, y) for x in grid(min(p[0] for p in pts), max(p[0] for p in pts))
+                             for y in grid(min(p[1] for p in pts), max(p[1] for p in pts))], near=False)
 
     def reach(vals, width):
         return max(sorted(set(vals)), key=lambda o: sum(o <= v <= o + width for v in vals))
     ox, oy = reach([w[0] for w in want], PAN_X), reach([w[1] for w in want], pan_y)
-    # 2: each group's window within that reach
-    prev = (min(max(0, ox), ox + PAN_X), min(max(0, oy), oy + pan_y))
-    for g in groups:
-        c = best(g, range(ox, ox + PAN_X + 1, 8), range(oy, oy + pan_y + 1, 8), prev)
-        prev = c[2:]
+    # 2: the shots within that reach
+    wins, tops = shots(groups, [(x, y) for x in grid(ox, ox + PAN_X) for y in grid(oy, oy + pan_y)])
+    for g, w, top in zip(groups, wins, tops):
         for b in g:
-            b['win'] = prev
+            b['win'] = w
             if b['text']:
-                b['event'] = b['event'] & 0x7F | (0x80 if c[1] else 0)
+                b['event'] = b['event'] & 0x7F | (0x80 if top else 0)
     xs, ys = [b['win'][0] for b in beats], [b['win'][1] for b in beats]
     return min(xs), min(ys), max(xs) - min(xs) + 160, max(ys) - min(ys) + 100
+
+
+def folder(sid):
+    """A scene's trial (x/studio/scenes/S/ti-real), a part's beside it (003@6: ti-real-6)."""
+    whole, ev = sp.part(sid)
+    return sc.WORK / whole / ('ti-real' if ev is None else 'ti-real-%d' % ev)
 
 
 def build(sid='00d', rows=3, st=None, bud=None, log=print):
@@ -315,10 +397,10 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     import units
     st = st or sp.Stage(sid)
     bud = bud or sp.budget(sid, st.who, st.tr, st.lines, st.speaker_of)
-    out = sc.WORK / sid / 'ti-real'
+    out = folder(sid)
     out.mkdir(parents=True, exist_ok=True)
     fx, fy = st.frame['x'] // 8 * 8, st.frame['y']
-    p = sc.scene_picture(sid, st.rot, trim=st.trim, outline=st.outline)
+    p = sc.scene_picture(st.sid, st.rot, trim=st.trim, outline=st.outline)
 
     # the poses: logical index per (sheet, shown pose, mirrored); frames reused from ffca/ffcb
     old = bank_frames('ffca') + bank_frames('ffcb')
@@ -395,6 +477,39 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         for j in range(need):
             free_at[k + j] = max(seen_at[cid]) + 1.
 
+    # glued bodies (scenegroups.py): one picture instead of its people, in strips of their own
+    # slots: free ones first (nobody there within a second), then the people's
+    import scenegroups as sg
+    allowed = bud.get('groups', ())                # the pictures the user has approved, or 'all'
+    glued, left_out = [], []
+    owner_at = lambda k, t0, t1: any(slot[c] <= k <= slot[c] + (c in halves) and                     # noqa: E731
+                                     any(t0 - 1 <= u <= t1 + 1 for u in seen_at[c]) for c in cast)
+    for ep in sg.episodes(st):
+        ep['cut'] = {i: sg.strips(ep['pics'][i]) for i in ep['kept']}
+        need = max(map(len, ep['cut'].values()))
+        inside = lambda c: [u for u in seen_at[c] if ep['t0'] <= u < ep['t1']]                         # noqa: E731
+        busy = {slot[c] + h for c in cast if c not in ep['cids'] and inside(c) for h in range(1 + (c in halves))}
+        busy |= {k for o in glued if o['t0'] < ep['t1'] and ep['t0'] < o['t1'] for k in o['slots']}
+        free = [k for k in range(SLOTS) if k not in busy]
+        free.sort(key=lambda k: (owner_at(k, ep['t0'], ep['t1']), k))
+        ep['new'] = [i for i in ep['kept'] if allowed != 'all' and i not in allowed]
+        if len(free) < need or ep['new'] or any(c not in cast for c in ep['cids']):
+            left_out.append(dict(cids=ep['cids'], t0=ep['t0'], t1=ep['t1'], need=need, free=len(free), pictures=len(ep['kept']),
+                                 waiting=ep['new']))
+            continue
+        ep['slots'] = sorted(free[:need])
+        glued.append(ep)
+    group_frame = {}
+
+    def group_key(rec):
+        if rec not in group_frame:
+            if rec not in known:
+                known[rec] = len(old) + len(new)
+                new.append(rec)
+            group_frame[rec] = len(table)
+            table.append(known[rec])
+        return group_frame[rec]
+
     strips = {}
 
     def strip_of(sheet, pid, flip, half):
@@ -420,10 +535,36 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     # scenes had their actors pop in one by one, the PS1 still black: the user, 035)
     lit = sp.lit_time(st)
 
-    def state(t):
-        acts = []
+    def glued_at(t):
+        return [ep for ep in glued if ep['t0'] <= t + 1e-6 < ep['t1']]
+
+    owner = {}                                     # t -> {slot: who stands in it}: a slot that changes
+                                                   # hands is placed at once, never glided
+    def state(t, only=None, at=None):
+        """The actors at t, back to front (the player draws them in the beat's order: Stage.near).
+        only: one episode's strips, in the picture it shows at `at`."""
+        acts, who_ = [], {}
         t = max(t, lit)
+        now = glued_at(t) if only is None else [only]
+        for ep in now:
+            i = sg.shown(ep, t if at is None else at)
+            here = {c: st.actor(c, t) for c in ep['cids']}
+            lead = here[ep['lead']]
+            if lead is None:
+                continue
+            sx, sy, _ = st.place(*lead[:3])
+            dep = max(st.place(*a[:3])[2] for a in here.values() if a)
+            near = max(st.near(a) for a in here.values() if a)
+            for k, (dx, dy, rec) in zip(ep['slots'], ep['cut'][i]):
+                who_[k] = (ep['cids'], dx, dy)
+                acts.append((near, (k << 4 | GFX0, min(63, max(0, dep)) << 2, int(round(sx)) - fx + dx,
+                                    int(round(sy)) - fy + dy, group_key(rec))))
+        if only is not None:
+            return tuple(a for _, a in acts)
+        gone = {c for ep in now for c in ep['cids']}
         for cid in cast:
+            if cid in gone:
+                continue
             a = st.actor(cid, t)
             if a is None:
                 continue
@@ -433,17 +574,26 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             if shown is None:              # a part of a held composite (scenebatch.hold)
                 continue
             sx, sy, dep = st.place(x, y, z)
-            flip = sp.mirror(st.rot, facing)
+            flip, near = st.mirrored(smp), st.near(a)
             if cid in halves:
                 for h in (0, 1):
-                    acts.append(((slot[cid] + h) << 4 | gfx[cid], min(63, max(0, dep)) << 2,
-                                 int(round(sx)) - fx - 8 + 16 * h, int(round(sy)) - fy,
-                                 strip_of(st.who[cid]['sheet'], shown, flip, h)))
+                    who_[slot[cid] + h] = cid
+                    acts.append((near, ((slot[cid] + h) << 4 | gfx[cid], min(63, max(0, dep)) << 2,
+                                        int(round(sx)) - fx - 8 + 16 * h, int(round(sy)) - fy,
+                                        strip_of(st.who[cid]['sheet'], shown, flip, h))))
                 continue
-            acts.append((slot[cid] << 4 | gfx[cid], (min(63, max(0, dep)) << 2) | (2 if flip else 0),
-                         int(round(sx)) - fx, int(round(sy)) - fy,
-                         key_of(st.who[cid]['sheet'], shown, flip)))
-        return tuple(acts)
+            who_[slot[cid]] = cid
+            acts.append((near, (slot[cid] << 4 | gfx[cid], (min(63, max(0, dep)) << 2) | (2 if flip else 0),
+                                int(round(sx)) - fx, int(round(sy)) - fy,
+                                key_of(st.who[cid]['sheet'], shown, flip))))
+        owner[t] = who_
+        return tuple(a for _, a in sorted(acts, key=lambda a: (a[0], a[1][0] >> 4)))
+
+    def owners(t):
+        t = max(t, lit)
+        if t not in owner:
+            state(t)
+        return owner[t]
 
     def line_state(t0, t1, mid):
         """A line shows one stage (a dialogue beat cannot change it): the actors present at
@@ -451,22 +601,50 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         while the line is open (presence by majority traded 7 missing for 16 extra in 007)."""
         inside = [u for u in times if t0 <= u < t1] or [t0]
         cuts = inside[1:] + [t1]
-        seen = {}
+        seen, mine = {}, owners(mid)
+        whole = {}                                 # glued bodies: the picture the line holds the longest
+        for ep in glued_at(max(mid, lit)):
+            held = {}
+            for u, v in zip(inside, cuts):
+                if ep in glued_at(u):
+                    held.setdefault(sg.shown(ep, u), []).append((v - u, u))
+            if held:
+                u = max(held.values(), key=lambda h: sum(d for d, _ in h))[0][1]
+                whole.update({k: None for k in ep['slots']})
+                whole.update({a[0] >> 4: a for a in state(mid, ep, u)})
         for u, v in zip(inside, cuts):
-            here = {a[0] >> 4: a for a in states.get(u) or state(u)}
+            theirs = owners(u)
+            here = {a[0] >> 4: a for a in states.get(u) or state(u) if theirs.get(a[0] >> 4) == mine.get(a[0] >> 4)}
             for slot_ in set(seen) | set(here):
                 w = seen.setdefault(slot_, {})
                 key = (here[slot_][1] & 2, here[slot_][4]) if slot_ in here else None
                 w[key] = w.get(key, 0) + (v - u)
         out = []
         for a in state(mid):
+            if a[0] >> 4 in whole:                 # its strips together, where the first one was
+                out += [b for b in whole.values() if b]
+                whole = dict.fromkeys(whole)
+                continue
             w = {k: v for k, v in seen.get(a[0] >> 4, {}).items() if k is not None}
             key = max(w, key=w.get) if w else (a[1] & 2, a[4])
             out.append((a[0], a[1] & ~2 | key[0], a[2], a[3], key[1]))
-        return tuple(out)                      # slot order, as state()
+        return tuple(out)                      # back to front, as state()
+
+    def ends(ta, tb):
+        """The stage at both ends, the slots held by the same person or picture only."""
+        a, b = owners(ta), owners(tb)
+        return tuple(tuple(x for x in state(t) if a.get(x[0] >> 4) == b.get(x[0] >> 4)) for t in (ta, tb))
+
+    def standing(cid, t):
+        """The slot a person is seen in at t: their own, or the first strip of their group."""
+        return next((ep['slots'][0] for ep in glued_at(max(t, lit)) if cid in ep['cids']), slot.get(cid))
 
     beats, trace = [], []
-    times = sorted({s['t'] for v in st.tr.values() for s in v} | {ln['t'] for ln in st.lines})
+    # a sample taken between two for a gesture's frame alone counts where glued bodies change
+    turns = {t for ep in glued for t in (ep['t0'], ep['t1'])}
+    turns |= {b[0] for ep in glued for a, b in zip(ep['shots'], ep['shots'][1:]) if a[1] != b[1]}
+    times = sorted({s['t'] for v in st.tr.values() for s in v if not s['between'] or s['t'] in turns}
+                   | {ln['t'] for ln in st.lines} | turns)
     states = {t: state(t) for t in times}
     opened = {t: st.line_at(t) is not None for t in times}
     times = sorted(set(times) | {tc for tc, _, _ in st.ps1_cam if times[0] < tc < st.end})
@@ -480,6 +658,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     k = 0
     # the TI frames are counted from the PS1's clock (cum: frames emitted), so the time between
     # a line's close and the next sample is not lost
+    last, glued_last = owners(times[0]), {id(e) for e in glued_at(times[0])}
     lead = cum = int(round(times[0] * TI_HZ))   # the PS1's opening before the first sample (fade in)
     while lead > 0:
         beats.append(dict(event=EVENT, actors=states[times[0]], hold=min(250, lead), speaker='', text='',
@@ -507,8 +686,9 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                 beats.append(dict(event=ev, actors=line_state(ta, tb, (ta + tb) / 2) if len(parts) > 1 else acts,
                                   hold=0, speaker=speaker, text=x, t=ta, line=ln['message'],
                                   dwell=int(round(span * len(x) / total)), tc=(ta + tb) / 2,
-                                  ends=(state(ta), state(tb)), who=slot.get(st.speaker_of(ln))))
+                                  ends=ends(ta, tb), who=standing(st.speaker_of(ln), (ta + tb) / 2)))
             cum += span
+            last, glued_last = owners((t + t1) / 2), {id(e) for e in glued_at((t + t1) / 2)}
             k += 1
             while k < len(times) and times[k] < t1 - 1e-6:
                 k += 1
@@ -520,18 +700,40 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         frames = max(1, int(round(nxt * TI_HZ)) - cum)
         t0 = cum / TI_HZ
         cum += frames
+        first = owners(t)
+        # a slot that changed hands: one frame's beat puts it there (a longer hold would glide it)
+        jump = beats and frames > 1 and any(last.get(k, w) != w for k, w in first.items())
+        # glued bodies come or go in slots of their own: the player lets one new actor in per
+        # frame, so they enter behind those they replace, still there, then all change at once
+        fresh = [a for a in acts if a[0] >> 4 not in last]
+        if beats and fresh and {id(e) for e in glued_at(t)} != glued_last \
+                and len(fresh) + len(beats[-1]['actors']) <= SLOTS:
+            early = max(0, len(fresh) + 1 - frames)        # too short a stage: the hold before gives its last frames
+            if beats[-1]['text'] or beats[-1]['hold'] <= early:
+                early = 0
+            beats[-1]['hold'] -= early
+            t0 -= early / TI_HZ
+            cum += max(0, len(fresh) + 1 - frames - early)      # none to give: the next hold is that much shorter
+            frames = max(frames + early, len(fresh) + 1)
+            beats.append(dict(event=EVENT, actors=tuple(fresh) + beats[-1]['actors'], hold=len(fresh), speaker='',
+                              text='', t=t, line=None, tc=t0 + len(fresh) / TI_HZ, ends=((), ())))
+            t0 += len(fresh) / TI_HZ
+            frames -= len(fresh)
         while frames > 0:
-            h = min(250, frames)           # scene.c: st.open_clock stops at 250
+            h = 1 if jump else min(250, frames)    # scene.c: st.open_clock stops at 250
+            jump = False
             # gfx 12 glides over the hold: the beat aims at where its actors stand at its end
             # (those leaving keep their place, those arriving wait for the next beat)
-            end = state(min(st.end, t0 + h / TI_HZ))
-            there = {a[0] >> 4: a for a in end}
+            t_end = min(st.end, t0 + h / TI_HZ)
+            end, then = state(t_end), owners(t_end)
+            there = {a[0] >> 4: a for a in end if then.get(a[0] >> 4) == first.get(a[0] >> 4)}
             aim = tuple((a[0], there[a[0] >> 4][1] & ~2 | a[1] & 2) + there[a[0] >> 4][2:4] + a[4:]
                         if a[0] >> 4 in there else a for a in acts)   # the pose and its flip: the start's
             beats.append(dict(event=EVENT, actors=aim, hold=h, speaker='', text='', t=t, line=None,
-                              tc=t0 + h / TI_HZ, ends=(acts, end)))
+                              tc=t0 + h / TI_HZ, ends=ends(max(t, lit), t_end)))
             t0 += h / TI_HZ
             frames -= h
+        last, glued_last = first, {id(e) for e in glued_at(t)}
         k += 1
         while k < len(times) and times[k] < nxt - 1e-6:
             k += 1
@@ -540,15 +742,21 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     # the PS1 camera at each beat (its end for a hold, a page's middle), in the frame's
     # coordinates, and which actors the PS1 shows then: the windows follow it (its pans
     # too), and an actor off the PS1's screen is not missed when it is off the TI's
+    card = None                                    # when the last narration card closed
     for b in beats:
+        if b['text'] and not b['speaker']:
+            card = b['tc']
+        # a card read, the camera goes at once where the PS1's comes to rest (the user,
+        # 2026-12-23: « une fois que tu as validé le dialogue, ça scrolle vers le bas »)
+        rest = settles(st, card) if card is not None and b['tc'] > card else None
+        b['tc'] = max(b['tc'], rest or 0)
         c = st.cam_at(b['tc'])
         b['cam'] = (c[0] - fx, c[1] - fy - st.rise(b['tc'])) if c else None
-        # a hold follows the PS1 camera: only actors in a TI-sized view around its centre
-        # count (the PS1's screen is taller: its top actors would pull the window early); so
-        # does a narration, nobody on stage speaking it (035's « Meanwhile at Igros » went
-        # 56 rows down out of the PS1's sky for the guards at its screen's foot)
+        # under a narration card only actors in a TI-sized view around the PS1's centre count:
+        # nobody on stage speaks it (035's « Meanwhile at Igros » left the PS1's sky for the
+        # guards at its screen's foot)
         b['seen'] = tuple(st.ps1_sees(b['tc'], a[2] + fx, a[3] + fy,
-                                      None if b['text'] and b.get('who') is not None else (80, 50))
+                                      (80, 50) if b['text'] and not b['speaker'] else None)
                           for a in b['actors'])
         b['focus'] = action(b)
     # a still hold keeps the action of the nearest beat that has movers within 3 s (01c: the
@@ -575,6 +783,11 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         if pw // 8 * 6 * (ph - sky) <= PICTURE_MAX or ph <= 100:
             break
         down = ph - 108                        # too big a block: a window's step less to go down
+    # a camera that moves just before a line has arrived when its box opens
+    for a, b, c in zip(beats, beats[1:], beats[2:]):
+        far = max(abs(b['win'][0] - a['win'][0]), abs(b['win'][1] - a['win'][1]))
+        if far and not b['text'] and c['text']:
+            b['hold'] = min(250, max(b['hold'], far // 2 + 4))     # scene.c: 8 px every 4 ticks
     if ph - sky > ROWS_MAX:
         raise ValueError('%s: a picture of %d rows (scene.c: %d at most)' % (sid, ph - sky, ROWS_MAX))
     for b in beats:
@@ -627,7 +840,10 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                             actors=[dict(slot=a[0] >> 4, gfx=a[0] & 15, depth=a[1] >> 2, flip=bool(a[1] & 2),
                                          x=a[2], y=a[3], pose=a[4]) for a in b['actors']]) for b in beats],
                 poses={'%d:%s:%d' % k: v for k, v in logical.items()},
-                cuts=sp.cut_list(sid, st.cuts))
+                groups=[dict(cids=list(ep['cids']), keys=[st.who[c]['key'] for c in ep['cids']], t0=ep['t0'], t1=ep['t1'],
+                             slots=ep['slots'], pictures=ep['kept'], of=len(ep['pics']), event=ep['gesture']) for ep in glued],
+                groups_left_out=left_out,
+                cuts=sp.cut_list(st.sid, st.cuts))
     (out / 'build.json').write_text(json.dumps(info, indent=1) + '\n')
     log('ffs3 %d o (image %d, beats %d), ffp3 %d o, ffcc %d o (%d images neuves, %d reprises) ; ffcp +%d o, portraits ajoutés %s, manquants %s'
         % (len(scene), len(picture), info['bytes']['beats'], len(table_raw), len(bank), len(new), info['reused_frames'],
@@ -640,15 +856,15 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
 
 def data_dir(sid):
     """The PC player's data folder: this trial's four files, then the shipped banks."""
-    out = sc.WORK / sid / 'ti-real'
+    out = folder(sid)
     data = out / 'data'
     import shutil
     shutil.rmtree(data, ignore_errors=True)
     data.mkdir(parents=True)
     for name in (SET, TABLE, BANK, 'ffcp'):
         (data / (name + '.bin')).write_bytes((out / (name + '.bin')).read_bytes())
-    for folder in (FFT / 'opening/data', FFT / 'campaign/data'):
-        for f in folder.glob('*.bin'):
+    for bank in (FFT / 'opening/data', FFT / 'campaign/data'):
+        for f in bank.glob('*.bin'):
             if not (data / f.name).exists():
                 (data / f.name).symlink_to(f)
     return data
@@ -712,7 +928,7 @@ def measure(sid='00d', log=print):
     import re
     import subprocess
     root = FFT.parents[1]
-    out = sc.WORK / sid / 'ti-real'
+    out = folder(sid)
     tc = out / 'tc'
     tc.mkdir(exist_ok=True)
     subprocess.run([str(root / 'tools/bin/ti-cc'), '-DRT_CYCLES', '-o', 'scn3', str(FFT / 'campaign/native_scene.c'),
@@ -770,7 +986,7 @@ def compare(sid='00d', st=None, bud=None, log=print):
     scroll (the pilot's window row is not the player's fixed one), timing (a line opens
     > 0.5 s from the PS1's)."""
     import re
-    out = sc.WORK / sid / 'ti-real'
+    out = folder(sid)
     info = json.loads((out / 'build.json').read_text())
     keyof = {v: (k.split(':', 1)[0],) + tuple(k.split(':', 1)[1].rsplit(':', 1))
              for k, v in info['poses'].items()}                          # logical -> (sheet, pid, flip)
@@ -795,6 +1011,7 @@ def compare(sid='00d', st=None, bud=None, log=print):
     # pilot's 16 x 26 ones): not compared, counted apart
     skip = {int(c) for c in info.get('unsupported', {})} | {int(c) for c in info.get('wide', {})}
     skip_slots = {s_ for w in info.get('wide', {}).values() for s_ in w['slots']}
+    groups = info.get('groups', [])                # glued bodies: one picture, not its people's poses
     table = list(struct.unpack('>%dH' % info['logical'], (out / (TABLE + '.bin')).read_bytes()))
     fx, fy = info['window']['x'], info['window']['y']
     starts = [(b['t'], k) for k, b in enumerate(info['trace'])]
@@ -819,7 +1036,14 @@ def compare(sid='00d', st=None, bud=None, log=print):
         # the cause class of this moment's gaps: a line open (the build freezes its stage at
         # the line's middle), a walk, the pose cache (drawn), or none of these
         cause = 'réplique' if ln is not None else 'scène'
+        # a second either side: their slots change hands
+        near_ = [g for g in groups if g['t0'] - 1 <= t < g['t1'] + 1]
+        apart = {c for g in near_ for c in g['cids']}
         for a in acts:
+            if a['cid'] in apart:
+                stats['grouped'] = stats.get('grouped', 0) + 1
+                seen.add(slot_of.get(a['cid']))
+                continue
             if a['cid'] in skip:                   # a body B0 cannot draw: counted apart
                 k = 'wide' if str(a['cid']) in info.get('wide', {}) else 'unsupported'
                 stats[k] = stats.get(k, 0) + 1
@@ -866,8 +1090,8 @@ def compare(sid='00d', st=None, bud=None, log=print):
                 else:
                     gaps.append((t, who, 'image de marche' if r['walk'] else 'image en attente (cache)', cause))
                     stats['drawn'] += 1
-        for slot in set(row) - seen - skip_slots:
-            who = name_of[slot]
+        for slot in set(row) - seen - skip_slots - {k for g in near_ for k in g['slots']}:
+            who = name_of.get(slot, 'emplacement %d' % slot)
             gaps.append((t, who, 'en trop', cause))
             stats['extra'] += 1
     # per kind of gap, how many fall while a line is open (its stage frozen at the middle)
@@ -900,7 +1124,7 @@ def compare(sid='00d', st=None, bud=None, log=print):
         for slot, r in ti.get(f, {}).items():
             a0, a1 = r['y'] - r['vpan'] - 21, r['y'] - r['vpan'] + 5
             share = max(0, min(a1, y1) - max(a0, y0)) / 26
-            who = name_of[slot]
+            who = name_of.get(slot, 'groupe')
             if share > .25:
                 hides[(cur, who)] = max(hides.get((cur, who), 0), round(share, 2))
     timing = []
@@ -915,7 +1139,7 @@ def compare(sid='00d', st=None, bud=None, log=print):
                window_rows=dict(pilot=[min(wins), max(wins)], ti=fy), timing=timing,
                late_max=max([abs(x['late']) for x in timing] or [0]),
                ti_seconds=round(max(ti, default=0) / TI_HZ, 1), ps1_seconds=round(st.end, 1),
-               cuts=sp.cut_list(sid, st.cuts))
+               cuts=sp.cut_list(st.sid, st.cuts))
     (out / 'compare.json').write_text(json.dumps(res, indent=1) + '\n')
     log('échantillons %(samples)d : position %(position)d, pose %(pose)d, orientation %(flip)d, image tirée %(drawn)d, manquants %(missing)d, en trop %(extra)d' % stats)
     log('la boîte du lecteur (en bas) cache > 25 %% d\'un acteur : %d (réplique, acteur) ; %s' % (len(hides), res['box_hides']))
@@ -930,16 +1154,16 @@ def gifs(sid='00d', fps=16, side_fps=5, log=print):
     same time, labelled « reconstruction »."""
     import re
     from PIL import Image, ImageDraw, ImageFont
-    out = sc.WORK / sid / 'ti-real'
+    out = folder(sid)
     px = np.load(out / 'frames.npy')
     log_ = (out / 'player.log').read_text()
     opens = [(int(m[1]), m[2], m[3]) for m in re.finditer(r'tilog: dlg (\d+) \d+ ([^|]*)\|(.*)', log_)]
     font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 11)
-    frames = sorted((sc.WORK / sid / 'ps1' / 'frames').glob('*.jpg'))
+    frames = sorted((sc.WORK / sp.part(sid)[0] / 'ps1' / 'frames').glob('*.jpg'))
     # the film's images are not one per 1/fps from 0: they start late and stall while the
     # game loads; each cast snapshot pairs its image (i) with its 60 Hz field (f)
     clk = sp.clock(sid)
-    snaps = [(clk(s_['f'] / sp.T60), s_['i']) for s_ in sc.cast(sid)['cast']]
+    snaps = [(clk(s_['f'] / sp.T60), s_['i']) for s_ in sc.cast(sp.part(sid)[0])['cast']]
     snaps = [(t_, i) for t_, i in snaps if t_ is not None]
     ti, side = [], []
     for f in range(0, len(px), TI_HZ // fps):

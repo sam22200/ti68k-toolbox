@@ -451,15 +451,24 @@ assert scenepilot_ti.pages('a b c', None) == ['a b c']
 assert all(len(x) <= 3 * scenepilot.CHARS for x in scenepilot_ti.pages(' '.join(['word'] * 60), 3))
 assert scenepilot_ti.ascii_text('Father\u2026') == 'Father...'
 # the placement extractor's windows: an actor wholly in or out of a window, and a scene whose
-# actors walk 120 px right and 96 px down is followed within the player's reach (8 px across,
+# actors walk 192 px right and 144 px down is followed within the player's reach (8 px across,
 # 8 rows down), the box of a line put on the side away from its actors
 T = scenepilot_ti
 assert T.outside([(0, 0, 80, 60, 0)], 0, 0) == 0 and T.outside([(0, 0, 300, 60, 0)], 0, 0) == 1
-walk = [dict(line=None, text='', event=1, actors=((0, 0, 40 + 10 * k, 40 + 8 * k, 0),)) for k in range(13)]
-talk = dict(line=0, text='Look up there.', event=1, actors=((0, 0, 160, 136, 0),))
+walk = [dict(line=None, text='', event=1, actors=((0, 0, 40 + 16 * k, 40 + 12 * k, 0),)) for k in range(13)]
+talk = dict(line=0, text='Look up there.', event=1, actors=((0, 0, 232, 184, 0),))
 ox, oy, w, h = T.frame_windows(walk + [talk])
 assert 0 < h - 100 <= T.PAN_Y and w - 160 <= T.PAN_X and all(b['win'][0] % 8 == 0 == b['win'][1] % 8 for b in walk)
-assert all(T.outside(b['actors'], *b['win']) == 0 for b in walk + [talk]) and talk['event'] & 0x80
+# in fixed shots (the user, 2026-12-23): two for this walk, nobody more than half out of frame
+moves = [(b['win'][0] - a['win'][0], b['win'][1] - a['win'][1]) for a, b in zip(walk, walk[1:] + [talk]) if a['win'] != b['win']]
+assert len(moves) <= 2 and all(max(abs(x), abs(y)) >= T.NUDGE for x, y in moves), moves
+assert all(T.outside(b['actors'], *b['win']) <= .5 for b in walk) and T.outside(talk['actors'], *talk['win']) == 0
+# a conversation with its silences: the camera does not go up for a box and back down after it
+two = ((0, 0, 60, 70, 0), (16, 0, 100, 70, 0))
+chat = [dict(line=k if k % 2 else None, text='Wait, Delita. Where are you going?' if k % 2 else '', event=1, hold=0 if k % 2 else 20,
+             dwell=60, actors=two, cam=(80, 60)) for k in range(12)]
+T.frame_windows(chat)
+assert len({b['win'] for b in chat}) == 1 and len({b['event'] & 0x80 for b in chat if b['text']}) == 1
 # who is who (posebudget.snapshots): 001's Agrias was drawn as a wizard and 035's knight as a wall
 # (records past the PS1's 16, read as actors), and Zalbag's id was the thief's before him; one id,
 # two sheets = two persons, each with its own samples
@@ -501,9 +510,28 @@ for slot in (3, 17):
     struct.pack_into('<H', ram, at + 0x1e0, 8)
 acts = sc.ps1_actors(types.SimpleNamespace(ram=ram, addr=lambda a: a - 0x800b7308))
 assert [(q['slot'], q['x'], q['y'], q['z'], q['tile'], q['pal']) for q in acts] == [(3, 182, -64, 151, [6, 5], 2)], acts
+# what it holds beside its body, by the game's layer order (Zalbag's sword under him, its trail over)
+at = 3 * 0x440
+for n, d in ((0, 0x80200000), (1, 0x80200100)):
+    struct.pack_into('<H', ram, at + 0x208 + 0x30 * n, 1)
+    struct.pack_into('<I', ram, at + 0x208 + 0x30 * n + 0x24, d)
+mem = {0x80200000: struct.pack('<3xBHHxxxxh', 1, 9, 0, -1024) + struct.pack('<2b5B', -3, 7, 24, 16, 224, 16, 2),
+       0x80200100: struct.pack('<3xBHHxxxxh', 1, 8, 0, -797) + struct.pack('<2b5B', -28, 17, 32, 16, 0, 0, 39),
+       sc.LAYERS: struct.pack('<4I', 2, 0, 1, 3)}
+
+
+def peek(a, size=1, signed=False):
+    k = max(m for m in mem if m <= a)
+    return int.from_bytes(mem[k][a - k:a - k + size], 'little', signed=signed)
+
+
+arms = sc.ps1_actors(types.SimpleNamespace(ram=ram, addr=lambda a: a - 0x800b7308, read=peek, vram=bytes(32)))[0]['arms']
+assert [(a['page'], a['over'], a['rot'], a['parts'][0][:2]) for a in arms] == [(8, True, -797, [-28, 17]), (9, False, -1024, [-3, 7])], arms
 # a narration card is one text, no speaker (no name colour on its first line); event 2's prayer is Ovelia's
 assert sc.line_text(54, 17) == ('', 'Meanwhile, at Igros, capital of Gallione, Beoulve castle')
 assert sc.line_text(54, 0)[0] == 'Teta' and sc.line_text(2, 0)[0] == 'Ovelia'
+# a quote inside a line (one byte, 0x91): 025's line was shown as an error
+assert sc.line_text(38, 20)[1].endswith('Captain of the "Death Corps".'), sc.line_text(38, 20)
 # no event pose the user has not seen (scenebatch.hold): Agrias's hand -> a battle pose
 import scenebatch  # noqa: E402
 who = {1: dict(sheet=52, key='agrias', banks={}, bank=0), 2: dict(sheet=12, key='ovelia', banks={}, bank=0)}
@@ -511,6 +539,42 @@ st_ = types.SimpleNamespace(who=who, runs={1: [[4, 0, 1, [8], [0]], [600, 1, 2, 
 bud_ = dict(sub={}, poses={})
 held = scenebatch.hold(st_, bud_)
 assert 'agrias 52:E0:231' in held and bud_['sub'][(52, 'E0:231')].isdigit() and not any('ovelia' in k for k in held), held
+# what the game draws an actor with: the side its facing gives from the view, its event's own
+# mirror kept, and the PS1's very flag while the TI looks from the PS1's view
+assert [scenepilot.flipped(512, f, 2) for f in (0, 1024, 2048, 3072)] == [False, False, True, True]
+assert [scenepilot.ps1_rot(scenepilot.yaw_of(r)) for r in range(4)] == [0, 1, 2, 3]
+seen = dict(anim=8, frame=2, facing=2048, yaw=512, flip=0, own=1)
+assert [(q['same'], q['mir']) for v in (1, 3) for q in scenepilot.seen_from(v, [seen], 'TYPE1')] == [(True, False), (False, True)]
+assert scenepilot.part('003@6') == ('003', 6) and scenepilot.part('003') == ('003', None)
+assert scenepilot_ti.folder('003@6').name == 'ti-real-6' and scenepilot_ti.folder('003').name == 'ti-real'
+# glued bodies (scenegroups): back to front by the PS1's depth, a rider between its mount's body
+# and the mount's first three parts; the strips give the whole picture back
+import scenegroups  # noqa: E402
+b_ = lambda cid, ot, slot, mount=0, mate=None: dict(cid=cid, ot=ot, slot=slot, mount=mount, mate=mate)  # noqa: E731
+row = scenegroups.order([b_(1, 90, 1), b_(2, 80, 2, 1, 3), b_(3, 80, 3, 2, 2), b_(4, 80, 4)])
+assert [(b['cid'], again) for b, again in row] == [(1, False), (4, False), (3, False), (2, False), (3, True)]
+g_ = np.full((scenegroups.SIZE,) * 2, -1)
+g_[10:46, 20:57] = np.arange(36 * 37).reshape(36, 37) % 4
+back = np.full((scenegroups.SIZE + 30,) * 2, -1)
+cut = scenegroups.strips(g_)
+import units as units_  # noqa: E402
+for x, y, rec in cut:
+    lo, hi, clear, _ = np.unpackbits(np.frombuffer(rec, np.uint8)).reshape(4, 26, 16).astype(int)
+    y0, x0 = y - units_.FOOT + scenegroups.FOOT, x - 8 + scenegroups.SIZE // 2
+    block = back[y0:y0 + 26, x0:x0 + 16]
+    block[clear == 0] = (lo + 2 * hi)[clear == 0]
+assert len(cut) == 6 and (back[:scenegroups.SIZE, :scenegroups.SIZE][g_ >= 0] == g_[g_ >= 0]).all()
+# a rider's frames: the SHP's second table, cut at the legs (035's Golagros was an empty frame)
+low, high = posebudget.ss.shp('TYPE1', low=True), posebudget.ss.shp('TYPE1')
+assert low[2] != high[2] and (posebudget.ss.compose(100, 'M76') > 0).sum() > 40 > (posebudget.ss.compose(100, '76') > 0).sum()
+# the shipped chapel's people stand on its picture (until 2026-12-23, 120 pixels left of it)
+import opening_assets  # noqa: E402
+_, _, _, frame_ = __import__('scene_picture').decisions('001')
+simon = dict(xyz=[154, -84, 154], animation=5, frame=7, facing=3072, sprite=None)
+(_, x_, y_, dep_, *_), = opening_assets.chapel_stage((frame_['x'], frame_['y'], 14, 10, 1), [(10, simon)])
+assert (x_ + frame_['x'], y_ + frame_['y'], dep_) == (164, 82, 9), (x_, y_, dep_)
+p_ = real_picture('001', 1, trim=dict(view=1, walls=[0, 4], hmax=9))
+assert p_['grey'][76:88, 156:172].mean() > 2, 'on the platform\'s dark carpet'
 # an object taken out (« retirer »): 035's cypress, its pixels and its depth, still listed
 sc.scene_picture = real_picture
 sc.decide('035', 'outline', dict(objects={'c2.5': 'remove'}), note='test')
