@@ -9,6 +9,9 @@ def message(raw,event,mid):
     tokens=[]
     for c in text.expanded(b,starts[mid]):
         tokens.extend([62] if c==234 else [62,63] if c==64 else [217,193] if c==147 else [c])
+    # 0x91 alone is a quote (025: the "Death Corps"); after a font page (0xd0 to 0xdf) it is its glyph
+    for i in range(len(tokens)-1,-1,-1):
+        if tokens[i]==145 and not(i and 208<=tokens[i-1]<=223):tokens[i:i+1]=[217,192]
     lines,unknown,dynamic=text.decode(tokens)
     if unknown:raise ValueError((event,mid,unknown))
     name=lines.pop(0) if mid or event!=2 else 'Ovelia'
