@@ -237,6 +237,11 @@ def thresholds(look):
     return [c + (t - c) * k - look['light'] for t in (7, 16, 22)]
 
 
+def walk_bob(tiles):
+    """Source rows the walk raises the head in this frame, 0-2: its 32 x 40 tile's height."""
+    return next((-33 - t[1] for t in tiles if t[0] == -17 and t[4:6] == (32, 40) and -35 <= t[1] < -33), 0)
+
+
 def sprite(spr, tiles, lift=0, look=None):
     """One frame at the TI's size: greys 0-3, -1 transparent, H x W."""
     lk = dict(LOOK, scale=SCALE, skin=SKIN_STEP)   # a caller may set units.SCALE (the opening's chocobo)
@@ -275,16 +280,35 @@ def sprite(spr, tiles, lift=0, look=None):
     eye = (cv == 1) & inner & near
     eye[:top + 7] = False; eye[top + 11:] = False
     lab, k = ndimage.label(eye, np.ones((3, 3)))
-    groups = sorted(range(1, k + 1), key=lambda i: -(lab == i).sum())[:2]
+    groups = sorted(range(1, k + 1), key=lambda i: -(lab == i).sum())
+    cols = {}
+    if lk['eye_guard'] and k > 1:
+        # the pair spaced like eyes, two columns apart, in the lightest skin, not the two
+        # largest: a lock of hair beside the face is larger (the knight's, user 2026-12-23), and
+        # may touch an eye, whose column is then the group's fullest, the nearest to the other's
+        light = np.isin(cv, SKIN[1:]) & face
+        def col(i, x):
+            c = np.bincount(np.nonzero(lab == i)[1])
+            return min(np.nonzero(c == c.max())[0], key=lambda v: abs(v - x))
+        def pair(i, j):
+            a = col(i, np.nonzero(lab == j)[1].mean())
+            return int(a), int(col(j, a))
+        def far(p):
+            (a, b), up = pair(*p), [np.nonzero(lab == i)[0].min() for i in p]
+            around = ndimage.binary_dilation(np.isin(lab, p), np.ones((3, 3))) & light
+            return abs(abs(a - b) - 2) + 4 * (abs(int(up[0]) - int(up[1])) > 2), -int(around.sum())
+        best = min(((i, j) for n, i in enumerate(groups) for j in groups[n + 1:]), key=far)
+        groups, cols = list(best), dict(zip(best, pair(*best)))
+    groups = groups[:2]
     # every source pixel into its TI cell
     ys, xs = np.mgrid[:128, :128]
     dx, dy = lk.get('shift') or (0, 0)                              # S7: the pose moved in its cell
-    up = ys
+    up, bob = ys, 0
     if lk['eye_guard'] and not lift:
         # the walk's (and idle's) head is one drawing raised 0, 1 or 2 source pixels: cut into TI
         # rows where it stands, or 0.6 cuts it another way on each frame and the face flickers
         # (Delita, user 2026-12-23); the neck takes up the difference
-        bob = next((-33 - t[1] for t in tiles if t[0] == -17 and t[4:6] == (32, 40) and -35 <= t[1] < -33), 0)
+        bob = walk_bob(tiles)
         up = np.where(ys < top + 14, ys + bob, ys)
     ty = np.floor((up + .5 - oy) * scale).astype(int) + FOOT - lift + dy
     tx = np.floor((xs + .5 - ox) * scale).astype(int) + W // 2 + dx
@@ -334,16 +358,15 @@ def sprite(spr, tiles, lift=0, look=None):
     for i in groups if lk['eyes'] and not lift else ():
         yy, xx = np.nonzero(lab == i)
         pos.append([int(np.floor((yy.min() + .5 - oy) * scale)) + FOOT + dy + lk['eye_dy'],
-                    int(np.floor((xx.mean() + .5 - ox) * scale)) + W // 2 + dx])
+                    int(np.floor((cols.get(i, xx.mean()) + .5 - ox) * scale)) + W // 2 + dx])
     pos.sort(key=lambda e: e[1])
     if len(pos) == 2 and pos[1][1] - pos[0][1] < lk['eye_gap']:     # S8: the gap and height
         pos[1][1] = pos[0][1] + lk['eye_gap']
     if lk['eye_guard'] and pos:
-        # the eyes guarded (user 2026-12-23, after Delita's walk): both on one row, at the same
-        # height under the TI's own hair top on every frame (rounded apart, one eye jumped a row
-        # against the head from a step to the next)...
-        src = np.mean([np.nonzero(lab == i)[0].min() for i in groups]) - top
-        y = np.nonzero(m.sum(1) > 2)[0][0] + int(np.rint(src * scale)) + lk['eye_dy']
+        # the eyes guarded (user 2026-12-23, after Delita's walk): both on one row, centred on the
+        # drawing's own (rounded apart, one eye jumped a row against the other from step to step)...
+        mid = np.mean([(lambda r: r.min() + min(np.ptp(r) + 1, 2) / 2)(np.nonzero(lab == i)[0]) for i in groups])
+        y = int(np.rint((mid + bob - oy) * scale - lk['eye_h'] / 2)) + FOOT + dy + lk['eye_dy']
         pos = [[y, x] for _, x in pos]
     drawn = []
     for y, x in pos:
@@ -359,11 +382,13 @@ def sprite(spr, tiles, lift=0, look=None):
             for c in (x - 1, x + 1):
                 if out[y, c] == 3 and (y, c) not in drawn:
                     out[y, c] = 2 if edge[y, c] else tone
-        # ...and a light row under them: a dark collar or chin there made them longer (Algus)
-        y, x0, x1 = max(y for y, _ in drawn) + 1, min(x for _, x in drawn), max(x for _, x in drawn)
-        for x in range(x0, x1 + 1):
-            if y < H and m[y, x] and not edge[y, x]:
-                out[y, x] = min(out[y, x], tone)
+        # ...and a light row under and over them: a dark collar, chin or brow there made them
+        # longer (Algus)
+        x0, x1 = min(x for _, x in drawn), max(x for _, x in drawn)
+        for y, t in (max(y for y, _ in drawn) + 1, tone), (min(y for y, _ in drawn) - 1, max(tone, 1)):
+            for x in range(x0, x1 + 1):
+                if y < H and m[y, x] and not edge[y, x]:
+                    out[y, x] = min(out[y, x], t)
     ring = (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & ~m
     out[ring] = 0                                                   # white outline
     return out

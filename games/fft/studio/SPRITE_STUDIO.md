@@ -348,14 +348,16 @@ stays reproducible by `make from-iso` + golden.
     - S9: Reflet blanc des yeux makes FFT's white CRT glint in the face (colour 2) skin.
 - **Yeux protégés** (`eye_guard`, user 2026-12-23, on in `units.LOOK`): « éviter les yeux en carré
   noir 2x2 ou en L », and the ones that swing during the walk; the model is Delita's walk.
-  - The walk's head is one drawing the original raises 0, 1 or 2 source pixels; at 0.6 each
-    height was cut into TI rows another way, so the face flickered. It is now cut where it
-    stands (`bob` in `units.sprite`): the head keeps still, the neck takes up the difference.
+  - The walk's head is nearly one drawing (a few pixels apart), raised 0, 1 or 2 source pixels;
+    at 0.6 each height was cut into TI rows another way, so the face flickered. It is now cut
+    where it stands (`bob` in `units.sprite`): the head keeps still, the neck takes up the
+    difference; the body, arms and legs are cut as before.
+  - The eyes are the pair two columns apart in the lightest skin, not the two largest black
+    groups: the knight's lock of hair was taken for an eye.
   - Both eyes on one row; nothing black beside them (the skin's grey in the face, dark grey on
-    the outline); a light row under them, or a dark collar made them longer (Algus).
-  - Front walk of the 91 bodies with eyes, without -> with: bodies whose eyes move 90 -> 10,
-    whose face flickers 88 -> 22, frames' eyes with a dark pixel under them 168 -> 5 (GOB's
-    outline); all their native30 poses together take 4 KB less.
+    the outline); a light row under and over them, or a collar or brow made them longer (Algus).
+  - Front walk, frames 9-13, without -> with: bodies whose eyes move 90 -> 8 (three of them
+    beasts), a black pixel beside an eye 370 images of 445 -> 0.
   - S10: S8 and S9 are « Avancé » knobs: SELECT on the look page switches lists, and the
     list scrolls (9 rows).
   - S3: the look page's Claude button (L) asks the Claude session left open on the PC for a
