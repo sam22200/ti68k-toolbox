@@ -476,7 +476,16 @@ def line_text(event_id, mid):
         d, files = extract.disc_files(disc_path())
         _evt = d.read(*files['EVENT/TEST.EVT'])
     try:
-        return story_text.message(_evt, event_id, mid)
+        who, text = story_text.message(_evt, event_id, mid)
+        # a speaker's name is written in its colour (e3 08); a first line without it is the text's
+        # own: a narration card in one box (035: « Meanwhile, at Igros, »), but event 2's prayer,
+        # which story_text gives to Ovelia
+        b = _evt[event_id * 8192:(event_id + 1) * 8192]
+        at = int.from_bytes(b[:4], 'little')
+        first = ([at] + [i + 1 for i in range(at, 8192) if b[i] >= 254])[mid]
+        if who and b[first:first + 2] != b'\xe3\x08' and (event_id, mid) != (2, 0):
+            who, text = '', who + ' ' + text
+        return who, text
     except Exception as e:                       # a glyph the decoder does not know yet
         return '', '(texte illisible : %s)' % e
 
