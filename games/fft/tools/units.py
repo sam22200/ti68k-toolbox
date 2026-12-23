@@ -237,7 +237,7 @@ def thresholds(look):
     return [c + (t - c) * k - look['light'] for t in (7, 16, 22)]
 
 
-SHIN = 8                         # source rows over the feet's anchor where the walk's raise ends
+SHIN = 8                         # source rows over the feet's anchor that take up the walk's raise
 
 
 def walk_bob(tiles):
@@ -307,50 +307,72 @@ def sprite(spr, tiles, lift=0, look=None):
     # every source pixel into its TI cell
     ys, xs = np.mgrid[:128, :128]
     dx, dy = lk.get('shift') or (0, 0)                              # S7: the pose moved in its cell
-    up, bob = ys, 0
-    if lk['eye_guard'] and not lift:
-        # the walk (and idle) raises the whole body 0, 1 or 2 source pixels: cut into TI rows at one
-        # height, or 0.6 cuts it another way on each frame and the face flickers (Delita, user
-        # 2026-12-23). The middle one: it keeps the most shades in the hair (Agrias; 95 bodies
-        # measured). The shins take up the difference: at the neck it ate the chin, the collar
-        # and the shoulder (same day)
-        bob = walk_bob(tiles)
-        up = np.where(ys < oy - SHIN, ys + bob, ys)
-    ty = np.floor((up + .5 - oy) * scale).astype(int) + FOOT - lift + dy
     tx = np.floor((xs + .5 - ox) * scale).astype(int) + W // 2 + dx
-    ok = (ty >= 1) & (ty < H) & (tx >= 1) & (tx < W - 1)            # room for the outline (a raised
+
+    def cells(up, bob):
+        """The drawing cut into TI cells, its rows read at `up`: mask, greys, skin and opaque counts."""
+        ty = np.floor((up + .5 - oy) * scale).astype(int) + FOOT - lift + dy
+        ok = (ty >= 1) & (ty < H) & (tx >= 1) & (tx < W - 1)        # room for the outline (a raised
                                                                     # hand's top row cut in 7 swing frames)
-    assert not (o & (ty >= H - 1)).any(), 'a frame does not fit 26 rows'
-    cell = ty * W + tx
-    def acc(m):
-        return np.bincount(cell[ok & m], minlength=H * W).reshape(H, W)
-    n, opq, skins = acc(np.ones_like(o)), acc(o), acc(skin)
-    votes = o & (cv != 1) if lk['ffline'] else o
-    hist = np.stack([acc(votes & (grey[cv] == g)) for g in range(4)], 2)
+        assert not (o & (ty >= H - 1)).any(), 'a frame does not fit 26 rows'
+        cell = ty * W + tx
+        def acc(m):
+            return np.bincount(cell[ok & m], minlength=H * W).reshape(H, W)
+        n, opq, skins = acc(np.ones_like(o)), acc(o), acc(skin)
+        votes = o & (cv != 1) if lk['ffline'] else o
+        hist = np.stack([acc(votes & (grey[cv] == g)) for g in range(4)], 2)
+        m = (opq >= n * lk['fill']) & (n > 0) if lk['fill'] != .5 else (opq * 2 >= n) & (n > 0)
+        if lk['vote'] == 'dark':                                    # a dark detail wins its cell
+            hist = hist * np.array([1, 1, 2, 3])
+        if lk['vote'] == 'mean':
+            g = np.where(hist.sum(2) > 0, np.rint((hist * np.arange(4)).sum(2) / hist.sum(2).clip(1)), 3).astype(int)
+        else:
+            g = np.where(hist.sum(2) > 0, hist.argmax(2), 3)
+        isskin = skins * 2 >= hist.sum(2).clip(1)
+        g = np.where(isskin, np.maximum(g - lk['skin'], 0), g)      # lighter skin
+        if lk['materials']:
+            # S6: where two materials meet (two palette ramps side by side), the cell darkened
+            mat = ramps(pal)[cv]
+            mp = np.pad(mat, 1, constant_values=-1)
+            bd = o & (mat >= 0)
+            bd &= ((mp[:-2, 1:-1] >= 0) & (mp[:-2, 1:-1] != mat)) | ((mp[2:, 1:-1] >= 0) & (mp[2:, 1:-1] != mat)) | \
+                  ((mp[1:-1, :-2] >= 0) & (mp[1:-1, :-2] != mat)) | ((mp[1:-1, 2:] >= 0) & (mp[1:-1, 2:] != mat))
+            g = np.where((acc(bd) * 3 >= n.clip(1)) & ~isskin, np.minimum(g + lk['materials'], 3), g)
+        if (lk['hair'] or lk['clothes']) and not lift:
+            # S7: the head (hair, the face's rows) lighter, the body under the chin darker
+            chin = int(np.floor((top + bob + 14 + .5 - oy) * scale)) + FOOT + dy
+            rows = np.arange(H)[:, None]
+            g = np.where((rows < chin) & ~isskin, np.maximum(g - lk['hair'], 0), g)
+            g = np.where(rows >= chin, np.minimum(g + lk['clothes'], 3), g)
+        return m, g, skins, opq
+
+    # the walk (and idle) raises the whole body 0, 1 or 2 source pixels, and 0.6 cut it into TI rows
+    # another way at each height: the face flickered (Delita, user 2026-12-23). One cut for all, the
+    # middle height's, which keeps the most shades in the hair (Agrias; 95 bodies measured), and a
+    # whole row lower on the low frames so that the head still bounces. The legs take up the
+    # difference: at the neck it ate the chin, the collar and the shoulder
+    bob = walk_bob(tiles) if lk['eye_guard'] and not lift else 0
+    if bob < 0:
+        bob += 1 / scale
+    m, g, skins, opq = cells(ys + bob * np.clip((oy - ys) / SHIN, 0, 1), bob)
+    if bob:
+        # the hair keeps the shades of the frame's own cut, slid where it looks most like the
+        # steady one: the face alone is still (user, same day)
+        m2, g2 = cells(ys, 0)[:2]
+        t = np.nonzero(m.any(1))[0][0]
+        head = slice(max(t - 1, 0), t + 9)
+        a, b = np.where(m, g, -1), np.where(m2, g2, -1)
+        k = min((0, 1, -1, 2, -2), key=lambda k: (np.roll(b, k, 0)[head] != a[head]).sum())
+        m2, g2 = np.roll(m2, k, 0), np.roll(g2, k, 0)
+        still, last = skins * 2 >= opq.clip(1), 0
+        for i in groups:
+            yy, xx = np.nonzero(lab == i)
+            y = int(np.rint((yy.mean() + bob + .5 - oy) * scale)) + FOOT + dy
+            x = int(np.floor((cols.get(i, xx.mean()) + .5 - ox) * scale)) + W // 2 + dx
+            still[max(y - 2, 0):y + 3, max(x - 1, 0):x + 2] = True
+            last = max(last, y + 1)
+        g = np.where((np.arange(H)[:, None] <= last) & ~still & m & m2, g2, g)
     out = np.full((H, W), -1)
-    m = (opq >= n * lk['fill']) & (n > 0) if lk['fill'] != .5 else (opq * 2 >= n) & (n > 0)
-    if lk['vote'] == 'dark':                                        # a dark detail wins its cell
-        hist = hist * np.array([1, 1, 2, 3])
-    if lk['vote'] == 'mean':
-        g = np.where(hist.sum(2) > 0, np.rint((hist * np.arange(4)).sum(2) / hist.sum(2).clip(1)), 3).astype(int)
-    else:
-        g = np.where(hist.sum(2) > 0, hist.argmax(2), 3)
-    isskin = skins * 2 >= hist.sum(2).clip(1)
-    g = np.where(isskin, np.maximum(g - lk['skin'], 0), g)          # lighter skin
-    if lk['materials']:
-        # S6: where two materials meet (two palette ramps side by side), the cell darkened
-        mat = ramps(pal)[cv]
-        mp = np.pad(mat, 1, constant_values=-1)
-        bd = o & (mat >= 0)
-        bd &= ((mp[:-2, 1:-1] >= 0) & (mp[:-2, 1:-1] != mat)) | ((mp[2:, 1:-1] >= 0) & (mp[2:, 1:-1] != mat)) | \
-              ((mp[1:-1, :-2] >= 0) & (mp[1:-1, :-2] != mat)) | ((mp[1:-1, 2:] >= 0) & (mp[1:-1, 2:] != mat))
-        g = np.where((acc(bd) * 3 >= n.clip(1)) & ~isskin, np.minimum(g + lk['materials'], 3), g)
-    if (lk['hair'] or lk['clothes']) and not lift:
-        # S7: the head (hair, the face's rows) lighter, the body under the chin darker
-        chin = int(np.floor((top + bob + 14 + .5 - oy) * scale)) + FOOT + dy
-        rows = np.arange(H)[:, None]
-        g = np.where((rows < chin) & ~isskin, np.maximum(g - lk['hair'], 0), g)
-        g = np.where(rows >= chin, np.minimum(g + lk['clothes'], 3), g)
     out[m] = g[m]
     p = np.pad(m, 1)
     edge = m & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])

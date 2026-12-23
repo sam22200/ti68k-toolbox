@@ -360,12 +360,12 @@ def test_list_groups():
 
 
 def test_eye_guard():
-    # user 2026-12-23: no 2 x 2 or L eye, both on one row, still during the walk, no black
+    # user 2026-12-23: no 2 x 2 or L eye, both on one row, still in the head, no black
     # right under or over them: Ramza, Delita, Algus, Gafgarion, Agrias, the knight (whose lock of
     # hair, larger than an eye, was taken for one: his eyes are in columns 6 and 8)
     knight = ss.person('fixed_male_knight')['canonical']
     for i in (1, 4, 7, 23, 52, knight):
-        rows = set()
+        rows = []
         for q in ('9', '10', '11', '12', '13'):
             f, bare = (ss.ti_frame(i, q, dict(eye_guard=True, eyes=on))[0] for on in (True, False))
             e = list(zip(*np.nonzero((f == 3) & (bare != 3))))          # the redrawn eyes' own pixels
@@ -374,8 +374,9 @@ def test_eye_guard():
             assert low - min(y for y, _ in e) <= 1, (i, q, e)
             assert all(f[low + 1, x] < 3 and f[low - 2, x] < 3 for _, x in e), (i, q, 'black under or over')
             assert {int(x) for _, x in e} <= ({7, 9} if i == 1 else {6, 8}), (i, q, e)
-            rows.add(low)
-        assert len(rows) == 1, (i, 'the eyes move during the walk', rows)
+            rows.append(low)
+        # the head bounces one whole row, its low frames 9 and 13 (user, « D »): no other motion
+        assert [r - rows[1] for r in rows] == [1, 0, 0, 0, 1], (i, 'the eyes during the walk', rows)
 
 
 def test_scene_only_and_steps():
