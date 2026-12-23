@@ -12,33 +12,36 @@
  "notes": [],
  "decisions": {
   "view": {
-   "value": 2,
+   "value": 1,
    "state": "approved",
-   "author": "shipped",
-   "at": "2026-12-21T03:16:47-06:00",
-   "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+   "author": "user",
+   "at": "2026-12-23T09:00:00-06:00",
+   "note": "« vue 1 est tres bien » (2026-12-23): one view for the whole scene, the PS1's from 41 s on; the near wall cut as the PS1 leaves it out"
   },
   "trim": {
    "value": {
-    "view": 2,
-    "walls": 2,
+    "view": 1,
+    "walls": [
+     0,
+     4
+    ],
     "hmax": 9
    },
    "state": "approved",
-   "author": "shipped",
-   "at": "2026-12-19T09:36:50",
-   "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+   "author": "claude",
+   "at": "2026-12-23T09:00:00-06:00",
+   "note": "« vue 1 est tres bien » (2026-12-23): one view for the whole scene, the PS1's from 41 s on; the near wall cut as the PS1 leaves it out"
   },
   "frame": {
    "value": {
-    "x": -24,
-    "y": 48,
+    "x": 48,
+    "y": 40,
     "w": 224
    },
    "state": "approved",
-   "author": "shipped",
-   "at": "2026-12-19T09:36:50",
-   "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+   "author": "claude",
+   "at": "2026-12-23T09:00:00-06:00",
+   "note": "« vue 1 est tres bien » (2026-12-23): one view for the whole scene, the PS1's from 41 s on; the near wall cut as the PS1 leaves it out"
   },
   "staging": {
    "value": "normal",

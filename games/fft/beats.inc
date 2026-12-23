@@ -121,7 +121,8 @@ static void opening_positions(void)
             if(gfx==12&&enter++)continue;
             W->actor_key[slot]=0xFFFF; // a scripted role never borrows a battle actor's body
             W->feet[slot].x=x;W->feet[slot].y=y;
-            if(ON_PICTURE&&gfx<9){W->feet[slot].x-=40;W->feet[slot].y+=20;}
+            // the chapel's people walk in along its platform: from the upper left in view 1
+            if(ON_PICTURE&&gfx<9){W->feet[slot].x-=40;W->feet[slot].y-=20;}
             if(!ON_PICTURE&&gfx==11)W->feet[slot].x-=64;
             st.open_seen|=(u16)(1U<<slot);W->cover[slot].rot=255;
         }

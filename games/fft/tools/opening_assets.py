@@ -99,7 +99,7 @@ def map_assets(disc,files,number,prefix,chapel=False):
         # drawn by the recipe the Scene Studio rips with (scene_picture.py).
         import scene_picture
         m,view,trim,frame=scene_picture.decisions('001')
-        assert (m,view)==(number,2),'the chapel beats are staged for map 62, view 2'
+        assert m==number
         pic=scene_picture.picture(*scene_picture.render(disc,files,number,view,trim))
         g=pic['grey'];shade=np.zeros((nx*nz,5),int)
         Image.fromarray(np.array([255,170,85,0],np.uint8)[g]).save(OUT/'chapel-cutaway.png')
@@ -165,7 +165,7 @@ def map_assets(disc,files,number,prefix,chapel=False):
         x,y=frame['x'],frame['y']
         planes=scene_picture.window(pic['planes'],x,y,frame['w'])
         (OUT/'ffoch.bin').write_bytes(extract.zx0pack.pack(planes.tobytes()))
-        return tiles,(x,y,nx,nz)
+        return tiles,(x,y,nx,nz,view)
     assert not any(t[11] and t[9] for t in tiles),'Orbonne: its water is never walked (no immersion, no wading)'
     (OUT/'tiles.bin').write_bytes(bytes(v for t in tiles for v in t))
     (OUT/'map.h').write_text('// Local disc-generated; never committed.\n#define MAP_W %d\n#define MAP_H %d\n'%(nx,nz))
@@ -179,6 +179,22 @@ def map_assets(disc,files,number,prefix,chapel=False):
 def source_title(disc,files):
     from management_assets import title_strip
     return title_strip(disc,files,55)[0]
+
+def chapel_stage(cam,actors):
+    """The chapel's people [(gfx, x, y, face byte, frame, actor)] in its record's view: the Scene
+    Studio's projection, depth and sides (scenecrop.screen, scenepilot.seen_from), the picture's
+    own. A formula of the opening's own kept view 2 before the picture was mirrored to the
+    source's handedness: everybody stood 120 pixels left of the platform until 2026-12-23."""
+    sys.path.insert(0,str(HERE/'studio'))
+    import scenecrop,scenepilot
+    x0,y0,nx,nz,view=cam;out=[]
+    for gfx,u in actors:
+        x,y,z=u['xyz'];tile=(x/28-.5,z/28-.5)
+        sx,sy=scenecrop.screen(tile,-y/12,view,nx,nz,64);a,b=scenecrop.uw(tile,view,nx,nz)
+        seen=scenepilot.seen_from(view,[dict(anim=u['animation'],frame=u['frame'],facing=u['facing'])],CHARS[gfx][2])[0]
+        mirrored=scenepilot.flipped(scenepilot.yaw_of(view),u['facing'],u['animation'])
+        out.append((gfx,round(sx)-x0,round(sy)-y0,int(a)+int(b),mirrored,u['frame'] if u.get('sprite') else seen['frame'],u))
+    return out
 
 def dialogue(disc,files,chapel_tiles,cam,scene_pose):
     raw=disc.read(*files['EVENT/TEST.EVT']);records=json.loads((REF/'story.json').read_text())
@@ -208,23 +224,20 @@ def dialogue(disc,files,chapel_tiles,cam,scene_pose):
     direction=((2,1,0,3),(0,3,1,2),(1,2,3,0),(3,0,2,1))
     sheet_gfx={2:0,5:1,52:2,23:3,101:4,100:5,102:6,98:7,96:8,12:9,19:10}
     def stage(row,chapel=False):
-        result=[];rot=2 if chapel else 0
+        result=[];people=[]
         for u in row['actors']:
             sheet=u['sheet'];x,y,z=u['xyz']
             if u['id']>=16 or sheet not in sheet_gfx or not (0<=x<=420 and 0<=z<=420) or u['frame']>=512:continue
-            gfx=sheet_gfx[sheet]
-            if chapel:
-                # Source screen coordinates include sub-tile event movement and heights.
-                sx=round(32+(x-z)*12/28)-cam[0]
-                sy=round(64+(24-(x+z)/28)*6+y/2)-cam[1]
-                dep=round(24-(x+z)/28)
-            else:
-                sx=round(320-(14+(x-z)/28)*12)
-                sy=round(64+(x+z)/28*6+y/2)
-                dep=round((x+z)/28)
-            # Source frame already selects front/back; facing determines mirroring.
-            face=direction[rot][battle.FACE[(u['facing']//1024)&3]]^2
-            logical=scene_pose(gfx,u['frame'],bool(face&2),u)
+            people.append((sheet_gfx[sheet],u))
+        if chapel:people=chapel_stage(cam,people)
+        else:
+            # Source screen coordinates include sub-tile event movement and heights; the source
+            # frame already selects front/back, the facing determines mirroring.
+            people=[(gfx,round(320-(14+(u['xyz'][0]-u['xyz'][2])/28)*12),round(64+(u['xyz'][0]+u['xyz'][2])/28*6+u['xyz'][1]/2),
+                     round((u['xyz'][0]+u['xyz'][2])/28),direction[0][battle.FACE[(u['facing']//1024)&3]]^2,u['frame'],u) for gfx,u in people]
+        for gfx,sx,sy,dep,face,frame,u in people:
+            if chapel:face=(direction[cam[4]][battle.FACE[(u['facing']//1024)&3]]&1)|2*face
+            logical=scene_pose(gfx,frame,bool(face&2),u)
             slot={12:6}.get(u['id'],u['id'])
             if slot>=11:continue
             result.append([(slot<<4)|gfx,sx,sy,(max(0,min(63,dep))<<2)|(face&3),logical])
@@ -235,7 +248,9 @@ def dialogue(disc,files,chapel_tiles,cam,scene_pose):
         row=next((r for r in rows if r['event']==event and any(m['message']==mid for m in r['messages'])),None)
         if event==2:
             assert row is not None,(event,mid)
-            beat['actors']=stage(row,True);beat['pan']=48 if mid<=4 or mid==17 else 0
+            beat['actors']=stage(row,True)
+            # 160 of the window's 224 pixels, in steps of 8, the people in the middle
+            xs=[a[1] for a in beat['actors']];beat['pan']=max(0,min(64,round(((min(xs)+max(xs))/2-80)/8)*8))
         elif event==6:
             if row:beat['actors']=stage(row)
     # The first source event-6 snapshot begins just after Ovelia's first cry.
