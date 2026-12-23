@@ -291,9 +291,9 @@ soient paramétrables », then « qu'on puisse proposer un détourage pour chacu
 `scene_picture.STYLES`: solid white, light grey, dark grey, black; inverse (white on the dark
 greys, black on the light ones); soft inverse (light grey / dark grey); dotted (white on
 every other pixel); under (the row just below the object); right (the column just right of
-it). Proposed: white for P, C and V, light grey for S (the user chose solid grey over
-dotted) and T, none for D, M and L (doors and wall pieces are too often false to ring
-unasked). The ring is drawn after quantisation on the pixels next to the object that are not
+it); remove (« retiré »: out of the picture and its depth, 035's cypress `c2.5`). Proposed:
+white for P, C and V, light grey for S and T, none for D, M and L (doors and wall pieces are
+too often false to ring unasked). The ring is drawn after quantisation on the pixels next to the object that are not
 its own, so a scene with no outline is unchanged byte for byte (the chapel's hash is
 checked).
 

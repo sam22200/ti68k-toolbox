@@ -976,15 +976,19 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
     """The scene's picture for one view, whole canvas: grey levels (0 white .. 3 black), the
     PS1 reference in the source colours (unlit), the six planes the scene player reads, the
     canvas (SC_OY, rows) they were drawn on and the furniture found (labels, objects); outline
-    ('record': the decision in force, or a value) draws its rings."""
+    ('record': the decision in force, or a value) draws its rings and takes out the objects it
+    removes (found still lists them, for the pages; diag: the depth of what is drawn)."""
     import extract
     import scene_picture as sp
     m = scene(sid)['map']
     rot = value(sid, 'view') if rot is None else rot
     if trim == 'record':
         trim = value(sid, 'trim')
-    key = (m, rot, json.dumps(trim, sort_keys=True), canvas)
-    with _render:
+    if outline == 'record':
+        outline = value(sid, 'outline')
+
+    def rendered(trim, canvas):
+        key = (m, rot, json.dumps(trim, sort_keys=True), canvas)
         if key in _renders:
             _renders[key] = _renders.pop(key)          # the last used kept longest (the crop page's)
         else:
@@ -992,10 +996,13 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
                 _renders.pop(next(iter(_renders)))
             disc, files = extract.disc_files(disc_path())
             _renders[key] = sp.render(disc, files, m, rot, trim, canvas, found=True)
-        r = _renders[key]
-    if outline == 'record':
-        outline = value(sid, 'outline')
-    return dict(sp.picture(*r, outlined=outline), found=r[5])
+        return _renders[key]
+    with _render:
+        r = full = rendered(trim, canvas)
+        gone = sorted(k for k, st in ((outline or {}).get('objects') or {}).items() if st == sp.REMOVE)
+        if gone:                                       # on the same canvas: the window does not move
+            r = rendered(dict(trim or dict(view=rot), remove=gone), full[4])
+    return dict(sp.picture(*r, outlined=outline), found=full[5], diag=r[1])
 
 
 def view_picture(sid, kind, rot, trim='record'):

@@ -415,9 +415,9 @@ class Stage:
         self.crop = scenecrop.measure(sid, self.rot)
         self.trim, self.frame = self.crop['trim'], self.crop['frame']
         self.nx, self.nz, _ = scenecrop._geometry(self.s['map'])
-        p = sc.scene_picture(sid, self.rot, trim=self.trim)
-        self.grey, (self.oy, self.rows) = p['grey'], p['canvas']
-        self.diag = sc._renders[(self.s['map'], self.rot, json.dumps(self.trim, sort_keys=True), None)][1]
+        self.outline = sc.value(sid, 'outline')     # the objects ringed or taken out (035's cypress)
+        p = sc.scene_picture(sid, self.rot, trim=self.trim, outline=self.outline)
+        self.grey, (self.oy, self.rows), self.diag = p['grey'], p['canvas'], p['diag']
         self.K = extract.K
         self.cam = [(k['sx'], k['sy']) for k in scenecam.on_screen(sid, self.rot, self.nx, self.nz, self.oy) if 'sx' in k]
         # the PS1 camera's centre on the canvas over time, from the film's snapshots (cam:
@@ -746,7 +746,7 @@ def picture_bytes(st, wins):
     the window visits, ZX0-packed (sc.rip's recipe)."""
     import extract
     import scene_picture as sp
-    p = sc.scene_picture(st.sid, st.rot, trim=st.trim)
+    p = sc.scene_picture(st.sid, st.rot, trim=st.trim, outline=st.outline)
     x0, x1 = min(w[0] for w in wins) // 8 * 8, max(w[0] for w in wins) + 160
     y0, y1 = min(w[1] for w in wins), max(w[1] for w in wins) + 100
     w, ya, yb = (x1 - x0 + 7) // 8 * 8, max(0, y0), min(y1, st.rows)

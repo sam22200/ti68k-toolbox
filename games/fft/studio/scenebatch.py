@@ -168,8 +168,9 @@ def object_proposals(st, bud):
     (a ring, Détourage's style) a main object (P) the crop breaks, rather than taking it out.
     A main object hiding an actor is a point for the user (basse): it is often the scene's
     furniture (00d's bed)."""
-    p = sc.scene_picture(st.sid, st.rot, trim=st.trim)
+    p = sc.scene_picture(st.sid, st.rot, trim=st.trim, outline=st.outline)
     labels, objs = p['found']
+    decided = (st.outline or {}).get('objects', {})       # ringed or taken out: nothing to propose
     K = st.K
     hides = {}
     st.win = None
@@ -195,6 +196,8 @@ def object_proposals(st, bud):
     full = {o['key']: int((bl == k).sum()) for k, o in enumerate(bo)}
     out = []
     for k, o in enumerate(objs):
+        if o['key'] in decided:
+            continue
         name, cat = o.get('name') or o['key'], (o.get('name') or '?')[0]
         left = int((labels == k).sum())
         broken = full.get(o['key']) and left < BROKEN * full[o['key']]

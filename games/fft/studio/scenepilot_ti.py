@@ -317,7 +317,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     out = sc.WORK / sid / 'ti-real'
     out.mkdir(parents=True, exist_ok=True)
     fx, fy = st.frame['x'] // 8 * 8, st.frame['y']
-    p = sc.scene_picture(sid, st.rot, trim=st.trim)
+    p = sc.scene_picture(sid, st.rot, trim=st.trim, outline=st.outline)
 
     # the poses: logical index per (sheet, shown pose, mirrored); frames reused from ffca/ffcb
     old = bank_frames('ffca') + bank_frames('ffcb')

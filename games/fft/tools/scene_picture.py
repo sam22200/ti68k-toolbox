@@ -64,8 +64,10 @@ MAIN = 3                 # an object this many levels tall, or over two tiles, i
 # A ring's style: a solid grey (0 white .. 3 black), the inverse of the grey under it (strong:
 # white on the dark greys, black on the light ones; soft: light grey / dark grey), dotted
 # (white on every other ring pixel), or one side only, in white (under: the pixels just
-# below it; right: just right of it) -- the user's list, 2026-12-21.
-STYLES = ('white', 'light', 'dark', 'black', 'inverse', 'soft', 'dotted', 'under', 'right')
+# below it; right: just right of it) -- the user's list, 2026-12-21; the last one takes the
+# object out of the picture and its depth (the user, 2026-12-22, 035's cypress: « faudrait le virer »).
+REMOVE = 'remove'
+STYLES = ('white', 'light', 'dark', 'black', 'inverse', 'soft', 'dotted', 'under', 'right', REMOVE)
 PROPOSED = {1: 'white', 2: 'light', 0: None, 3: 'white', 4: None, 5: None, 6: 'light', 7: 'white'}   # per level found (D none: tall panels pass for doors)
 LETTERS = {1: 'P', 2: 'S', 7: 'C', 3: 'V', 5: 'D', 6: 'T', 4: 'M', 0: 'L'}   # P main, S secondary, C columns, V windows,
                                                                               # D doors, T carpets, M on a wall, L wall runs
@@ -481,7 +483,7 @@ def outline(g, labels, objs, value):
     odd = (np.add.outer(np.arange(g.shape[0]), np.arange(g.shape[1])) & 1).astype(bool)
     for k, o in enumerate(objs):
         st = value.get('objects', {}).get(o['key'])
-        if not st:
+        if not st or st == REMOVE:
             continue
         m = labels == k
         grow = m.copy()

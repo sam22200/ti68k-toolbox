@@ -90,10 +90,10 @@ static char scn_cinfo[4][160], scn_cerr[160];
 static int scn_cni;
 /* the outline page (page 4): every object found (O: on, then key:name:style:x:y; style 0 none,
    n scn_style_text[n - 1] = scene_picture.STYLES[n - 1], scenetds.STYLE_TEXT) */
-#define SCN_STYLES 9
+#define SCN_STYLES 10
 #define SCN_OBJ 48
 static const char *const scn_style_text[SCN_STYLES + 1] = { "aucun", "blanc", "gris clair", "gris foncé", "noir",
-                                                             "inverse", "inverse doux", "pointillé", "dessous", "côté droit" };
+                                                             "inverse", "inverse doux", "pointillé", "dessous", "côté droit", "retiré" };
 static int scn_oon, scn_oknown, scn_onum, scn_orow, scn_otop, scn_oview, scn_oall = 1;   /* R: every name, or the selected one */
 static char scn_okey[SCN_OBJ][8], scn_oname[SCN_OBJ][6], scn_osel[8];
 static signed char scn_ost[SCN_OBJ];
