@@ -354,8 +354,9 @@ stays reproducible by `make from-iso` + golden.
     difference; the body, arms and legs are cut as before.
   - The eyes are the pair two columns apart in the lightest skin, not the two largest black
     groups: the knight's lock of hair was taken for an eye.
-  - Both eyes on one row; nothing black beside them (the skin's grey in the face, dark grey on
-    the outline); a light row under and over them, or a collar or brow made them longer (Algus).
+  - Both eyes on one row; black beside them turns dark grey, a dark pixel right over or under
+    them one grey lighter (Algus's brow and collar made them longer), and no other pixel of the
+    face moves: a white cut there wiped its shades (user 2026-12-23, « trop violent »).
   - Front walk, frames 9-13, without -> with: bodies whose eyes move 90 -> 8 (three of them
     beasts), a black pixel beside an eye 370 images of 445 -> 0.
   - S10: S8 and S9 are « Avancé » knobs: SELECT on the look page switches lists, and the

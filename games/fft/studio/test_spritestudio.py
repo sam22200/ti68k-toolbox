@@ -360,8 +360,8 @@ def test_list_groups():
 
 
 def test_eye_guard():
-    # user 2026-12-23: no 2 x 2 or L eye, both on one row, still during the walk, a light row
-    # under and over them: Ramza, Delita, Algus, Gafgarion, Agrias, the knight (whose lock of
+    # user 2026-12-23: no 2 x 2 or L eye, both on one row, still during the walk, no black
+    # right under or over them: Ramza, Delita, Algus, Gafgarion, Agrias, the knight (whose lock of
     # hair, larger than an eye, was taken for one: his eyes are in columns 6 and 8)
     knight = ss.person('fixed_male_knight')['canonical']
     for i in (1, 4, 7, 23, 52, knight):
@@ -372,7 +372,7 @@ def test_eye_guard():
             assert e and all(f[y, x - 1] != 3 and f[y, x + 1] != 3 for y, x in e), (i, q, e)
             low = max(y for y, _ in e)
             assert low - min(y for y, _ in e) <= 1, (i, q, e)
-            assert all(f[low + 1, x] < 2 and f[low - 2, x] < 2 for _, x in e), (i, q, 'dark under or over')
+            assert all(f[low + 1, x] < 3 and f[low - 2, x] < 3 for _, x in e), (i, q, 'black under or over')
             assert {int(x) for _, x in e} <= ({7, 9} if i == 1 else {6, 8}), (i, q, e)
             rows.add(low)
         assert len(rows) == 1, (i, 'the eyes move during the walk', rows)

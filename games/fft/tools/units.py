@@ -375,20 +375,13 @@ def sprite(spr, tiles, lift=0, look=None):
                 out[y + r, x] = 3
                 drawn.append((y + r, x))
     if lk['eye_guard'] and drawn:
-        # ...and nothing black beside them (a 2 x 2 block, an L): hair or line in the face takes
-        # the skin's grey, the figure's outline the dark grey
-        tone = int(np.bincount(g[m & isskin & ~edge & (g < 3)], minlength=1).argmax()) if (m & isskin & ~edge & (g < 3)).any() else 1
+        # ...and no black stuck to them (a 2 x 2 block, an L, a longer eye): beside, black turns
+        # dark grey; right over and under, one grey lighter. No more: a white cut wiped the
+        # face's own shades (user 2026-12-23)
         for y, x in drawn:
-            for c in (x - 1, x + 1):
-                if out[y, c] == 3 and (y, c) not in drawn:
-                    out[y, c] = 2 if edge[y, c] else tone
-        # ...and a light row under and over them: a dark collar, chin or brow there made them
-        # longer (Algus)
-        x0, x1 = min(x for _, x in drawn), max(x for _, x in drawn)
-        for y, t in (max(y for y, _ in drawn) + 1, tone), (min(y for y, _ in drawn) - 1, max(tone, 1)):
-            for x in range(x0, x1 + 1):
-                if y < H and m[y, x] and not edge[y, x]:
-                    out[y, x] = min(out[y, x], t)
+            for a, b in (y, x - 1), (y, x + 1), (y - 1, x), (y + 1, x):
+                if a < H and m[a, b] and (a, b) not in drawn and out[a, b] >= (3 if a == y else 2) and (a == y or not edge[a, b]):
+                    out[a, b] -= 1
     ring = (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & ~m
     out[ring] = 0                                                   # white outline
     return out
