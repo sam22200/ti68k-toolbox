@@ -356,10 +356,12 @@ stays reproducible by `make from-iso` + golden.
   noir 2x2 ou en L », and the ones that swing during the walk; the model is Delita's walk.
   - The walk raises the whole body 0, 1 or 2 source pixels; at 0.6 each height was cut into TI
     rows another way, so the face flickered. Every frame is now cut at the middle height
-    (`walk_bob` in `units.py`), the one that keeps the most shades in the hair (shade changes in
-    the head, 95 bodies: 106.8 against 105.7 cut where it stands, 103.7 unguarded; Agrias 124
-    against 115). The shins take up the difference (`SHIN`): taken at the neck, it ate the chin,
-    the collar and the shoulder (Agrias, user 2026-12-23).
+    (`walk_bob` in `units.py`), the one that keeps the most shades in the hair. The legs take up
+    the difference (`SHIN`): taken at the neck, it ate the chin, the collar and the shoulder.
+  - Steady did not mean frozen (« on a l'impression que la tête est figée »): the low frames
+    (9, 13) sit one whole TI row lower, eyes included, and the hair keeps the shades of the
+    frame's own cut, slid onto the steady head. The user chose this « D » on GIFs over a peak-only
+    bounce, a two-row one, and the hair with its outline too (closer to the unguarded one).
   - The eyes are the pair two columns apart in the lightest skin, not the two largest black
     groups: the knight's lock of hair was taken for an eye.
   - Both eyes on one row; black beside them turns dark grey, a dark pixel right over or under
