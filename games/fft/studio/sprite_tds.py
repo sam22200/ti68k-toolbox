@@ -28,6 +28,7 @@ import json
 import struct
 
 import numpy as np
+from PIL import Image
 
 import reports
 import spritestudio as ss
@@ -371,17 +372,19 @@ def look_files(key):
                         '1' if any(x['what'] == 'look' and x['state'] == 'pending' for x in ch['asks']) else '0',
                         '1' if ss.record(key).get('look_claude') else '0',
                         (ss.record(key).get('portrait') or {}).get('state') or 'livré', '1' if key in PTRIAL else '0'])]
+    src, meta = look_src(i, rp)
+    lines[0] += '\t' + meta
     for k in ss.LOOK_KNOBS:
         vals = k['values']
         cur = next((n for n, v in enumerate(vals) if v == lk[k['key']]), 0)
         names = k.get('names') or [('%+g' % v if isinstance(v, int) and not isinstance(v, bool) else '%g' % v) for v in vals]
         lines.append('\t'.join([k['key'], _flat(k['label']), str(cur), '|'.join(_flat(n) for n in names),
-                               _flat(k['help'])[:150], 'A' if k.get('adv') else '-']))
+                               _flat(k['help'])[:150], 'A' if k.get('adv') else '-', raw_values(k)]))
     pk = ss.portrait_norm(PTRIAL.get(key) or ss.portrait_of(key))
     for k in ss.PORTRAIT_KNOBS:                # S11: the third list, SELECT twice
         names = k.get('names') or ['%+d' % v for v in k['values']]
         lines.append('\t'.join([k['key'], _flat(k['label']), str(k['values'].index(pk[k['key']])),
-                               '|'.join(names), _flat(k['help'])[:150], 'P']))
+                               '|'.join(names), _flat(k['help'])[:150], 'P', raw_values(k)]))
     frames = []
     for p in rp:
         s_, _ = ss.ti_frame(i, p, lk)
@@ -391,7 +394,80 @@ def look_files(key):
         out[key + '/tilook.spp'] = spp(frames, [0] + [int(v) for v in _565(ss.LCD)])
         out.update(ref_files(key, ch, rp, frames[0].shape))
     out.update(portrait_files(key, i, pk))
+    out[key + '/looksrc.spp'] = src
+    out.update(walk_files(key))
     return out
+
+
+def raw_values(k):
+    """A knob's values as the console's own converter reads them (a word: its index)."""
+    return '|'.join('%d' % n if isinstance(v, str) else '%r' % (int(v) if isinstance(v, bool) else v)
+                    for n, v in enumerate(k['values']))
+
+
+FACES = ('own', 'walk', 'face', 'front', 'back')           # studio_sprlook.inc's SF_*
+
+
+def _face_meta(i, p):
+    """A pose's face as the console's converter reads it (spr_face_read)."""
+    bank, f = ss._split(p)
+    spr, tiles = ss.source(i, p)[:2]
+    kind, *how, eyes, edge = ss.units.pose_face(spr, tiles, ss.units.compose(spr, tiles))
+    ax, ay = ss.units.AX, ss.units.AY
+    return ','.join(['%d' % v for v in (ss.units.LIFT.get(f, 0) if bank is None else 0, *ss.shift_of(i, p),
+                                        FACES.index(kind), *how, len(edge[2]) if edge else 0)]
+                    + (['%r' % edge[0], '%d' % edge[1]] + ['%d' % v for v in edge[2]] if edge else [])
+                    + ['%r' % float(v) for x, *ys in eyes for v in (x - ax, *(y - ay for y in ys))])
+
+
+WALK = ('9', '10', '11', '12', '13')                       # the walk seen from the front, there and back
+WALKERS = ('ramza', 'delita', 'algus', 'agrias', 'fixed_male_knight', 'fixed_female_archer')
+
+
+def walk_files(key):
+    """The look page's walk (ZR twice): the character and four others side by side, drawn by the
+    console under the knobs tried. walk.spp: the source drawings, WALK's five a character, 16
+    colours each (BGR555); walk.txt: the anchor 'ox,oy', then a character a line: name, its five
+    poses' faces, the values of its look in force in LOOK_KNOBS' order."""
+    who = [key] + [k for k in WALKERS if k != key][:4]
+    lines, cvs, pal = [], [], []
+    for k in who:
+        i = ss.person(k)['canonical']
+        try:
+            got = [ss.compose(i, p) for p in WALK]
+            faces = ';'.join(_face_meta(i, p) for p in WALK)
+        except KeyError:                                    # a body without the walk's frames
+            continue
+        cvs += [np.where(c > 0, c + len(pal), 0) for c in got]
+        pal += [int(v) for v in np.frombuffer(ss.source(i, WALK[0])[0][:32], '<u2')]
+        lk = ss.look_norm(ss.look_of(k))
+        vals = '|'.join(raw_values(q).split('|')[q['values'].index(lk[q['key']])] for q in ss.LOOK_KNOBS)
+        lines.append('\t'.join([_flat(ss.group(ss.person(k))[1]).replace(', homme', ' H').replace(', femme', ' F')[:20], faces, vals]))
+    if not cvs:
+        return {}
+    ys, xs = np.nonzero(np.any([c > 0 for c in cvs], axis=0))
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    head = '%d,%d' % (ss.OX - x0, ss.OY - y0)
+    return {key + '/walk.txt': ('\n'.join([head] + lines) + '\n').encode(),
+            key + '/walk.spp': spp([c[y0:y1, x0:x1].astype(np.uint8) for c in cvs], pal)}
+
+
+def look_src(i, pids):
+    """What the console needs to render a look itself (tools/ti3ds/src/studio_sprlook.inc, the C
+    twin of units.sprite): the poses' source drawings in palette indices on one box, the palette
+    left in BGR555 (looksrc.spp), and their text 'ox,oy' (the feet anchor in the box) then a
+    pose's 'lift,dx,dy,kind,turn,low,right,N', of a turned face the walk's middle eye row, its
+    edge's first row and N columns, and 'column,top,middle,centre' an eye (units.pose_face:
+    the console does not search the walk's face itself), all from the anchor."""
+    cvs = [ss.compose(i, p) for p in pids]
+    ys, xs = np.nonzero(np.any([c > 0 for c in cvs], axis=0))
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    pals = {ss.source(i, p)[0][:32] for p in pids}
+    if len(pals) != 1 or y1 - y0 > 128 or x1 - x0 > 128:
+        return b'', '-'                                     # the PC's picture alone, as before
+    meta = ['%d,%d' % (ss.OX - x0, ss.OY - y0)]
+    meta += [_face_meta(i, p) for p in pids]
+    return spp([c[y0:y1, x0:x1] for c in cvs], [int(v) for v in np.frombuffer(pals.pop(), '<u2')]), ';'.join(meta)
 
 
 def portrait_files(key, i, tried):
@@ -400,7 +476,9 @@ def portrait_files(key, i, tried):
     src, rgb, _ = ss.portrait_src(i)
     ti = [np.where(f < 0, 0, f + 1).astype(np.uint8) for f in (ss.portrait_ti(i, ss.portrait_of(key)), ss.portrait_ti(i, tried))]
     return {key + '/pps1.spp': spp([src], [0] + [int(v) for v in _565(rgb[1:])]),
-            key + '/pti.spp': spp(ti, [0] + [int(v) for v in _565(ss.LCD)])}
+            key + '/pti.spp': spp(ti, [0] + [int(v) for v in _565(ss.LCD)]),
+            key + '/psrc.spp': spp([np.array(Image.fromarray(src).resize((17, 27), Image.Resampling.NEAREST))],
+                                   [int(v) for v in ss.portrait_src(i)[2]])}      # the console's own conversion
 
 
 def try_portrait(key, value):

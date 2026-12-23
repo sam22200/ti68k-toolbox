@@ -48,12 +48,15 @@ first heading is its entry here, so make it say what the file is for.
   - [effect-to-ti.md](../../.claude/skills/fft-assets/references/effect-to-ti.md) -- Putting an FFT effect on the TI, end to end
   - [effects-on-ti.md](../../.claude/skills/fft-assets/references/effects-on-ti.md) -- Putting an original effect on the TI-89
   - [effects.md](../../.claude/skills/fft-assets/references/effects.md) -- Reading an original effect, and rebuilding it in four greys
+  - [faces-and-eyes.md](../../.claude/skills/fft-assets/references/faces-and-eyes.md) -- FFT faces and eyes on the TI
 - [fft-combat-checks](../../.claude/skills/fft-combat-checks/SKILL.md) -- FFT combat checks — a battle's actions, and above all: THE EFFECT MUST FIRE
 - [fft-debug](../../.claude/skills/fft-debug/SKILL.md) -- FFT debugging — find why the calculator shows something the PC does not
 - [fft-map-extraction](../../.claude/skills/fft-map-extraction/SKILL.md) -- FFT map extraction
   - [c2-pipeline.md](../../.claude/skills/fft-map-extraction/references/c2-pipeline.md) -- C2 recipe and measured Zeklaus control
   - [water-and-falls.md](../../.claude/skills/fft-map-extraction/references/water-and-falls.md) -- Water, still or falling: detecting it on a map and the approved looks
   - [weather.md](../../.claude/skills/fft-map-extraction/references/weather.md) -- Weather and ambient effects: what is already coded, and where
+- [fft-scenes](../../.claude/skills/fft-scenes/SKILL.md) -- FFT story scenes
+  - [column-storage.md](../../.claude/skills/fft-scenes/references/column-storage.md) -- Pictures stored by columns (scenes and battle views, 2026-12-23)
 - [fft-studio](../../.claude/skills/fft-studio/SKILL.md) -- fft-studio (maps, v1)
   - [3ds-client.md](../../.claude/skills/fft-studio/references/3ds-client.md) -- The 3DS client: sync, keys, pages, the Effets page, pushes, voice and QA in Azahar
   - [catalogue.md](../../.claude/skills/fft-studio/references/catalogue.md) -- The rip catalogue: its three files, the filters, the rip states and the loupe

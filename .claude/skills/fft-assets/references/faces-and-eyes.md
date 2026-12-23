@@ -1,0 +1,76 @@
+# FFT faces and eyes on the TI
+
+How `units.sprite` (`games/fft/tools/units.py`) draws a human face in 16 x 26 pixels and four
+greys, the user's rules behind it (reviews of 2026-12-23) and the traps already met. Read it before
+touching the converter, its console twin or a character's look. History and measures:
+`games/fft/studio/SPRITE_STUDIO.md`, « Yeux protégés ».
+
+## The approved picture
+
+The user approved this drawing on 2026-12-23, on nine characters walking left and right (« Wow c'est
+parfait là »): Ramza, Delita, Algus, Agrias, Ovelia, the knight, both archers, the thief. From the
+edge of the face inwards, on the eyes' two rows: dark grey (the softened outline), black (the front
+eye), white or light grey, black (the other eye). Measured on 85 bodies: 80 have the front eye
+against the edge, none has an eye that moves in the walk. A change to the converter keeps this
+picture, or goes back to the user with the nine side by side.
+
+## The user's rules
+
+1. **Straight**: both eyes on one row, 1 x 2 pixels each, a pixel between them.
+2. **No black clump**: never a 2 x 2 block or an L. Black beside an eye turns dark grey; a dark
+   pixel right over or under it goes one grey lighter, the outline too. Never a white cut: it
+   wiped the face's own shades (« trop violent »).
+3. **Between the eyes**: white or light grey (`eye_mid`, light grey at most by default).
+4. **The eyes look where the face looks.** FFT's bodies are seen at 45 degrees, so the eyes sit
+   ahead in the head, not in its middle: the front eye **against the edge of the face**, that edge
+   softened to dark grey (Ramza's pose 12 is the user's model: « ça semble idéal »). Facing us
+   (pose 3) they are centred. Pose 4 is pose 2 mirrored, and so is its picture.
+5. **Both eyes stay visible**, and **they never move in the head** from one frame to the next.
+6. **The head bounces** one whole TI row on the low frames of the walk (9 and 13), and the hair's
+   shades live. A head locked in place looked frozen.
+7. **Keep the details**: hair, chin, collar and shoulder. The legs absorb the bounce.
+
+## The poses
+
+| Poses | What | `pose_face` kind |
+|---|---|---|
+| 9-13 (14-18 from the back) | the walk; there and back, 9 10 11 12 13 12 11 10 | `walk` / `back` |
+| 2, 4 | standing at 45 degrees, 4 = 2 mirrored (one drawing, flipped) | `walk` / `own` |
+| 3 | facing us | `front` |
+| 1, 5 | side, one eye | `own` |
+| 6, 7, 8, 20, 22, 26, 29, 30, 33 | from the back: no eyes | `back` |
+| 19, 35, 36, 84 and up | the walk's own head, moved | `face` where it is found |
+
+- The head is **one drawing** in most poses. `find_walk_face` looks for the 7 x 7 pixels around
+  the walk's eyes (40 of 49 equal) and takes the eyes from there. Searched anew, they were put on a
+  shadow in Ramza's pose 36.
+- An attack frame is drawn from the sheet's other half; `units.Page.home` keeps the standing one.
+- 24 sheets have no reference face (helmets, one eye): their eyes are searched in each pose.
+
+## The knobs (the Studio's « Yeux » list)
+
+`eyes`, `eye_guard`, `eye_mid`, `eye_dx` (-1 ahead, +1 towards the nape: it follows the gaze, so
+2 and 4 stay mirrors), `eye_dy` (-1 up, +1 down), `eye_h`, `eye_gap`, `glint`. The greys around the
+eyes are worked out after the move. `adv=True` in `LOOK_KNOBS` puts a knob in that list: a section
+of the web page, SELECT on the 3DS. The console holds `SPR_MAXK` knobs.
+
+## Judge it on the walk, several characters side by side
+
+A still pose hides an eye that jumps and a head that is frozen. On the 3DS look page, ZR twice:
+five characters walk, PS1 over TI, under the knobs tried; hold ZL for the looks in force. Never
+judge a rule on Ramza alone: his cheek slants, most do not.
+
+## Traps
+
+- Halving puts two eyes in neighbouring columns; pushing always the right one centred the eyes of
+  every face turned left (68 of 85 bodies a column off their own mirror).
+- Pushing them one column ahead everywhere put the front eye on the outline of 42 of 85 bodies:
+  one eye left. An estimate of the edge from the source missed by a column either way. The column
+  is worked out on the real cut of the walk's middle frame (`front_column`), once a body.
+- Where the cheek slants (Ramza), the front eye's lower pixel is on the outline: black already.
+- Refused by the user: the eye on the outline, a skin pixel ahead of the eye, a wider face.
+- The two largest black groups are not the eyes: a lock of hair is larger (the knight).
+- Shadows and hair pass for eyes on the back poses of 12 to 54 bodies.
+- `studio_sprlook.inc` is the C twin that draws on the console: every rule goes in both, and
+  `make -C games/fft sprlook-test` (`SPRLOOK=--all` once at the end) compares them pixel for
+  pixel. Do the arithmetic from the anchor in both, or a float rounds apart.

@@ -1,0 +1,94 @@
+---
+name: fft-scenes
+description: Rip and play Final Fantasy Tactics' story scenes (cutscenes, cinematics, dialogue scenes) on the TI from the PS1 game itself - read positions, side, depth order, riders, blows and camera from the running original, keep fixed shots, cut dead time, rip glued bodies as one picture, compare the PS1 and TI films, pack a scene for its chapter. Use when ripping, reviewing or fixing a story scene or its poses, when someone in a scene is misplaced, turned the wrong way or badly glued, when the scene camera moves too much, or when the storage of scenes or battle views by columns is concerned.
+---
+
+# FFT story scenes
+
+How a scene goes from the disc to the TI, with the user's rules and the traps met on chapter I
+(17 scenes and two events of 003, 2026-12-22 and 23). The reference, with every number:
+`games/fft/studio/SCENE_STUDIO.md`. How the bytes are stored, scenes and battle views:
+[references/column-storage.md](references/column-storage.md).
+
+## The method: read the game, do not guess
+
+1. **The decompilation first** (`sources/fft_decomp`, local): it names the field that holds what
+   you are about to deduce from a picture.
+2. **Then the running original**: `fft-scenes record S` plays the scene headless and writes, for
+   every snapshot (`cast.json`), what the game draws each actor with: screen place, depth, mirror,
+   rider and mount link, weapon layers, and the camera with its yaw and zoom.
+3. **The TI takes those values.** Side, order and place worked out again from the facing and the
+   tile were wrong on 2,344 of 120,849 recorded sprites; the game's own tables leave 260.
+
+A picture is the last check, never the source.
+
+## The user's rules
+
+- **One view per scene**, the PS1's: the one held the longest. 001 keeps view 1.
+- **Fixed shots**: « il faut que ce soit fixe ». The window does not move around a dialogue; a box
+  hiding someone at the top is an acceptable price, a small move is not. Chapter I went from 525
+  moves to 10.
+- **Dead time is cut**: the black before the first picture, a silence over 2 s where nothing moves.
+  After a narration card, the camera goes at once to where the PS1's comes to rest.
+- **People carried, hugged or riding are one picture**, one outline around the whole.
+- **A blow is one picture**: bearer, blade and trail.
+- **A scene on a map that is also fought on shows the map Studio's rip.** The scene decides view,
+  frame and camera only: no trim, no look of its own.
+- **Poses**: the base look is approved first, then Claude makes the poses the scenes really draw and
+  presents one batch. No picture ships, or is drawn in a film, before the user has approved it.
+- **Loading may be slow** (0.8 s at most today), and brief peaks near 400k cycles are accepted.
+  Battles keep their budget.
+- Effects stay frozen until chapter I is done; the forced rain and snow are still missing in the
+  scene player, and the user asked for them.
+
+## The steps
+
+```sh
+export PATH=$PWD/tools/bin:$PATH
+fft-scenes gates S                       # view, characters, poses: what is not approved yet
+fft-scenes record S                      # the PS1 film and its trace
+fft-scenes camera S                      # the script's shots
+PY=tools/pyenv/bin/python
+$PY games/fft/studio/scenepilot.py S     # the placement from the trace, with its checks
+$PY games/fft/studio/scenepilot_ti.py S  # the same through the real player (then play, measure, compare, gifs)
+$PY games/fft/studio/scenebatch.py 1     # a whole chapter; --scenes 003@6,035 ; --all-groups
+```
+
+`003@6` is event 6 of scene 003, played as a scene of its own. Output goes to `x/studio/scenes/`:
+local, disc-derived, never committed. Show the user PS1 and TI films side by side, then a sheet of
+the new pictures to approve.
+
+| File (`games/fft/`) | What it holds |
+|---|---|
+| `studio/scenestudio.py` | records, films, `ps1_actors` and `ps1_arms` (what the game draws), `scene_picture` |
+| `studio/scenepilot.py` | the stage: `tracks`, `seen_from`, `shots`, `stills`, `settles` |
+| `studio/scenegroups.py` | glued bodies and blows as one picture |
+| `studio/scenepilot_ti.py`, `scenebatch.py` | the build for the real player, the comparison, a chapter |
+| `tools/scene_picture.py`, `tools/scene_pack.py` | the picture's recipe, the shipped layout |
+| `campaign/scene.c` | the player on the calculator |
+
+## Checks
+
+- `make -C games/fft/campaign scene-test scene-pack-test`; the player's films: PC = 68000 checksums.
+- `scenepilot.checks`: in the frame, not hidden, not under the box; tile, facing and pose as the PS1.
+- A storage change: the films stay the same **pixel for pixel**, before and after.
+- `ps1_actors` or the trace changed: record the scenes again, an old `cast.json` lacks the field.
+
+## Traps
+
+- **A TI sprite is 16 pixels wide**: glued bodies are laid out at the source's size, converted
+  together, then cut in strips. Converted one by one, each rounded alone, they came apart.
+- A rider's frame is the SHP's **second** table, cut at the legs (`units.shp_frames(low=True)`).
+- An event gesture has one side only: a glued picture holds only in the PS1's view.
+- The weapon is not in its bearer's body: the game draws it as layers of its own.
+- An actor's place adds up several fields (+0x40, script +0x50, event +0x60).
+- A walk cycle on the spot is someone standing: show the next standing pose.
+- An actor id reused by another sheet is another person.
+- The stage opens when the PS1's picture lights up, or people pop in in the dark.
+- The film jumps to the scenario with Ramza alone: a guest's line can be missing.
+- Do not flip the view in record 001 by hand: the shipped opening is built from it.
+
+## State (2026-12-23)
+
+Shipped: the chapel (001). The 17 scenes of chapter I play and were reviewed; they are not in the package yet.
+Scenes on battle maps show the map's pixels but still carry their own copy, about 4 KB each.

@@ -58,6 +58,10 @@ studio-test:
 # scene census, TI clusters, verdict rules, on scratch records (~2 s, the local disc)
 sprite-studio-test:
 	$(PY) studio/test_spritestudio.py
+# the sprites' look and portrait drawn by the 3DS (studio_sprlook.inc) = the PC's (~3 s, gcc;
+# SPRLOOK=--all: every character, ~10 s): after any change to units.sprite or common_portraits
+sprlook-test:
+	$(PY) studio/test_sprlook.py $(SPRLOOK)
 # the look computed by the web page and the 3DS = the PC's, pixel for pixel (~7 s warm, node + gcc)
 lookkit-test:
 	$(PY) studio/test_lookkit.py

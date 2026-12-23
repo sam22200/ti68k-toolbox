@@ -276,6 +276,12 @@ stays reproducible by `make from-iso` + golden.
     saved. The page shows how many poses the frame cuts under the trial against the look
     in force (0.7 s).
     - Ramza: scale 0.5 cuts 35 poses, 0.6 cuts 120, 0.65 cuts 423, 0.7 cuts 511 (of 534).
+    - The console draws the trial itself on each press (2026-12-23), portrait included:
+      `tools/ti3ds/src/studio_sprlook.inc`, the C twin of `units.sprite` and
+      `common_portraits.convert`, on `looksrc.spp` / `psrc.spp` (the source drawings). 3 ms in
+      Azahar; it was 3 s through the PC (polled every 2 s). The PC gets the trial after half a
+      second of rest and still counts the cut poses. **A rule changed in `units.sprite` is
+      changed there too**: `make -C games/fft sprlook-test`.
   - A validates the look: `set_look(by='user')`, then the ledger.
   - A cut pose stays listed with its warning. Only a converter error hides one: before
     this, a scale change silently hid the poses it cut, and their animations with them.
@@ -346,7 +352,35 @@ stays reproducible by `make from-iso` + golden.
       (`units.ramps`) and darkens the cells where two of them meet.
     - S8: the height, gap and row of the redrawn eyes.
     - S9: Reflet blanc des yeux makes FFT's white CRT glint in the face (colour 2) skin.
-  - S10: S8 and S9 are « Avancé » knobs: SELECT on the look page switches lists, and the
+- **Yeux protégés** (`eye_guard`, user 2026-12-23, on in `units.LOOK`): « éviter les yeux en carré
+  noir 2x2 ou en L », and the ones that swing during the walk; the model is Delita's walk.
+  - The walk raises the whole body 0, 1 or 2 source pixels; at 0.6 each height was cut into TI
+    rows another way, so the face flickered. Every frame is now cut at the middle height
+    (`walk_bob` in `units.py`), the one that keeps the most shades in the hair. The legs take up
+    the difference (`SHIN`): taken at the neck, it ate the chin, the collar and the shoulder.
+  - Steady did not mean frozen (« on a l'impression que la tête est figée »): the low frames
+    (9, 13) sit one whole TI row lower, eyes included, and the hair keeps the shades of the
+    frame's own cut, slid onto the steady head. The user chose this « D » on GIFs over a peak-only
+    bounce, a two-row one, and the hair with its outline too (closer to the unguarded one).
+  - The eyes are the pair two columns apart in the lightest skin, not the two largest black
+    groups: the knight's lock of hair was taken for an eye.
+  - Both eyes on one row; black beside them turns dark grey, a dark pixel right over or under
+    them one grey lighter (Algus's brow and collar made them longer), and no other pixel of the
+    face moves: a white cut there wiped its shades (user 2026-12-23, « trop violent »).
+    Between the two eyes, light grey at most (Ramza, user 2026-12-23; 18 bodies).
+  - The eyes look ahead (user 2026-12-23: « on a voulu trop centrer les yeux »; the game's bodies
+    stand at 45 degrees): a turned face's front eye is against the edge of the face, softened to
+    dark grey (80 bodies of 85), in a column worked out once a body on the walk's middle frame, so
+    no step moves it. Pose 4 is pose 2 mirrored.
+    Pose 3, facing us, is centred.
+  - The other poses: the walk's face is searched in them (`find_walk_face`) and its eyes used;
+    Ramza's pose 36 had them on a shadow. No eyes on a body seen from the back.
+  - Knobs `eye_mid` (the darkest grey between the eyes), `eye_dx`, `eye_dy` (position, the greys
+    around them follow). All the eyes' knobs are in the « Yeux » list: a section of the web page,
+    SELECT on the console. The rules, to read first: `fft-assets`' `references/faces-and-eyes.md`.
+  - Front walk, frames 9-13, without -> with: bodies whose eyes move 90 -> 8 (three of them
+    beasts), a black pixel beside an eye 370 images of 445 -> 0.
+  - S10: S8 and S9 are the « Yeux » list's knobs (« Avancé » until 2026-12-23): SELECT on the look page switches lists, and the
     list scrolls (9 rows).
   - S3: the look page's Claude button (L) asks the Claude session left open on the PC for a
     look; no API credits are used. `ss.ask(key, 'look')` puts it in the record's `asks`,
@@ -392,6 +426,9 @@ stays reproducible by `make from-iso` + golden.
   - S5: ZR on the look page shows, at the top, the character under the look tried beside the
     characters already in the game (`units.CHARS`, each under its look in force), the same
     three poses (`ref.txt`, `ref.spp`).
+  - ZR again: the walk of the character and four others side by side, the PS1 drawing over the TI
+    one, drawn by the console under the knobs tried; ZL held shows each one's look in force
+    (`walk.txt`, `walk.spp`; user 2026-12-23: « cette vue est parfaite pour se rendre compte »).
   - S11: the portrait is SELECT's third list on the look page. Its knobs are clarté,
     contraste and visage éclairci (`ss.PORTRAIT_KNOBS`), tried, validated or reset like the
     look's.

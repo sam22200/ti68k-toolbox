@@ -100,8 +100,9 @@ everything must read at a glance.
   white halo against white body with a black outline. A mid grey body vanishes
   on mid-grey scenery; measured, not guessed.
 - **Human faces get their own treatment.** `units.py` lightens the face one grey
-  and places the eyes by hand, because scaling merged them into a bar. That code
-  is for humans only (see the trap below).
+  and places the eyes by hand, because scaling merged them into a bar. The user's rules (straight,
+  no black clump, looking where the face looks, a head that bounces), the knobs and the traps:
+  `references/faces-and-eyes.md`. That code is for humans only (see the trap below).
 
 ## The TI frame record
 
