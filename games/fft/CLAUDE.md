@@ -55,6 +55,8 @@ first heading is its entry here, so make it say what the file is for.
   - [c2-pipeline.md](../../.claude/skills/fft-map-extraction/references/c2-pipeline.md) -- C2 recipe and measured Zeklaus control
   - [water-and-falls.md](../../.claude/skills/fft-map-extraction/references/water-and-falls.md) -- Water, still or falling: detecting it on a map and the approved looks
   - [weather.md](../../.claude/skills/fft-map-extraction/references/weather.md) -- Weather and ambient effects: what is already coded, and where
+- [fft-scenes](../../.claude/skills/fft-scenes/SKILL.md) -- FFT story scenes
+  - [column-storage.md](../../.claude/skills/fft-scenes/references/column-storage.md) -- Pictures stored by columns (scenes and battle views, 2026-12-23)
 - [fft-studio](../../.claude/skills/fft-studio/SKILL.md) -- fft-studio (maps, v1)
   - [3ds-client.md](../../.claude/skills/fft-studio/references/3ds-client.md) -- The 3DS client: sync, keys, pages, the Effets page, pushes, voice and QA in Azahar
   - [catalogue.md](../../.claude/skills/fft-studio/references/catalogue.md) -- The rip catalogue: its three files, the filters, the rip states and the loupe

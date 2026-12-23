@@ -5,6 +5,15 @@ greys, the user's rules behind it (reviews of 2026-12-23) and the traps already 
 touching the converter, its console twin or a character's look. History and measures:
 `games/fft/studio/SPRITE_STUDIO.md`, « Yeux protégés ».
 
+## The approved picture
+
+The user approved this drawing on 2026-12-23, on nine characters walking left and right (« Wow c'est
+parfait là »): Ramza, Delita, Algus, Agrias, Ovelia, the knight, both archers, the thief. From the
+edge of the face inwards, on the eyes' two rows: dark grey (the softened outline), black (the front
+eye), white or light grey, black (the other eye). Measured on 85 bodies: 80 have the front eye
+against the edge, none has an eye that moves in the walk. A change to the converter keeps this
+picture, or goes back to the user with the nine side by side.
+
 ## The user's rules
 
 1. **Straight**: both eyes on one row, 1 x 2 pixels each, a pixel between them.

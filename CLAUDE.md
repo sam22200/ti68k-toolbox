@@ -356,6 +356,12 @@ that kind of task.
   measures hidden units, `undo`/`redo`. The 3DS is a second client (`serve --3ds`,
   `sync`, `push-3ds`, `fft-studio 3ds ACT`): PS1 top, TI bottom, notes either side,
   synced both ways with the web client.
+- `fft-scenes`: FFT's story scenes from the disc to the TI: side, depth order, riders, blows and
+  camera read from the running original (never guessed from a picture), fixed shots, dead time cut,
+  glued bodies ripped as one picture, PS1 and TI films compared. Its
+  `references/column-storage.md` is the storage by columns of scenes and battle views (a quarter
+  smaller, same pixels) and how to use it elsewhere. Faces and eyes: `fft-assets`,
+  `references/faces-and-eyes.md`.
 - `fft-combat-checks`: what to run, and in what order, to be sure a battle's actions still
   work -- and above all that an **effect really fires**: the pool check offline
   (`make effect-pool-test`, every bank must fit the smallest map's blocks), the PC suite,
