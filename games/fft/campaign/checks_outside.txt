@@ -149,6 +149,7 @@ events-check untriaged
 events-test untriaged
 fixed-check untriaged
 fixed-cutaway-check untriaged
+ground-check slow (~20 s) and only a new or re-ripped map can turn it red: run it when one ships
 handoff-check untriaged
 iso-silhouette-check untriaged
 management-check untriaged

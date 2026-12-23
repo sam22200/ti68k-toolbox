@@ -127,7 +127,7 @@ static void reaction_checks(void)
 static void save_checks(void)
 {
     Unit *u=prepare(2);Save old,back;u8 k,slot;u32 raw[5];
-    save_campaign();CHECK(save_load(&old),1);CHECK(!memcmp(old.magic,"FSV5",4),1);
+    save_campaign();CHECK(save_load(&old),1);CHECK(!memcmp(old.magic,SAVE_MAGIC,4),1);
     // Migrate a real v4 prefix: no slot is accidentally treated as current raw.
     memcpy(old.magic,"FSV4",4);CHECK(rt_save(SAVE_NAME,&old,SAVE_V4_BYTES),1);
     CHECK(save_load(&back),1);CHECK(back.raw_current[0]|back.raw_current[1],0);
@@ -150,7 +150,7 @@ static void descriptor_checks(void)
     copy[104]=0;copy[105]=127;CHECK(chapter_surface_offset(copy,size,interface_size)!=0,1);
     copy[105]=255;CHECK(chapter_surface_offset(copy,size,interface_size)!=0,1);
     copy[105]=128;CHECK(chapter_surface_offset(copy,size,interface_size),0);
-    copy[104]=1;copy[105]=0;CHECK(chapter_surface_offset(copy,size,interface_size),0);
+    copy[104]=1;copy[105]=0;CHECK(chapter_surface_offset(copy,size,interface_size)!=0,1);   // (the high byte: the weather)
     copy[104]=copy[105]=0;copy[3]='4';CHECK(chapter_surface_offset(copy,size,interface_size),0);
     free(copy);
 }
