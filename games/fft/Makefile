@@ -47,6 +47,7 @@ studio-test:
 	$(PY) studio/test_ledger.py
 	$(PY) studio/test_packprep.py
 	$(PY) studio/test_batch.py
+	$(PY) studio/test_lookposes.py
 	$(PY) studio/test_chantier.py
 	$(PY) studio/test_learn.py
 	$(PY) studio/test_allocator.py

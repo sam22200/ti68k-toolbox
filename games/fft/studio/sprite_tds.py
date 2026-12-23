@@ -53,8 +53,11 @@ def _flat(t):
 
 def shown(c):
     """The poses the console lists: the ones a battle or a scene plays, or the shipped set,
-    that the converter can make (one cut by the 16 x 26 frame is listed, with its warning)."""
-    return [q for q in c['poses'] if (q['combat'] or q['scene'] or q['native30']) and not q.get('err')]
+    that the converter can make (one cut by the 16 x 26 frame is listed, with its warning);
+    none of an animation the TI never plays (lookposes.use)."""
+    live = {x for a in c['anims'] if a['use'] != 'useless' for x in a['poses']}
+    return [q for q in c['poses'] if (q['combat'] or q['scene'] or q['native30']) and not q.get('err')
+            and (q['native30'] or q['pose'] in live)]
 
 
 def _rle(idx):
@@ -271,7 +274,7 @@ def anim_rows(ch, pids, scene_only=False):
 
     rows, scenes = [], {}
     for a in ch['anims']:
-        if a.get('alias') is not None or not set(a['poses']) & shown_:
+        if a.get('alias') is not None or a['use'] == 'useless' or not set(a['poses']) & shown_:
             continue
         if a['actions'] and not scene_only:
             name = a['name'] if a['name'] and not a['name'].startswith('animation') else a['actions'][0]

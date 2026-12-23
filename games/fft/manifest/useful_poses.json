@@ -1,0 +1,1758 @@
+{
+ "chapters": {
+  "1": {
+   "scenes": [
+    "001",
+    "007",
+    "00d",
+    "018",
+    "01a",
+    "01c",
+    "025",
+    "02a",
+    "02c",
+    "033",
+    "035",
+    "037",
+    "039",
+    "03b",
+    "044",
+    "04c",
+    "059"
+   ],
+   "poses": {
+    "agrias": {
+     "E0:231": {
+      "t": 0.27,
+      "scenes": [
+       "001"
+      ],
+      "why": "geste unique de agrias pendant sa réplique (001, réplique 3)",
+      "confidence": "haute"
+     },
+     "E0:232": {
+      "t": 0.93,
+      "scenes": [
+       "001"
+      ],
+      "why": "geste unique de agrias pendant sa réplique (001, réplique 3)",
+      "confidence": "haute"
+     }
+    },
+    "algus": {
+     "E4:217": {
+      "t": 9.37,
+      "scenes": [
+       "018"
+      ],
+      "why": "geste E4:607 : 11.4 s à l'écran, 102 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E4:220": {
+      "t": 0.2,
+      "scenes": [
+       "018"
+      ],
+      "why": "geste unique de algus pendant sa réplique (018, réplique 0)",
+      "confidence": "haute"
+     },
+     "E4:221": {
+      "t": 1.6,
+      "scenes": [
+       "018"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E4:230": {
+      "t": 11.8,
+      "scenes": [
+       "018"
+      ],
+      "why": "geste E4:620 : 11.8 s à l'écran, 156 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E5:210": {
+      "t": 18.2,
+      "scenes": [
+       "01a"
+      ],
+      "why": "geste E5:600 : 20.2 s à l'écran, 131 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E5:211": {
+      "t": 0.4,
+      "scenes": [
+       "01a"
+      ],
+      "why": "geste unique de algus pendant sa réplique (01a, réplique 5)",
+      "confidence": "haute"
+     },
+     "E5:212": {
+      "t": 3.1,
+      "scenes": [
+       "01a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E5:213": {
+      "t": 6.6,
+      "scenes": [
+       "01a"
+      ],
+      "why": "geste E5:603 : 6.6 s à l'écran, 136 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E6:211": {
+      "t": 10.5,
+      "scenes": [
+       "01c"
+      ],
+      "why": "geste E6:601 : 10.5 s à l'écran, 41 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E6:212": {
+      "t": 0.3,
+      "scenes": [
+       "01c"
+      ],
+      "why": "geste unique de algus pendant sa réplique (01c, réplique 1)",
+      "confidence": "haute"
+     },
+     "E6:213": {
+      "t": 0.87,
+      "scenes": [
+       "01c"
+      ],
+      "why": "geste unique de algus pendant sa réplique (01c, réplique 1)",
+      "confidence": "haute"
+     },
+     "E6:215": {
+      "t": 0.43,
+      "scenes": [
+       "01c"
+      ],
+      "why": "geste unique de algus pendant sa réplique (01c, réplique 1)",
+      "confidence": "haute"
+     },
+     "E6:217": {
+      "t": 0.33,
+      "scenes": [
+       "01c"
+      ],
+      "why": "geste unique de algus pendant sa réplique (01c, réplique 1)",
+      "confidence": "haute"
+     },
+     "E9:219": {
+      "t": 18.2,
+      "scenes": [
+       "02c"
+      ],
+      "why": "geste E9:609 : 18.2 s à l'écran, 85 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E11:236": {
+      "t": 6.98,
+      "scenes": [
+       "025"
+      ],
+      "why": "geste E11:626 : 8.6 s à l'écran, 123 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E11:237": {
+      "t": 6.75,
+      "scenes": [
+       "025"
+      ],
+      "why": "geste E11:627 : 6.8 s à l'écran, 137 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E11:238": {
+      "t": 47.45,
+      "scenes": [
+       "025"
+      ],
+      "why": "geste unique de algus pendant sa réplique (025, réplique 1)",
+      "confidence": "haute"
+     },
+     "E13:243": {
+      "t": 14.83,
+      "scenes": [
+       "02a"
+      ],
+      "why": "geste unique de algus pendant sa réplique (02a, réplique 9)",
+      "confidence": "haute"
+     },
+     "E18:212": {
+      "t": 10.9,
+      "scenes": [
+       "039"
+      ],
+      "why": "geste unique de algus pendant sa réplique (039, réplique 15)",
+      "confidence": "haute"
+     },
+     "E22:220": {
+      "t": 7.15,
+      "scenes": [
+       "033"
+      ],
+      "why": "geste unique de algus pendant sa réplique (033, réplique 4)",
+      "confidence": "haute"
+     },
+     "E22:222": {
+      "t": 5.3,
+      "scenes": [
+       "033"
+      ],
+      "why": "geste E22:612 : 5.3 s à l'écran, 105 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     }
+    },
+    "alma": {
+     "E3:216": {
+      "t": 21.2,
+      "scenes": [
+       "00d"
+      ],
+      "why": "geste E3:606 : 25.0 s à l'écran, 118 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E3:229": {
+      "t": 0.5,
+      "scenes": [
+       "00d"
+      ],
+      "why": "geste unique de alma pendant sa réplique (00d, réplique 5)",
+      "confidence": "haute"
+     },
+     "E3:230": {
+      "t": 5.6,
+      "scenes": [
+       "00d"
+      ],
+      "why": "geste E3:620 : 5.6 s à l'écran, 85 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E6:218": {
+      "t": 1.67,
+      "scenes": [
+       "01c"
+      ],
+      "why": "geste unique de alma pendant sa réplique (01c, réplique 35)",
+      "confidence": "haute"
+     },
+     "E6:220": {
+      "t": 1.6,
+      "scenes": [
+       "01c"
+      ],
+      "why": "geste unique de alma pendant sa réplique (01c, réplique 35)",
+      "confidence": "haute"
+     },
+     "E6:230": {
+      "t": 12.1,
+      "scenes": [
+       "01c"
+      ],
+      "why": "geste E6:620 : 12.1 s à l'écran, 114 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E6:241": {
+      "t": 25.23,
+      "scenes": [
+       "01c"
+      ],
+      "why": "geste unique de alma pendant sa réplique (01c, réplique 35)",
+      "confidence": "haute"
+     },
+     "E6:243": {
+      "t": 0.8,
+      "scenes": [
+       "01c"
+      ],
+      "why": "geste unique de alma pendant sa réplique (01c, réplique 35)",
+      "confidence": "haute"
+     },
+     "E6:244": {
+      "t": 0.9,
+      "scenes": [
+       "01c"
+      ],
+      "why": "geste unique de alma pendant sa réplique (01c, réplique 35)",
+      "confidence": "haute"
+     },
+     "E14:230": {
+      "t": 4.8,
+      "scenes": [
+       "035"
+      ],
+      "why": "geste E14:520 : 4.8 s à l'écran, 136 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E14:234": {
+      "t": 0.2,
+      "scenes": [
+       "035"
+      ],
+      "why": "geste unique de alma pendant sa réplique (035, réplique 2)",
+      "confidence": "haute"
+     },
+     "E15:221": {
+      "t": 14.5,
+      "scenes": [
+       "035"
+      ],
+      "why": "geste E15:611 : 14.5 s à l'écran, 130 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E15:222": {
+      "t": 8.8,
+      "scenes": [
+       "035"
+      ],
+      "why": "geste E15:612 : 8.8 s à l'écran, 128 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E25:210": {
+      "t": 21.1,
+      "scenes": [
+       "037"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E25:211": {
+      "t": 10.2,
+      "scenes": [
+       "037"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     }
+    },
+    "balbanes": {
+     "E3:218": {
+      "t": 21.74,
+      "scenes": [
+       "00d"
+      ],
+      "why": "geste E3:608 : 50.9 s à l'écran, 0 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E3:219": {
+      "t": 6.9,
+      "scenes": [
+       "00d"
+      ],
+      "why": "geste E3:609 : 6.9 s à l'écran, 0 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E3:220": {
+      "t": 4.45,
+      "scenes": [
+       "00d"
+      ],
+      "why": "geste unique de balbanes pendant sa réplique (00d, réplique 6)",
+      "confidence": "haute"
+     },
+     "E3:221": {
+      "t": 3.1,
+      "scenes": [
+       "00d"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E3:222": {
+      "t": 13.1,
+      "scenes": [
+       "00d"
+      ],
+      "why": "geste E3:612 : 13.1 s à l'écran, 0 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E3:223": {
+      "t": 3.9,
+      "scenes": [
+       "00d"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E3:224": {
+      "t": 0.2,
+      "scenes": [
+       "00d"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E3:225": {
+      "t": 3.2,
+      "scenes": [
+       "00d"
+      ],
+      "why": "geste E3:615 : 7.0 s à l'écran, 0 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     }
+    },
+    "delita": {
+     "E2:211": {
+      "t": 27.33,
+      "scenes": [
+       "007"
+      ],
+      "why": "geste E2:601 : 126.3 s à l'écran, 124 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E2:212": {
+      "t": 4.7,
+      "scenes": [
+       "007"
+      ],
+      "why": "geste unique de delita pendant sa réplique (007, réplique 6)",
+      "confidence": "haute"
+     },
+     "E4:224": {
+      "t": 36.57,
+      "scenes": [
+       "018"
+      ],
+      "why": "geste E4:614 : 38.6 s à l'écran, 119 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E5:219": {
+      "t": 17.3,
+      "scenes": [
+       "01a"
+      ],
+      "why": "geste E5:609 : 19.3 s à l'écran, 116 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E5:220": {
+      "t": 12.7,
+      "scenes": [
+       "01a"
+      ],
+      "why": "geste E5:610 : 12.7 s à l'écran, 111 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E9:224": {
+      "t": 19.7,
+      "scenes": [
+       "02c"
+      ],
+      "why": "geste E9:614 : 19.7 s à l'écran, 93 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E11:217": {
+      "t": 60.4,
+      "scenes": [
+       "025"
+      ],
+      "why": "geste E11:607 : 62.1 s à l'écran, 80 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E11:218": {
+      "t": 0.2,
+      "scenes": [
+       "025"
+      ],
+      "why": "geste unique de delita pendant sa réplique (025, réplique 28)",
+      "confidence": "haute"
+     },
+     "E11:219": {
+      "t": 9.58,
+      "scenes": [
+       "025"
+      ],
+      "why": "geste E11:609 : 11.2 s à l'écran, 102 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E11:220": {
+      "t": 5.2,
+      "scenes": [
+       "025"
+      ],
+      "why": "geste E11:610 : 5.2 s à l'écran, 110 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E13:210": {
+      "t": 2.1,
+      "scenes": [
+       "02a"
+      ],
+      "why": "geste unique de delita pendant sa réplique (02a, réplique 15)",
+      "confidence": "haute"
+     },
+     "E13:211": {
+      "t": 4.2,
+      "scenes": [
+       "02a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E17:212": {
+      "t": 0.3,
+      "scenes": [
+       "039"
+      ],
+      "why": "geste unique de delita pendant sa réplique (039, réplique 1)",
+      "confidence": "haute"
+     },
+     "E17:217": {
+      "t": 6.4,
+      "scenes": [
+       "039"
+      ],
+      "why": "geste E17:507 : 6.4 s à l'écran, 121 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E17:225": {
+      "t": 18.0,
+      "scenes": [
+       "039"
+      ],
+      "why": "geste E17:515 : 18.0 s à l'écran, 115 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E17:244": {
+      "t": 5.32,
+      "scenes": [
+       "039"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E21:229": {
+      "t": 3.6,
+      "scenes": [
+       "01c"
+      ],
+      "why": "geste unique de delita pendant sa réplique (01c, réplique 25)",
+      "confidence": "haute"
+     },
+     "E21:231": {
+      "t": 27.0,
+      "scenes": [
+       "01c"
+      ],
+      "why": "geste E21:521 : 27.0 s à l'écran, 34 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E22:213": {
+      "t": 2.68,
+      "scenes": [
+       "033"
+      ],
+      "why": "geste unique de delita pendant sa réplique (033, réplique 5)",
+      "confidence": "haute"
+     },
+     "E22:214": {
+      "t": 1.72,
+      "scenes": [
+       "033"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E22:239": {
+      "t": 16.08,
+      "scenes": [
+       "033"
+      ],
+      "why": "geste E22:629 : 17.9 s à l'écran, 132 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E23:217": {
+      "t": 15.1,
+      "scenes": [
+       "03b"
+      ],
+      "why": "geste E23:607 : 16.1 s à l'écran, 131 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E23:218": {
+      "t": 0.5,
+      "scenes": [
+       "03b"
+      ],
+      "why": "geste unique de delita pendant sa réplique (03b, réplique 4)",
+      "confidence": "haute"
+     },
+     "E23:219": {
+      "t": 6.0,
+      "scenes": [
+       "03b"
+      ],
+      "why": "geste E23:609 : 6.0 s à l'écran, 131 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E23:221": {
+      "t": 6.6,
+      "scenes": [
+       "03b"
+      ],
+      "why": "geste E23:611 : 8.9 s à l'écran, 134 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E23:227": {
+      "t": 5.0,
+      "scenes": [
+       "03b"
+      ],
+      "why": "geste E23:617 : 5.0 s à l'écran, 135 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E23:235": {
+      "t": 2.9,
+      "scenes": [
+       "03b"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E23:239": {
+      "t": 7.4,
+      "scenes": [
+       "03b"
+      ],
+      "why": "geste E23:629 : 9.8 s à l'écran, 132 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E24:218": {
+      "t": 5.2,
+      "scenes": [
+       "059"
+      ],
+      "why": "geste E24:608 : 5.2 s à l'écran, 73 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E24:220": {
+      "t": 1.3,
+      "scenes": [
+       "059"
+      ],
+      "why": "geste E24:610 : 4.5 s à l'écran, 92 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E24:222": {
+      "t": 13.3,
+      "scenes": [
+       "059"
+      ],
+      "why": "geste E24:612 : 13.3 s à l'écran, 91 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E24:223": {
+      "t": 4.08,
+      "scenes": [
+       "059"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E53:218": {
+      "t": 0.4,
+      "scenes": [
+       "04c"
+      ],
+      "why": "geste unique de delita pendant sa réplique (04c, réplique 0)",
+      "confidence": "haute"
+     },
+     "E53:230": {
+      "t": 7.35,
+      "scenes": [
+       "04c"
+      ],
+      "why": "geste E53:620 : 9.6 s à l'écran, 103 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     }
+    },
+    "dycedarg": {
+     "E3:217": {
+      "t": 32.7,
+      "scenes": [
+       "00d"
+      ],
+      "why": "geste unique de dycedarg pendant sa réplique (00d, réplique 10)",
+      "confidence": "haute"
+     },
+     "E5:217": {
+      "t": 17.9,
+      "scenes": [
+       "01a"
+      ],
+      "why": "geste E5:607 : 19.9 s à l'écran, 153 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E5:218": {
+      "t": 12.1,
+      "scenes": [
+       "01a"
+      ],
+      "why": "geste E5:608 : 12.1 s à l'écran, 171 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E9:232": {
+      "t": 11.9,
+      "scenes": [
+       "02c"
+      ],
+      "why": "geste E9:622 : 11.9 s à l'écran, 149 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E9:233": {
+      "t": 4.67,
+      "scenes": [
+       "02c"
+      ],
+      "why": "geste unique de dycedarg pendant sa réplique (02c, réplique 18)",
+      "confidence": "haute"
+     },
+     "E9:241": {
+      "t": 48.6,
+      "scenes": [
+       "02c"
+      ],
+      "why": "geste E9:631 : 49.7 s à l'écran, 135 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E15:215": {
+      "t": 2.8,
+      "scenes": [
+       "035"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E15:216": {
+      "t": 11.5,
+      "scenes": [
+       "035"
+      ],
+      "why": "geste E15:606 : 11.5 s à l'écran, 138 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E15:217": {
+      "t": 0.2,
+      "scenes": [
+       "035"
+      ],
+      "why": "geste unique de dycedarg pendant sa réplique (035, réplique 14)",
+      "confidence": "haute"
+     },
+     "E15:219": {
+      "t": 8.6,
+      "scenes": [
+       "035"
+      ],
+      "why": "geste E15:609 : 8.6 s à l'écran, 139 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     }
+    },
+    "elmdor": {
+     "E13:214": {
+      "t": 61.77,
+      "scenes": [
+       "02a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     }
+    },
+    "fixed_female_monk": {
+     "E26:210": {
+      "t": 58.25,
+      "scenes": [
+       "044"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     }
+    },
+    "fixed_female_squire": {
+     "E2:214": {
+      "t": 19.53,
+      "scenes": [
+       "007"
+      ],
+      "why": "geste E2:604 : 118.5 s à l'écran, 130 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     }
+    },
+    "fixed_male_chemist": {
+     "E2:213": {
+      "t": 11.0,
+      "scenes": [
+       "007"
+      ],
+      "why": "geste E2:603 : 11.0 s à l'écran, 105 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     }
+    },
+    "fixed_male_knight": {
+     "E2:225": {
+      "t": 3.1,
+      "scenes": [
+       "007"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E2:226": {
+      "t": 1.5,
+      "scenes": [
+       "007"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E2:227": {
+      "t": 4.3,
+      "scenes": [
+       "007"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E2:230": {
+      "t": 0.2,
+      "scenes": [
+       "007"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E2:231": {
+      "t": 3.4,
+      "scenes": [
+       "007"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E2:233": {
+      "t": 0.3,
+      "scenes": [
+       "007"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E2:237": {
+      "t": 0.2,
+      "scenes": [
+       "007"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E2:238": {
+      "t": 4.0,
+      "scenes": [
+       "007"
+      ],
+      "why": "geste E2:628 : 495.3 s à l'écran, 87 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E11:224": {
+      "t": 19.4,
+      "scenes": [
+       "025"
+      ],
+      "why": "geste E11:614 : 21.1 s à l'écran, 146 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E11:225": {
+      "t": 0.7,
+      "scenes": [
+       "025"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E11:226": {
+      "t": 0.5,
+      "scenes": [
+       "025"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E11:227": {
+      "t": 1.7,
+      "scenes": [
+       "025"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E11:228": {
+      "t": 2.9,
+      "scenes": [
+       "025"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E11:230": {
+      "t": 0.2,
+      "scenes": [
+       "025"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E11:231": {
+      "t": 2.7,
+      "scenes": [
+       "025"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E11:232": {
+      "t": 11.1,
+      "scenes": [
+       "025"
+      ],
+      "why": "geste E11:622 : 11.1 s à l'écran, 152 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E11:233": {
+      "t": 35.48,
+      "scenes": [
+       "025"
+      ],
+      "why": "geste E11:623 : 37.1 s à l'écran, 150 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E11:234": {
+      "t": 0.3,
+      "scenes": [
+       "025"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E12:210": {
+      "t": 10.8,
+      "scenes": [
+       "02a"
+      ],
+      "why": "geste E12:500 : 11.2 s à l'écran, 144 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E12:213": {
+      "t": 1.0,
+      "scenes": [
+       "02a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E12:214": {
+      "t": 0.2,
+      "scenes": [
+       "02a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E12:217": {
+      "t": 0.4,
+      "scenes": [
+       "02a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E12:219": {
+      "t": 0.2,
+      "scenes": [
+       "02a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E12:223": {
+      "t": 0.1,
+      "scenes": [
+       "02a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E12:225": {
+      "t": 0.1,
+      "scenes": [
+       "02a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E12:226": {
+      "t": 0.1,
+      "scenes": [
+       "02a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E12:227": {
+      "t": 2.6,
+      "scenes": [
+       "02a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E12:228": {
+      "t": 0.9,
+      "scenes": [
+       "02a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E12:229": {
+      "t": 0.2,
+      "scenes": [
+       "02a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E12:230": {
+      "t": 0.2,
+      "scenes": [
+       "02a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E12:231": {
+      "t": 43.97,
+      "scenes": [
+       "02a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E14:215": {
+      "t": 0.3,
+      "scenes": [
+       "035"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E14:216": {
+      "t": 1.3,
+      "scenes": [
+       "035"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E14:217": {
+      "t": 3.7,
+      "scenes": [
+       "035"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E26:212": {
+      "t": 0.3,
+      "scenes": [
+       "044"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E26:214": {
+      "t": 0.3,
+      "scenes": [
+       "044"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E26:215": {
+      "t": 7.0,
+      "scenes": [
+       "044"
+      ],
+      "why": "geste E26:605 : 7.0 s à l'écran, 78 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E26:218": {
+      "t": 10.4,
+      "scenes": [
+       "044"
+      ],
+      "why": "geste E26:608 : 12.0 s à l'écran, 44 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E26:229": {
+      "t": 0.2,
+      "scenes": [
+       "044"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E26:233": {
+      "t": 1.9,
+      "scenes": [
+       "044"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E26:234": {
+      "t": 1.35,
+      "scenes": [
+       "044"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     }
+    },
+    "fixed_male_thief": {
+     "E14:210": {
+      "t": 3.8,
+      "scenes": [
+       "035"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E14:211": {
+      "t": 6.8,
+      "scenes": [
+       "035"
+      ],
+      "why": "geste E14:501 : 6.8 s à l'écran, 149 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     }
+    },
+    "gafgarion": {
+     "E0:234": {
+      "t": 0.27,
+      "scenes": [
+       "001"
+      ],
+      "why": "geste unique de gafgarion pendant sa réplique (001, réplique 9)",
+      "confidence": "haute"
+     },
+     "E0:235": {
+      "t": 5.57,
+      "scenes": [
+       "001"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     }
+    },
+    "golagros": {
+     "E14:212": {
+      "t": 3.8,
+      "scenes": [
+       "035"
+      ],
+      "why": "geste E14:502 : 3.8 s à l'écran, 0 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     }
+    },
+    "item_w": {
+     "E2:216": {
+      "t": 32.03,
+      "scenes": [
+       "007"
+      ],
+      "why": "geste E2:606 : 131.0 s à l'écran, 128 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     }
+    },
+    "larg": {
+     "E9:234": {
+      "t": 2.5,
+      "scenes": [
+       "02c"
+      ],
+      "why": "geste unique de larg pendant sa réplique (02c, réplique 13)",
+      "confidence": "haute"
+     }
+    },
+    "mina_m": {
+     "E0:243": {
+      "t": 0.27,
+      "scenes": [
+       "001"
+      ],
+      "why": "geste E0:611 : 13.5 s à l'écran, 130 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E0:244": {
+      "t": 13.2,
+      "scenes": [
+       "001"
+      ],
+      "why": "geste E0:611 : 13.5 s à l'écran, 130 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     }
+    },
+    "ovelia": {
+     "E0:211": {
+      "t": 16.3,
+      "scenes": [
+       "001"
+      ],
+      "why": "geste E0:606 : 16.3 s à l'écran, 126 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E0:213": {
+      "t": 13.35,
+      "scenes": [
+       "001"
+      ],
+      "why": "geste unique de ovelia pendant sa réplique (001, réplique 0)",
+      "confidence": "haute"
+     },
+     "E0:217": {
+      "t": 5.9,
+      "scenes": [
+       "001"
+      ],
+      "why": "geste E0:600 : 7.0 s à l'écran, 148 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     }
+    },
+    "ramza": {
+     "E0:241": {
+      "t": 0.27,
+      "scenes": [
+       "001"
+      ],
+      "why": "geste E0:609 : 13.5 s à l'écran, 149 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E0:242": {
+      "t": 13.2,
+      "scenes": [
+       "001"
+      ],
+      "why": "geste E0:609 : 13.5 s à l'écran, 149 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E2:210": {
+      "t": 21.23,
+      "scenes": [
+       "007"
+      ],
+      "why": "geste E2:600 : 120.2 s à l'écran, 122 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E3:211": {
+      "t": 10.6,
+      "scenes": [
+       "00d"
+      ],
+      "why": "geste E3:601 : 10.6 s à l'écran, 42 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E3:212": {
+      "t": 0.3,
+      "scenes": [
+       "00d"
+      ],
+      "why": "geste unique de ramza pendant sa réplique (00d, réplique 18)",
+      "confidence": "haute"
+     },
+     "E3:213": {
+      "t": 4.0,
+      "scenes": [
+       "00d"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E3:226": {
+      "t": 1.8,
+      "scenes": [
+       "00d"
+      ],
+      "why": "geste E3:616 : 5.6 s à l'écran, 85 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E4:210": {
+      "t": 17.17,
+      "scenes": [
+       "018"
+      ],
+      "why": "geste E4:600 : 19.2 s à l'écran, 125 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E4:214": {
+      "t": 1.0,
+      "scenes": [
+       "018"
+      ],
+      "why": "geste unique de ramza pendant sa réplique (018, réplique 3)",
+      "confidence": "haute"
+     },
+     "E4:235": {
+      "t": 14.8,
+      "scenes": [
+       "018"
+      ],
+      "why": "geste E4:625 : 14.8 s à l'écran, 128 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E5:221": {
+      "t": 17.5,
+      "scenes": [
+       "01a"
+      ],
+      "why": "geste E5:611 : 19.5 s à l'écran, 128 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E5:222": {
+      "t": 12.5,
+      "scenes": [
+       "01a"
+      ],
+      "why": "geste E5:612 : 12.5 s à l'écran, 138 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E9:210": {
+      "t": 0.4,
+      "scenes": [
+       "02c"
+      ],
+      "why": "geste unique de ramza pendant sa réplique (02c, réplique 7)",
+      "confidence": "haute"
+     },
+     "E9:212": {
+      "t": 3.4,
+      "scenes": [
+       "02c"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E9:214": {
+      "t": 8.2,
+      "scenes": [
+       "02c"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E11:210": {
+      "t": 0.1,
+      "scenes": [
+       "025"
+      ],
+      "why": "geste unique de ramza pendant sa réplique (025, réplique 24)",
+      "confidence": "haute"
+     },
+     "E11:211": {
+      "t": 0.28,
+      "scenes": [
+       "025"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E11:215": {
+      "t": 7.1,
+      "scenes": [
+       "025"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E17:231": {
+      "t": 7.0,
+      "scenes": [
+       "039"
+      ],
+      "why": "geste unique de ramza pendant sa réplique (039, réplique 2)",
+      "confidence": "haute"
+     },
+     "E17:232": {
+      "t": 0.6,
+      "scenes": [
+       "039"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E17:233": {
+      "t": 7.6,
+      "scenes": [
+       "039"
+      ],
+      "why": "geste E17:523 : 7.6 s à l'écran, 126 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E17:236": {
+      "t": 7.3,
+      "scenes": [
+       "039"
+      ],
+      "why": "geste E17:526 : 7.3 s à l'écran, 143 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E17:238": {
+      "t": 21.5,
+      "scenes": [
+       "039"
+      ],
+      "why": "geste E17:528 : 21.5 s à l'écran, 134 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E23:210": {
+      "t": 13.6,
+      "scenes": [
+       "03b"
+      ],
+      "why": "geste E23:600 : 14.6 s à l'écran, 165 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E23:211": {
+      "t": 23.0,
+      "scenes": [
+       "03b"
+      ],
+      "why": "geste unique de ramza pendant sa réplique (03b, réplique 1)",
+      "confidence": "haute"
+     },
+     "E23:212": {
+      "t": 3.0,
+      "scenes": [
+       "03b"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E23:242": {
+      "t": 5.7,
+      "scenes": [
+       "03b"
+      ],
+      "why": "geste E23:632 : 8.0 s à l'écran, 152 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E24:233": {
+      "t": 3.4,
+      "scenes": [
+       "059"
+      ],
+      "why": "geste unique de ramza pendant sa réplique (059, réplique 0)",
+      "confidence": "haute"
+     },
+     "E24:235": {
+      "t": 5.8,
+      "scenes": [
+       "059"
+      ],
+      "why": "geste E24:625 : 5.8 s à l'écran, 159 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E24:239": {
+      "t": 4.28,
+      "scenes": [
+       "059"
+      ],
+      "why": "geste E24:629 : 621.7 s à l'écran, 156 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E53:212": {
+      "t": 8.25,
+      "scenes": [
+       "04c"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     }
+    },
+    "simon": {
+     "E0:238": {
+      "t": 0.1,
+      "scenes": [
+       "001"
+      ],
+      "why": "geste E0:615 : 10.0 s à l'écran, 168 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E0:239": {
+      "t": 9.9,
+      "scenes": [
+       "001"
+      ],
+      "why": "geste E0:615 : 10.0 s à l'écran, 168 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E0:240": {
+      "t": 8.5,
+      "scenes": [
+       "001"
+      ],
+      "why": "geste E0:616 : 8.5 s à l'écran, 149 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     }
+    },
+    "soldat_moulin_1": {
+     "E26:217": {
+      "t": 48.05,
+      "scenes": [
+       "044"
+      ],
+      "why": "geste E26:607 : 51.5 s à l'écran, 0 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E26:226": {
+      "t": 10.2,
+      "scenes": [
+       "044"
+      ],
+      "why": "geste E26:616 : 10.2 s à l'écran, 0 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     }
+    },
+    "soldat_moulin_2": {
+     "E26:211": {
+      "t": 48.45,
+      "scenes": [
+       "044"
+      ],
+      "why": "geste E26:601 : 51.9 s à l'écran, 0 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E26:227": {
+      "t": 9.8,
+      "scenes": [
+       "044"
+      ],
+      "why": "geste E26:617 : 9.8 s à l'écran, 0 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     }
+    },
+    "teta": {
+     "E21:214": {
+      "t": 0.48,
+      "scenes": [
+       "01c"
+      ],
+      "why": "geste unique de teta pendant sa réplique (01c, réplique 24)",
+      "confidence": "haute"
+     },
+     "E24:224": {
+      "t": 7.5,
+      "scenes": [
+       "059"
+      ],
+      "why": "geste E24:614 : 7.5 s à l'écran, 139 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E24:225": {
+      "t": 0.2,
+      "scenes": [
+       "059"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E24:226": {
+      "t": 0.3,
+      "scenes": [
+       "059"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E24:227": {
+      "t": 0.2,
+      "scenes": [
+       "059"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E24:228": {
+      "t": 0.2,
+      "scenes": [
+       "059"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E24:229": {
+      "t": 0.1,
+      "scenes": [
+       "059"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E24:230": {
+      "t": 5.1,
+      "scenes": [
+       "059"
+      ],
+      "why": "geste E24:620 : 5.1 s à l'écran, 150 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E24:231": {
+      "t": 1.8,
+      "scenes": [
+       "059"
+      ],
+      "why": "geste E24:621 : 5.0 s à l'écran, 149 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E24:232": {
+      "t": 17.58,
+      "scenes": [
+       "059"
+      ],
+      "why": "geste E24:622 : 635.0 s à l'écran, 160 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     }
+    },
+    "wiegraf": {
+     "E13:217": {
+      "t": 5.4,
+      "scenes": [
+       "02a"
+      ],
+      "why": "geste E13:607 : 5.4 s à l'écran, 128 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E13:228": {
+      "t": 7.47,
+      "scenes": [
+       "02a"
+      ],
+      "why": "geste E13:618 : 7.5 s à l'écran, 150 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E13:229": {
+      "t": 0.0,
+      "scenes": [
+       "02a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E13:230": {
+      "t": 13.0,
+      "scenes": [
+       "02a"
+      ],
+      "why": "geste E13:620 : 13.0 s à l'écran, 163 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E13:232": {
+      "t": 0.47,
+      "scenes": [
+       "02a"
+      ],
+      "why": "geste unique de wiegraf pendant sa réplique (02a, réplique 4)",
+      "confidence": "haute"
+     },
+     "E13:233": {
+      "t": 1.3,
+      "scenes": [
+       "02a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E13:234": {
+      "t": 9.8,
+      "scenes": [
+       "02a"
+      ],
+      "why": "geste E13:624 : 10.2 s à l'écran, 148 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     },
+     "E13:235": {
+      "t": 0.27,
+      "scenes": [
+       "02a"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E26:224": {
+      "t": 0.8,
+      "scenes": [
+       "044"
+      ],
+      "why": "geste unique de wiegraf pendant sa réplique (044, réplique 6)",
+      "confidence": "haute"
+     },
+     "E26:225": {
+      "t": 2.7,
+      "scenes": [
+       "044"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     }
+    },
+    "zalbag": {
+     "E6:231": {
+      "t": 0.1,
+      "scenes": [
+       "01c"
+      ],
+      "why": "geste unique de zalbag pendant sa réplique (01c, réplique 10)",
+      "confidence": "haute"
+     },
+     "E6:232": {
+      "t": 2.38,
+      "scenes": [
+       "01c"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E6:233": {
+      "t": 5.3,
+      "scenes": [
+       "01c"
+      ],
+      "why": "geste E6:623 : 5.3 s à l'écran, 124 px de la pose de combat la plus proche, près de la ligne de coupe",
+      "confidence": "moyenne"
+     },
+     "E6:247": {
+      "t": 0.2,
+      "scenes": [
+       "01c"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
+     "E6:248": {
+      "t": 10.0,
+      "scenes": [
+       "01c"
+      ],
+      "why": "geste E6:645 : 10.0 s à l'écran, 166 px de la pose de combat la plus proche",
+      "confidence": "haute"
+     }
+    }
+   }
+  }
+ },
+ "about": "Event poses the TI scene player draws, per character (studio/lookposes.py --refresh)."
+}

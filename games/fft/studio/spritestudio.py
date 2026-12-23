@@ -280,6 +280,7 @@ def persons():
         if p['canonical'] not in p['sheets']:
             p['canonical'] = p['sheets'][0]
         p['costumes'] = [i for i in p['sheets'] if i != p['canonical']]
+        p['twins'] = [s['id'] for s in sheets() if s['same_as'] in p['sheets']]   # the same file under another id
         p['chapters'] = sorted(p['chapters'])
         p['opens'] = sheet(p['canonical'])['opens']
         p['named'] = not k.startswith(('fixed_', 'generic_'))
@@ -711,7 +712,7 @@ def look_of(key):
 
 def _owner(i):
     if 'owner' not in _c:
-        _c['owner'] = {s: p['key'] for p in persons() for s in p['sheets']}
+        _c['owner'] = {s: p['key'] for p in persons() for s in p['sheets'] + p['twins']}
     return _c['owner'].get(int(i))
 
 
@@ -721,6 +722,9 @@ def sheet_look(i):
 
 
 UNDO_ROOTS = [('poses', True), ('costumes', True), ('anims', True), ('look', False)]   # what undo restores
+
+
+AFTER_LOOK = None                # the live Studio's: called with the key when the user approves a look (lookposes)
 
 
 def set_look(key, look, by='claude', note=None):
@@ -757,6 +761,8 @@ def set_look(key, look, by='claude', note=None):
         import ledger as lg
         lg.safe(lg.write, 'sprites', key, 'look', 'set', dict(value=rec['look']['value']),
                 previous={k: (cur or {}).get(k) for k in ('value', 'state', 'by')} if cur else None, words=note)
+        if AFTER_LOOK:
+            AFTER_LOOK(key)
     return look_of(key)
 
 
@@ -1492,7 +1498,7 @@ def character(key):
     lent = set(EVENT_POSES.get(p['key'], ()))
     uses = [u for u in _scene_uses()
             if ((extra(u) and (u.get('clut_bank'), u.get('clut')) == ev) if ev else
-                (u.get('sheet') in p['sheets'] and not extra(u)) or
+                (u.get('sheet') in p['sheets'] + p['twins'] and not extra(u)) or
                 (extra(u) and (u.get('clut_bank'), u.get('clut')) in lent))]
     by_anim = {}
     for u in uses:
@@ -1552,6 +1558,13 @@ def character(key):
         q['near'] = list(nr[pid]) if pid in nr else None
         q['verdict'] = rec['poses'].get(pid, {}).get('verdict')
         q['shift'] = rec['poses'].get(pid, {}).get('shift')
+    import lookposes
+    mine = lookposes.drawn(p['key'])
+    for q in poses_.values():
+        q['use'] = lookposes.use(p['key'], q, mine)
+    for e in out_anims:              # an animation is worth what its poses beyond the shipped ones are
+        us = {poses_[x]['use'] for x in e['poses'] if not poses_[x]['native30']} or {'useful'}
+        e['use'] = next(u for u in ('useful', 'later', 'useless') if u in us)
     ps = [poses_[k] for k in sorted(poses_, key=_order)]
     kept = [q['pose'] for q in ps if (q['verdict'] or {}).get('value') == 'kept']
     undecided = [q['pose'] for q in ps if not q['verdict']]
