@@ -336,8 +336,7 @@ bytes:
   rows apart: a framing would move).
 - Not done: the scenes on battle maps (018, 02a, 033, 03b, 059: 19.6 KB of pictures) reading their
   colours from the map's own bank. Those maps are not ripped yet.
-- To try next, apart: the battle views' colour bands by columns, 57,945 -> 46,099 bytes for Gariland
-  and Orbonne's eight views (LZSA1, offline); each band read in a frame would have to be turned.
+- The battle views took the same idea the same day (campaign/CORE_REACH_ARCHIVE.md).
 
 ### The furniture outline, « Détourage » (2026-12-21)
 
