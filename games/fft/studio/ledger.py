@@ -1107,7 +1107,9 @@ def predict_scene(sid):
     trims = [v['trim'] for v in chosen.values() if v['trim']]
     walls, aw, _ = _consensus([(t.get('walls', 0), 1.0, str(i), '') for i, t in enumerate(trims)])
     hmax, ah, _ = _consensus([(t.get('hmax'), 1.0, str(i), '') for i, t in enumerate(trims)])
-    if trims:
+    if sc.battle_map(sid):
+        trim, conf['trim'], why['trim'] = None, 'high', 'carte de combat : le rip de la carte, sans coupe'
+    elif trims:
         trim = sc._valid('trim', dict(view=view, walls=walls, hmax=hmax))
         conf['trim'] = _level(len(trims), min(aw, ah), False)
         why['trim'] = 'murs coupés sur %s cases, rien au-dessus de %s : %d %% des %d recadrages choisis' % (

@@ -582,4 +582,35 @@ was, now_ = sc.scene_picture('035', 2, trim=None), sc.scene_picture('035', 2, tr
 tree = was['found'][0] == [o['key'] for o in was['found'][1]].index('c2.5')
 assert was['canvas'] == now_['canvas'] and (was['grey'] != now_['grey'])[tree].any() and (was['grey'] == now_['grey'])[~tree].mean() > .998
 assert 'c2.5' in [o['key'] for o in now_['found'][1]] and (was['diag'] != now_['diag']).any()
+# a scene on a battle map shows that map's rip over its own canvas (a stand-in here, 25 s
+# saved: the bank and build.canvas_picture both come from build.painted), no trim, no outline; before
+# the rip, the scene recipe
+import build  # noqa: E402
+import catalog  # noqa: E402
+import mapstudio as ms  # noqa: E402
+assert [sc.battle_map(s) for s in ('018', '03b', '033', '059', '02a', '035')] == [85, 85, 91, 49, None, None]
+for key, v in (('trim', dict(view=2, walls=1, hmax=8)), ('outline', dict(objects={'c2.5': 'white'}))):
+    try:
+        sc.decide('059', key, v)
+        raise AssertionError('a %s on a battle map' % key)
+    except ValueError:
+        pass
+import ledger  # noqa: E402
+assert ledger.predict_scene('059')['trim'] is None, 'no cut proposed either'
+own_ = sc.scene_picture('059')
+assert own_['rip'] is None and 'pas encore' in sc.map_text('059')
+gate_ = sc.gates('059')['view']['missing']
+assert 'carte 49 (Studio cartes : todo)' in gate_ and 'trim' not in gate_, gate_
+catalog.PROGRESS = Path(os.environ['FFT_STUDIO_SANDBOX']) / 'progress-test.json'
+catalog.PROGRESS.write_text(json.dumps(dict(maps={'49': dict(state='ripped')})))
+fake_ = np.random.default_rng(1).integers(0, 4, (ms.geometry(49)['sc_h'], 320)).astype(np.uint8)
+build.canvas_picture = lambda m, rot: fake_
+p_ = sc.scene_picture('059', trim=dict(view=2, walls=3, hmax=4))
+off_ = p_['canvas'][0] - ms.geometry(49)['oy']
+assert p_['rip'] == 49 and p_['found'][1] == [] and p_['canvas'] == own_['canvas']
+assert (p_['grey'][100] == fake_[100 - off_]).all() and (np.packbits(p_['grey'] >> 1, axis=1) == p_['planes'][1]).all()
+assert (p_['planes'][2:] == own_['planes'][2:]).all(), 'the scene keeps its depth'
+key_ = sc.map_key('059')
+ms.decide(49, 'water_tone', 'dark', note='test')
+assert sc.map_key('059') != key_, 'a decision on the map redraws the scene'
 print('scenes: records, decisions, notes, timeline, trim, rip, gates and 3DS client, camera, outline, pilot: OK')

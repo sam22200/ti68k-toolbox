@@ -243,9 +243,72 @@ def save(rec):
 
 
 def value(sid, key):
-    """The decision in force: a proposal leaves the previous value in force."""
+    """The decision in force: a proposal leaves the previous value in force. A scene on a battle
+    map has no trim and no outline (battle_map)."""
     import scene_picture
+    if key in MAP_OWNS and battle_map(sid):
+        return None
     return scene_picture.in_force(record(sid)['decisions'][key])
+
+
+MAP_OWNS = ('trim', 'outline')     # what a scene on a battle map leaves to the map's rip
+RIPPED = ('ripped', 'approved', 'shipped')
+
+
+_fought = None                     # the maps fought on (the census never changes in a run)
+
+
+def battle_map(sid):
+    """The scene's map when it is also fought on (a story battle or random encounters), else
+    None: the scene then shows that map's rip, not a picture of its own (the user, 2026-12-21)."""
+    global _fought
+    if _fought is None:
+        import catalog
+        _fought = {e['map'] for e in catalog.built()['maps'] if e['battles'] or e['fields']}
+    m = scene(sid)['map']
+    return m if m in _fought else None
+
+
+def map_state(sid):
+    """(map, its rip state in the map Studio) for a scene on a battle map, else (None, None)."""
+    import catalog
+    m = battle_map(sid)
+    return (None, None) if m is None else (m, catalog.progress().get(str(m), {}).get('state', 'todo'))
+
+
+def map_key(sid):
+    """What a picture of the scene's battle map depends on (its rip state and decisions there),
+    for the caches: a look changed in the map Studio shows in the scene. None off a battle map."""
+    m, st = map_state(sid)
+    if m is None:
+        return None
+    ms = _ms()
+    return m, st in RIPPED, json.dumps({k: ms.decision(m, k) for k in ms.DECISIONS}, sort_keys=True)
+
+
+_rips = {}
+
+
+def map_rip(sid, rot):
+    """(greys on the battle map's whole canvas, its tile (0, 0) row) of the rip scene sid shows
+    in view rot; None off a battle map or before its map is ripped."""
+    m, st = map_state(sid)
+    if st not in RIPPED:
+        return None
+    import build
+    key = (rot, map_key(sid))
+    if key not in _rips:
+        while len(_rips) >= 8:
+            _rips.pop(next(iter(_rips)), None)
+        _rips[key] = build.canvas_picture(m, rot)
+    return _rips[key], _ms().geometry(m)['oy']
+
+
+def map_text(sid):
+    """What the pages say of the picture of a scene on a battle map, '' for the others."""
+    m, st = map_state(sid)
+    return '' if m is None else 'Image : le rip de la carte de combat %d' % m if st in RIPPED else \
+        'Image : provisoire, la carte de combat %d n\'est pas encore rippée' % m
 
 
 def rip_report(sid):
@@ -294,6 +357,9 @@ def _valid(key, v):
 def decide(sid, key, v, author='user', note='', state=None):
     """The user's decisions land approved, Claude's proposed (the map Studio's rule)."""
     v = _valid(key, v)
+    if v is not None and key in MAP_OWNS and battle_map(sid):
+        raise ValueError('scene %s is played on battle map %d: its picture is that map\'s rip, no %s here'
+                         % (sid, battle_map(sid), key))
     with _lock:
         rec = record(sid)
         before = core.parts(rec, UNDO_ROOTS)
@@ -906,8 +972,11 @@ def gates(sid):
                     **items.ref(items.ident('map', sc_['map'])))
     else:
         ds = record(sid)['decisions']
-        todo = [k for k in ('view', 'trim', 'frame')
+        m, st = map_state(sid)                   # a battle map: its rip approved there, no trim here
+        todo = [k for k in (('view', 'frame') if m else ('view', 'trim', 'frame'))
                 if ds[k].get('state') != 'approved' or ds[k].get('author') == 'default']
+        if m and st not in ('approved', 'shipped'):
+            todo.append('carte %d (Studio cartes : %s)' % (m, st))
         view = dict(ok=not todo, missing=todo)
     try:
         import spritestudio as ss
@@ -1033,7 +1102,9 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
     PS1 reference in the source colours (unlit), the six planes the scene player reads, the
     canvas (SC_OY, rows) they were drawn on and the furniture found (labels, objects); outline
     ('record': the decision in force, or a value) draws its rings and takes out the objects it
-    removes (found still lists them, for the pages; diag: the depth of what is drawn)."""
+    removes (found still lists them, for the pages; diag: the depth of what is drawn).
+    On a battle map (battle_map): no trim, no outline, no furniture listed, and the map Studio's
+    greys once the map is ripped (map_rip; `rip` names it, None: the scene recipe's, for now)."""
     import extract
     import scene_picture as sp
     m = scene(sid)['map']
@@ -1042,6 +1113,9 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
         trim = value(sid, 'trim')
     if outline == 'record':
         outline = value(sid, 'outline')
+    fought = battle_map(sid)
+    if fought:
+        trim = outline = None
 
     def rendered(trim, canvas):
         key = (m, rot, json.dumps(trim, sort_keys=True), canvas)
@@ -1053,12 +1127,19 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
             disc, files = extract.disc_files(disc_path())
             _renders[key] = sp.render(disc, files, m, rot, trim, canvas, found=True)
         return _renders[key]
-    with _render:
+    with _render, _ms()._render:                       # extract's globals: the map Studio's renders too
         r = full = rendered(trim, canvas)
         gone = sorted(k for k, st in ((outline or {}).get('objects') or {}).items() if st == sp.REMOVE)
         if gone:                                       # on the same canvas: the window does not move
             r = rendered(dict(trim or dict(view=rot), remove=gone), full[4])
-    return dict(sp.picture(*r, outlined=outline), found=full[5], diag=r[1])
+    p = dict(sp.picture(*r, outlined=outline), found=full[5], diag=r[1], rip=None)
+    if fought:
+        p['found'] = (np.full_like(full[5][0], -1), [])
+        mr = map_rip(sid, rot)
+        if mr:
+            sp.repaint(p, *mr)
+            p['rip'] = fought
+    return p
 
 
 def view_picture(sid, kind, rot, trim='record'):

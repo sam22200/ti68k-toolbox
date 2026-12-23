@@ -268,7 +268,8 @@ async function mapStep() {
   $('#walls').value = w[0]; $('#wallsr').value = w[1]; $('#hmax').value = trim.hmax ?? '';
   frame = await api(`api/scenes/${S}/frame`); $('#fw').value = frame.w;
   const ds = D.record.decisions;
-  $('#decs').innerHTML = ['view','trim','frame'].map(k => `${k} : <b>${esc(JSON.stringify(ds[k].value))}</b> <span class="tag ${ds[k].state === 'proposed' ? 'open' : 'done'}">${ds[k].state}</span> <span class="dim">${esc(ds[k].author)}${ds[k].note ? ' — ' + esc(ds[k].note) : ''}</span>` + (ds[k].state === 'proposed' ? ` <button data-ok="${k}">Approuver</button> <button data-no="${k}">Refuser</button>` : '')).join('<br>');
+  for (const c of ['#walls','#wallsr','#hmax','#preview','#savetrim']) $(c).disabled = !!D.map_text;   // a battle map has no trim
+  $('#decs').innerHTML = (D.map_text ? `<b>${esc(D.map_text)}</b><br>` : '') + (D.map_text ? ['view','frame'] : ['view','trim','frame']).map(k => `${k} : <b>${esc(JSON.stringify(ds[k].value))}</b> <span class="tag ${ds[k].state === 'proposed' ? 'open' : 'done'}">${ds[k].state}</span> <span class="dim">${esc(ds[k].author)}${ds[k].note ? ' — ' + esc(ds[k].note) : ''}</span>` + (ds[k].state === 'proposed' ? ` <button data-ok="${k}">Approuver</button> <button data-no="${k}">Refuser</button>` : '')).join('<br>');
   document.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => api(`api/scenes/${S}/decisions/${b.dataset.ok}`, {state:'approved'}).then(load));
   document.querySelectorAll('[data-no]').forEach(b => b.onclick = () => api(`api/scenes/${S}/decisions/${b.dataset.no}`, {state:'rejected'}).then(load));
   const q = trimPreview ? '?trim=' + encodeURIComponent(JSON.stringify(trimPreview)) : '';

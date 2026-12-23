@@ -131,7 +131,7 @@ def measure(sid, rot=None):
             sx, sy = screen(t, h, rot, nx, nz, oy)
             px = diag[int(np.clip((sy - 10) * K, 0, diag.shape[0] - 1)), int(np.clip(sx * K, 0, diag.shape[1] - 1))]
             r['hidden'] += int(px > int(np.floor(u)) + int(np.floor(w)))
-        r['inside'] = FORCED.get(m, r['hidden'] * 2 >= len(act) if r['by'] in (None, sid) else measure(r['by'])['inside'])
+        r['inside'] = not sc.battle_map(sid) and FORCED.get(m, r['hidden'] * 2 >= len(act) if r['by'] in (None, sid) else measure(r['by'])['inside'])
         if r['inside']:
             NU, NW = (nx, nz) if rot in (0, 2) else (nz, nx)
             pos = [uw(t, rot, nx, nz) for t in act]
@@ -176,7 +176,7 @@ def outline_state(sid, trim, o=None):
     import scene_picture as sp
     rot = trim['view'] if trim else view_of(sid)
     objs = sc.scene_picture(sid, rot, trim=trim)['found'][1]
-    d = _pick(sid, 'outline')
+    d = _pick(sid, 'outline') if objs else None
     st = dict(on=bool(d), found=objs,
               objects={x['key']: d['objects'].get(x['key']) if d else sp.PROPOSED[x['level']] for x in objs})
     if o and 'outline' in o:
@@ -198,7 +198,7 @@ def outline_value(state):
 def candidate(sid):
     """The crop the console opens on: each of trim and frame, the proposal waiting, else the
     value in force; a frame never chosen is the actors' (or the scene's default)."""
-    trim, frame = _pick(sid, 'trim'), _pick(sid, 'frame')
+    trim, frame = None if sc.battle_map(sid) else _pick(sid, 'trim'), _pick(sid, 'frame')
     rot = view_of(sid)
     if frame is None:
         frame = frame_on(sid, trim, rot) or sc.default_frame(sid)
@@ -274,7 +274,8 @@ def preview(sid, trim, frame, outline=None, sel=None):
     win = p['grey'][y:y + 100, x:x + 160] if 0 <= y and y + 100 <= rows else \
         np.pad(p['grey'], ((100, 100), (0, 0)))[y + 100:y + 200, x:x + 160]
     mz = measure(sid, rot)
-    info = ['Acteurs : %s, %d case%s' % (src or 'aucun', len(act), 's' if len(act) > 1 else '') if src else
+    info = [sc.map_text(sid)] if sc.battle_map(sid) else []
+    info += ['Acteurs : %s, %d case%s' % (src or 'aucun', len(act), 's' if len(act) > 1 else '') if src else
             'Acteurs : aucun trouvé (ni film PS1 ni ENTD)']
     if act:
         verdict = 'intérieur : murs coupés devant eux' if mz['inside'] else 'extérieur : cadre seul, pas de coupe'

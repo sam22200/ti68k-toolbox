@@ -266,7 +266,8 @@ def crop_of(sid, o):
     if 'x' not in o:
         return cr.candidate(sid)
     trim = sc._valid('trim', dict(view=cr.view_of(sid), walls=[int(k) for k in o['walls']],
-                                  hmax=int(o['hmax']) or None, caps=True)) if int(o.get('cut', 1)) else None
+                                  hmax=int(o['hmax']) or None, caps=True)) \
+        if int(o.get('cut', 1)) and not sc.battle_map(sid) else None      # a battle map has no cut
     return trim, sc._valid('frame', dict(x=o['x'], y=o['y'], w=o.get('w', 160)))
 
 
@@ -280,7 +281,7 @@ def _values(trim, frame):
 def _key(sid, trim, frame, ol=None, sel=None):
     ol = ol and dict(on=ol['on'], objects=ol['objects'])
     return (sid, json.dumps(trim, sort_keys=True), json.dumps(frame, sort_keys=True),
-            json.dumps(ol, sort_keys=True), sel)
+            json.dumps(ol, sort_keys=True), sel, sc.map_key(sid))
 
 
 def outline_of(sid, trim, ol):

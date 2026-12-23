@@ -537,6 +537,18 @@ def picture(lum, diag, cidx, pal, canvas, found=None, outlined=None):
     return dict(grey=g, rgb=rgb, planes=np.stack([pack(g & 1), pack(g >> 1)] + layers), canvas=canvas)
 
 
+def repaint(p, grey, oy):
+    """picture()'s p with these greys instead of its own, in place: another canvas, the same
+    projection, its tile (0, 0) on row oy (a battle map's rip, studio/build.canvas_picture).
+    The depth layers stay: the geometry is the same."""
+    g = np.zeros_like(p['grey'])
+    off = p['canvas'][0] - oy
+    a, b = max(0, off), min(len(g), off + len(grey))
+    g[a:b] = grey[a - off:b - off]
+    p['grey'] = g
+    p['planes'][0], p['planes'][1] = np.packbits(g & 1, axis=1), np.packbits(g >> 1, axis=1)
+
+
 def window(planes, x, y, w, h=100):
     """The planes' window: h rows from y, w / 8 byte columns from x (both on byte columns),
     blank outside the canvas, as the scene set stores it before packing."""

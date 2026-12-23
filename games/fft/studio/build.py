@@ -33,11 +33,36 @@ def mirrored(m):
     return effects.mirrored(ms.decision(m, 'fx_water')) if MIRROR is None else MIRROR
 
 
+def painted(m, rot, params):
+    """(grey, view): view rot's greys on its window as the bank holds them, the water baked."""
+    v = look.view(m, rot, params)
+    top, rows = v['top'], v['rows']
+    wet = look.kit(m, rot)['water'][top:top + rows]   # the water's surface baked: the battle only adds glints
+    g = look.water_surface(v['grey'].copy(), wet, ms.decision(m, 'water_tone'),
+                           look.water_scale(top, rows, wet.shape[1]))
+    if mirrored(m):                                   # a mirror chosen: the shore baked in the water
+        look.water_mirror(g, wet)
+    return g, v
+
+
+def canvas_picture(m, rot):
+    """View rot's greys on the map's whole canvas (320 wide, tile (0, 0) at h 0 on row
+    ms.geometry(m)['oy']), under the look in force: the bank's own pixels on its window, the
+    same recipe on the rows the battle cuts. The story scenes played on m show it
+    (scenestudio.scene_picture)."""
+    params = look.normal(ms.decision(m, 'look'))
+    g, v = painted(m, rot, params)
+    out = np.zeros((ms.geometry(m)['sc_h'], extract.SC_W), np.uint8) if params['style'] == 'bank' \
+        else look.grey(m, rot, params)[0].copy()
+    out[v['top']:v['top'] + v['rows']] = g
+    return out
+
+
 def planes(m, rot, params):
     """The six planes of view rot on its window, source-handed: two colour planes from the
     look, then the two frontmost depths and their masks of each 8-pixel byte (extract.views)
     mirrored as campaign_scenery.chapter_planes mirrors Gariland's."""
-    v = look.view(m, rot, params)
+    g, v = painted(m, rot, params)
     d = look.base(m, rot)['diag']                    # unmirrored, as extract.views packs it
     h = d.shape[0]
     bits = 0x80 >> (np.arange(extract.SC_W) & 7)
@@ -54,12 +79,6 @@ def planes(m, rot, params):
     depth[1] = REV[depth[1]]                          # ... and the masks' bits
     depth[3] = REV[depth[3]]
     top, rows = v['top'], v['rows']
-    k = look.kit(m, rot)
-    wet = k['water'][top:top + rows]                  # the water's surface baked: the battle only adds glints
-    g = look.water_surface(v['grey'].copy(), wet, ms.decision(m, 'water_tone'),
-                           look.water_scale(top, rows, wet.shape[1]))
-    if mirrored(m):                                   # a mirror chosen: the shore baked in the water
-        look.water_mirror(g, wet)
     colour = np.stack([np.packbits(g & 1, axis=1), np.packbits(g >> 1, axis=1)])
     return np.concatenate([colour, depth[:, top:top + rows]]).astype(np.uint8), v
 
