@@ -3,13 +3,13 @@ lecteur »): 00d played by campaign/scene.c (fftscn), the chapel's format B0 unc
 (tools/scenes.py FSC1, beats as tools/opening_assets.py writes them). A trial: the files are
 written under x/studio/scenes/S/ti-real/, never into a package, and nothing here is approved.
 
-- ffs3: one STORY step: the picture (the view the pilot found, its default crop: 160 x 100,
+- ffs3: one PLAY step (tools/scene_pack.py: a STORY packed, 2026-12-23): the picture (the view the pilot found, its default crop: 160 x 100,
   ZX0, sp.window) and its beats. Silent beats (hold = TI frames, 32 a second) where the trace
   changes with no line open; one dialogue beat per line, its actors as at the line's middle.
   Every beat carries one event (opening_find, advance: a beat of another event ends the step).
-- ffp3: the pose table (logical -> frame key, bit 15 mirrored), named in the set's header.
-- ffcc: the frames the chapter's banks (ffca, ffcb) do not hold, one LZSA1 stream each
-  (tools/common_actors.py's layout), numbered after them.
+  Its script carries the pose table (logical -> frame key, bit 15 mirrored).
+- ffsq: the frames the chapter's banks (ffca, ffcb) do not hold: this scene's alone here, the
+  whole chapter's in one bank once `pooled` has built it (each pose once).
 - ffcp: the core's portraits with the speakers' added from their sheets (common_portraits),
   for this trial only.
 
@@ -19,6 +19,7 @@ PIC_SKY, beat_vpan) and the box's side per line (bit 7 of a beat's event). What 
 outside the chapel's sprite groups (gfx >= 11 slide without a walk cycle)."""
 import json
 import math
+import pickle
 import struct
 import sys
 from pathlib import Path
@@ -30,9 +31,13 @@ import spritestudio as ss
 import scenepilot as sp
 
 FFT = sc.FFT
+sys.path.insert(0, str(FFT / 'tools'))
+import scene_pack  # noqa: E402
+import scenes  # noqa: E402
+
 TI_HZ = 32
 EVENT = 14
-SET, TABLE, BANK = 'ffs3', 'ffp3', 'ffcc'
+SET, BANK = 'ffs3', 'ffsq'
 GFX0 = 12                                    # gfx 12: a glide over the beat's hold, no walk cycle (beats.inc)
 SLOTS = 13                                   # scene.c's ACTOR_SLOTS (NUNIT + 2)
 ASCII = {'…': '...', '’': "'", '‘': "'", '“': '"', '”': '"', '—': '-'}
@@ -392,7 +397,6 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     Three by default: a six-row box opening cold peaked at 502k cycles on 00d, three at 395k
     (the user, 2026-12-22: under 418k). The box's side per line is the pilot's (the side that
     hides fewer actor pixels), bit 7 of the beat's event (scene.c)."""
-    import extract
     import scene_picture as spic
     import units
     st = st or sp.Stage(sid)
@@ -796,7 +800,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         b['vstep'] = (b['win'][1] - oy) >> 3
         b['pan'] = (b['win'][0] - ox) | b['vstep'] & 7
         b['actors'] = tuple((g, f, x - ox, y - oy - sky, q) for g, f, x, y, q in b['actors'])
-    picture = extract.zx0pack.pack(spic.window(p['planes'], fx + ox, fy + oy + sky, pw, ph - sky).tobytes())
+    planes = spic.window(p['planes'], fx + ox, fy + oy + sky, pw, ph - sky).tobytes()
     stride = pw // 8 | (ph - sky - 100) // 8 << 8 | (sky // 8 & 7) << 13 | (sky // 8 >> 3) << 6
     # the beats' bank (opening_assets.dialogue's layout), one STORY step
     blob = []
@@ -807,28 +811,23 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             r += struct.pack('>BBhhH', g, face, x, y, pose)
         r += b['speaker'].encode('ascii') + b'\0' + b['text'].encode('ascii') + b'\0'
         blob.append(bytes(r))
-    sys.path.insert(0, str(FFT / 'tools'))
-    import scenes
-    scene = scenes.scene_set(TABLE, [(scenes.STORY, beats[0]['pan'], [picture, stride, scenes.beat_block(blob)])])
-    table_raw = struct.pack('>%dH' % len(table), *table)
-    streams = [extract.lzsa1pack(r) for r in new]
-    head = bytearray(struct.pack('>H', len(new)))
-    at = 0
-    for s in streams:
-        head += struct.pack('>H', at)
-        at += len(s)
-    bank = bytes(head) + b''.join(streams)
+    parts = dict(planes=planes, stride=stride, cols=pw // 8, rows=ph - sky, pan=beats[0]['pan'],
+                 block=scenes.beat_block(blob), table=table, old=len(old), new=new)
+    (out / 'parts.pickle').write_bytes(pickle.dumps(parts))
+    pool = scene_pack.PoseBank({sid: new})
+    scene, keys, picture = packed(parts, pool)
+    bank = pool.pack() if new else b''
     speakers = sorted({b['speaker'] for b in beats if b['speaker']})
     ffcp, added, missing = portraits([(s, portrait_source(st, s)) for s in speakers])
-    files = {SET: scene, TABLE: table_raw, BANK: bank, 'ffcp': ffcp}
+    files = {SET: scene, BANK: bank, 'ffcp': ffcp}
     for name, raw in files.items():
         (out / (name + '.bin')).write_bytes(raw)
     info = dict(scene=sid, view=st.rot, window=dict(x=fx + ox, y=fy + oy + sky, w=pw, h=ph - sky, sky=sky), beats=len(beats),
                 dialogue=sum(1 for b in beats if not b['hold']), silent=sum(1 for b in beats if b['hold']),
                 logical=len(table), new_frames=len(new), reused_frames=len(table) - len(new),
-                bytes={SET: len(scene), TABLE: len(table_raw), BANK: len(bank), 'picture': len(picture),
-                       'beats': len(scenes.beat_block(blob)), 'ffcp_added': len(ffcp) - (FFT / 'campaign/data/ffcp.bin').stat().st_size},
-                pack_added=len(scene) + len(table_raw) + len(bank),
+                bytes={SET: len(scene), BANK: len(bank), 'picture': len(picture),
+                       'script': len(scene) - len(picture), 'beats': len(parts['block']), 'ffcp_added': len(ffcp) - (FFT / 'campaign/data/ffcp.bin').stat().st_size},
+                table=keys, pack_added=len(scene) + len(bank),
                 portraits_added=added, portraits_missing=missing,
                 no_frame={'%s:%s' % k: v for k, v in st.missing.items()},
                 slots={str(c): dict(slot=slot[c], gfx=gfx[c], key=st.who[c]['key']) for c in cast},
@@ -845,23 +844,51 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                 groups_left_out=left_out,
                 cuts=sp.cut_list(st.sid, st.cuts))
     (out / 'build.json').write_text(json.dumps(info, indent=1) + '\n')
-    log('ffs3 %d o (image %d, beats %d), ffp3 %d o, ffcc %d o (%d images neuves, %d reprises) ; ffcp +%d o, portraits ajoutés %s, manquants %s'
-        % (len(scene), len(picture), info['bytes']['beats'], len(table_raw), len(bank), len(new), info['reused_frames'],
+    log('ffs3 %d o (image %d, déroulé %d pour %d), ffsq %d o (%d images neuves, %d reprises) ; ffcp +%d o, portraits ajoutés %s, manquants %s'
+        % (len(scene), len(picture), info['bytes']['script'], info['bytes']['beats'], len(bank), len(new), info['reused_frames'],
            info['bytes']['ffcp_added'], added, missing))
     log('%d beats : %d répliques, %d silencieux' % (len(beats), info['dialogue'], info['silent']))
     return info
 
 
+def packed(parts, pool):
+    """A trial's set over a pose bank: (its bytes, the pose table's keys, its picture's bytes)."""
+    chunks, number = pool.pick(parts['new']) if parts['new'] else ([], {})
+    key = lambda k: k if k & 0x7FFF < parts['old'] else (                                           # noqa: E731
+        k & 0x8000 | scene_pack.OWN | number[parts['new'][(k & 0x7FFF) - parts['old']]])
+    keys = [key(k) for k in parts['table']]
+    picture = scene_pack.picture(parts['planes'], parts['cols'], parts['rows'])
+    script = scene_pack.script(parts['block'], keys, BANK, chunks, len(parts['planes']))
+    return scenes.scene_set('', [(scenes.PLAY, parts['pan'], [picture, parts['stride'], script])]), keys, picture
+
+
+def pooled(sids):
+    """The scenes built, over one pose bank: every pose once. Writes each one's set and the
+    bank over the trial's own (play and measure then run the chapter's bytes); the sizes."""
+    parts = {s: pickle.loads((folder(s) / 'parts.pickle').read_bytes()) for s in sids}
+    pool = scene_pack.PoseBank({s: p['new'] for s, p in parts.items()})
+    bank, size = pool.pack(), dict(scenes={}, poses=len(pool.order))
+    for s, p in parts.items():
+        scene, keys, picture = packed(p, pool)
+        info = json.loads((folder(s) / 'build.json').read_text())
+        info['table'] = keys
+        (folder(s) / 'build.json').write_text(json.dumps(info, indent=1) + '\n')
+        (folder(s) / (SET + '.bin')).write_bytes(scene)
+        (folder(s) / (BANK + '.bin')).write_bytes(bank)
+        size['scenes'][s] = dict(set=len(scene), picture=len(picture), script=len(scene) - len(picture))
+    size.update(bank=len(bank), sets=sum(x['set'] for x in size['scenes'].values()))
+    size['total'] = size['bank'] + size['sets']
+    return size
 
 
 def data_dir(sid):
-    """The PC player's data folder: this trial's four files, then the shipped banks."""
+    """The PC player's data folder: this trial's three files, then the shipped banks."""
     out = folder(sid)
     data = out / 'data'
     import shutil
     shutil.rmtree(data, ignore_errors=True)
     data.mkdir(parents=True)
-    for name in (SET, TABLE, BANK, 'ffcp'):
+    for name in (SET, BANK, 'ffcp'):
         (data / (name + '.bin')).write_bytes((out / (name + '.bin')).read_bytes())
     for bank in (FFT / 'opening/data', FFT / 'campaign/data'):
         for f in bank.glob('*.bin'):
@@ -935,7 +962,7 @@ def measure(sid='00d', log=print):
                     str(root / 'runtime/core/rt_core.c'), str(root / 'lib/unpack68k.s'),
                     str(root / 'tools/extgraph/lib/tilemap.a')], cwd=tc, check=True, capture_output=True)
     files = []
-    for v in ('ffca', 'ffcb', 'ffcc', 'ffcp', 'ffcu', 'ffflow', 'ffov0', TABLE, SET):
+    for v in ('ffca', 'ffcb', BANK, 'ffcp', 'ffcu', 'ffflow', 'ffov0', SET):
         src = out / 'data' / (v + '.bin')
         if not src.exists():
             continue
@@ -1012,7 +1039,7 @@ def compare(sid='00d', st=None, bud=None, log=print):
     skip = {int(c) for c in info.get('unsupported', {})} | {int(c) for c in info.get('wide', {})}
     skip_slots = {s_ for w in info.get('wide', {}).values() for s_ in w['slots']}
     groups = info.get('groups', [])                # glued bodies: one picture, not its people's poses
-    table = list(struct.unpack('>%dH' % info['logical'], (out / (TABLE + '.bin')).read_bytes()))
+    table = info['table']
     fx, fy = info['window']['x'], info['window']['y']
     starts = [(b['t'], k) for k, b in enumerate(info['trace'])]
 
