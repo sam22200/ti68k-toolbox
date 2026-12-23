@@ -20,7 +20,7 @@ typedef struct {
     int hair, clothes, materials, eye_h, eye_gap, eye_dy, glint;
 } SprLook;
 
-typedef struct { int size, ymin, ymax, sx; unsigned char cols[SL_MAX]; } SlGroup;
+typedef struct { int size, ymin, ymax, sx, sy; unsigned char cols[SL_MAX]; } SlGroup;
 
 /* the group's fullest column, the nearest to x (units.sprite's col) */
 static int sl_col(const SlGroup *g, int w, double x)
@@ -33,6 +33,75 @@ static int sl_col(const SlGroup *g, int w, double x)
 
 static int sl_isskin(int c) { return c >= 13 && c <= 15; }
 
+#define CV(yy, xx) ((yy) >= 0 && (yy) < h && (xx) >= 0 && (xx) < w ? cv[(yy) * w + (xx)] : 0)
+/* a source row from the anchor, once the walk's raise is taken up by the legs */
+static double sl_up(int y, int oy, double shift)
+{
+    double f = (double)(oy - y) / SL_SHIN;
+    return y - oy + shift * (f < 0 ? 0 : f > 1 ? 1 : f);
+}
+
+/* the drawing cut into TI cells (units.sprite's cells): mask, greys, and the cells of skin */
+static int sl_cells(const unsigned char *cv, const unsigned char *skin, int w, int h, int ox, int oy,
+                    const int *grey, const int *ramp, int lift, double shift, int top, int dx, int dy,
+                    const SprLook *k, unsigned char m[SL_H + 2][SL_W + 2], signed char g[SL_H][SL_W],
+                    unsigned char still[SL_H][SL_W])
+{
+    int n[SL_H][SL_W], opq[SL_H][SL_W], skins[SL_H][SL_W], bd[SL_H][SL_W], hist[SL_H][SL_W][4];
+    int tty[SL_MAX], ttx[SL_MAX], chin, x, y, i;
+    /* every source pixel into its TI cell */
+    for (y = 0; y < h; y++)
+        tty[y] = (int)floor((sl_up(y, oy, shift) + .5) * k->scale) + SL_FOOT - lift + dy;
+    for (x = 0; x < w; x++) ttx[x] = (int)floor((x + .5 - ox) * k->scale) + SL_W / 2 + dx;
+    memset(opq, 0, sizeof opq); memset(skins, 0, sizeof skins); memset(bd, 0, sizeof bd);
+    memset(hist, 0, sizeof hist); memset(n, 0, sizeof n);
+    /* n counts the source pixels of a cell, those outside the drawing too */
+    for (y = -40; y < h + 40; y++) {
+        int ty = y >= 0 && y < h ? tty[y] : (int)floor((sl_up(y, oy, shift) + .5) * k->scale) + SL_FOOT - lift + dy;
+        if (ty < 1 || ty >= SL_H || y - oy < -96 || y - oy >= 32) continue;
+        for (x = -40; x < w + 40; x++) {
+            int tx = x >= 0 && x < w ? ttx[x] : (int)floor((x + .5 - ox) * k->scale) + SL_W / 2 + dx;
+            if (tx >= 1 && tx < SL_W - 1 && x - ox >= -64 && x - ox < 64) n[ty][tx]++;
+        }
+    }
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+        int v = cv[y * w + x], ty = tty[y], tx = ttx[x];
+        if (!v) continue;
+        if (ty >= SL_H - 1) return 0;
+        if (ty < 1 || tx < 1 || tx >= SL_W - 1) continue;
+        opq[ty][tx]++; skins[ty][tx] += skin[y * w + x];
+        if (!k->ffline || v != 1) hist[ty][tx][grey[v]]++;
+        if (k->materials && ramp[v] >= 0) {
+            static const signed char D[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+            for (i = 0; i < 4; i++) {
+                int q = CV(y + D[i][0], x + D[i][1]);
+                if (ramp[q] >= 0 && ramp[q] != ramp[v]) { bd[ty][tx]++; break; }
+            }
+        }
+    }
+    chin = (int)floor((top - oy + 14 + shift + .5) * k->scale) + SL_FOOT + dy;
+    memset(m, 0, (SL_H + 2) * (SL_W + 2));
+    for (y = 0; y < SL_H; y++) for (x = 0; x < SL_W; x++) {
+        int *t = hist[y][x], s, v, isskin;
+        m[y + 1][x + 1] = n[y][x] > 0 && (k->fill != .5 ? opq[y][x] >= n[y][x] * k->fill : opq[y][x] * 2 >= n[y][x]);
+        if (k->vote == 1) { t[2] *= 2; t[3] *= 3; }
+        s = t[0] + t[1] + t[2] + t[3];
+        if (!s) v = 3;
+        else if (k->vote == 2) v = (int)rint((double)(t[1] + 2 * t[2] + 3 * t[3]) / s);
+        else for (v = 0, i = 1; i < 4; i++) if (t[i] > t[v]) v = i;
+        isskin = skins[y][x] * 2 >= (s > 1 ? s : 1);
+        if (still) still[y][x] = skins[y][x] * 2 >= (opq[y][x] > 1 ? opq[y][x] : 1);
+        if (isskin) v = v > k->skin ? v - k->skin : 0;
+        else if (k->materials && bd[y][x] * 3 >= (n[y][x] > 1 ? n[y][x] : 1)) v = v + k->materials > 3 ? 3 : v + k->materials;
+        if ((k->hair || k->clothes) && !lift) {
+            if (y < chin && !isskin) v = v > k->hair ? v - k->hair : 0;
+            if (y >= chin) v = v + k->clothes > 3 ? 3 : v + k->clothes;
+        }
+        g[y][x] = (signed char)v;
+    }
+    return 1;
+}
+
 /* cv: w x h palette indices (0 transparent), the feet anchor at (ox, oy) of it; pal: BGR555.
    out: greys 0-3, -1 transparent. 0 when the pose does not fit (units.sprite's assertion). */
 static int spr_look_render(const unsigned char *src, int w, int h, int ox, int oy, const unsigned short *pal,
@@ -40,14 +109,14 @@ static int spr_look_render(const unsigned char *src, int w, int h, int ox, int o
 {
     static unsigned char cv[SL_MAX * SL_MAX], eye[SL_MAX * SL_MAX], skin[SL_MAX * SL_MAX];
     static short stack[SL_MAX * 8];
-    int n[SL_H][SL_W], opq[SL_H][SL_W], skins[SL_H][SL_W], bd[SL_H][SL_W], hist[SL_H][SL_W][4];
-    signed char g[SL_H][SL_W];
-    unsigned char m[SL_H + 2][SL_W + 2], edge[SL_H][SL_W], isskin[SL_H][SL_W], eyepx[SL_H][SL_W];
+    signed char g[SL_H][SL_W], g2[SL_H][SL_W];
+    unsigned char m[SL_H + 2][SL_W + 2], m2[SL_H + 2][SL_W + 2];
+    unsigned char edge[SL_H][SL_W], still[SL_H][SL_W], eyepx[SL_H][SL_W];
     double lum[16], cut[3], c = 14.5, kk = 1 - .15 * k->contrast;
-    int grey[16], ramp[16], top = -1, chin, x, y, i, j, r, npos = 0, pos[2][2], tty[SL_MAX], ttx[SL_MAX];
+    int grey[16], ramp[16], top = -1, x, y, i, j, r, npos = 0, neyes, pos[2][2];
     static SlGroup gr[SL_MAXG];
     static unsigned char lab[SL_MAX * SL_MAX];
-    int ng = 0, pick[2]; double gx[2], mid = 0;
+    int ng = 0, pick[2]; double gx[2], mid = 0, shift;
     static const int T[3] = {7, 16, 22};
 
     if (w <= 0 || h <= 0 || w > SL_MAX || h > SL_MAX) return 0;
@@ -60,7 +129,6 @@ static int spr_look_render(const unsigned char *src, int w, int h, int ox, int o
     ramp[0] = ramp[1] = ramp[2] = -1;                   /* units.ramps */
     for (i = 3, j = 0; i < 16; i++) { if (i > 3 && (lum[i] < lum[i - 1] || i == 13)) j++; ramp[i] = j; }
     memcpy(cv, src, (size_t)w * h);
-#define CV(yy, xx) ((yy) >= 0 && (yy) < h && (xx) >= 0 && (xx) < w ? cv[(yy) * w + (xx)] : 0)
     for (y = 0; y < h && top < 0; y++) {
         for (x = j = 0; x < w; x++) j += cv[y * w + x] > 0;
         if (j > 2) top = y;
@@ -86,7 +154,7 @@ static int spr_look_render(const unsigned char *src, int w, int h, int ox, int o
         while (sp) {                                    /* 8-connected; at most 4 rows of w */
             int p = stack[--sp], py = p / w, px = p % w, a, b;
             lab[p] = (unsigned char)(ng + 1);
-            q->size++; q->sx += px; q->cols[px]++;
+            q->size++; q->sx += px; q->sy += py; q->cols[px]++;
             if (py < q->ymin) q->ymin = py;
             if (py > q->ymax) q->ymax = py;
             for (a = -1; a <= 1; a++) for (b = -1; b <= 1; b++) {
@@ -128,57 +196,39 @@ static int spr_look_render(const unsigned char *src, int w, int h, int ox, int o
             mid += gr[pick[i]].ymin + (rows < 2 ? rows : 2) / 2.;
         }
         if (npos == 2) mid /= 2;
+        neyes = npos;
         if (!k->eyes || lift) npos = 0;
     }
-    /* every source pixel into its TI cell */
-    if (!k->eye_guard || lift) bob = 0;                 /* the walk's body cut where it stands */
-    for (y = 0; y < h; y++)
-        tty[y] = (int)floor(((y < oy - SL_SHIN ? y + bob : y) + .5 - oy) * k->scale) + SL_FOOT - lift + dy;
-    for (x = 0; x < w; x++) ttx[x] = (int)floor((x + .5 - ox) * k->scale) + SL_W / 2 + dx;
-    memset(opq, 0, sizeof opq); memset(skins, 0, sizeof skins); memset(bd, 0, sizeof bd);
-    memset(hist, 0, sizeof hist); memset(n, 0, sizeof n);
-    /* n counts the source pixels of a cell, those outside the drawing too */
-    for (y = -40; y < h + 40; y++) {
-        int ty = y >= 0 && y < h ? tty[y] : (int)floor(((y < oy - SL_SHIN ? y + bob : y) + .5 - oy) * k->scale) + SL_FOOT - lift + dy;
-        if (ty < 1 || ty >= SL_H || y - oy < -96 || y - oy >= 32) continue;
-        for (x = -40; x < w + 40; x++) {
-            int tx = x >= 0 && x < w ? ttx[x] : (int)floor((x + .5 - ox) * k->scale) + SL_W / 2 + dx;
-            if (tx >= 1 && tx < SL_W - 1 && x - ox >= -64 && x - ox < 64) n[ty][tx]++;
-        }
-    }
-    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
-        int v = cv[y * w + x], ty = tty[y], tx = ttx[x];
-        if (!v) continue;
-        if (ty >= SL_H - 1) return 0;
-        if (ty < 1 || tx < 1 || tx >= SL_W - 1) continue;
-        opq[ty][tx]++; skins[ty][tx] += skin[y * w + x];
-        if (!k->ffline || v != 1) hist[ty][tx][grey[v]]++;
-        if (k->materials && ramp[v] >= 0) {
-            static const signed char D[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
-            for (i = 0; i < 4; i++) {
-                int q = CV(y + D[i][0], x + D[i][1]);
-                if (ramp[q] >= 0 && ramp[q] != ramp[v]) { bd[ty][tx]++; break; }
+    /* the walk's body: one cut for all its frames, a row lower on the low ones (units.sprite) */
+    if (!k->eye_guard || lift) shift = 0;
+    else shift = bob < 0 ? bob + 1 / k->scale : bob;
+    if (!sl_cells(cv, skin, w, h, ox, oy, grey, ramp, lift, shift, top, dx, dy, k, m, g, still)) return 0;
+    if (shift != 0) {                                   /* the hair keeps the frame's own shades */
+        int t = -1, best = 0, bn = 1 << 20, last = 0;
+        static const signed char K[5] = {0, 1, -1, 2, -2};
+        if (!sl_cells(cv, skin, w, h, ox, oy, grey, ramp, lift, 0, top, dx, dy, k, m2, g2, NULL)) return 0;
+        for (y = 0; y < SL_H && t < 0; y++) for (x = 0; x < SL_W; x++) if (m[y + 1][x + 1]) t = y;
+        if (t < 0) return 0;
+        for (i = 0; i < 5; i++) {
+            int bad = 0;
+            for (y = t > 0 ? t - 1 : 0; y < t + 9 && y < SL_H; y++) for (x = 0; x < SL_W; x++) {
+                r = (y - K[i] + SL_H) % SL_H;
+                bad += (m[y + 1][x + 1] ? g[y][x] : -1) != (m2[r + 1][x + 1] ? g2[r][x] : -1);
             }
+            if (bad < bn) { bn = bad; best = K[i]; }
         }
-    }
-    chin = (int)floor((top + bob + 14 + .5 - oy) * k->scale) + SL_FOOT + dy;
-    memset(m, 0, sizeof m);
-    for (y = 0; y < SL_H; y++) for (x = 0; x < SL_W; x++) {
-        int *t = hist[y][x], s, v;
-        m[y + 1][x + 1] = n[y][x] > 0 && (k->fill != .5 ? opq[y][x] >= n[y][x] * k->fill : opq[y][x] * 2 >= n[y][x]);
-        if (k->vote == 1) { t[2] *= 2; t[3] *= 3; }
-        s = t[0] + t[1] + t[2] + t[3];
-        if (!s) v = 3;
-        else if (k->vote == 2) v = (int)rint((double)(t[1] + 2 * t[2] + 3 * t[3]) / s);
-        else for (v = 0, i = 1; i < 4; i++) if (t[i] > t[v]) v = i;
-        isskin[y][x] = skins[y][x] * 2 >= (s > 1 ? s : 1);
-        if (isskin[y][x]) v = v > k->skin ? v - k->skin : 0;
-        else if (k->materials && bd[y][x] * 3 >= (n[y][x] > 1 ? n[y][x] : 1)) v = v + k->materials > 3 ? 3 : v + k->materials;
-        if ((k->hair || k->clothes) && !lift) {
-            if (y < chin && !isskin[y][x]) v = v > k->hair ? v - k->hair : 0;
-            if (y >= chin) v = v + k->clothes > 3 ? 3 : v + k->clothes;
+        for (i = 0; i < neyes; i++) {
+            const SlGroup *q = &gr[pick[i]];
+            int ey = (int)rint(((double)(q->sy - q->size * oy) / q->size + shift + .5) * k->scale) + SL_FOOT + dy;
+            int ex = (int)floor((gx[i] + .5 - ox) * k->scale) + SL_W / 2 + dx;
+            for (y = ey - 2; y < ey + 3; y++) for (x = ex - 1; x < ex + 2; x++)
+                if (y >= 0 && y < SL_H && x >= 0 && x < SL_W) still[y][x] = 1;
+            if (ey + 1 > last) last = ey + 1;
         }
-        g[y][x] = (signed char)v;
+        for (y = 0; y <= last && y < SL_H; y++) for (x = 0; x < SL_W; x++) {
+            r = (y - best + SL_H) % SL_H;
+            if (!still[y][x] && m[y + 1][x + 1] && m2[r + 1][x + 1]) g[y][x] = g2[r][x];
+        }
     }
 #define M(yy, xx) m[(yy) + 1][(xx) + 1]
     for (y = 0; y < SL_H; y++) for (x = 0; x < SL_W; x++) {
@@ -193,7 +243,7 @@ static int spr_look_render(const unsigned char *src, int w, int h, int ox, int o
         for (i = 0; i < 2; i++) { j = pos[0][i]; pos[0][i] = pos[1][i]; pos[1][i] = j; }
     if (npos == 2 && pos[1][1] - pos[0][1] < k->eye_gap) pos[1][1] = pos[0][1] + k->eye_gap;
     if (k->eye_guard && npos) {                         /* both on one row, centred on the drawing's */
-        y = (int)rint((mid + bob - oy) * k->scale - k->eye_h / 2.) + SL_FOOT + dy + k->eye_dy;
+        y = (int)rint((mid - oy + shift) * k->scale - k->eye_h / 2.) + SL_FOOT + dy + k->eye_dy;
         for (i = 0; i < npos; i++) pos[i][0] = y;
     }
     memset(eyepx, 0, sizeof eyepx);
@@ -210,6 +260,11 @@ static int spr_look_render(const unsigned char *src, int w, int h, int ox, int o
                 int a = y + D[j][0], b = x + D[j][1];
                 if (a < SL_H && M(a, b) && !eyepx[a][b] && out[a][b] >= (j < 2 ? 3 : 2) && (j < 2 || !edge[a][b])) out[a][b]--;
             }
+        }
+    if (k->eye_guard && npos == 2 && pos[1][1] - pos[0][1] == 2)    /* between them, light grey at most */
+        for (i = 0; i < 2; i++) for (r = 0; r < k->eye_h; r++) {
+            y = pos[i][0] + r; x = pos[i][1];
+            if (y >= 0 && y < SL_H && x >= 0 && x < SL_W && eyepx[y][x] && out[y][pos[0][1] + 1] > 1) out[y][pos[0][1] + 1] = 1;
         }
     for (y = 0; y < SL_H; y++) for (x = 0; x < SL_W; x++)       /* the white outline */
         if (!M(y, x) && (M(y - 1, x) || M(y + 1, x) || M(y, x - 1) || M(y, x + 1))) out[y][x] = 0;
