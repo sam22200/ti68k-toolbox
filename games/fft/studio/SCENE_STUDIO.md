@@ -257,18 +257,19 @@ frame stays 160 or 224 x 100 until M5 decides the scrolls.
 (`cast.json`); nothing ships. View: yaw Y -> (1 - (Y - 512) / 1024) mod 4 (INTERPRETATION:
 chapel 3584 / view 2; 00d 4608 / view 1, as on the PS1). Default crop, actors by `scenecrop.screen`, the chapel's mirroring. Poses: the chapter's budget
 (frame rule: first, last, held, every other frame; side GIFs take PS1 images by the cast's (i, f)). Checks: in frame, not hidden (depth),
-not under the box, PS1 against TI (tile, facing, pose within 8 px); off-map units are
-overlays; a still tail after the scene (the replay's cap) is cut. `scenepilot_ti.py S [--rows N] [play|measure|compare|gifs]` feeds the real
+not under the box, PS1 against TI (tile, facing, pose within 8 px); a unit never on the map is an
+overlay; a still tail after the scene (the replay's cap) is cut. `scenepilot_ti.py S [--rows N] [play|measure|compare|gifs]` feeds the real
 player (FSC1/B0: ffs3, ffp3, ffcc, ffcp) under `x/studio/scenes/S/ti-real/`: 00d plays 103 s
 (PS1 102), PC = 68000 checksums. Three box rows, the text pre-drawn half a row a frame; bit 7
 of a beat's event puts its box at the top. Beats aim at their end, gfx 12 actors glide; a line page shows one stage. `frame_windows`: the picture is the scene's reach (160 px across, 348 rows
-down and 248 of white sky above, drawn, unstored: 9 of the 17 chapter I scenes open in the sky or end there, 035 by 260 rows; a beat's 8-row step from the sky's top, low 3 bits in its pan byte and high 4 in its actor count's high nibble, scene.c `beat_vpan`: no byte more; the stage opens as the PS1 picture lights up, `scenepilot.lit_time`, 16 scenes had actors popping in in the dark), window and box side chosen
-per line (`scenepilot.tracks` reads the trace first: a walk cycle on the spot shows the actor's next standing pose; an actor leaving mid-scene runs to the map's edge along its facing, 035's chocobo), centred on the action first (`FOCUS`: the actors that move, during holds only (lines keep their box placement); a still hold takes the movers of a beat within 3 s; still actors weigh 0.5 out of frame), then on the PS1 camera (`cam` in each cast snapshot: g_battle_camera_integer_coords, 0x800f5b9c; a hold ends at each 8 px step of it, « hors cadre » counts only actors the PS1 shows;
+down and 248 of white sky above, drawn, unstored: 9 of the 17 chapter I scenes open in the sky or end there, 035 by 260 rows; a beat's 8-row step from the sky's top, low 3 bits in its pan byte and high 4 in its actor count's high nibble, scene.c `beat_vpan`: no byte more; a picture over 65,520 bytes shortens the windows' reach; a closing pull-back lifts the window, `Stage.rise`; the stage opens as the PS1 picture lights up, `scenepilot.lit_time`, 16 scenes had actors popping in in the dark), window and box side chosen
+per line (`scenepilot.tracks` reads the trace first: a walk cycle on the spot shows the actor's next standing pose; positions as drawn: +0x40 + script +0x50 + event +0x60; persons: `posebudget.snapshots`, 16 records, an id reused by another sheet is another person; front or back sprite by the game's rule for the kept view, `seen_from`), centred on the action first (`FOCUS`: the actors that move, during holds only (lines keep their box placement); a still hold takes the movers of a beat within 3 s; still actors weigh 0.5 out of frame), then on the PS1 camera (`cam` in each cast snapshot: g_battle_camera_integer_coords, 0x800f5b9c; a hold ends at each 8 px step of it, « hors cadre » counts only actors the PS1 shows;
 01c pans up 41-42.5 s and back 46.5-48.5 s as the PS1; what the PS1 does not frame together is not split, FACE_TO_FACE.md). Slots by presence (13), one actor enters a frame; FMB1 bodies as two 16 x 26 strips;
 faces from EVTFACE.BIN (Balbanes 0, Death Corps fencer 48) or `BY_NAME`. `scenebatch.py [CH]`
 runs it on a chapter's traced scenes (not battles): view rule (the yaw while lines are read)
 vs the record with a proof PNG, `posebudget.budget` (a trial; builds read `sprite_kept`),
-objects to remove or ring, a confidence and points to settle (`x/studio/scenes/placement/`).
+objects to remove or ring, a confidence and points to settle (`x/studio/scenes/placement/`);
+event poses not in `manifest/scene_poses.json` (seen by the user) are held: nearest battle pose.
 
 ### The furniture outline, « Détourage » (2026-12-21)
 
