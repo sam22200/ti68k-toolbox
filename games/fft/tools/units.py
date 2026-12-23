@@ -241,8 +241,9 @@ SHIN = 8                         # source rows over the feet's anchor where the 
 
 
 def walk_bob(tiles):
-    """Source rows the walk raises the head in this frame, 0-2: its 32 x 40 tile's height."""
-    return next((-33 - t[1] for t in tiles if t[0] == -17 and t[4:6] == (32, 40) and -35 <= t[1] < -33), 0)
+    """Source rows from this frame's body to the walk's middle height, -1 to 1 (its 32 x 40
+    tile's own height); 0 for a frame that is not of the walk or idle."""
+    return next((-34 - t[1] for t in tiles if t[0] == -17 and t[4:6] == (32, 40) and -35 <= t[1] <= -33), 0)
 
 
 def sprite(spr, tiles, lift=0, look=None):
@@ -308,10 +309,11 @@ def sprite(spr, tiles, lift=0, look=None):
     dx, dy = lk.get('shift') or (0, 0)                              # S7: the pose moved in its cell
     up, bob = ys, 0
     if lk['eye_guard'] and not lift:
-        # the walk (and idle) raises the whole body 0, 1 or 2 source pixels: cut into TI rows where
-        # it stands, or 0.6 cuts it another way on each frame and the face flickers (Delita, user
-        # 2026-12-23). The shins take up the difference: at the neck it ate the chin, the collar
-        # and the shoulder (Agrias, same day)
+        # the walk (and idle) raises the whole body 0, 1 or 2 source pixels: cut into TI rows at one
+        # height, or 0.6 cuts it another way on each frame and the face flickers (Delita, user
+        # 2026-12-23). The middle one: it keeps the most shades in the hair (Agrias; 95 bodies
+        # measured). The shins take up the difference: at the neck it ate the chin, the collar
+        # and the shoulder (same day)
         bob = walk_bob(tiles)
         up = np.where(ys < oy - SHIN, ys + bob, ys)
     ty = np.floor((up + .5 - oy) * scale).astype(int) + FOOT - lift + dy
