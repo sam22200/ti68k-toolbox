@@ -54,6 +54,7 @@ def decisions(sid):
     return rec['map'], in_force(d['view']), in_force(d['trim']), in_force(d['frame'])
 
 
+TALL_REACH = 40           # a column taller than FLOOR_REACH (035's cypresses: hidden behind, never proposed)
 FLOOR_REACH = 8          # an object rises at most this many levels above the floor around it
 EDGE = .05               # a polygon lying this close to the grid's edge plane is the wall itself
 WIDEST = 6               # an object over more tiles is a dais or a wall run, not furniture
@@ -63,8 +64,10 @@ MAIN = 3                 # an object this many levels tall, or over two tiles, i
 # A ring's style: a solid grey (0 white .. 3 black), the inverse of the grey under it (strong:
 # white on the dark greys, black on the light ones; soft: light grey / dark grey), dotted
 # (white on every other ring pixel), or one side only, in white (under: the pixels just
-# below it; right: just right of it) -- the user's list, 2026-12-21.
-STYLES = ('white', 'light', 'dark', 'black', 'inverse', 'soft', 'dotted', 'under', 'right')
+# below it; right: just right of it) -- the user's list, 2026-12-21; the last one takes the
+# object out of the picture and its depth (the user, 2026-12-22, 035's cypress: « faudrait le virer »).
+REMOVE = 'remove'
+STYLES = ('white', 'light', 'dark', 'black', 'inverse', 'soft', 'dotted', 'under', 'right', REMOVE)
 PROPOSED = {1: 'white', 2: 'light', 0: None, 3: 'white', 4: None, 5: None, 6: 'light', 7: 'white'}   # per level found (D none: tall panels pass for doors)
 LETTERS = {1: 'P', 2: 'S', 7: 'C', 3: 'V', 5: 'D', 6: 'T', 4: 'M', 0: 'L'}   # P main, S secondary, C columns, V windows,
                                                                               # D doors, T carpets, M on a wall, L wall runs
@@ -78,7 +81,7 @@ WET = (2, 1)             # glass at most 2 levels tall and at most 1 over the fl
 DOOR = (3, .6, 2, 1)     # a door: from the floor, 3 levels tall or more, .6 to 2 tiles wide, 1 level of wall above
 
 
-def objects(polys, top, nx, nz):
+def objects(polys, top, nx, nz, reach=None):
     """The furniture: polygons standing over the floor of their tile (its lowest top around,
     by more than half a level and at most FLOOR_REACH; not a face lying in the grid's edge
     plane, a wall: a vase against it stays), joined by shared vertices, an object over more
@@ -95,7 +98,7 @@ def objects(polys, top, nx, nz):
             continue
         near = [top[(tz + dz) * nx + tx + dx] for dz in (-1, 0, 1) for dx in (-1, 0, 1)
                 if 0 <= tx + dx < nx and 0 <= tz + dz < nz and top[(tz + dz) * nx + tx + dx] is not None]
-        if near and min(near) + .5 < h.max() <= min(near) + FLOOR_REACH and h.min() >= min(near) - .1:
+        if near and min(near) + .5 < h.max() <= min(near) + (reach or FLOOR_REACH) and h.min() >= min(near) - .1:
             cand.append(i)
     parent = {i: i for i in cand}
 
@@ -140,6 +143,18 @@ def objects(polys, top, nx, nz):
     return out
 
 
+def furniture(polys, tex, pal, top, nx, nz):
+    """objects(), the wall features and carpets, then the columns taller than FLOOR_REACH
+    (key 'c' + their tile: 035's cypress 'c2.5' hid Alma and the thieves)."""
+    objs = objects(polys, top, nx, nz)
+    objs += wall_features(polys, tex, pal, {i for o in objs for i in o['polys']}, top, nx, nz)
+    objs += carpets(polys, tex, pal, {i for o in objs for i in o['polys']}, top, nx, nz)
+    used = {i for o in objs for i in o['polys']}
+    objs += [dict(o, key='c' + o['key']) for o in objects(polys, top, nx, nz, TALL_REACH)
+             if o['level'] == 7 and o['tall'] > FLOOR_REACH and not used & set(o['polys'])]
+    return objs
+
+
 def render(disc, files, m, rot, trim=None, canvas=None, found=False):
     """(lum, diag, cidx, pal, (SC_OY, rows)) of map m's view rot at K x the TI's pixels, its
     trim in force, on a canvas that holds the whole trimmed map (the chapel's 320 x 212 at
@@ -165,9 +180,7 @@ def render(disc, files, m, rot, trim=None, canvas=None, found=False):
         polys = extract.shipped_polygons(mesh, nx, nz, m)
         if remove:                          # the scene's « retirer » (scenebatch's proposals)
             top = extract.terrain(mesh, nx, nz)[1]
-            objs = objects(polys, top, nx, nz)
-            objs += wall_features(polys, tex, pal, {i for o in objs for i in o['polys']}, top, nx, nz)
-            objs += carpets(polys, tex, pal, {i for o in objs for i in o['polys']}, top, nx, nz)
+            objs = furniture(polys, tex, pal, top, nx, nz)
             gone = {i for o in objs if o['key'] in remove for i in o['polys']}
             polys = [q for i, q in enumerate(polys) if i not in gone]
         ys = []
@@ -187,9 +200,7 @@ def render(disc, files, m, rot, trim=None, canvas=None, found=False):
         if found:
             K = extract.K
             top = extract.terrain(mesh, nx, nz)[1]
-            objs = objects(polys, top, nx, nz)
-            objs += wall_features(polys, tex, pal, {i for o in objs for i in o['polys']}, top, nx, nz)
-            objs += carpets(polys, tex, pal, {i for o in objs for i in o['polys']}, top, nx, nz)
+            objs = furniture(polys, tex, pal, top, nx, nz)
             of = np.full(len(polys) + 1, -1, np.int16)
             for k, o in enumerate(objs):
                 of[o['polys']] = k
@@ -472,7 +483,7 @@ def outline(g, labels, objs, value):
     odd = (np.add.outer(np.arange(g.shape[0]), np.arange(g.shape[1])) & 1).astype(bool)
     for k, o in enumerate(objs):
         st = value.get('objects', {}).get(o['key'])
-        if not st:
+        if not st or st == REMOVE:
             continue
         m = labels == k
         grow = m.copy()
@@ -526,17 +537,17 @@ def picture(lum, diag, cidx, pal, canvas, found=None, outlined=None):
     return dict(grey=g, rgb=rgb, planes=np.stack([pack(g & 1), pack(g >> 1)] + layers), canvas=canvas)
 
 
-def window(planes, x, y, w):
-    """The planes' window: 100 rows from y, w / 8 byte columns from x (both on byte columns),
+def window(planes, x, y, w, h=100):
+    """The planes' window: h rows from y, w / 8 byte columns from x (both on byte columns),
     blank outside the canvas, as the scene set stores it before packing."""
     if x % 8 or w % 8:
         raise ValueError('window: x and w on byte columns (multiples of 8)')
-    out = np.zeros((planes.shape[0], 100, w // 8), np.uint8)
+    out = np.zeros((planes.shape[0], h, w // 8), np.uint8)
     rows = planes.shape[1]
     for j in range(w // 8):
         c = x // 8 + j
         if 0 <= c < planes.shape[2]:
-            for r in range(100):
+            for r in range(h):
                 if 0 <= y + r < rows:
                     out[:, r, j] = planes[:, y + r, c]
     return out

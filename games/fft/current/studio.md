@@ -215,3 +215,10 @@ Continuous gates on every ship: the card before submit, then the merge queue's f
   parallel (Track E).
 - **Pending user decisions**: margin policy beyond the 180,000 earmarked in Pack I;
   extractor distribution; scene format (after the benchmark).
+- **Map 7, Riovanes inside (scene 11c, chapter III)**, the user 2026-12-22, for later with
+  the map ripper: its scene picture is a raw extraction, never through the map Studio: no
+  edges as the normal maps, no outline of the primary and secondary objects, and on the
+  lower floor walls the PS1 does not draw cover Ramza. To rip in the map Studio with the
+  full C2 treatment (edges, object outlines) before 11c plays. The actors' white outline is
+  already there in the scene player: all 735 poses of the 17 Chapter I scenes and 11c
+  checked, none without it (the 11c Versus mock-up drew raw PS1 frames, hence no outline).

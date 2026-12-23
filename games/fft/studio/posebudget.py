@@ -72,36 +72,66 @@ def even(waits):
 
 # ---------------------------------------------------------------- the PS1 traces
 
-def actors(sid):
-    """cast id -> sheet, Sprite Studio person key, EVTCHR bank: an event extra on a borrowed
-    body (Balbanes on Alma's sheet) is the Sprite Studio's virtual sheet."""
+RECORDS = 16      # the PS1 actor table's records (fft_decomp battle.h); past them, other data
+
+
+def snapshots(sid):
+    """The trace's snapshots, one key per person: an id is a record of the actor table, and a
+    scene gives it to somebody else once its unit has left (035: id 4 is the thief on the
+    chocobo, then Zalbag), so another sheet under an id is another person, id + 16, + 32...
+    Records past the table (films recorded before 2026-12-22: Agrias read as a wizard, a
+    fallen knight as a wall) and one caught being rewritten (a facing past a turn) are left out."""
     import scenestudio as sc
+    first, out = {}, []
+    for snap in sc.cast(sid)['cast']:
+        units = []
+        for u in snap['units']:
+            if u['slot'] >= RECORDS or u['facing'] >= 4096:
+                continue
+            sheets = first.setdefault(u['id'], [])
+            if u['sheet'] not in sheets:
+                sheets.append(u['sheet'])
+            units.append(dict(u, id=u['id'] + RECORDS * sheets.index(u['sheet'])))
+        out.append(dict(snap, units=units))
+    return out
+
+
+def actors(sid):
+    """cast id (snapshots) -> sheet, Sprite Studio person key, EVTCHR bank per animation
+    (banks; bank: any of them): an event extra on a borrowed body (Balbanes on Alma's sheet)
+    is the Sprite Studio's virtual sheet."""
     uses = [u for u in ss._scene_uses() if u['scenario'].lower() == sid]
-    extra = {}
+    extra, banks = {}, {}
     for u in uses:
         if ss.extra(u):
             extra.setdefault((u['sheet'], u['clut_bank'], u['clut']), set()).add(u['anim'])
-    banks = {u['sheet']: u['bank'] for u in uses if u['bank'] is not None}
+        if u['bank'] is not None:              # 035's Alma: 5xx from bank 14, 6xx from bank 15
+            banks.setdefault(u['sheet'], {})[u['anim']] = u['bank']
     virt = {s['evt']: s['id'] for s in ss.sheets() if s.get('evt')}
-    anims = {}
-    for snap in sc.cast(sid)['cast']:
+    anims, sheet_of = {}, {}
+    for snap in snapshots(sid):
         for u in snap['units']:
-            anims.setdefault((u['id'], u['sheet']), set()).add(u['anim'])
+            anims.setdefault(u['id'], set()).add(u['anim'])
+            sheet_of[u['id']] = u['sheet']
     out = {}
-    for (cid, sheet), an in anims.items():
-        i = sheet
+    for cid, an in anims.items():
+        i = sheet = sheet_of[cid]
         for (s, cb, cl), ea in extra.items():
             if s == sheet and len(an & ea) * 2 > len({a for a in an if a >= 600}) and (cb, cl) in virt:
                 i = virt[(cb, cl)]
-        out[cid] = dict(sheet=i, key=ss._owner(i), bank=banks.get(sheet))
+        b = banks.get(sheet, {})
+        out[cid] = dict(sheet=i, key=ss._owner(i), banks=b, bank=next(reversed(b.values()), None))
     return out
+
+
+def bank_of(who, anim):
+    return who['banks'].get(anim, who['bank'])
 
 
 def tracks(sid):
     """Per cast id, the samples in time order: t (s), x, y, z, facing, frame, anim, line."""
-    import scenestudio as sc
     out = {}
-    for snap in sc.cast(sid)['cast']:
+    for snap in snapshots(sid):
         for u in snap['units']:
             out.setdefault(u['id'], []).append(dict(u, t=snap['f'] / T60, line=snap['line']))
     return out
@@ -124,9 +154,9 @@ def runs(samples):
 def gesture(who, anim):
     """An EVTCHR gesture's steps [(frame, seconds)]; None for a sheet animation (its frames
     are the samples')."""
-    if anim < 500 or who['bank'] is None:
+    if anim < 500 or bank_of(who, anim) is None:
         return None
-    tl = ss.timeline('E%d' % who['bank'], anim - (500 if anim < 600 else 600))
+    tl = ss.timeline('E%d' % bank_of(who, anim), anim - (500 if anim < 600 else 600))
     return [(st['frame'], st['wait'] / ss.TICKS) for st in tl['steps']] or None
 
 
@@ -139,13 +169,15 @@ def screen_time(sid, who=None, tr=None):
     for cid, samples in tr.items():
         w = who[cid]
 
-        def add(f, d):
-            k = (w['key'], ss.pose_id(f, w['bank']))
-            tm[k] = tm.get(k, 0) + max(0., d)
         for run in runs(samples):
+            bank = bank_of(w, run[0])
+
+            def add(f, d):
+                k = (w['key'], ss.pose_id(f, bank))
+                tm[k] = tm.get(k, 0) + max(0., d)
             steps = gesture(w, run[0])
             if steps:
-                played.append((cid, 'E%d:%d' % (w['bank'], run[0]), run[1]))
+                played.append((cid, 'E%d:%d' % (bank, run[0]), run[1]))
                 at = run[1]
                 for k, (f, d) in enumerate(steps):
                     d = min(d if k < len(steps) - 1 else run[2] - at, run[2] - at)

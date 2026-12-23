@@ -5,8 +5,13 @@
 // otherwise over the battle map, its camera and its cover masks.
 #ifdef BEATS_PICTURE
 #define ON_PICTURE 1
+#define PIC_VPAN st.open_vpan
 #else
 #define ON_PICTURE 0
+#define PIC_VPAN 0
+#endif
+#ifndef BEAT_N
+#define BEAT_N(b) ((b)[1] & 15)         // a beat's actors (scene.c: its high nibble is a pan)
 #endif
 static const u8 *opening_beat(void)
 {
@@ -16,7 +21,7 @@ static const u8 *opening_beat(void)
 static const char *opening_speaker(void)
 {
     const u8 *b = opening_beat();
-    return (const char *)(b + 4 + b[1] * 8);
+    return (const char *)(b + 4 + BEAT_N(b) * 8);
 }
 
 static const char *opening_text(void)
@@ -98,11 +103,22 @@ static void opening_layout(void)
 
 static void opening_positions(void)
 {
-    const u8 *b=opening_beat(),*a=b+4;u8 i;
-    for(i=0;i<b[1];i++,a+=8){
+    const u8 *b=opening_beat(),*a=b+4;u8 i,enter=0;
+    if(BEAT_N(b)&&(a[0]&15)==12){
+        // the placement extractor's beats (every actor gfx 12) reuse a slot once its actor
+        // has left: a slot this beat does not hold is forgotten, its next actor placed at once
+        u16 here=0x8000;
+        for(i=0;i<BEAT_N(b);i++)here|=(u16)(1U<<(a[i*8]>>4));
+        st.open_seen&=here;
+    }
+    for(i=0;i<BEAT_N(b);i++,a+=8){
         u8 slot=a[0]>>4,gfx=a[0]&15;
         s16 x=(s16)RD16(a+2,0),y=(s16)RD16(a+4,0);
         if(!(st.open_seen&(1U<<slot))){
+            // one placement-extractor actor enters a frame: a new actor always decodes its
+            // pose (actors.inc), and 035's seven at once cost 522k cycles; the others wait
+            // unseen, so undrawn (scene.c), a frame each
+            if(gfx==12&&enter++)continue;
             W->actor_key[slot]=0xFFFF; // a scripted role never borrows a battle actor's body
             W->feet[slot].x=x;W->feet[slot].y=y;
             if(ON_PICTURE&&gfx<9){W->feet[slot].x-=40;W->feet[slot].y+=20;}
@@ -113,14 +129,32 @@ static void opening_positions(void)
             W->feet[slot].x=x-64;W->feet[slot].y=y;
         }
         W->feet_k[slot]=W->feet[slot].x!=x||W->feet[slot].y!=y;
+        if(gfx==12){
+            // a glide (the scene placement extractor): a straight line over the beat's hold,
+            // the distance left over the frames left, landing on its last frame; a beat
+            // without a hold (a line) places at once
+            s16 left=(s16)b[2]-(s16)st.open_clock+1;
+            if(left<=1){W->feet[slot].x=x;W->feet[slot].y=y;}
+            else{W->feet[slot].x+=(x-W->feet[slot].x)/left;W->feet[slot].y+=(y-W->feet[slot].y)/left;}
+            continue;
+        }
         if(W->feet[slot].x!=x)W->feet[slot].x+=x>W->feet[slot].x?1:-1;
         if(W->feet[slot].y!=y)W->feet[slot].y+=y>W->feet[slot].y?1:-1;
     }
     if(!ON_PICTURE&&b[3])st.open_seen|=0x8000;
     if(ON_PICTURE && !(st.tick&3)){
         // A partial final step must land on the target, not oscillate around it.
-        if(st.open_pan<b[3])st.open_pan=b[3]-st.open_pan>8?st.open_pan+8:b[3];
-        else if(st.open_pan>b[3])st.open_pan=st.open_pan-b[3]>8?st.open_pan-8:b[3];
+        // A tall picture (scene.c pan_jump): across the multiples of 8, down its beat_vpan.
+        u8 to=b[3];
+#ifdef BEATS_PICTURE
+        if(PIC_TALL){
+            s16 v=beat_vpan(b);
+            if(st.open_vpan<v)st.open_vpan+=8;else if(st.open_vpan>v)st.open_vpan-=8;
+            to&=~7;
+        }
+#endif
+        if(st.open_pan<to)st.open_pan=to-st.open_pan>8?st.open_pan+8:to;
+        else if(st.open_pan>to)st.open_pan=st.open_pan-to>8?st.open_pan-8:to;
     }
 }
 
@@ -145,18 +179,49 @@ static void opening_actor(u8 gfx,u8 slot,s16 x,s16 y,u8 face,u16 logical)
 #ifndef BEATS_PICTURE
         cover(c->cm,x,y,depth);
 #else
-        for(r=0;r<UNIT_SH;r++){
-            s16 sy=y-UNIT_FOOT+r;u32 bits=0;u8 j;
-            for(j=0;j<3;j++){
-                u8 bit=0;s16 sx=bx+j;
-                if((u16)sy<100&&(u16)sx<CHAPEL_STRIDE){
-                    u16 at=(u16)(sy*CHAPEL_STRIDE+sx);
-                    if(vbuf[2*CHAPEL_PLANE+at]>depth)bit|=vbuf[3*CHAPEL_PLANE+at];
-                    if(vbuf[4*CHAPEL_PLANE+at]>depth)bit|=vbuf[5*CHAPEL_PLANE+at];
+        {   // a row pointer stepped by the stride, the three bytes' columns checked once,
+            // the 24 bits gathered in 16: 30k cycles an actor were 8 at a cut (00f: 471k)
+            u16 stride=CHAPEL_STRIDE,plane=CHAPEL_PLANE,rows=CHAPEL_ROWS;
+            s16 sy=y-UNIT_FOOT;u8 ok=0,j;
+            const u8 *row=vbuf+2*plane+(s32)sy*stride+bx;
+            for(j=0;j<3;j++)if((u16)(bx+j)<stride)ok|=(u8)(1<<j);
+#ifdef __m68k__
+            if(ok==7&&(u16)sy<rows&&(u16)(sy+UNIT_SH-1)<rows){
+                // every row and byte inside the picture (the usual case): per byte, the
+                // depth of each of the two layers against the actor's, its mask or'ed in;
+                // the 24 bits shifted right by 8 - shift into the row's word
+                const u8 *p0=row,*p1=row+2*(u32)plane;u16 *o=c->cm;
+                u32 pl=plane,st_=stride;u16 n=UNIT_SH-1,rsh=(u16)(8-shift);u8 dp=depth;
+                asm volatile(
+                    "0:\tmoveq\t#0,%%d0\n"
+                    "\tmove.b\t(%0),%%d1\n\tcmp.b\t%6,%%d1\n\tbls.s\t1f\n\tor.b\t0(%0,%4.l),%%d0\n"
+                    "1:\tmove.b\t(%1),%%d1\n\tcmp.b\t%6,%%d1\n\tbls.s\t2f\n\tor.b\t0(%1,%4.l),%%d0\n"
+                    "2:\tlsl.w\t#8,%%d0\n"
+                    "\tmove.b\t1(%0),%%d1\n\tcmp.b\t%6,%%d1\n\tbls.s\t3f\n\tor.b\t1(%0,%4.l),%%d0\n"
+                    "3:\tmove.b\t1(%1),%%d1\n\tcmp.b\t%6,%%d1\n\tbls.s\t4f\n\tor.b\t1(%1,%4.l),%%d0\n"
+                    "4:\tlsl.l\t#8,%%d0\n"
+                    "\tmove.b\t2(%0),%%d1\n\tcmp.b\t%6,%%d1\n\tbls.s\t5f\n\tor.b\t2(%0,%4.l),%%d0\n"
+                    "5:\tmove.b\t2(%1),%%d1\n\tcmp.b\t%6,%%d1\n\tbls.s\t6f\n\tor.b\t2(%1,%4.l),%%d0\n"
+                    "6:\tlsr.l\t%7,%%d0\n\tmove.w\t%%d0,(%2)+\n"
+                    "\tadda.l\t%5,%0\n\tadda.l\t%5,%1\n\tdbra\t%3,0b\n"
+                    : "+a"(p0), "+a"(p1), "+a"(o), "+d"(n)
+                    : "d"(pl), "a"(st_), "d"(dp), "d"(rsh)
+                    : "d0", "d1", "cc", "memory");
+            } else
+#endif
+            for(r=0;r<UNIT_SH;r++,sy++,row+=stride){
+                u8 v[3];
+                for(j=0;j<3;j++){
+                    u8 bit=0;
+                    if((ok>>j&1)&&(u16)sy<rows){
+                        const u8 *q=row+j;
+                        if(q[0]>depth)bit=q[plane];
+                        if(q[2*plane]>depth)bit|=q[3*plane];
+                    }
+                    v[j]=bit;
                 }
-                bits=(bits<<8)|bit;
+                c->cm[r]=(u16)((u16)(v[0]<<8|v[1])<<shift|v[2]>>(8-shift));
             }
-            c->cm[r]=(u16)(bits>>(8-shift));
         }
 #endif
         c->x=x;c->y=y;c->depth=depth;c->rot=ON_PICTURE?42:43;
@@ -177,7 +242,7 @@ static void opening_actor(u8 gfx,u8 slot,s16 x,s16 y,u8 face,u16 logical)
             f2f_clip(l,d,m,UNIT_SH,opening_clip==1?lx-1-x0:lx+2-x0,(s16)(14*sy%99),y0<0?-y0:0,opening_clip==1?0:0xFFFF);
     }
 #endif
-    sp.w=16;sp.h=UNIT_SH;sp.light=l;sp.dark=d;sp.mask=m;draw_sprite(x-8-(ON_PICTURE?st.open_pan:st.camx),y-UNIT_FOOT-(ON_PICTURE?0:st.camy),&sp);
+    sp.w=16;sp.h=UNIT_SH;sp.light=l;sp.dark=d;sp.mask=m;draw_sprite(x-8-(ON_PICTURE?st.open_pan:st.camx),y-UNIT_FOOT-(ON_PICTURE?PIC_VPAN:st.camy),&sp);
 }
 
 static void opening_copy_rect(s16 x,s16 y,u8 w,u8 h)
@@ -214,19 +279,22 @@ static void opening_dialog_draw(void)
         if(*name&&!st.open_top)dlg_name(x,(s16)(y-11),(u8)nw,name,st.open_white);   // (anonymous: no name box)
         if(*name&&st.open_top){dlg_name(x,(s16)(y+h-1),(u8)nw,name,st.open_white);draw_rect(x,y+h+9,(u8)nw,1,st.open_white?C_BLACK:C_WHITE);}
     }
-    if(cold||W->dialog_drawn!=st.open_reveal||W->dialog_part<W->dialog_n){
+    // the text not yet revealed is drawn ahead, dimmed, half a row a frame (dialog_part counts
+    // half rows: a whole row in one frame cost up to 121k cycles, a box opening 237k)
+    if(cold||W->dialog_drawn!=st.open_reveal||W->dialog_part<2*W->dialog_n){
         for(row=0;row<W->dialog_n;row++){
             s16 sx=x+4;char ch[2]={0,0};
+            u8 hcut=row==(W->dialog_part>>1)?(u8)((strlen(W->dialog[row])+1)>>1):0;
             for(col=0;W->dialog[row][col];col++,n++){
                 ch[0]=W->dialog[row][col];
-                if(row==W->dialog_part||(W->dialog_drawn!=0xFFFF&&n>=W->dialog_drawn&&n<visible+3)){
+                if((hcut&&(col<hcut)!=(W->dialog_part&1))||(W->dialog_drawn!=0xFFFF&&n>=W->dialog_drawn&&n<visible+3)){
                     u8 color=n<visible?(st.open_white?C_BLACK:C_WHITE):n<visible+3?(st.open_white?C_DGRAY:C_LGRAY):(st.open_white?C_LGRAY:C_DGRAY);
                     ui_text(sx,y+4+row*7,ch,color,156);
                 }
                 sx+=UI_SHARED(ADV)[(u8)ch[0]-32];
             }
         }
-        if(W->dialog_part<W->dialog_n)W->dialog_part++;
+        if(W->dialog_part<2*W->dialog_n)W->dialog_part++;
         W->dialog_drawn=visible;
     }
     rt_light=saved_l;rt_dark=saved_d;

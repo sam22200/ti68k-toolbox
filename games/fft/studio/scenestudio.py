@@ -55,6 +55,8 @@ PORT = 8093                       # the map Studio is 8091
 GREYS = np.array([255, 170, 85, 0], np.uint8)
 
 PS1_STEP = 2                      # a PS1 picture kept every 2 frames: 30 a second
+PS1_MOVE = 6                      # 0.1 s: a snapshot between two when an actor appears, leaves
+                                  # or crosses a tile (035: a chocobo ran off between 32.0 and 32.5 s)
 PS1_HOLD = 30                     # 0.5 s at 60 Hz between two CIRCLE presses
 PS1_LAPSE = 30                    # a story battle between its dialogues: a picture every 30 frames
 PS1_QUIET = 120                   # (15x faster), once no box has been open for 2 s
@@ -474,15 +476,39 @@ def line_text(event_id, mid):
         d, files = extract.disc_files(disc_path())
         _evt = d.read(*files['EVENT/TEST.EVT'])
     try:
-        return story_text.message(_evt, event_id, mid)
+        who, text = story_text.message(_evt, event_id, mid)
+        # a speaker's name is written in its colour (e3 08); a first line without it is the text's
+        # own: a narration card in one box (035: « Meanwhile, at Igros, »), but event 2's prayer,
+        # which story_text gives to Ovelia
+        b = _evt[event_id * 8192:(event_id + 1) * 8192]
+        at = int.from_bytes(b[:4], 'little')
+        first = ([at] + [i + 1 for i in range(at, 8192) if b[i] >= 254])[mid]
+        if who and b[first:first + 2] != b'\xe3\x08' and (event_id, mid) != (2, 0):
+            who, text = '', who + ' ' + text
+        return who, text
     except Exception as e:                       # a glyph the decoder does not know yet
         return '', '(texte illisible : %s)' % e
+
+
+def moved(was, now):
+    """An actor appeared or left, or one stands a tile (28 units) or more from its last snapshot."""
+    w = {u['id']: u for u in was if u['facing'] < 4096}       # past a turn: a unit being rewritten
+    n = {u['id']: u for u in now if u['facing'] < 4096}
+    return w.keys() != n.keys() or any(abs(u['x'] - w[k]['x']) + abs(u['z'] - w[k]['z']) >= 28
+                                       for k, u in n.items())
+
+
+ACTORS = 16                       # g_battle_unit_misc_data's records (fft_decomp battle.h)
 
 
 def ps1_actors(p):
     """The actors on stage, compact: the chapel's reader (opening_scene_oracle.actors, the PS1
     actor table) without its sprite copies. x, z in source units (28 a tile), y the height
-    (negative up), facing in 1/4096 turns, frame the sheet's frame."""
+    (negative up), facing in 1/4096 turns, frame the sheet's frame, pal its body palette.
+    The position is the one the game draws (battle_unit_copy_misc_data_xyz_values): the
+    actor's own (+0x40) plus what its animation's script moved it by (+0x50, SEQ MoveUnit:
+    Simon's step, Zalbag's run in 035) and the event's SpriteMove (+0x60: Agrias's run out).
+    The table has 16 records; past them the reader saw other data as actors."""
     import opening_scene_oracle
 
     class Table:                    # the actor table copied once: per-byte reads of the live RAM
@@ -492,12 +518,20 @@ def ps1_actors(p):
 
         def read(self, a, size=1, signed=False):
             return int.from_bytes(self.raw[a - self.base:a - self.base + size], 'little', signed=signed)
-    return [dict(slot=u['slot'], id=u['id'], sheet=u['sheet'], x=u['xyz'][0], y=u['xyz'][1],
-                 z=u['xyz'][2], tile=[u['xyz'][0] // 28, u['xyz'][2] // 28], facing=u['facing'],
-                 frame=u['frame'], anim=u['animation'])
-            for u in opening_scene_oracle.actors(Table(), sprites=False)]
+    out, t = [], Table()
+    for u in opening_scene_oracle.actors(t, sprites=False):
+        if u['slot'] >= ACTORS:
+            continue
+        b = t.base + 0x440 * u['slot']
+        x, y, z = (u['xyz'][k] + t.read(b + 0x50 + 2 * k, 2, True) + t.read(b + 0x60 + 2 * k, 2, True) for k in range(3))
+        out.append(dict(slot=u['slot'], id=u['id'], sheet=u['sheet'], x=x, y=y, z=z, tile=[x // 28, z // 28],
+                        facing=u['facing'], frame=u['frame'], anim=u['animation'], pal=t.read(b + 7)))
+    return out
 
 
+# the point the PS1 camera centres, g_battle_camera_integer_coords (fft_decomp battle.yaml):
+# an SVECTOR x, y, z, recorded in each cast snapshot (the TI windows follow it)
+PS1_CAMERA = 0x800f5b9c
 PARTY, PARTY_SIZE, PARTY_SLOTS = 0x80057f74, 0x100, 20    # g_main_party_data (fft_decomp unit.h)
 LOAD_FORMATION = 0x08                                       # entd unit_flags: taken from the roster
 
@@ -609,8 +643,10 @@ def record_ps1(sid, limit=None, log=print):
         for key in opened:
             speaker, text = texts[key]
             lines.append(dict(i=n, f=f, event=key[0], message=key[1], speaker=speaker, text=text))
-        if opened or f % PS1_HOLD == 0:
-            cast.append(dict(i=n, f=f, line=len(lines) - 1 if opened else None, units=ps1_actors(p)))
+        units = ps1_actors(p) if opened or f % PS1_HOLD == 0 or f % PS1_MOVE == 0 else None
+        if units is not None and (opened or f % PS1_HOLD == 0 or moved(cast[-1]['units'] if cast else [], units)):
+            cast.append(dict(i=n, f=f, line=len(lines) - 1 if opened else None, units=units,
+                             cam=[p.read(PS1_CAMERA + 2 * k, 2, True) for k in range(3)]))
         since = 0 if now_ != active else since + 1
         active = now_
         down = bool(active) and since >= PS1_HOLD and (since - PS1_HOLD) % PS1_HOLD < 4
@@ -940,15 +976,19 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
     """The scene's picture for one view, whole canvas: grey levels (0 white .. 3 black), the
     PS1 reference in the source colours (unlit), the six planes the scene player reads, the
     canvas (SC_OY, rows) they were drawn on and the furniture found (labels, objects); outline
-    ('record': the decision in force, or a value) draws its rings."""
+    ('record': the decision in force, or a value) draws its rings and takes out the objects it
+    removes (found still lists them, for the pages; diag: the depth of what is drawn)."""
     import extract
     import scene_picture as sp
     m = scene(sid)['map']
     rot = value(sid, 'view') if rot is None else rot
     if trim == 'record':
         trim = value(sid, 'trim')
-    key = (m, rot, json.dumps(trim, sort_keys=True), canvas)
-    with _render:
+    if outline == 'record':
+        outline = value(sid, 'outline')
+
+    def rendered(trim, canvas):
+        key = (m, rot, json.dumps(trim, sort_keys=True), canvas)
         if key in _renders:
             _renders[key] = _renders.pop(key)          # the last used kept longest (the crop page's)
         else:
@@ -956,10 +996,13 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
                 _renders.pop(next(iter(_renders)))
             disc, files = extract.disc_files(disc_path())
             _renders[key] = sp.render(disc, files, m, rot, trim, canvas, found=True)
-        r = _renders[key]
-    if outline == 'record':
-        outline = value(sid, 'outline')
-    return dict(sp.picture(*r, outlined=outline), found=r[5])
+        return _renders[key]
+    with _render:
+        r = full = rendered(trim, canvas)
+        gone = sorted(k for k, st in ((outline or {}).get('objects') or {}).items() if st == sp.REMOVE)
+        if gone:                                       # on the same canvas: the window does not move
+            r = rendered(dict(trim or dict(view=rot), remove=gone), full[4])
+    return dict(sp.picture(*r, outlined=outline), found=full[5], diag=r[1])
 
 
 def view_picture(sid, kind, rot, trim='record'):

@@ -138,7 +138,7 @@ def _value_text(key, v):
 
 
 STYLE_TEXT = dict(white='blanc', light='gris clair', dark='gris foncé', black='noir', inverse='inverse',
-                  soft='inverse doux', dotted='pointillé', under='dessous', right='côté droit')   # studio_scn.inc's names
+                  soft='inverse doux', dotted='pointillé', under='dessous', right='côté droit', remove='retiré')   # studio_scn.inc's names
 
 
 def ti_frames(sid):

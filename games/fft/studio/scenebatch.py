@@ -121,6 +121,38 @@ def scene_bud(st, csub):
     return dict(sub=sub, poses=poses)
 
 
+SEEN = sc.FFT / 'manifest/scene_poses.json'
+
+
+def hold(st, bud):
+    """No event pose the user has not seen (SEEN): each one this scene would draw is replaced by
+    its nearest battle pose, or left out for a body that has none (035: Teta over the rider's
+    shoulder, her sheet is that one pose). {'person sheet:pose': (what is drawn, px)}."""
+    seen = {int(i): set(p) for i, p in json.loads(SEEN.read_text())['poses'].items()}
+    held = {}
+    for cid, w in st.who.items():
+        i, played = w['sheet'], set()
+        for run in st.runs.get(cid, ()):
+            frames = [f for f, _ in sp.gesture(w, run[0]) or ()] + run[3]
+            played |= {sp.pose_of(w, f, run[0]) for f in frames}
+        nat = [str(f) for f in ss.native_frames(i)]
+        shown = {p: str(bud['sub'].get((i, p), p)) for p in played}
+        if not nat:                        # its other frames are drawn as its idle pose, an event's
+            shown = {p: q if q.startswith('E') else ss.idle_pose(i) for p, q in shown.items()}
+        new = {p for p, q in shown.items() if q.startswith('E') and q not in seen.get(i, ())}
+        if not new:
+            continue
+        keys, d = ss.distances(i, sorted(new) + nat)
+        idx = {k: n for n, k in enumerate(keys)}
+        for p in sorted(new):
+            near = min(((int(d[idx[p], idx[n]]), n) for n in nat if n in idx), default=(None, None)) \
+                if p in idx else (None, ss.idle_pose(i) if nat else None)
+            bud['sub'][(i, p)] = near[1]
+            bud['poses'][(i, p)] = dict(near=near[1], dist=near[0], confidence='basse')
+            held['%s %d:%s' % (w['key'], i, p)] = (near[1], near[0])
+    return held
+
+
 def proof_png(sid, st, rec_view, path):
     """PS1 | TI in the record's view | TI in the rule's view, each TI at the default crop."""
     from PIL import Image, ImageDraw, ImageFont
@@ -168,8 +200,9 @@ def object_proposals(st, bud):
     (a ring, Détourage's style) a main object (P) the crop breaks, rather than taking it out.
     A main object hiding an actor is a point for the user (basse): it is often the scene's
     furniture (00d's bed)."""
-    p = sc.scene_picture(st.sid, st.rot, trim=st.trim)
+    p = sc.scene_picture(st.sid, st.rot, trim=st.trim, outline=st.outline)
     labels, objs = p['found']
+    decided = (st.outline or {}).get('objects', {})       # ringed or taken out: nothing to propose
     K = st.K
     hides = {}
     st.win = None
@@ -195,6 +228,8 @@ def object_proposals(st, bud):
     full = {o['key']: int((bl == k).sum()) for k, o in enumerate(bo)}
     out = []
     for k, o in enumerate(objs):
+        if o['key'] in decided:
+            continue
         name, cat = o.get('name') or o['key'], (o.get('name') or '?')[0]
         left = int((labels == k).sum())
         broken = full.get(o['key']) and left < BROKEN * full[o['key']]
@@ -238,8 +273,10 @@ def confidence(r):
         mid.append('objet %s %s : %s (%s)' % (o['name'], o['action'], o['why'], o['confidence']))
     if r['battle_map']:
         mid.append('carte de combat %d : le rendu de la carte ripée (%s), pas la recette des scènes' % (r['map'], r['battle_map']))
-    if r['checks']['frame']:
-        low.append('acteur hors cadre (%d moments)' % r['checks']['frame'])
+    # in frame: on the calculator's own screen (its windows), not the pilot's
+    out = sum(1 for m in r['compare']['moments'] if m[3] == 'hors cadre')
+    if out:
+        low.append('acteur hors cadre sur la TI (%d moments)' % out)
     if r['view']['proposal']:
         mid.append('vue %s proposée au lieu de %s (preuve %s)' % (r['view']['rule'], r['view']['record'],
                                                                Path(r['view']['proof']).name))
@@ -249,6 +286,8 @@ def confidence(r):
         mid.append('pic de rendu %d > %d (image %d)' % (r['cycles']['render']['max'], PEAK, r['cycles']['render']['at']))
     if r['checks']['robot']:
         mid.append('écarts PS1/TI (case, orientation, pose > 8 px) : %d moments' % r['checks']['robot'])
+    if r['poses_held']:
+        mid.append("poses d'événement en attente de l'OK (pose de combat à la place) : %s" % ', '.join(r['poses_held']))
     if r['no_frame']:
         mid.append('poses sans image TI (pose de repos) : %s' % ', '.join(sorted(r['no_frame'])))
     if r['portraits_missing']:
@@ -262,6 +301,7 @@ def run_scene(sid, csub, cycles=True, log=print):
     rule, votes, margin, yaws = view_proof(sid, st)
     rec = sc.value(sid, 'view') if (sc.RECORDS / ('%s.json' % sid)).exists() else None
     bud = scene_bud(st, csub)
+    held = hold(st, bud)
     info = spt.build(sid, st=st, bud=bud, log=lambda *a: None)
     px, err, keys = spt.play(sid, log=lambda *a: None)
     played = 'scene done' in err
@@ -286,6 +326,7 @@ def run_scene(sid, csub, cycles=True, log=print):
              tail_cut=st.tail_cut, crop=dict(trim=st.trim, frame=st.frame), off_map=st.off, objects=objs, battle_map=battle,
              actors=len(st.tr), lines=len(st.lines), beats=info['beats'],
              bytes=dict(info['bytes'], pack_added=info['pack_added']), new_frames=info['new_frames'],
+             poses_held=held,
              portraits_missing=info['portraits_missing'], no_frame=info['no_frame'],
              compare={k: c[k] for k in ('stats', 'moments', 'box_hides', 'box_top_wanted', 'window_rows', 'late_max')},
              checks={k: len(sp.grouped(v)) for k, v in g.items()},
@@ -327,8 +368,8 @@ def chapter(ch=1, scenes=None, cycles=True, src=SERVER, log=print):
                    poses=nums, confidence={c: by(c) for c in ('haute', 'moyenne', 'basse')},
                    view_proposals={r['scene']: [r['view']['record'], r['view']['rule']] for r in res if r['view']['proposal']},
                    checks={k: sum(r['checks'][k] for r in res) for k in ('frame', 'hidden', 'box', 'robot')},
-                   player={k: sum(r['compare']['stats'][k] for r in res)
-                           for k in ('samples', 'position', 'pose', 'flip', 'drawn', 'missing', 'extra')},
+                   player={k: sum(r['compare']['stats'].get(k, 0) for r in res)
+                           for k in ('samples', 'frame', 'position', 'pose', 'flip', 'drawn', 'missing', 'extra', 'transition')},
                    box_hides=sum(len(r['compare']['box_hides']) for r in res),
                    over_budget=[r['scene'] for r in res if r['cycles'] and r['cycles']['render']['max'] > BUDGET],
                    over_peak=[r['scene'] for r in res if r['cycles'] and r['cycles']['render']['max'] > PEAK],

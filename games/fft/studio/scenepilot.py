@@ -30,10 +30,13 @@ from pathlib import Path
 
 import numpy as np
 
+import posebudget as pb
 import scenestudio as sc
 import spritestudio as ss
 
 T60 = 60                       # cast.json's f counts 60 Hz fields
+PS1_VIEW = (85, 80)            # half the PS1 screen (256 x 240) around its camera, canvas pixels:
+                               # ~1.5 PS1 pixels a canvas one (01c: Zalbag 120 px off at 98 s unseen)
 FPS = 10                       # the pilot's render rate
 NEAR = 8                       # px: a replacement this close is the same pose to a player (ss.propose)
 DIRECTION = ((2, 1, 0, 3), (0, 3, 1, 2), (1, 2, 3, 0), (3, 0, 2, 1))   # opening_assets.dialogue
@@ -66,43 +69,140 @@ def mirror(rot, facing):
 # ---------------------------------------------------------------- who is who
 
 def persons(sid):
-    """cast id -> (sprite sheet for the TI frame, person key, EVTCHR bank or None). An event
-    extra on a borrowed body (Balbanes on Alma's sheet) is the Sprite Studio's virtual sheet:
-    the unit whose gestures are the extra's uses."""
-    uses = [u for u in ss._scene_uses() if u['scenario'].lower() == sid]
-    extra = {}
-    for u in uses:
-        if ss.extra(u):
-            extra.setdefault((u['sheet'], u['clut_bank'], u['clut']), set()).add(u['anim'])
-    banks = {u['sheet']: u['bank'] for u in uses if u['bank'] is not None}
-    virt = {s['evt']: s['id'] for s in ss.sheets() if s.get('evt')}
-    out, anims = {}, {}
-    for snap in sc.cast(sid)['cast']:
-        for u in snap['units']:
-            anims.setdefault((u['id'], u['sheet']), set()).add(u['anim'])
-    for (cid, sheet), an in anims.items():
-        i, key = sheet, ss._owner(sheet)
-        for (s, cb, cl), ea in extra.items():
-            if s == sheet and len(an & ea) * 2 > len(an & {a for a in an if a >= 600}) and (cb, cl) in virt:
-                i = virt[(cb, cl)]
-                key = ss.sheet(i)['label']
-        out[cid] = dict(sheet=i, key=key, bank=banks.get(sheet))
-    return out
+    """cast id -> (sprite sheet for the TI frame, person key, EVTCHR banks): posebudget.actors,
+    the budget's own reading."""
+    return pb.actors(sid)
 
 
-def pose_of(who, frame):
-    return ss.pose_id(frame, who['bank'])
+def pose_of(who, frame, anim):
+    return ss.pose_id(frame, pb.bank_of(who, anim))
 
 
 # ---------------------------------------------------------------- the trace, played
 
-def tracks(sid):
-    """Per cast id, the samples in time order: t (s), x, y, z, facing, frame, anim, line."""
-    out = {}
-    for snap in sc.cast(sid)['cast']:
-        for u in snap['units']:
-            out.setdefault(u['id'], []).append(dict(u, t=snap['f'] / T60, line=snap['line']))
+WALK = (6, 7)              # the sheets' walk cycles, facing the camera and away (frames 9-13, 14-18)
+
+
+CUT_KEEP = 1.                  # s of a cut fight kept on each side
+
+
+def cuts(sid):
+    """A story battle's fights, cut out of its stage: [(a, b)] PS1 seconds. Each lapse of the
+    PS1 film (the battle running, no box for 2 s: track.json lapses, in pictures) between two
+    events' lines or after the last line, less CUT_KEEP on each side. A silence inside one
+    event is its cinematic and stays (003: 328 s of fight between events 5 and 6, its 9 lines
+    after it past the TI film's end; 03d: four fights between events 63 and 67)."""
+    if sc.scene(sid).get('kind') != 'battle':
+        return []
+    tr = sc.track(sid, 'ps1') or {}
+    lines = tr.get('lines', [])
+    fi = sorted({(s['i'], s['f']) for s in sc.cast(sid)['cast']})
+    if not lines or len(fi) < 2:
+        return []
+    at = lambda n: float(np.interp(n, [i for i, _ in fi], [f / T60 for _, f in fi]))  # noqa: E731
+    out = []
+    for n0, n1 in tr.get('lapses', []):
+        a, b = at(n0), at(n1)
+        before = [ln for ln in lines if ln['f'] / T60 <= a]
+        after = [ln for ln in lines if ln['f'] / T60 >= b]
+        if before and (not after or after[0]['event'] != before[-1]['event']) and b - a > 2 * CUT_KEEP:
+            out.append((a + CUT_KEEP, b - CUT_KEEP))
     return out
+
+
+def cut_list(sid, cs):
+    """The cuts for the files: seconds and the PS1 film's pictures (track.json lines[].i), a
+    reader skips from_i to to_i on the PS1 side."""
+    fi = sorted({(s['f'] / T60, s['i']) for s in sc.cast(sid)['cast']})
+    at = lambda t: int(round(float(np.interp(t, [f for f, _ in fi], [i for _, i in fi]))))  # noqa: E731
+    return [dict(a=round(a, 2), b=round(b, 2), from_i=at(a), to_i=at(b)) for a, b in cs]
+
+
+def clock(sid):
+    """PS1 seconds -> the stage's (the fights cut: cuts), None inside a cut."""
+    cs = cuts(sid)
+
+    def t(sec):
+        for a, b in cs:
+            if a < sec < b:
+                return None
+        return sec - sum(b - a for a, b in cs if b <= sec)
+    return t
+
+
+def unclock(cs, t):
+    """The stage's t (cuts cs) -> PS1 seconds."""
+    for a, b in cs:
+        if t >= a:
+            t += b - a
+    return t
+
+
+def tracks(sid):
+    """Per cast id, the samples in time order: t (s), x, y, z, facing, frame, anim, line.
+    A walk cycle on the spot shows the pose the actor stands in next (035: everyone steps in
+    place from 10 to 26.5 s, unseen on the PS1, its camera in the sky)."""
+    clk = clock(sid)
+    snaps = [dict(s, t=clk(s['f'] / T60)) for s in pb.snapshots(sid)]
+    snaps = [s for s in snaps if s['t'] is not None]
+    out = {}
+    for snap in snaps:
+        for u in snap['units']:
+            out.setdefault(u['id'], []).append(dict(u, t=snap['t'], line=snap['line']))
+    for v in out.values():
+        for k, s in enumerate(v):
+            if s['anim'] not in WALK:
+                continue
+            j = k
+            while j < len(v) and v[j]['anim'] in WALK and (v[j]['x'], v[j]['z']) == (s['x'], s['z']):
+                j += 1
+            if j < len(v) and (v[j]['x'], v[j]['z']) == (s['x'], s['z']) and v[j]['anim'] not in WALK:
+                s['anim'], s['frame'] = v[j]['anim'], v[j]['frame']
+    return out
+
+
+# which script the game plays for a unit seen from the camera (fft_decomp
+# battle_gfx_update_and_animate_unit_wep_eff.c): its facing + the camera's yaw, by sixteenth of
+# a turn for a unit that stands (scripts 1-5, from its front to its back), else by quadrant
+# (an animation's even script faces the camera, its odd one is seen from behind)
+STAND_BY_SIXTEENTH = (1, 2, 2, 3, 3, 4, 4, 5, 5, 4, 4, 3, 3, 2, 2, 1)
+AWAY_BY_QUADRANT = (0, 1, 1, 0)
+
+
+def seen_from(rot, samples, seq):
+    """The samples as the game would draw them from view rot. The trace holds what the PS1's
+    camera saw: 001's turns to view 1 while the TI keeps view 2, so three sprites in five
+    showed their back for their front, and Ramza's turn to Gafgarion did not show. An event
+    gesture (500 and over) has one side only."""
+    out = []
+    for s in samples:
+        if s['anim'] < 500:
+            d = 512 + 1024 * (1 - rot) + s['facing'] & 4095
+            to = STAND_BY_SIXTEENTH[d // 256] if s['anim'] < 6 else s['anim'] & ~1 | AWAY_BY_QUADRANT[d // 1024]
+            was, now = ([st['frame'] for st in ss.timeline(seq, k)['steps']] for k in (s['anim'], to))
+            if to != s['anim'] and s['frame'] in was and was.index(s['frame']) < len(now):
+                s = dict(s, anim=to, frame=now[was.index(s['frame'])])
+        out.append(s)
+    return out
+
+
+def lit_time(st, level=4):
+    """When the PS1 picture first lights up (a frame's mean grey over level), from the film's
+    pictures and their (i, f) pairs (black reads 0-1.1, 00d and 001's dim interiors 3 to 6 as they
+    light up); the first sample's time without pictures."""
+    from PIL import Image
+    first = min(s['t'] for v in st.tr.values() for s in v)
+    root = sc.WORK / st.sid / 'ps1'
+    ps = sorted((root / 'frames').glob('*.jpg'))
+    clk = clock(st.sid)
+    fi = sorted({(snap['i'], clk(snap['f'] / T60)) for snap in sc.cast(st.sid)['cast']})
+    fi = [(i, t) for i, t in fi if t is not None]
+    if not ps or len(fi) < 2:
+        return first
+    for n in range(0, len(ps), 3):
+        if np.asarray(Image.open(ps[n]).convert('L')).mean() > level:
+            return float(np.interp(n, [i for i, _ in fi], [t for _, t in fi]))
+    return first
 
 
 def runs(samples):
@@ -119,13 +219,7 @@ def runs(samples):
     return out
 
 
-def gesture(who, anim):
-    """An EVTCHR gesture's steps [(frame, seconds)] and whether it ends held; None for a
-    sheet animation (its frame is taken from the samples)."""
-    if anim < 500 or who['bank'] is None:
-        return None
-    tl = ss.timeline('E%d' % who['bank'], anim - (500 if anim < 600 else 600))
-    return [(st['frame'], st['wait'] / ss.TICKS) for st in tl['steps']] or None
+gesture = pb.gesture       # an EVTCHR gesture's steps [(frame, seconds)], None for a sheet animation
 
 
 def frame_at(who, run, t):
@@ -149,16 +243,16 @@ def screen_time(sid, who, tr):
         for run in runs(samples):
             steps = gesture(w, run[0])
             if steps:
-                gest.setdefault((cid, run[0]), [pose_of(w, f) for f, _ in steps])
+                gest.setdefault((cid, run[0]), [pose_of(w, f, run[0]) for f, _ in steps])
                 at = run[1]
                 for k, (f, d) in enumerate(steps):
                     d = max(0., min(d if k < len(steps) - 1 else run[2] - at, run[2] - at))
-                    tm[(cid, pose_of(w, f))] = tm.get((cid, pose_of(w, f)), 0) + d
+                    tm[(cid, pose_of(w, f, run[0]))] = tm.get((cid, pose_of(w, f, run[0])), 0) + d
                     at += d
             else:
                 for k, f in enumerate(run[3]):
                     d = (run[4][k + 1] if k + 1 < len(run[4]) else run[2]) - run[4][k]
-                    tm[(cid, pose_of(w, f))] = tm.get((cid, pose_of(w, f)), 0) + d
+                    tm[(cid, pose_of(w, f, run[0]))] = tm.get((cid, pose_of(w, f, run[0])), 0) + d
     return tm, gest
 
 
@@ -281,23 +375,38 @@ class Stage:
         self.crop = scenecrop.measure(sid, self.rot)
         self.trim, self.frame = self.crop['trim'], self.crop['frame']
         self.nx, self.nz, _ = scenecrop._geometry(self.s['map'])
-        p = sc.scene_picture(sid, self.rot, trim=self.trim)
-        self.grey, (self.oy, self.rows) = p['grey'], p['canvas']
-        self.diag = sc._renders[(self.s['map'], self.rot, json.dumps(self.trim, sort_keys=True), None)][1]
+        self.outline = sc.value(sid, 'outline')     # the objects ringed or taken out (035's cypress)
+        p = sc.scene_picture(sid, self.rot, trim=self.trim, outline=self.outline)
+        self.grey, (self.oy, self.rows), self.diag = p['grey'], p['canvas'], p['diag']
         self.K = extract.K
         self.cam = [(k['sx'], k['sy']) for k in scenecam.on_screen(sid, self.rot, self.nx, self.nz, self.oy) if 'sx' in k]
+        # the PS1 camera's centre on the canvas over time, from the film's snapshots (cam:
+        # g_battle_camera_integer_coords = -(x, z, y) / 4 of the script's point; [0, 0, 0]
+        # before the scene sets it); empty for a film recorded before it was read
+        self.ps1_cam = []
+        clk = self.clock = clock(sid)
+        self.cuts = cuts(sid)
+        for snap in sc.cast(sid)['cast']:
+            c = snap.get('cam')
+            if c and any(c) and clk(snap['f'] / T60) is not None:
+                x, z, y = -4 * c[0], -4 * c[1], -4 * c[2]
+                sx, sy = scenecrop.screen((x / 112 - .5, y / 112 - .5), -z / 48, self.rot, self.nx, self.nz, self.oy)
+                self.ps1_cam.append((clk(snap['f'] / T60), sx, sy))
         self.yaws = [k['yaw'] for k in scenecam.keyframes(sid) if k['yaw'] is not None]
         self.track = sc.track(sid, 'ps1')
         self.tr = tracks(sid)
-        # units off the map (an overlay the event draws, not an actor: 00d's KASANEM)
-        self.off = sorted({u['sheet'] for v in self.tr.values() for u in v
-                           if not (0 <= u['tile'][0] < self.nx and 0 <= u['tile'][1] < self.nz)})
-        self.tr = {cid: v for cid, v in self.tr.items()
-                   if all(0 <= u['tile'][0] < self.nx and 0 <= u['tile'][1] < self.nz for u in v)}
+        # never on the map: not an actor (an overlay the event draws). One that comes from or
+        # leaves past the edge stays (035: people run in from behind the door; 003's chocobo)
+        on = lambda u: 0 <= u['tile'][0] < self.nx and 0 <= u['tile'][1] < self.nz   # noqa: E731
+        self.off = sorted({v[0]['sheet'] for v in self.tr.values() if not any(map(on, v))})
+        self.tr = {cid: v for cid, v in self.tr.items() if any(map(on, v))}
         self.side = {}
         self.missing = {}
         self.who = persons(sid)
-        self.lines = [dict(ln, t=ln['f'] / T60) for ln in self.track['lines']]
+        seqs = {i['id']: i['seq'] for i in ss.sheets()}
+        self.tr = {cid: seen_from(self.rot, v, seqs[self.who[cid]['sheet']]) if self.who[cid]['sheet'] in seqs else v
+                   for cid, v in self.tr.items()}
+        self.lines = [dict(ln, t=clk(ln['f'] / T60)) for ln in self.track['lines']]
         self.end = max(s['t'] for v in self.tr.values() for s in v)
         # a replay that ran into its frame cap (059: 40000 frames, the scene over at 52 s)
         # leaves a last sample long after anything moved: the scene ends a second after the
@@ -383,6 +492,43 @@ class Stage:
             s, _ = ss.ti_frame(i, ss.idle_pose(i))
         return (s[:, ::-1] if flip else s) if s is not None else None
 
+    def cam_at(self, t):
+        """The PS1 camera's centre (canvas pixels) at t: the last snapshot at or before it,
+        None without a recorded camera."""
+        c = None
+        for tc, sx, sy in self.ps1_cam:
+            if tc > t + 1e-6:
+                break
+            c = (sx, sy)
+        return c if c is not None else (self.ps1_cam[0][1:] if self.ps1_cam else None)
+
+    def rise(self, t):
+        """Rows the closing shot shows higher at t: a camera that pulls back after the last
+        line (001: zoom 4096 -> 2656, tilted up to the chapel's vault) lifts the PS1's top edge
+        by what it adds to its view; the TI has no zoom, its window goes up instead."""
+        import scenecam
+        scenecam.sc = sc
+        ks = [k for k in scenecam.keyframes(self.sid) if k['zoom']]
+        if len(ks) < 2 or not self.lines or ks[-1]['zoom'] >= ks[-2]['zoom'] or not self.ps1_cam:
+            return 0
+        close = self.line_close(len(self.lines) - 1)
+        rest = [c for c in self.ps1_cam if c[0] >= close]
+        moved = [b[0] for a, b in zip(rest, rest[1:]) if a[1:] != b[1:]]
+        if not moved or t < moved[0]:
+            return 0
+        k = min(1, (t - moved[0]) * T60 / max(1, ks[-1]['frames']))
+        return PS1_VIEW[1] * (ks[-2]['zoom'] / ks[-1]['zoom'] - 1) * k
+
+    def ps1_sees(self, t, sx, sy, view=None):
+        """Whether feet at (sx, sy) on the canvas are on the PS1's screen at t: the body's
+        middle (13 px above the feet) within its view around the camera's centre (PS1_VIEW,
+        canvas pixels; view: another half size), True without a camera. A head peeping in at
+        the screen's foot is not seen (035: three guards under the sky at 14-31 s, counted
+        out of the TI's frame while the PS1 showed only the towers)."""
+        c = self.cam_at(t)
+        vx, vy = view or PS1_VIEW
+        return c is None or (abs(sx - c[0]) <= vx and -vy <= sy - 13 - c[1] <= vy)
+
     def window(self, t, boxes):
         """The window's top-left: the script camera's last point, moved as little as needed
         to keep the speaker above the box; panned at most 4 px a frame."""
@@ -417,8 +563,10 @@ class Stage:
             if a is None:
                 continue
             x, y, z, facing, frame, smp = a
-            pid = pose_of(self.who[cid], frame)
+            pid = pose_of(self.who[cid], frame, smp['anim'])
             shown = sub.get((self.who[cid]['sheet'], pid), pid) if sub else pid
+            if shown is None:              # a part of a held composite (scenebatch.hold)
+                continue
             sx, sy, dep = self.place(x, y, z)
             flip = mirror(self.rot, facing)
             spr = self.sprite(cid, shown, flip)
@@ -580,7 +728,7 @@ def picture_bytes(st, wins):
     the window visits, ZX0-packed (sc.rip's recipe)."""
     import extract
     import scene_picture as sp
-    p = sc.scene_picture(st.sid, st.rot, trim=st.trim)
+    p = sc.scene_picture(st.sid, st.rot, trim=st.trim, outline=st.outline)
     x0, x1 = min(w[0] for w in wins) // 8 * 8, max(w[0] for w in wins) + 160
     y0, y1 = min(w[1] for w in wins), max(w[1] for w in wins) + 100
     w, ya, yb = (x1 - x0 + 7) // 8 * 8, max(0, y0), min(y1, st.rows)

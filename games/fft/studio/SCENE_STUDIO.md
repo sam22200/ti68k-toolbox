@@ -151,7 +151,7 @@ beats, timing and the simplifications, as decisions in the record (M5), rebuilt 
 | | Milestone | State |
 |---|---|---|
 | **M1** | Orbonne chapel (scenario 001, events 1-2, map 62): map step (four views PS1/TI, the view to rip, trim, TI frame), one-view rip measured; PS1 film headless; TI film; timeline; notes both ways (web, CLI) | **done 2026-12-19** |
-| M2a | Actors in the PS1 film: the actor table (`opening_scene_oracle.actors`) at each line and every 0.5 s (`cast.json`), the sheets named from the disc (`units.sheet_table`), the player's "Acteurs (PS1)" panel | **done 2026-12-19** |
+| M2a | Actors in the PS1 film: the actor table (`opening_scene_oracle.actors`) at each line and every 0.5 s (`cast.json`; every 0.1 s when an actor appears, leaves or crosses a tile, `PS1_MOVE`), the sheets named from the disc (`units.sheet_table`), the player's "Acteurs (PS1)" panel | **done 2026-12-19** |
 | M2c | The rip gains its two coverage-depth layers and becomes the scene set's picture: one recipe (`tools/scene_picture.py`, the shipped chapel's), and the round-trip: the chapel's `ffoch` rebuilt from the record, byte for byte | **done 2026-12-19** |
 | M2g | The three gates in the Studio: per scene the view (approved record), the characters and the poses (read from the Sprite Studio's approved records; its scene-pose census lists which scene uses which pose), green / missing with links; the scene rip refused until all are green | **done 2026-12-19** (live once the Sprite Studio is merged) |
 | M2b | Igros citadel (01c, events 0x1C/0x1D, map 9, view 2), once its three gates are green: the scene extractor's first piece, a generator in `from-iso` reading the committed record. Beats from the PS1 film (M2a's actors at each line: tiles, facings, poses; speakers and their portraits; text from the disc) on the ripped view (M2c's picture) with Igros's water kept (the user, 2026-12-21): `ffs3`'s falls as swaying white ropes and its still water with the chapel's glints (WATERFALL.md, picked 2026-12-06; masks read from the disc by `tools/igros_scene.py`, which the generator reuses), all three falls inside the proposed frame (x 128, y 48), the palette to settle at the rip (the scene recipe's 25/55/82 against the C2 10/34/65 picked for Igros); played by `fftscn_pc` so the timeline gets its TI side. Starts only when `fft-scenes gates 01c` passes: Algus, Zalbag, Alma, Teta, Ramza and Delita with their looks and poses approved in the Sprite Studio, and their portraits (none on the TI yet) | next, gated |
@@ -256,16 +256,20 @@ frame stays 160 or 224 x 100 until M5 decides the scrolls.
 `studio/scenepilot.py S [VIEW] [--no-gif]` places a filmed scene from its replayed RAM
 (`cast.json`); nothing ships. View: yaw Y -> (1 - (Y - 512) / 1024) mod 4 (INTERPRETATION:
 chapel 3584 / view 2; 00d 4608 / view 1, as on the PS1). Default crop, actors by `scenecrop.screen`, the chapel's mirroring. Poses: the chapter's budget
-(frame rule: first, last, held, every other frame). Checks: in frame, not hidden (depth),
-not under the box, PS1 against TI (tile, facing, pose within 8 px); off-map units are
-overlays; a still tail after the scene (the replay's cap) is cut. `scenepilot_ti.py S [--rows N] [play|measure|compare|gifs]` feeds the real
+(frame rule: first, last, held, every other frame; side GIFs take PS1 images by the cast's (i, f)). Checks: in frame, not hidden (depth),
+not under the box, PS1 against TI (tile, facing, pose within 8 px); a unit never on the map is an
+overlay; a still tail after the scene (the replay's cap) is cut. `scenepilot_ti.py S [--rows N] [play|measure|compare|gifs]` feeds the real
 player (FSC1/B0: ffs3, ffp3, ffcc, ffcp) under `x/studio/scenes/S/ti-real/`: 00d plays 103 s
-(PS1 102), PC = 68000 checksums. Three box rows (six peaked at 502k cycles, three 402k); bit 7
-of a beat's event puts its box at the top (scene.c), chosen per line on the TI geometry;
-event-only persons speak with an EVENT/EVTFACE.BIN face (Balbanes = 0). `scenebatch.py [CH]`
+(PS1 102), PC = 68000 checksums. Three box rows, the text pre-drawn half a row a frame; bit 7
+of a beat's event puts its box at the top. Beats aim at their end, gfx 12 actors glide; a line page shows one stage. `frame_windows`: the picture is the scene's reach (160 px across, 348 rows
+down and 248 of white sky above, drawn, unstored: 9 of the 17 chapter I scenes open in the sky or end there, 035 by 260 rows; a beat's 8-row step from the sky's top, low 3 bits in its pan byte and high 4 in its actor count's high nibble, scene.c `beat_vpan`: no byte more; a picture over 65,520 bytes shortens the windows' reach; a closing pull-back lifts the window, `Stage.rise`; the stage opens as the PS1 picture lights up, `scenepilot.lit_time`, 16 scenes had actors popping in in the dark), window and box side chosen
+per line (`scenepilot.tracks` reads the trace first: a walk cycle on the spot shows the actor's next standing pose; positions as drawn: +0x40 + script +0x50 + event +0x60; persons: `posebudget.snapshots`, 16 records, an id reused by another sheet is another person; front or back sprite by the game's rule for the kept view, `seen_from`), centred on the action first (`FOCUS`: the actors that move, during holds only (lines keep their box placement); a still hold takes the movers of a beat within 3 s; still actors weigh 0.5 out of frame), then on the PS1 camera (`cam` in each cast snapshot: g_battle_camera_integer_coords, 0x800f5b9c; a hold ends at each 8 px step of it, « hors cadre » counts only actors the PS1 shows;
+01c pans up 41-42.5 s and back 46.5-48.5 s as the PS1; what the PS1 does not frame together is not split, FACE_TO_FACE.md). Slots by presence (13), one actor enters a frame; FMB1 bodies as two 16 x 26 strips;
+faces from EVTFACE.BIN (Balbanes 0, Death Corps fencer 48) or `BY_NAME`. `scenebatch.py [CH]`
 runs it on a chapter's traced scenes (not battles): view rule (the yaw while lines are read)
 vs the record with a proof PNG, `posebudget.budget` (a trial; builds read `sprite_kept`),
-objects to remove or ring, a confidence and points to settle (`x/studio/scenes/placement/`).
+objects to remove or ring, a confidence and points to settle (`x/studio/scenes/placement/`);
+event poses not in `manifest/scene_poses.json` (seen by the user) are held: nearest battle pose.
 
 ### The furniture outline, « Détourage » (2026-12-21)
 
@@ -276,7 +280,7 @@ that tile), not a face lying in the map's edge plane, joined by shared vertices,
 tiles; each object is keyed by its middle tile (`x.z`), gets a proposed category and a
 name the user reads: P1, P2.. main (at least 3 tall or 2 tiles; a long table or a bench up
 to 16 tiles, at most 3 tall and 3 across), S1.. secondary, C1.. a free-standing column (floor
-all round, 5 tall or more, slender), L1.. a thin run along a wall (wainscot), numbered left
+all round, 5 tall or more, slender; up to 40 tall, keyed `c` + tile: 035's cypress `c2.5`), L1.. a thin run along a wall (wainscot), numbered left
 to right on the picture (`scene_picture.named`). Then what is set into a wall with its own
 palette (`wall_features`: upright, beside a wall, a palette under a fifth of the upright
 area, a frame and its glass joined): V1.. a window (bright, bluish, see-through or stained
@@ -299,9 +303,9 @@ soient paramétrables », then « qu'on puisse proposer un détourage pour chacu
 `scene_picture.STYLES`: solid white, light grey, dark grey, black; inverse (white on the dark
 greys, black on the light ones); soft inverse (light grey / dark grey); dotted (white on
 every other pixel); under (the row just below the object); right (the column just right of
-it). Proposed: white for P, C and V, light grey for S (the user chose solid grey over
-dotted) and T, none for D, M and L (doors and wall pieces are too often false to ring
-unasked). The ring is drawn after quantisation on the pixels next to the object that are not
+it); remove (« retiré »: out of the picture and its depth, 035's cypress `c2.5`). Proposed:
+white for P, C and V, light grey for S and T, none for D, M and L (doors and wall pieces are
+too often false to ring unasked). The ring is drawn after quantisation on the pixels next to the object that are not
 its own, so a scene with no outline is unchanged byte for byte (the chapel's hash is
 checked).
 
@@ -395,16 +399,13 @@ Academy's recruits, Delita) and, for conditional lines, a run where the conditio
   real party: levels and equipment are Ramza's). The deployment is confirmed
   (START, CIRCLE) and the player's side made immortal (unit byte 5: team 0x30, flag 0x04),
   so the fight always ends; a line the script gives to a party member the jump does not
-  bring may be missing. The film stops when the scenario leaves its last event.
-- The TI side exists only for scenes the TI already plays (`scenes.TI_SCENES`: 001). The
-  others get their PS1 film and map step; their TI side is M2's extractor.
-- The rip is a picture only: nothing yet builds a scene set from it (M2b, with the beats).
+  bring may be missing. The film stops when the scenario leaves its last event. On the TI stage each lapse between two events' lines, or after the last line, is cut to 1 s on each side (`scenepilot.cuts`, `clock`): 003's 328 s fight between events 5 and 6 left its last 9 lines past the TI film's 6000 frames and played as 772 beats (49.8 KB); cut, the 10 chapter I battles run 52 to 128 s. `compare.json` timing keeps `ps1` (the film's time), `at` (the stage's) and `ti`; `cuts` in build and compare.
+- Shipped TI side: `scenes.TI_SCENES` (001) only; the placement extractor plays under `x/`.
 - A scene's place card is loaded on the way from the world map, which the jump never runs:
   it still held the new game's "Orbonne Monastery" (Igros's office showed it), so the film
   skips its pictures until the map is up. A battle's deployment screen still shows that
   title: poking `CURRENT_MAP` (0x33) or the location (0x31) at the jump does not change it.
-- The PS1 film starts at the scenario load (a few black frames), restarts from cold boot
-  each time (~15 s), and its pictures are JPEG (local only, never committed).
+- The PS1 film starts at the scenario load, restarts from cold boot (~15 s); JPEG, local.
 - Actors are read on the PS1 side only (M2a); the timeline still anchors on lines, and the
   actors' comparison with the TI is M4. Facing is shown as the RAM's quarter turn (0-3), not
   an on-screen direction, until M4 checks it against the world-to-screen convention.

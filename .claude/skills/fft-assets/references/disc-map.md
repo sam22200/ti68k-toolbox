@@ -208,6 +208,16 @@ The status icons are about 14x11: a light speech bubble with a tail carrying a
 dark symbol. At TI size they do not survive a direct downscale; `status_glyphs.py`
 redraws their meaning at 5x5 instead.
 
+## Event portraits: `EVENT/EVTFACE.BIN`
+
+65536 bytes, OBSERVED (2026-12-22): 8 blocks of 8192 bytes; a block holds 8 faces of
+32 x 48 at 4 bits (768 bytes each, low nibble left), then at block offset 6144 their
+8 palettes of 16 BGR555 colours. Empty slots repeat face 0. These are the speakers
+without a battle sheet: face 0 Balbanes (00d), face 48 the Death Corps fencer (025).
+A speaker with a battle sheet takes that sheet's portrait instead (Algus: `ARU.SPR`).
+Read by `games/fft/studio/scenepilot_ti.py` (`evtface`, `EVTFACE`, `BY_NAME`); each
+index was matched on a PS1 frame, not yet read from the event scripts.
+
 ## Text
 
 | File | What | Note |

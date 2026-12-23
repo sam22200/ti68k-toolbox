@@ -120,6 +120,7 @@ assert sc._valid('trim', dict(view=2, walls=1, hmax=8, caps=1)) == dict(view=2, 
 # the rip: six planes cut to the frame, byte columns outside the canvas blank (the chapel's
 # 224-pixel window starts 24 pixels left of it), packed as the scene player reads a picture
 fake = np.arange(40, dtype=np.uint8)[None, None, :].repeat(212, 1).repeat(6, 0) + 1
+real_picture = sc.scene_picture
 sc.scene_picture = lambda sid, rot=None, trim='record', canvas=None, outline=None: dict(
     grey=np.zeros((212, 320), np.uint8), planes=fake, canvas=(64, 212), found=(np.full((212, 320), -1), []))
 assert sc.frame_value('001') == dict(x=-24, y=48, w=224), 'the shipped window when none is decided'
@@ -449,4 +450,72 @@ import scenepilot_ti
 assert scenepilot_ti.pages('a b c', None) == ['a b c']
 assert all(len(x) <= 3 * scenepilot.CHARS for x in scenepilot_ti.pages(' '.join(['word'] * 60), 3))
 assert scenepilot_ti.ascii_text('Father\u2026') == 'Father...'
+# the placement extractor's windows: an actor wholly in or out of a window, and a scene whose
+# actors walk 120 px right and 96 px down is followed within the player's reach (8 px across,
+# 8 rows down), the box of a line put on the side away from its actors
+T = scenepilot_ti
+assert T.outside([(0, 0, 80, 60, 0)], 0, 0) == 0 and T.outside([(0, 0, 300, 60, 0)], 0, 0) == 1
+walk = [dict(line=None, text='', event=1, actors=((0, 0, 40 + 10 * k, 40 + 8 * k, 0),)) for k in range(13)]
+talk = dict(line=0, text='Look up there.', event=1, actors=((0, 0, 160, 136, 0),))
+ox, oy, w, h = T.frame_windows(walk + [talk])
+assert 0 < h - 100 <= T.PAN_Y and w - 160 <= T.PAN_X and all(b['win'][0] % 8 == 0 == b['win'][1] % 8 for b in walk)
+assert all(T.outside(b['actors'], *b['win']) == 0 for b in walk + [talk]) and talk['event'] & 0x80
+# who is who (posebudget.snapshots): 001's Agrias was drawn as a wizard and 035's knight as a wall
+# (records past the PS1's 16, read as actors), and Zalbag's id was the thief's before him; one id,
+# two sheets = two persons, each with its own samples
+import posebudget  # noqa: E402
+u = lambda slot, id_, sheet, facing=0, anim=2: dict(slot=slot, id=id_, sheet=sheet, facing=facing, anim=anim,  # noqa: E731
+                                                    frame=2, x=0, y=0, z=0, tile=[0, 0])
+film = [dict(i=0, f=0, line=None, units=[u(3, 1, 52), u(17, 1, 109), u(4, 4, 114)]),
+        dict(i=30, f=60, line=None, units=[u(3, 1, 52), u(22, 1, 109), u(4, 4, 8), u(5, 6, 9, facing=5000)])]
+real_cast, real_uses = sc.cast, posebudget.ss._scene_uses
+sc.cast = lambda sid: dict(cast=film)
+posebudget.ss._scene_uses = lambda: [dict(scenario='X', sheet=52, anim=a, bank=b, clut_bank=0, clut=0)
+                                     for a, b in ((501, 14), (601, 15))]
+try:
+    who = posebudget.actors('x')
+    assert {c: w['sheet'] for c, w in who.items()} == {1: 52, 4: 114, 20: 8}, who
+    assert [len(posebudget.tracks('x')[c]) for c in (1, 4, 20)] == [2, 1, 1]
+    # an event's two EVTCHR banks (035's Alma): the animation's own, not the last read
+    assert [posebudget.bank_of(who[1], a) for a in (501, 601)] == [14, 15]
+    assert scenepilot.pose_of(who[1], 231, 501) == 'E14:231' and scenepilot.pose_of(who[1], 220, 601) == 'E15:220'
+finally:
+    sc.cast, posebudget.ss._scene_uses = real_cast, real_uses
+# a sprite seen from the kept view, not from the PS1's (001: Ramza turns to Gafgarion, facing
+# 2048 -> 1024 -> 2048, seen from view 1 as two backs; from view 2 he shows his face)
+turn = [dict(anim=4, frame=8, facing=f) for f in (2048, 1024, 2048)]
+assert [(q['anim'], q['frame']) for q in scenepilot.seen_from(2, turn, 'TYPE1')] == [(4, 8), (2, 2), (4, 8)]
+assert scenepilot.seen_from(1, turn, 'TYPE1') == turn
+assert scenepilot.seen_from(2, [dict(anim=7, frame=16, facing=1024)], 'TYPE1')[0]['frame'] == 11
+assert scenepilot.seen_from(2, [dict(anim=609, frame=242, facing=1024)], 'TYPE1')[0]['frame'] == 242
+# the actor's drawn place: its own, its animation's script and the event's move (+0x40, +0x50, +0x60)
+
+# past the table's 16 records, other data: not an actor
+ram = bytearray(24 * 0x440)
+for slot in (3, 17):
+    at = slot * 0x440
+    struct.pack_into('<BxBBxxxH', ram, at + 4, 1, 52, 2, 1)                       # id, sheet, palette, drawn
+    struct.pack_into('<3h', ram, at + 0x40, 154, -60, 154)
+    struct.pack_into('<3h', ram, at + 0x50, 28, 0, -3)
+    struct.pack_into('<3h', ram, at + 0x60, 0, -4, 0)
+    struct.pack_into('<H', ram, at + 0x1e0, 8)
+acts = sc.ps1_actors(types.SimpleNamespace(ram=ram, addr=lambda a: a - 0x800b7308))
+assert [(q['slot'], q['x'], q['y'], q['z'], q['tile'], q['pal']) for q in acts] == [(3, 182, -64, 151, [6, 5], 2)], acts
+# a narration card is one text, no speaker (no name colour on its first line); event 2's prayer is Ovelia's
+assert sc.line_text(54, 17) == ('', 'Meanwhile, at Igros, capital of Gallione, Beoulve castle')
+assert sc.line_text(54, 0)[0] == 'Teta' and sc.line_text(2, 0)[0] == 'Ovelia'
+# no event pose the user has not seen (scenebatch.hold): Agrias's hand -> a battle pose
+import scenebatch  # noqa: E402
+who = {1: dict(sheet=52, key='agrias', banks={}, bank=0), 2: dict(sheet=12, key='ovelia', banks={}, bank=0)}
+st_ = types.SimpleNamespace(who=who, runs={1: [[4, 0, 1, [8], [0]], [600, 1, 2, [231], [1]]], 2: [[4, 0, 1, [211], [0]]]})
+bud_ = dict(sub={}, poses={})
+held = scenebatch.hold(st_, bud_)
+assert 'agrias 52:E0:231' in held and bud_['sub'][(52, 'E0:231')].isdigit() and not any('ovelia' in k for k in held), held
+# an object taken out (« retirer »): 035's cypress, its pixels and its depth, still listed
+sc.scene_picture = real_picture
+sc.decide('035', 'outline', dict(objects={'c2.5': 'remove'}), note='test')
+was, now_ = sc.scene_picture('035', 2, trim=None), sc.scene_picture('035', 2, trim=None, outline='record')
+tree = was['found'][0] == [o['key'] for o in was['found'][1]].index('c2.5')
+assert was['canvas'] == now_['canvas'] and (was['grey'] != now_['grey'])[tree].any() and (was['grey'] == now_['grey'])[~tree].mean() > .998
+assert 'c2.5' in [o['key'] for o in now_['found'][1]] and (was['diag'] != now_['diag']).any()
 print('scenes: records, decisions, notes, timeline, trim, rip, gates and 3DS client, camera, outline, pilot: OK')
