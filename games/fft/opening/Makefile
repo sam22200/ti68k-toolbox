@@ -38,6 +38,13 @@ ASSETS_PY := $(addprefix ../tools/,opening_assets.py extract.py units.py weapons
 # and the unit frames: the approved sprite looks, and fftu/fftw that common_actors pools into ffca/ffcb
 data/assets.stamp: $(ASSETS_PY) ../manifest/scenes/001.json $(wildcard ../manifest/sprites/*.json ../fftu.bin ../fftw.bin)
 	$(MAKE) assets
+# asked every time: after a change to units.py alone, the stamp was judged against the old fftu.bin,
+# rebuilt later, and the assets ran again behind the campaign's ffca.89y (2026-12-23: "ffca:
+# conflicting data directories"). Up to date, the sub-make is a no-op.
+../fftu.bin ../fftw.bin: FORCE
+	$(MAKE) -C .. $(notdir $@)
+.PHONY: FORCE
+FORCE:
 data/ffoa.bin data/ffoi.bin data/ffost.bin data/ffoch.bin data/tiles.bin data/water-fx.bin: data/assets.stamp
 data/battle.h data/units.h data/interface.h data/map.h data/story.h data/story.json: data/assets.stamp
 # Every bank `assets` writes besides those above (opening_assets.py runs record_views, the
