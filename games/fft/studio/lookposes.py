@@ -119,7 +119,8 @@ def todo(key):
     ok = set().union(*(allowed(s) for s in p['sheets'] + p['twins']))
     rec = ss.record(p['key'])['poses']
     return {pid: e for pid, e in drawn(p['key']).items()
-            if pid not in ok and (rec.get(pid, {}).get('verdict') or {}).get('state') != 'approved'}
+            if pid not in ok and (rec.get(pid, {}).get('verdict') or {}).get('state') != 'approved'
+            and ss.ti_frame(p['canonical'], pid)[0] is not None}        # no TI picture: the idle pose is drawn
 
 
 def chain(keys, log=print):

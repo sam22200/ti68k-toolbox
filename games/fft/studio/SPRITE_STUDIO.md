@@ -168,7 +168,7 @@ the TI draws (`manifest/useful_poses.json`):
 - scenes: the event poses left on screen after the chapter's budget (P2 below), the ones already
   seen in a film left out (`manifest/scene_poses.json`). An approved one is drawn at the next build
   of its scene (`lookposes.allowed`).
-- Chapter I, 2026-12-23: 43 poses to show in all, 29 for the ten approved characters that have
+- Chapter I, 2026-12-23: 40 poses to show in all, 26 for the eight approved characters that have
   any, out of some 200 to 500 poses each.
 Every other pose is `useless` (hidden on the web unless asked, `Poses` filter; not on the
 console; no scene gate waits for it) or `later` (a scene not traced yet, a story battle's lines).
