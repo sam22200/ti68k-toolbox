@@ -190,6 +190,7 @@ PAN_X, PAN_Y = 160, 352    # the player's reach: a picture 320 wide at most (PIC
                            # 348 rows tall and 248 rows of sky above it (scene.c PIC_ROWS, PIC_SKY):
                            # the PS1 camera's openings in the sky and returns to it (035: 260 rows)
 ROWS_MAX, SKY_MAX = 348, 248
+PICTURE_MAX = 0xFFF0       # its six planes, one malloc block (scene.c game_scenario): 268 rows at 320 wide
 FOCUS = .1                 # a window 8 px off the action's centre (movers, speaker) costs this:
                            # the action first, then the PS1 camera (the user, 2026-12-22, 01c)
 TALK_FOCUS = 0             # none while a line is open: its box placement frames the speaker (02a: 28
@@ -229,7 +230,7 @@ def action(b):
     return sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
 
 
-def frame_windows(beats):
+def frame_windows(beats, pan_y=PAN_Y):
     """A window per beat (a line's pages share theirs and their box's side): its actors in
     frame and clear of the box, moving only when it must, within the player's reach.
     beats' actors are in the scene frame's coordinates; returns the picture's origin and
@@ -289,11 +290,11 @@ def frame_windows(beats):
 
     def reach(vals, width):
         return max(sorted(set(vals)), key=lambda o: sum(o <= v <= o + width for v in vals))
-    ox, oy = reach([w[0] for w in want], PAN_X), reach([w[1] for w in want], PAN_Y)
+    ox, oy = reach([w[0] for w in want], PAN_X), reach([w[1] for w in want], pan_y)
     # 2: each group's window within that reach
-    prev = (min(max(0, ox), ox + PAN_X), min(max(0, oy), oy + PAN_Y))
+    prev = (min(max(0, ox), ox + PAN_X), min(max(0, oy), oy + pan_y))
     for g in groups:
-        c = best(g, range(ox, ox + PAN_X + 1, 8), range(oy, oy + PAN_Y + 1, 8), prev)
+        c = best(g, range(ox, ox + PAN_X + 1, 8), range(oy, oy + pan_y + 1, 8), prev)
         prev = c[2:]
         for b in g:
             b['win'] = prev
@@ -562,13 +563,18 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                 if ks:
                     b['movers'] = set(ks)
                     b['focus'] = (sum(here[k][2] for k in ks) / len(ks), sum(here[k][3] - 13 for k in ks) / len(ks))
-    ox, oy, pw, ph = frame_windows(beats)
     # the windows' rows above the scenery's top are sky: white, drawn by the player, not
     # stored (scene.c PIC_SKY, 8 rows a step); the picture starts below it, the actors in its
     # coordinates
     blank = np.flatnonzero(p['planes'].reshape(p['planes'].shape[0], p['planes'].shape[1], -1).any(axis=(0, 2)))
     top = (int(blank[0]) if len(blank) else 0) - fy
-    sky = max(0, min(SKY_MAX, (top - oy) // 8 * 8, ph - 100))
+    down = PAN_Y
+    while True:
+        ox, oy, pw, ph = frame_windows(beats, down)
+        sky = max(0, min(SKY_MAX, (top - oy) // 8 * 8, ph - 100))
+        if pw // 8 * 6 * (ph - sky) <= PICTURE_MAX or ph <= 100:
+            break
+        down = ph - 108                        # too big a block: a window's step less to go down
     if ph - sky > ROWS_MAX:
         raise ValueError('%s: a picture of %d rows (scene.c: %d at most)' % (sid, ph - sky, ROWS_MAX))
     for b in beats:
