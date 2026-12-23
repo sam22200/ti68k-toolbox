@@ -68,7 +68,7 @@ def bank(m, rot, params):
     import band_views
     raw, v = planes(m, rot, params)
     r4 = extract.pack_view(raw.tobytes())
-    return band_views.band_view(r4, 'lzsa1', 16), v
+    return band_views.band_view(r4, 'lzsa1'), v
 
 
 def strip_tail(data):

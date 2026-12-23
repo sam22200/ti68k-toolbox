@@ -891,18 +891,18 @@ def read_view(bank, row_bytes=None):
 
 
 # Banded colour planes (tools/band_views.py): the tag carries the codec and the
-# row width, R6/R7 = ZX0 narrow/wide, RA/RB = LZSA1 narrow/wide (R8/R9: LZSA1
-# bands over a ZX0 depth, before 2026-12-04).
-BANDED_VIEWS = (b'R6', b'R7', b'R8', b'R9', b'RA', b'RB')
+# row width, R6/R7 = ZX0 narrow/wide, RC/RD = LZSA1 by columns narrow/wide (before:
+# R8/R9, LZSA1 bands over a ZX0 depth, and RA/RB, LZSA1 by rows until 2026-12-23).
+BANDED_VIEWS = (b'R6', b'R7', b'R8', b'R9', b'RA', b'RB', b'RC', b'RD')
 
 def view_info(bank, max_rows=202, color_max=16544, depth_max=18488):
     """Cold packaging counterpart of core_view_rows; no decompression required.
     `color_bytes` stays the RAW colour length, as the header and the engine read it."""
     banded=bank[:2] in BANDED_VIEWS
     if len(bank)<(13 if banded else 9) or not(banded or bank[:2] in (b'R4',b'R5')):
-        raise ValueError('R4/R5 or banded R6-RB archive colors required')
+        raise ValueError('R4/R5 or banded R6-RD archive colors required')
     colors,mask,depth=struct.unpack_from('>3H',bank,2)
-    stride=44 if bank[:2] in (b'R5',b'R7',b'R9',b'RB') else 40
+    stride=44 if bank[:2] in (b'R5',b'R7',b'R9',b'RB',b'RD') else 40
     rows,remainder=divmod(colors,2*stride)
     if banded:
         packed,=struct.unpack_from('>H',bank,8)

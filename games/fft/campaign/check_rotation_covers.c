@@ -4,7 +4,7 @@
 // depth when the turn ends and then cached while the unit stands. Computed from a view still
 // unpacking, or kept from the old one, the unit would sit behind the wall in front of it,
 // or in front of the wall behind it, until it moved. Eight quarter turns at Orbonne, four
-// each way, with the shipping flags and the calculator's two band slots: the first frame's
+// each way, with the shipping flags and the calculator's band buffer: the first frame's
 // covers must equal covers rebuilt from scratch forty frames later.
 #include <stdio.h>
 #include <string.h>

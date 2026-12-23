@@ -248,36 +248,18 @@ def top(m):
 # ---------------------------------------------------------------- the shipped TI view
 
 def decode_bank(bank):
-    """A shipped RA/RB chapter view -> grey (rows x width, 0..3), coverage mask, the raw
-    ragged-depth size (what fft.c unpacks into vbuf: the FFT_CORE_DEPTH_MAX gate)."""
-    if bank[-10:-6] in (b'FC01', b'FC02'):
-        bank = bank[:int.from_bytes(bank[-6:-4], 'big')]
+    """A shipped RC/RD chapter view (or a bank built before 2026-12-23, RA/RB) -> grey (rows x width, 0..3), coverage mask, the raw
+    ragged-depth size (what the engine rebuilds in vbuf: the FFT_CORE_DEPTH_MAX gate)."""
+    import band_views
     tag = bank[:2]
-    if tag not in (b'RA', b'RB'):
-        raise ValueError('shipped views are LZSA1-banded RA/RB, not %r' % tag)
-    colours, _, depth_len = struct.unpack_from('>3H', bank, 2)
-    rb = 44 if tag == b'RB' else 40
-    rows = colours // (2 * rb)
-    packed, band_rows = struct.unpack_from('>2H', bank, 8)
-    bands = -(-rows // band_rows)
-    offs = struct.unpack_from('>%dH' % (bands + 1), bank, 12)
-    base = 12 + 2 * (bands + 1)
-    light, dark = bytearray(), bytearray()
-    for k in range(bands):
-        n = min(band_rows, rows - k * band_rows) * rb
-        block = extract.unlzsa1(bank[base + offs[k]:base + offs[k + 1]])
-        assert len(block) == 2 * n, 'band size'
-        light += block[:n]
-        dark += block[n:]
-    depth = extract.unlzsa1(bank[10 + packed:])
-    assert len(depth) == depth_len, 'depth size field'
+    if tag not in (b'RA', b'RB', b'RC', b'RD'):
+        raise ValueError('shipped views are LZSA1-banded RC/RD, not %r' % tag)
+    rb, (light, dark), depth = band_views.read_view(bank)
+    rows = len(light)
     planes = np.frombuffer(extract.unragged_depth(depth, rows, rb), np.uint8).reshape(4, rows, rb)
-
-    def bits(a):
-        return np.unpackbits(np.frombuffer(bytes(a), np.uint8).reshape(rows, rb), axis=1)
     cover = (np.unpackbits(planes[1], axis=1) | np.unpackbits(planes[3], axis=1)).astype(bool)
-    return dict(grey=bits(light) + 2 * bits(dark), cover=cover, depth=depth_len,
-                rows=rows, width=8 * rb, tag=tag.decode())
+    return dict(grey=np.unpackbits(light, axis=1) + 2 * np.unpackbits(dark, axis=1), cover=cover,
+                depth=len(depth), rows=rows, width=8 * rb, tag=tag.decode())
 
 
 def bank_path(m, rot):

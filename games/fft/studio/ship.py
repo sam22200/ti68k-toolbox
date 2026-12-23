@@ -93,7 +93,7 @@ def makefile_text(maps):
            '# one encounter route each. Their banks come from the map\'s committed record.',
            'SHIPPED_BANKS := ' + ' '.join(n for e in maps for n in names(e['prefix'], e['keep']))]
     deps = ('../studio/ship.py ../studio/trial.py ../studio/build.py ../studio/look.py ../studio/mapstudio.py '
-            'data/ffga.bin data/ffgi.bin data/ffgd.bin')
+            '../tools/band_views.py data/ffga.bin data/ffgi.bin data/ffgd.bin')
     for e in maps:
         files = ' '.join('data/%s.%s' % (n, x) for n in names(e['prefix'], e['keep']) for x in ('bin', '89y'))
         out += ['%s &: ../manifest/maps/%03d.json %s' % (files, e['map'], deps),
