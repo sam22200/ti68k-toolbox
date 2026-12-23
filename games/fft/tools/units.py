@@ -117,10 +117,16 @@ def attack_pixels(spr):
     return bytes((pixels[i] << 4) | pixels[i+1] for i in range(0, len(pixels), 2))
 
 
+class Page(bytes):
+    """A sheet's other half, which still knows its standing one (`home`, where the walk's head is)."""
+
+
 def attack_page(spr):
     """The SPR as the original uploads it for attack frames, in the layout sprite() reads
     (palettes, then 256 rows): the 200 attack rows, then the 32-row strip at +0x8200."""
-    return spr[:512] + attack_pixels(spr) + spr[0x8200:0x9200] + bytes(24 * 128)
+    out = Page(spr[:512] + attack_pixels(spr) + spr[0x8200:0x9200] + bytes(24 * 128))
+    out.home = spr
+    return out
 
 
 def page(spr, shp, frame):
@@ -178,7 +184,9 @@ LOOK = dict(scale=SCALE, light=0, contrast=0, fill=.5, vote='majority', line=Tru
             # the Sprite Studio's later knobs, neutral here: the shipped frames do not move
             # until a look the user approves uses them (user 2026-12-21, S6-S9)
             hair=0, clothes=0, materials=0, eye_h=EYE_H, eye_gap=2, eye_dy=0, glint=False,
-            eye_guard=True)                 # on for every body (user 2026-12-23)
+            eye_guard=True,                 # on for every body (user 2026-12-23)
+            eye_mid=1,                      # the darkest grey between the two eyes (user, same day)
+            eye_dx=0)                       # a turned face's eyes, columns ahead (-1) or back (1)
 
 
 def ramps(pal):
@@ -242,51 +250,27 @@ SHIN = 8                         # source rows over the feet's anchor that take 
 
 def walk_bob(tiles):
     """Source rows from this frame's body to the walk's middle height, -1 to 1 (its 32 x 40
-    tile's own height); 0 for a frame that is not of the walk or idle."""
-    return next((-34 - t[1] for t in tiles if t[0] == -17 and t[4:6] == (32, 40) and -35 <= t[1] <= -33), 0)
+    tile's own height); None for a frame that is not of the walk or idle."""
+    return next((-34 - t[1] for t in tiles if t[0] == -17 and t[4:6] == (32, 40) and -35 <= t[1] <= -33), None)
 
 
-def sprite(spr, tiles, lift=0, look=None):
-    """One frame at the TI's size: greys 0-3, -1 transparent, H x W."""
-    lk = dict(LOOK, scale=SCALE, skin=SKIN_STEP)   # a caller may set units.SCALE (the opening's chocobo)
-    lk.update(look or {})
-    scale = lk['scale']
-    pal = np.frombuffer(spr[:32], '<u2').astype(int)
-    lum = (pal & 31) * .299 + (pal >> 5 & 31) * .587 + (pal >> 10 & 31) * .114
-    t0, t1, t2 = thresholds(lk)
-    grey = np.where(lum <= t0, 3, np.where(lum <= t1, 2, np.where(lum <= t2, 1, 0)))
-    if lk['ffline']:
-        grey[1] = 3
-    px = np.frombuffer(spr[512:512 + 128 * 256], np.uint8).reshape(256, 128)
-    sheet = np.empty((256, 256), np.uint8)
-    sheet[:, 0::2] = px & 15; sheet[:, 1::2] = px >> 4
-    cv = np.zeros((128, 128), np.uint8); ox, oy = 64, 96          # the anchor
-    for sx, sy, x, y, w, h, fx, fy in reversed(tiles):
-        t = sheet[y:y + h, x:x + w]
-        t = t[:, ::-1] if fx else t
-        t = t[::-1] if fy else t
-        r = cv[oy + sy:oy + sy + h, ox + sx:ox + sx + w]
-        r[t > 0] = t[t > 0]
+def find_eyes(cv, guard=True):
+    """The eyes of a drawing (palette indices, an upright human face), as (column, top row, middle
+    row, centre of all its pixels): FFT's line colour inside the skin, rows 7-10 under the hair's top, one or two
+    8-connected groups of 2-4 pixels (the far one partly hidden: the face is seen 3/4)."""
     o = cv > 0
     p = np.pad(o, 1)
     inner = o & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
     top = np.nonzero(o.sum(1) > 2)[0][0]                            # the hair (a 1-2 px tuft aside)
-    face = np.zeros_like(o); face[top + 5:top + 14] = True         # from the eyebrows to the chin
-    if lk['glint'] and not lift:
-        # S9: the white glint FFT puts beside an eye for CRTs (colour 2 in the face) made
-        # skin, so the eye stays two pixels wide on the TI
-        cv = np.where((cv == 2) & face, SKIN[1], cv)
-    skin = np.isin(cv, SKIN) & face
-    # the eyes: FFT's line colour inside the skin, rows 7-10 under the hair's top, one or two
-    # 8-connected groups of 2-4 pixels (the far one partly hidden: the face is seen 3/4)
-    sk = np.pad(skin | (cv == 2), 1)                                # skin or the eyes' glint
+    face = np.zeros_like(o); face[top + 5:top + 14] = True          # from the eyebrows to the chin
+    sk = np.pad(np.isin(cv, SKIN) & face | (cv == 2), 1)            # skin or the eyes' glint
     near = sk[:-2, 1:-1] | sk[2:, 1:-1] | sk[1:-1, :-2] | sk[1:-1, 2:]
     eye = (cv == 1) & inner & near
     eye[:top + 7] = False; eye[top + 11:] = False
     lab, k = ndimage.label(eye, np.ones((3, 3)))
     groups = sorted(range(1, k + 1), key=lambda i: -(lab == i).sum())
     cols = {}
-    if lk['eye_guard'] and k > 1:
+    if guard and k > 1:
         # the pair spaced like eyes, two columns apart, in the lightest skin, not the two
         # largest: a lock of hair beside the face is larger (the knight's, user 2026-12-23), and
         # may touch an eye, whose column is then the group's fullest, the nearest to the other's
@@ -303,11 +287,146 @@ def sprite(spr, tiles, lift=0, look=None):
             return abs(abs(a - b) - 2) + 4 * (abs(int(up[0]) - int(up[1])) > 2), -int(around.sum())
         best = min(((i, j) for n, i in enumerate(groups) for j in groups[n + 1:]), key=far)
         groups, cols = list(best), dict(zip(best, pair(*best)))
-    groups = groups[:2]
+    out = []
+    for i in groups[:2]:
+        yy, xx = np.nonzero(lab == i)
+        out.append((cols.get(i, xx.mean()), int(yy.min()), yy.min() + min(np.ptp(yy) + 1, 2) / 2, yy.mean()))
+    return out
+
+
+def _tones(cv):
+    """What a face's match compares: line, glint, skin, anything else (0 transparent)."""
+    return np.where(np.isin(cv, SKIN), 3, np.where(cv > 2, 4, cv))
+
+
+WALK_HEAD = 192, 0, 32, 40       # the walk's middle frame (10) in every human sheet, put at (-17, -34)
+FACE_MATCH = 40                  # of the 49 pixels around the eyes
+_walk_faces = {}
+
+
+def walk_face(home):
+    """The walk's eyes and the pixels around them, once per sheet, or None (a helmet, one eye)."""
+    key = bytes(home[512:512 + 128 * 40])
+    if key not in _walk_faces:
+        px = np.frombuffer(key, np.uint8).reshape(40, 128)
+        cv = np.zeros((128, 128), np.uint8)
+        x, y, w, h = WALK_HEAD
+        half = px[y:y + h, x // 2:(x + w) // 2]
+        cv[62:62 + h, 47:47 + w:2] = half & 15
+        cv[62:62 + h, 48:48 + w:2] = half >> 4
+        eyes = sorted(find_eyes(cv)) if cv.any() else []
+        ref = None
+        if len(eyes) == 2 and eyes[1][0] - eyes[0][0] == 2:
+            x0, y0 = int(eyes[0][0]) - 2, int(eyes[0][2]) - 3
+            ref = eyes, x0, y0, _tones(cv)[y0:y0 + 7, x0:x0 + 7], front_room(cv, eyes, -1)
+        _walk_faces[key] = ref
+    return _walk_faces[key]
+
+
+def find_walk_face(home, cv):
+    """Where the walk's face is in this pose: (rows lower, columns right, its eyes), or None. The
+    head is one drawing in most of FFT's poses, and the eyes searched anew took a shadow for an
+    eye (Ramza's pose 36, user 2026-12-23)."""
+    ref = walk_face(home)
+    if not ref:
+        return None
+    eyes, x0, y0, want, _ = ref
+    win = np.lib.stride_tricks.sliding_window_view(_tones(cv)[y0 - 10:y0 + 23, x0 - 10:x0 + 17], (7, 7))
+    n = (win == want).sum((2, 3))
+    j, i = np.unravel_index(np.argmax(n), n.shape)
+    if n[j, i] < FACE_MATCH:
+        return None
+    dy, dx = int(j) - 10, int(i) - 10
+    return dy, dx, [(x + dx, y + dy, mid + dy, c + dy) for x, y, mid, c in eyes]
+
+
+# where the standing sheet keeps the bodies seen from the back (left column, top row of their tile),
+# the walk's own turned-left face, and the pose that faces us
+BACKS = {(96, 0), (128, 0), (96, 40), (128, 40), (160, 40), (192, 40), (0, 80), (192, 216)}
+TURNED = {(32, 0), (160, 0), (192, 0), (0, 40), (32, 40), (64, 40)}
+FRONT = (64, 0)
+
+
+def front_room(cv, eyes, turn):
+    """The opaque pixels ahead of the front eye, summed over the eyes' four rows."""
+    x = int(eyes[0][0] if turn < 0 else eyes[-1][0]); y = int(eyes[0][2]) - 2
+    n = 0
+    for r in range(y, y + 4):
+        c = x + turn
+        while cv[r, c]:
+            c += turn
+            n += 1
+    return n
+
+
+def pose_face(spr, tiles, cv):
+    """How the guarded eyes of an upright pose are drawn: (kind, turn, room, low, right, eyes).
+    'walk': the walk's and idle's tile, the eyes searched in it; 'face': the walk's face found
+    `low` rows lower and `right` columns beside; 'front': the pose facing us; 'back': no eyes (hair
+    and shadows passed for eyes on 12 to 54 bodies a pose); 'own': the eyes searched, nothing
+    known of the head. turn: -1 the face turned left, 1 right, 0 neither or not known; room:
+    front_room of the walk's middle frame, one for the body, so that no step moves the eyes."""
+    attack, bob = hasattr(spr, 'home'), walk_bob(tiles)
+    at = {t[2:4]: t[6] for t in tiles if t[4] * t[5] >= 700}        # the body's tile: its mirroring
+    if not attack and BACKS & set(at):
+        return 'back', 0, 0, -(bob or 0), 0, []
+    ref = walk_face(getattr(spr, 'home', spr))
+    found = find_walk_face(getattr(spr, 'home', spr), cv) if bob is None else None
+    if found:
+        return ('face', -1, ref[4]) + found
+    if attack and ref:
+        return 'back', 0, 0, 0, 0, []
+    eyes = sorted(find_eyes(cv))
+    if not attack and FRONT in at:
+        return 'front', 0, 0, 0, 0, eyes
+    turn = next((1 if fx else -1 for p, fx in at.items() if p in TURNED), 0) if not attack and len(eyes) == 2 else 0
+    room = (ref[4] if ref else front_room(cv, eyes, turn)) if turn else 0
+    return 'own' if bob is None else 'walk', turn, room, -(bob or 0), 0, eyes
+
+
+AX, AY = 64, 96                  # the feet's anchor in a composed drawing
+
+
+def compose(spr, tiles):
+    """A frame's drawing: 128 x 128 palette indices, 0 transparent."""
+    px = np.frombuffer(spr[512:512 + 128 * 256], np.uint8).reshape(256, 128)
+    sheet = np.empty((256, 256), np.uint8)
+    sheet[:, 0::2] = px & 15; sheet[:, 1::2] = px >> 4
+    cv = np.zeros((128, 128), np.uint8)
+    for sx, sy, x, y, w, h, fx, fy in reversed(tiles):
+        t = sheet[y:y + h, x:x + w]
+        t = t[:, ::-1] if fx else t
+        t = t[::-1] if fy else t
+        r = cv[AY + sy:AY + sy + h, AX + sx:AX + sx + w]
+        r[t > 0] = t[t > 0]
+    return cv
+
+
+def sprite(spr, tiles, lift=0, look=None):
+    """One frame at the TI's size: greys 0-3, -1 transparent, H x W."""
+    lk = dict(LOOK, scale=SCALE, skin=SKIN_STEP)   # a caller may set units.SCALE (the opening's chocobo)
+    lk.update(look or {})
+    scale = lk['scale']
+    pal = np.frombuffer(spr[:32], '<u2').astype(int)
+    lum = (pal & 31) * .299 + (pal >> 5 & 31) * .587 + (pal >> 10 & 31) * .114
+    t0, t1, t2 = thresholds(lk)
+    grey = np.where(lum <= t0, 3, np.where(lum <= t1, 2, np.where(lum <= t2, 1, 0)))
+    if lk['ffline']:
+        grey[1] = 3
+    cv, ox, oy = compose(spr, tiles), AX, AY
+    o = cv > 0
+    top = np.nonzero(o.sum(1) > 2)[0][0]                            # the hair (a 1-2 px tuft aside)
+    face = np.zeros_like(o); face[top + 5:top + 14] = True          # from the eyebrows to the chin
+    guard = lk['eye_guard'] and not lift
+    kind, turn, room, low, right, eyes = pose_face(spr, tiles, cv) if guard else ('own', 0, 0, 0, 0, find_eyes(cv, lk['eye_guard']))
+    if lk['glint'] and not lift:
+        # S9: the white glint FFT puts beside an eye for CRTs (colour 2 in the face) made
+        # skin, so the eye stays two pixels wide on the TI
+        cv = np.where((cv == 2) & face, SKIN[1], cv)
+    skin = np.isin(cv, SKIN) & face
     # every source pixel into its TI cell
     ys, xs = np.mgrid[:128, :128]
     dx, dy = lk.get('shift') or (0, 0)                              # S7: the pose moved in its cell
-    tx = np.floor((xs + .5 - ox) * scale).astype(int) + W // 2 + dx
 
     def cells(bob):
         """The drawing cut into TI cells, the body `bob` source rows lower: mask, greys, skin and
@@ -351,12 +470,13 @@ def sprite(spr, tiles, lift=0, look=None):
     # another way at each height: the face flickered (Delita, user 2026-12-23). One cut for all, the
     # middle height's, which keeps the most shades in the hair (Agrias; 95 bodies measured), and a
     # whole row lower on the low frames so that the head still bounces. The legs take up the
-    # difference: at the neck it ate the chin, the collar and the shoulder
-    bob = walk_bob(tiles) if lk['eye_guard'] and not lift else 0
-    if bob < 0:
-        bob += 1 / scale
+    # difference: at the neck it ate the chin, the collar and the shoulder. Every other pose where
+    # the walk's face is found gets that same cut of the face, `low` rows lower, `right` columns beside
+    rows = int(np.ceil(low * scale) if abs(low) == 1 else np.rint(low * scale))
+    bob, side = rows / scale - low, int(np.rint(right * scale)) / scale - right
+    tx = np.floor((xs - ox + side + .5) * scale).astype(int) + W // 2 + dx
     m, g, skins, opq = cells(bob)
-    if bob:
+    if low and kind != 'face':
         # the hair keeps the shades of the frame's own cut, slid where it looks most like the
         # steady one: the face alone is still (user, same day)
         m2, g2 = cells(0)[:2]
@@ -366,10 +486,9 @@ def sprite(spr, tiles, lift=0, look=None):
         k = min((0, 1, -1, 2, -2), key=lambda k: (np.roll(b, k, 0)[head] != a[head]).sum())
         m2, g2 = np.roll(m2, k, 0), np.roll(g2, k, 0)
         still, last = skins * 2 >= opq.clip(1), 0
-        for i in groups:
-            yy, xx = np.nonzero(lab == i)
-            y = int(np.rint(((yy - oy).mean() + bob + .5) * scale)) + FOOT + dy
-            x = int(np.floor((cols.get(i, xx.mean()) + .5 - ox) * scale)) + W // 2 + dx
+        for x, _, _, mid in eyes:
+            y = int(np.rint((mid - oy + bob + .5) * scale)) + FOOT + dy
+            x = int(np.floor((x - ox + .5) * scale)) + W // 2 + dx
             still[max(y - 2, 0):y + 3, max(x - 1, 0):x + 2] = True
             last = max(last, y + 1)
         g = np.where((np.arange(H)[:, None] <= last) & ~still & m & m2, g2, g)
@@ -384,17 +503,37 @@ def sprite(spr, tiles, lift=0, look=None):
     # Not on a lying pose (lift): the search assumes an upright face and found stray dark
     # pixels there, drawn 4 rows low in the body (17 KO frames, 2026-12-20)
     pos = []
-    for i in groups if lk['eyes'] and not lift else ():
-        yy, xx = np.nonzero(lab == i)
-        pos.append([int(np.floor((yy.min() + .5 - oy) * scale)) + FOOT + dy + lk['eye_dy'],
-                    int(np.floor((cols.get(i, xx.mean()) + .5 - ox) * scale)) + W // 2 + dx])
+    for x, y, *_ in eyes if lk['eyes'] and not lift else ():
+        pos.append([int(np.floor((y + .5 - oy) * scale)) + FOOT + dy + lk['eye_dy'],
+                    int(np.floor((x - ox + side + .5) * scale)) + W // 2 + dx])
     pos.sort(key=lambda e: e[1])
     if len(pos) == 2 and pos[1][1] - pos[0][1] < lk['eye_gap']:     # S8: the gap and height
-        pos[1][1] = pos[0][1] + lk['eye_gap']
+        # the eye pushed is the one ahead of a turned face: always the right one, it centred the eyes
+        # of the faces turned left, a column off their own mirrored pose (68 of 85 bodies, user
+        # 2026-12-23). But not onto the outline, where half the bodies lost it: the other one then
+        ahead = turn < 0
+        if turn:
+            front = sorted(e[0] for e in eyes)[0 if turn < 0 else 1] - ox + side
+            if turn < 0:
+                ahead = pos[1][1] - lk['eye_gap'] > np.ceil((front - room / 4) * scale - .5) + W // 2 + dx
+            else:
+                ahead = pos[0][1] + lk['eye_gap'] >= np.floor((front + 1 + room / 4) * scale - .5) + W // 2 + dx
+        if ahead:
+            pos[0][1] = pos[1][1] - lk['eye_gap']
+        else:
+            pos[1][1] = pos[0][1] + lk['eye_gap']
+    if kind == 'front' and len(pos) == 2:                           # facing us: in the head's middle
+        head = np.nonzero(m[min(max(pos[0][0], 0), H - 1)])[0]
+        if len(head):
+            off = pos[0][1] + pos[1][1] - int(head[0] + head[-1])   # in half columns
+            for e in pos:
+                e[1] -= int(np.sign(off)) * (abs(off) // 2)
+    for e in pos:
+        e[1] += -turn * lk['eye_dx']                                # -1 ahead, 1 back
     if lk['eye_guard'] and pos:
         # the eyes guarded (user 2026-12-23, after Delita's walk): both on one row, centred on the
         # drawing's own (rounded apart, one eye jumped a row against the other from step to step)...
-        mid = np.mean([(lambda r: r.min() + min(np.ptp(r) + 1, 2) / 2)(np.nonzero(lab == i)[0]) for i in groups])
+        mid = np.mean([e[2] for e in eyes])
         y = int(np.rint((mid - oy + bob) * scale - lk['eye_h'] / 2)) + FOOT + dy + lk['eye_dy']
         pos = [[y, x] for _, x in pos]
     drawn = []
@@ -405,15 +544,15 @@ def sprite(spr, tiles, lift=0, look=None):
                 drawn.append((y + r, x))
     if lk['eye_guard'] and drawn:
         # ...and no black stuck to them (a 2 x 2 block, an L, a longer eye): beside, black turns
-        # dark grey; right over and under, one grey lighter. No more: a white cut wiped the
+        # dark grey; right over and under, one grey lighter, the outline too. No more: a white cut wiped the
         # face's own shades (user 2026-12-23)
         for y, x in drawn:
             for a, b in (y, x - 1), (y, x + 1), (y - 1, x), (y + 1, x):
-                if a < H and m[a, b] and (a, b) not in drawn and out[a, b] >= (3 if a == y else 2) and (a == y or not edge[a, b]):
+                if a < H and m[a, b] and (a, b) not in drawn and out[a, b] >= (3 if a == y else 2):
                     out[a, b] -= 1
         if len(pos) == 2 and pos[1][1] - pos[0][1] == 2:            # between them, light grey at most
-            for y in {y for y, _ in drawn}:                         # (Ramza, user 2026-12-23)
-                out[y, pos[0][1] + 1] = min(out[y, pos[0][1] + 1], 1)
+            for y in {y for y, _ in drawn}:                         # (Ramza, user 2026-12-23), a knob
+                out[y, pos[0][1] + 1] = min(out[y, pos[0][1] + 1], lk['eye_mid'])
     ring = (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & ~m
     out[ring] = 0                                                   # white outline
     return out

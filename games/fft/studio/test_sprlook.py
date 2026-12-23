@@ -20,7 +20,7 @@ import sprite_tds as st           # noqa: E402
 
 SRC = ss.ROOT / 'tools/ti3ds/src/studio_sprlook.inc'
 INTS = ('light', 'contrast', 'vote', 'line', 'ffline', 'skin', 'eyes', 'eye_guard', 'hair', 'clothes', 'materials',
-        'eye_h', 'eye_gap', 'eye_dy', 'glint')
+        'eye_h', 'eye_gap', 'eye_dy', 'glint', 'eye_mid', 'eye_dx')
 
 
 class Look(ctypes.Structure):
@@ -51,8 +51,8 @@ def main():
     assert set(knobs) == set(INTS) | {'scale', 'fill'}, 'a knob the console does not know'
     with tempfile.TemporaryDirectory() as d:
         c = Path(d) / 'l.c'
-        c.write_text('#include "%s"\nint look(const unsigned char*s,int w,int h,int ox,int oy,const unsigned short*p,int l,int b,'
-                     'int dx,int dy,const SprLook*k,void*o){return spr_look_render(s,w,h,ox,oy,p,l,b,dx,dy,k,o);}\n'
+        c.write_text('#include "%s"\nint look(const unsigned char*s,int w,int h,int ox,int oy,const unsigned short*p,'
+                     'const char*t,const SprLook*k,void*o){SprFace f;return spr_face_read(t,&f)?spr_look_render(s,w,h,ox,oy,p,&f,k,o):-1;}\n'
                      'void port(const unsigned char*s,const unsigned short*p,int a,int b,int c,void*o){spr_portrait_render(s,p,a,b,c,o);}\n' % SRC)
         subprocess.run(['cc', '-O2', '-Wall', '-Werror', '-ffp-contract=off', '-shared', '-fPIC', str(c), '-o', d + '/l.so', '-lm'], check=True)
         lib = ctypes.CDLL(d + '/l.so')
@@ -60,13 +60,14 @@ def main():
             if not p['opens'] or ss.fmb_of(p['canonical']):
                 continue
             i = p['canonical']
-            pids = [q for q in list(st.REPS) + ['10', '11'] if ss.ti_frame(i, q)[0] is not None]
+            pids = [q for q in list(st.REPS) + ['2', '3', '4', '10', '11', '36', '90', '137'] if ss.ti_frame(i, q)[0] is not None]
             if not pids:
                 continue
             blob, meta = st.look_src(i, pids)
             assert blob, (p['key'], 'no source for the console')
             frames, pal = unspp(blob)
-            (ox, oy), *per = [tuple(map(int, m.split(','))) for m in meta.split(';')]
+            box, *per = meta.split(';')
+            ox, oy = map(int, box.split(','))
             pal = (ctypes.c_ushort * 16)(*pal)
             for t in range(3):
                 at = {k: rng.randrange(len(v['values'])) if t else [ss.look_norm(None)[k] == x for x in v['values']].index(True)
@@ -76,10 +77,10 @@ def main():
                 kn = Look(raw['scale'], raw['fill'], *(int(raw[k]) for k in INTS))
                 for q, f, m in zip(pids, frames, per):
                     out = np.empty((26, 16), np.int8)
-                    ok = lib.look(f.ctypes.data_as(ctypes.c_char_p), f.shape[1], f.shape[0], ox, oy, pal, *m, ctypes.byref(kn),
+                    ok = lib.look(f.ctypes.data_as(ctypes.c_char_p), f.shape[1], f.shape[0], ox, oy, pal, m.encode(), ctypes.byref(kn),
                                   out.ctypes.data_as(ctypes.c_void_p))
                     want = ss.ti_frame(i, q, look)[0]
-                    assert bool(ok) == (want is not None), (p['key'], q, look)
+                    assert ok >= 0 and bool(ok) == (want is not None), (p['key'], q, look)
                     if ok and not (out == want).all():
                         raise AssertionError((p['key'], q, look, np.argwhere(out != want)[:6].tolist()))
                     n += 1

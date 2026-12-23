@@ -395,6 +395,7 @@ def look_files(key):
         out.update(ref_files(key, ch, rp, frames[0].shape))
     out.update(portrait_files(key, i, pk))
     out[key + '/looksrc.spp'] = src
+    out.update(walk_files(key))
     return out
 
 
@@ -404,11 +405,58 @@ def raw_values(k):
                     for n, v in enumerate(k['values']))
 
 
+FACES = ('own', 'walk', 'face', 'front', 'back')           # studio_sprlook.inc's SF_*
+
+
+def _face_meta(i, p):
+    """A pose's face as the console's converter reads it (spr_face_read)."""
+    bank, f = ss._split(p)
+    spr, tiles = ss.source(i, p)[:2]
+    kind, *how, eyes = ss.units.pose_face(spr, tiles, ss.units.compose(spr, tiles))
+    ax, ay = ss.units.AX, ss.units.AY
+    return ','.join(['%d' % v for v in (ss.units.LIFT.get(f, 0) if bank is None else 0, *ss.shift_of(i, p),
+                                        FACES.index(kind), *how)]
+                    + ['%r' % float(v) for x, *ys in eyes for v in (x - ax, *(y - ay for y in ys))])
+
+
+WALK = ('9', '10', '11', '12', '13')                       # the walk seen from the front, there and back
+WALKERS = ('ramza', 'delita', 'algus', 'agrias', 'fixed_male_knight', 'fixed_female_archer')
+
+
+def walk_files(key):
+    """The look page's walk (ZR twice): the character and four others side by side, drawn by the
+    console under the knobs tried. walk.spp: the source drawings, WALK's five a character, 16
+    colours each (BGR555); walk.txt: the anchor 'ox,oy', then a character a line: name, its five
+    poses' faces, the values of its look in force in LOOK_KNOBS' order."""
+    who = [key] + [k for k in WALKERS if k != key][:4]
+    lines, cvs, pal = [], [], []
+    for k in who:
+        i = ss.person(k)['canonical']
+        try:
+            got = [ss.compose(i, p) for p in WALK]
+            faces = ';'.join(_face_meta(i, p) for p in WALK)
+        except KeyError:                                    # a body without the walk's frames
+            continue
+        cvs += [np.where(c > 0, c + len(pal), 0) for c in got]
+        pal += [int(v) for v in np.frombuffer(ss.source(i, WALK[0])[0][:32], '<u2')]
+        lk = ss.look_norm(ss.look_of(k))
+        vals = '|'.join(raw_values(q).split('|')[q['values'].index(lk[q['key']])] for q in ss.LOOK_KNOBS)
+        lines.append('\t'.join([_flat(ss.group(ss.person(k))[1]).replace(', homme', ' H').replace(', femme', ' F')[:20], faces, vals]))
+    if not cvs:
+        return {}
+    ys, xs = np.nonzero(np.any([c > 0 for c in cvs], axis=0))
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    head = '%d,%d' % (ss.OX - x0, ss.OY - y0)
+    return {key + '/walk.txt': ('\n'.join([head] + lines) + '\n').encode(),
+            key + '/walk.spp': spp([c[y0:y1, x0:x1].astype(np.uint8) for c in cvs], pal)}
+
+
 def look_src(i, pids):
     """What the console needs to render a look itself (tools/ti3ds/src/studio_sprlook.inc, the C
     twin of units.sprite): the poses' source drawings in palette indices on one box, the palette
-    left in BGR555 (looksrc.spp), and their text 'ox,oy' (the feet anchor in the box) then
-    'lift,bob,dx,dy' a pose."""
+    left in BGR555 (looksrc.spp), and their text 'ox,oy' (the feet anchor in the box) then a
+    pose's 'lift,dx,dy,kind,turn,room,low,right' and 'column,top,middle,centre' an eye
+    (units.pose_face: the console does not search the walk's face itself), from the anchor."""
     cvs = [ss.compose(i, p) for p in pids]
     ys, xs = np.nonzero(np.any([c > 0 for c in cvs], axis=0))
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
@@ -416,10 +464,7 @@ def look_src(i, pids):
     if len(pals) != 1 or y1 - y0 > 128 or x1 - x0 > 128:
         return b'', '-'                                     # the PC's picture alone, as before
     meta = ['%d,%d' % (ss.OX - x0, ss.OY - y0)]
-    for p in pids:
-        bank, f = ss._split(p)
-        meta.append('%d,%d,%d,%d' % (ss.units.LIFT.get(f, 0) if bank is None else 0,
-                                     ss.units.walk_bob(ss.source(i, p)[1]), *ss.shift_of(i, p)))
+    meta += [_face_meta(i, p) for p in pids]
     return spp([c[y0:y1, x0:x1] for c in cvs], [int(v) for v in np.frombuffer(pals.pop(), '<u2')]), ';'.join(meta)
 
 

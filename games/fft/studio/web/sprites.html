@@ -392,11 +392,14 @@ async function drawLook() {
   if (!S.look || S.lookFor !== S.key) { S.look = {...S.ch.look}; S.lookFor = S.key; }
   const K = S.knobs, sh = K.shipped, poses = lookPoses();
   const opt = (k, v, i) => `<option value="${i}" ${String(S.look[k.key]) === String(v) ? 'selected' : ''}>${esc((k.names || k.values)[i])}${String(v) === String(sh[k.key]) ? ' (livré)' : ''}</option>`;
+  const knob = k => `<div class="knob ${String(S.look[k.key]) !== String(sh[k.key]) ? 'changed' : ''}" title="${esc(k.help)}">
+      <label>${esc(k.label)}</label><select data-k="${k.key}">${k.values.map((v, i) => opt(k, v, i)).join('')}</select></div>`;
   const changed = K.knobs.filter(k => String(S.look[k.key]) !== String(S.ch.look[k.key])).length;
   $('#look').innerHTML = `
     <h3>Look TI de ${esc(S.ch.person.name)} : un réglage redessine toutes les poses</h3>
-    <div class="knobs">${K.knobs.map(k => `<div class="knob ${String(S.look[k.key]) !== String(sh[k.key]) ? 'changed' : ''}" title="${esc(k.help)}">
-      <label>${esc(k.label)}</label><select data-k="${k.key}">${k.values.map((v, i) => opt(k, v, i)).join('')}</select></div>`).join('')}</div>
+    <div class="knobs">${K.knobs.filter(k => !k.adv).map(knob).join('')}</div>
+    <h3 style="margin-top:12px">Yeux</h3>
+    <div class="knobs">${K.knobs.filter(k => k.adv).map(knob).join('')}</div>
     <div class="knobs" style="margin-top:10px">
       <div class="knob"><label>Poses montrées</label><select id="lset">
         <option value="native30">native30 (combat livré)</option><option value="combat">toutes celles de combat</option>

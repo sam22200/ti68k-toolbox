@@ -381,6 +381,42 @@ def test_eye_guard():
         assert [r - rows[1] for r in rows] == [1, 0, 0, 0, 1], (i, 'the eyes during the walk', rows)
 
 
+def test_eyes_look_ahead():
+    # user 2026-12-23: the eyes where the face looks (pose 2 = pose 4 mirrored), centred facing us
+    # (3), none on a back, the right ones in a pose of its own (Ramza's 36: a shadow was taken for
+    # an eye), and the position and colour knobs
+    def eyes(i, q, **kn):
+        f, bare = (ss.ti_frame(i, q, dict(kn, eyes=on))[0] for on in (True, False))
+        return f, sorted({(int(y), int(x)) for y, x in zip(*np.nonzero((f == 3) & (bare != 3)))})
+    for i in (1, 4, 7, 52):
+        a, b = ({x for _, x in eyes(i, q)[1]} for q in ('2', '4'))
+        m = {15 - x for x in b}                                  # an eye black already is not in them
+        assert a and b and (a <= m or m <= a), (i, a, b)
+        assert not any(eyes(i, q)[1] for q in ('7', '15', '16', '29')), (i, 'eyes on a back')
+        f, e = eyes(i, '3')
+        y, xs = e[0][0], [x for _, x in e]
+        head = np.nonzero(ss.ti_frame(i, '3', dict(eyes=False))[0][y] >= 0)[0]
+        assert abs(min(xs) + max(xs) - head[0] - head[-1]) <= 1, (i, 'pose 3 off centre', xs)
+    assert {x for _, x in eyes(1, '36')[1]} == {x for _, x in eyes(1, '35')[1]}
+    f, e = eyes(1, '10')
+    for k, dy, dx in ('eye_dx', 0, 1), ('eye_dy', 1, 0):
+        g, m = eyes(1, '10', **{k: 1})
+        assert m == [(y + dy, x + dx) for y, x in e], (k, e, m)
+        assert all(g[y, x - 1] != 3 and g[y, x + 1] != 3 for y, x in m), (k, 'a black clump')
+    assert all(eyes(1, '10', eye_mid=0)[0][y, e[0][1] + 1] == 0 for y, _ in e)
+
+
+def test_walk_side_by_side():
+    # the console's walk: the character first, four others, five poses each, one look a character
+    import sprite_tds as t
+    f = t.walk_files('delita')
+    head, *rows = f['delita/walk.txt'].decode().splitlines()
+    assert len(rows) == 5 and rows[0].startswith('Delita')
+    assert all(len(r.split('\t')[1].split(';')) == 5 and len(r.split('\t')[2].split('|')) == len(ss.LOOK_KNOBS) for r in rows)
+    n, nc, w, h = (int.from_bytes(f['delita/walk.spp'][k:k + 2], 'little') for k in (4, 6, 8, 10))
+    assert (n, nc) == (25, 80) and w * 2 <= 79 and max(map(len, rows)) < 890      # what the console holds
+
+
 def test_scene_only_and_steps():
     # S12: Teta is staged at Zeakden, never fights: no battle item, only her scenes
     import sprite_tds as t
@@ -452,7 +488,7 @@ def test_look_knobs():
         assert (ss.ti_frame(i, '3', ss.look_norm(lk))[0] != base).any(), lk
     rows = [ln.split('\t') for ln in t.look_files('gafgarion')['gafgarion/look.txt'].decode().splitlines()[1:]]
     assert all(len(r) == 7 and len(r[6].split('|')) == len(r[3].split('|')) for r in rows)      # the raw values
-    assert {r[0] for r in rows if r[5] == 'A'} == {'eye_h', 'eye_gap', 'eye_dy', 'glint'}
+    assert {r[0] for r in rows if r[5] == 'A'} == {'eyes', 'eye_guard', 'eye_mid', 'eye_dx', 'eye_dy', 'eye_h', 'eye_gap', 'glint'}
 
 
 
