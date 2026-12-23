@@ -489,10 +489,17 @@ def moved(was, now):
                                        for k, u in n.items())
 
 
+ACTORS = 16                       # g_battle_unit_misc_data's records (fft_decomp battle.h)
+
+
 def ps1_actors(p):
     """The actors on stage, compact: the chapel's reader (opening_scene_oracle.actors, the PS1
     actor table) without its sprite copies. x, z in source units (28 a tile), y the height
-    (negative up), facing in 1/4096 turns, frame the sheet's frame."""
+    (negative up), facing in 1/4096 turns, frame the sheet's frame, pal its body palette.
+    The position is the one the game draws (battle_unit_copy_misc_data_xyz_values): the
+    actor's own (+0x40) plus what its animation's script moved it by (+0x50, SEQ MoveUnit:
+    Simon's step, Zalbag's run in 035) and the event's SpriteMove (+0x60: Agrias's run out).
+    The table has 16 records; past them the reader saw other data as actors."""
     import opening_scene_oracle
 
     class Table:                    # the actor table copied once: per-byte reads of the live RAM
@@ -502,10 +509,15 @@ def ps1_actors(p):
 
         def read(self, a, size=1, signed=False):
             return int.from_bytes(self.raw[a - self.base:a - self.base + size], 'little', signed=signed)
-    return [dict(slot=u['slot'], id=u['id'], sheet=u['sheet'], x=u['xyz'][0], y=u['xyz'][1],
-                 z=u['xyz'][2], tile=[u['xyz'][0] // 28, u['xyz'][2] // 28], facing=u['facing'],
-                 frame=u['frame'], anim=u['animation'])
-            for u in opening_scene_oracle.actors(Table(), sprites=False)]
+    out, t = [], Table()
+    for u in opening_scene_oracle.actors(t, sprites=False):
+        if u['slot'] >= ACTORS:
+            continue
+        b = t.base + 0x440 * u['slot']
+        x, y, z = (u['xyz'][k] + t.read(b + 0x50 + 2 * k, 2, True) + t.read(b + 0x60 + 2 * k, 2, True) for k in range(3))
+        out.append(dict(slot=u['slot'], id=u['id'], sheet=u['sheet'], x=x, y=y, z=z, tile=[x // 28, z // 28],
+                        facing=u['facing'], frame=u['frame'], anim=u['animation'], pal=t.read(b + 7)))
+    return out
 
 
 # the point the PS1 camera centres, g_battle_camera_integer_coords (fft_decomp battle.yaml):
