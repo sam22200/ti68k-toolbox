@@ -371,6 +371,8 @@ def test_eye_guard():
             e = list(zip(*np.nonzero((f == 3) & (bare != 3))))          # the redrawn eyes' own pixels
             assert e and all(f[y, x - 1] != 3 and f[y, x + 1] != 3 for y, x in e), (i, q, e)
             low = max(y for y, _ in e)
+            cols = {x for _, x in e}                                    # an eye black already is not in e
+            assert len(cols) < 2 or all(f[y, min(cols) + 1] <= 1 for y, _ in e), (i, q, 'dark between the eyes')
             assert low - min(y for y, _ in e) <= 1, (i, q, e)
             assert all(f[low + 1, x] < 3 and f[low - 2, x] < 3 for _, x in e), (i, q, 'black under or over')
             assert {int(x) for _, x in e} <= ({7, 9} if i == 1 else {6, 8}), (i, q, e)

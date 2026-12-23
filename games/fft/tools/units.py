@@ -309,9 +309,10 @@ def sprite(spr, tiles, lift=0, look=None):
     dx, dy = lk.get('shift') or (0, 0)                              # S7: the pose moved in its cell
     tx = np.floor((xs + .5 - ox) * scale).astype(int) + W // 2 + dx
 
-    def cells(up, bob):
-        """The drawing cut into TI cells, its rows read at `up`: mask, greys, skin and opaque counts."""
-        ty = np.floor((up + .5 - oy) * scale).astype(int) + FOOT - lift + dy
+    def cells(bob):
+        """The drawing cut into TI cells, the body `bob` source rows lower: mask, greys, skin and
+        opaque counts. (Rows from the anchor first: the console's C twin rounds alike.)"""
+        ty = np.floor((ys - oy + bob * np.clip((oy - ys) / SHIN, 0, 1) + .5) * scale).astype(int) + FOOT - lift + dy
         ok = (ty >= 1) & (ty < H) & (tx >= 1) & (tx < W - 1)        # room for the outline (a raised
                                                                     # hand's top row cut in 7 swing frames)
         assert not (o & (ty >= H - 1)).any(), 'a frame does not fit 26 rows'
@@ -340,7 +341,7 @@ def sprite(spr, tiles, lift=0, look=None):
             g = np.where((acc(bd) * 3 >= n.clip(1)) & ~isskin, np.minimum(g + lk['materials'], 3), g)
         if (lk['hair'] or lk['clothes']) and not lift:
             # S7: the head (hair, the face's rows) lighter, the body under the chin darker
-            chin = int(np.floor((top + bob + 14 + .5 - oy) * scale)) + FOOT + dy
+            chin = int(np.floor((top - oy + 14 + bob + .5) * scale)) + FOOT + dy
             rows = np.arange(H)[:, None]
             g = np.where((rows < chin) & ~isskin, np.maximum(g - lk['hair'], 0), g)
             g = np.where(rows >= chin, np.minimum(g + lk['clothes'], 3), g)
@@ -354,11 +355,11 @@ def sprite(spr, tiles, lift=0, look=None):
     bob = walk_bob(tiles) if lk['eye_guard'] and not lift else 0
     if bob < 0:
         bob += 1 / scale
-    m, g, skins, opq = cells(ys + bob * np.clip((oy - ys) / SHIN, 0, 1), bob)
+    m, g, skins, opq = cells(bob)
     if bob:
         # the hair keeps the shades of the frame's own cut, slid where it looks most like the
         # steady one: the face alone is still (user, same day)
-        m2, g2 = cells(ys, 0)[:2]
+        m2, g2 = cells(0)[:2]
         t = np.nonzero(m.any(1))[0][0]
         head = slice(max(t - 1, 0), t + 9)
         a, b = np.where(m, g, -1), np.where(m2, g2, -1)
@@ -367,7 +368,7 @@ def sprite(spr, tiles, lift=0, look=None):
         still, last = skins * 2 >= opq.clip(1), 0
         for i in groups:
             yy, xx = np.nonzero(lab == i)
-            y = int(np.rint((yy.mean() + bob + .5 - oy) * scale)) + FOOT + dy
+            y = int(np.rint(((yy - oy).mean() + bob + .5) * scale)) + FOOT + dy
             x = int(np.floor((cols.get(i, xx.mean()) + .5 - ox) * scale)) + W // 2 + dx
             still[max(y - 2, 0):y + 3, max(x - 1, 0):x + 2] = True
             last = max(last, y + 1)
@@ -394,7 +395,7 @@ def sprite(spr, tiles, lift=0, look=None):
         # the eyes guarded (user 2026-12-23, after Delita's walk): both on one row, centred on the
         # drawing's own (rounded apart, one eye jumped a row against the other from step to step)...
         mid = np.mean([(lambda r: r.min() + min(np.ptp(r) + 1, 2) / 2)(np.nonzero(lab == i)[0]) for i in groups])
-        y = int(np.rint((mid + bob - oy) * scale - lk['eye_h'] / 2)) + FOOT + dy + lk['eye_dy']
+        y = int(np.rint((mid - oy + bob) * scale - lk['eye_h'] / 2)) + FOOT + dy + lk['eye_dy']
         pos = [[y, x] for _, x in pos]
     drawn = []
     for y, x in pos:
@@ -410,6 +411,9 @@ def sprite(spr, tiles, lift=0, look=None):
             for a, b in (y, x - 1), (y, x + 1), (y - 1, x), (y + 1, x):
                 if a < H and m[a, b] and (a, b) not in drawn and out[a, b] >= (3 if a == y else 2) and (a == y or not edge[a, b]):
                     out[a, b] -= 1
+        if len(pos) == 2 and pos[1][1] - pos[0][1] == 2:            # between them, light grey at most
+            for y in {y for y, _ in drawn}:                         # (Ramza, user 2026-12-23)
+                out[y, pos[0][1] + 1] = min(out[y, pos[0][1] + 1], 1)
     ring = (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & ~m
     out[ring] = 0                                                   # white outline
     return out

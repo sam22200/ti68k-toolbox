@@ -367,6 +367,7 @@ stays reproducible by `make from-iso` + golden.
   - Both eyes on one row; black beside them turns dark grey, a dark pixel right over or under
     them one grey lighter (Algus's brow and collar made them longer), and no other pixel of the
     face moves: a white cut there wiped its shades (user 2026-12-23, « trop violent »).
+    Between the two eyes, light grey at most (Ramza, user 2026-12-23; 18 bodies).
   - Front walk, frames 9-13, without -> with: bodies whose eyes move 90 -> 8 (three of them
     beasts), a black pixel beside an eye 370 images of 445 -> 0.
   - S10: S8 and S9 are « Avancé » knobs: SELECT on the look page switches lists, and the
