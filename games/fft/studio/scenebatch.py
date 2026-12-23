@@ -121,6 +121,38 @@ def scene_bud(st, csub):
     return dict(sub=sub, poses=poses)
 
 
+SEEN = sc.FFT / 'manifest/scene_poses.json'
+
+
+def hold(st, bud):
+    """No event pose the user has not seen (SEEN): each one this scene would draw is replaced by
+    its nearest battle pose, or left out for a body that has none (035: Teta over the rider's
+    shoulder, her sheet is that one pose). {'person sheet:pose': (what is drawn, px)}."""
+    seen = {int(i): set(p) for i, p in json.loads(SEEN.read_text())['poses'].items()}
+    held = {}
+    for cid, w in st.who.items():
+        i, played = w['sheet'], set()
+        for run in st.runs.get(cid, ()):
+            frames = [f for f, _ in sp.gesture(w, run[0]) or ()] + run[3]
+            played |= {sp.pose_of(w, f, run[0]) for f in frames}
+        nat = [str(f) for f in ss.native_frames(i)]
+        shown = {p: str(bud['sub'].get((i, p), p)) for p in played}
+        if not nat:                        # its other frames are drawn as its idle pose, an event's
+            shown = {p: q if q.startswith('E') else ss.idle_pose(i) for p, q in shown.items()}
+        new = {p for p, q in shown.items() if q.startswith('E') and q not in seen.get(i, ())}
+        if not new:
+            continue
+        keys, d = ss.distances(i, sorted(new) + nat)
+        idx = {k: n for n, k in enumerate(keys)}
+        for p in sorted(new):
+            near = min(((int(d[idx[p], idx[n]]), n) for n in nat if n in idx), default=(None, None)) \
+                if p in idx else (None, ss.idle_pose(i) if nat else None)
+            bud['sub'][(i, p)] = near[1]
+            bud['poses'][(i, p)] = dict(near=near[1], dist=near[0], confidence='basse')
+            held['%s %d:%s' % (w['key'], i, p)] = (near[1], near[0])
+    return held
+
+
 def proof_png(sid, st, rec_view, path):
     """PS1 | TI in the record's view | TI in the rule's view, each TI at the default crop."""
     from PIL import Image, ImageDraw, ImageFont
@@ -254,6 +286,8 @@ def confidence(r):
         mid.append('pic de rendu %d > %d (image %d)' % (r['cycles']['render']['max'], PEAK, r['cycles']['render']['at']))
     if r['checks']['robot']:
         mid.append('écarts PS1/TI (case, orientation, pose > 8 px) : %d moments' % r['checks']['robot'])
+    if r['poses_held']:
+        mid.append("poses d'événement en attente de l'OK (pose de combat à la place) : %s" % ', '.join(r['poses_held']))
     if r['no_frame']:
         mid.append('poses sans image TI (pose de repos) : %s' % ', '.join(sorted(r['no_frame'])))
     if r['portraits_missing']:
@@ -267,6 +301,7 @@ def run_scene(sid, csub, cycles=True, log=print):
     rule, votes, margin, yaws = view_proof(sid, st)
     rec = sc.value(sid, 'view') if (sc.RECORDS / ('%s.json' % sid)).exists() else None
     bud = scene_bud(st, csub)
+    held = hold(st, bud)
     info = spt.build(sid, st=st, bud=bud, log=lambda *a: None)
     px, err, keys = spt.play(sid, log=lambda *a: None)
     played = 'scene done' in err
@@ -291,6 +326,7 @@ def run_scene(sid, csub, cycles=True, log=print):
              tail_cut=st.tail_cut, crop=dict(trim=st.trim, frame=st.frame), off_map=st.off, objects=objs, battle_map=battle,
              actors=len(st.tr), lines=len(st.lines), beats=info['beats'],
              bytes=dict(info['bytes'], pack_added=info['pack_added']), new_frames=info['new_frames'],
+             poses_held=held,
              portraits_missing=info['portraits_missing'], no_frame=info['no_frame'],
              compare={k: c[k] for k in ('stats', 'moments', 'box_hides', 'box_top_wanted', 'window_rows', 'late_max')},
              checks={k: len(sp.grouped(v)) for k, v in g.items()},

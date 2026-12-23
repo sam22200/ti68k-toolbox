@@ -429,6 +429,8 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             x, y, z, facing, frame, smp = a
             pid = sp.pose_of(st.who[cid], frame, smp['anim'])
             shown = bud['sub'].get((st.who[cid]['sheet'], pid), pid)
+            if shown is None:              # a part of a held composite (scenebatch.hold)
+                continue
             sx, sy, dep = st.place(x, y, z)
             flip = sp.mirror(st.rot, facing)
             if cid in halves:

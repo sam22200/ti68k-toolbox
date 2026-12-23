@@ -548,6 +548,8 @@ class Stage:
             x, y, z, facing, frame, smp = a
             pid = pose_of(self.who[cid], frame, smp['anim'])
             shown = sub.get((self.who[cid]['sheet'], pid), pid) if sub else pid
+            if shown is None:              # a part of a held composite (scenebatch.hold)
+                continue
             sx, sy, dep = self.place(x, y, z)
             flip = mirror(self.rot, facing)
             spr = self.sprite(cid, shown, flip)
