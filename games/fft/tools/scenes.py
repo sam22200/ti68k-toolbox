@@ -2,7 +2,7 @@
 """Scene sets for the scene player (campaign/scene.c, campaign/ENGINE.md M2).
 
 usage: scenes.py
-ffs0 (Orbonne's opening): the title strip, then the chapel with its event-2 beats, all
+ffs0 (Orbonne's opening): the title strip, then the chapel with its event-2 beats (PLAY), all
 taken from opening/data/ffost.bin (tools/opening_assets.py). Layout, big-endian:
   "FSC1", the pose table's variable name (6 bytes, NUL padded: logical -> bank frame),
   u16 step count, steps of 8 bytes: kind, arg, u16 a, b, c
@@ -19,6 +19,8 @@ taken from opening/data/ffost.bin (tools/opening_assets.py). Layout, big-endian:
     BRANCH a = flag1..256; arg = expected0/1; b/c = next step on mismatch/match.
     WATER  a = water record (tools/igros_scene.py): the falls' ropes and the glints of the
            next step, which must be a STORY.
+    PLAY   a STORY packed (tools/scene_pack.py): a = its picture by columns, c = its script,
+           with its own pose table and poses (no table: the set's). Not before a CHOICE, nor after a WATER.
 All branch destinations move forward; step count denotes the end. Records,
 questions and pictures use the usual shared scene pool at the shipping boundary.
 The pose table's name is empty when no step draws actors.
@@ -29,7 +31,7 @@ import re
 import struct
 
 HERE = Path(__file__).resolve().parents[1]
-TITLE, STORY, CARD, NARRATE, OVERLAY, CHOICE, BRANCH, WATER = 1, 2, 3, 4, 5, 6, 7, 8
+TITLE, STORY, CARD, NARRATE, OVERLAY, CHOICE, BRANCH, WATER, PLAY = 1, 2, 3, 4, 5, 6, 7, 8, 9
 
 
 def beats(story):
@@ -82,13 +84,27 @@ def scene_set(mapping, steps):
     return bytes(body)
 
 
+def opening_set(title, chapel, stride, story):
+    import scene_pack
+    return scene_set('ffoa', [(TITLE, 0, [title]),
+                              (PLAY, 48, [scene_pack.picture(scene_pack.unpack(chapel), stride, 100), stride,
+                                          scene_pack.script(story, [])])])
+
+
 def opening():
     """ffs0 from the full ffost, then ffost keeps only the beats played on the battle map."""
     data = HERE / 'opening/data'
     raw = (data / 'ffost.bin').read_bytes()
     header = (data / 'story.h').read_text()
     if 'CHAPEL_STRIDE' not in header:
-        print('ffost already split; ffs0 kept'); return
+        out = (data / 'ffs0.bin').read_bytes()
+        title, chapel = (struct.unpack_from('>BB3H', out, 12 + 8 * i) for i in (0, 1))
+        if chapel[0] == PLAY:
+            print('ffost already split; ffs0 kept'); return
+        # an ffs0 of before the packed step: its STORY packed in place (ffoch: its picture)
+        (data / 'ffs0.bin').write_bytes(opening_set(out[title[2]:title[2] + 18 * 42], (data / 'ffoch.bin').read_bytes(),
+                                                    chapel[3], out[chapel[4]:]))
+        return
     chapel_bytes = int(re.search(r'#define OPENING_CHAPEL_BYTES (\d+)', header)[1])
     stride = int(re.search(r'#define CHAPEL_STRIDE (\d+)', header)[1])
     chapel_at = struct.unpack_from('>H', raw, 0)[0]
@@ -97,8 +113,7 @@ def opening():
     title = raw[chapel_at + chapel_bytes:chapel_at + chapel_bytes + 18 * 42]
     assert len(title) == 18 * 42
     chapel_beats = [b for e, b in beats(story) if e == 2]
-    out = scene_set('ffoa', [(TITLE, 0, [title]),
-                             (STORY, 48, [chapel, stride, beat_block(chapel_beats)])])
+    out = opening_set(title, chapel, stride, beat_block(chapel_beats))
     (data / 'ffs0.bin').write_bytes(out)
     print('ffs0', len(out), 'bytes,', len(chapel_beats), 'chapel beats')
     rest = beat_block([b for e, b in beats(story) if e != 2])

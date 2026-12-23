@@ -31,7 +31,7 @@
 #define ZE(n)
 #endif
 
-enum { STEP_TITLE = 1, STEP_STORY, STEP_CARD, STEP_NARRATE, STEP_OVERLAY, STEP_CHOICE, STEP_BRANCH, STEP_WATER };
+enum { STEP_TITLE = 1, STEP_STORY, STEP_CARD, STEP_NARRATE, STEP_OVERLAY, STEP_CHOICE, STEP_BRANCH, STEP_WATER, STEP_PLAY };
 enum { OPEN_PLAY, OPEN_TITLE, OPEN_CHAPEL, OPEN_GATE, OPEN_AFTER, OPEN_DONE, OPEN_BANTER, OPEN_CHOICE };
 #define NUNIT FFT_CORE_UNIT_MAX         // scripted role capacity; beats carry their own counts
 #define COVER_H UNIT_SH
@@ -69,6 +69,10 @@ static Work *W;
 static u8 skip_ask;            // shared prompt: 0 closed, 1 No / 2 Yes
 static u8 *vbuf;                        // the picture: colour, colour, depth/mask x 2
 static const u8 *set, *amap, *cgfx, *pgfx;   // pgfx: the speakers' portraits (ffcp)
+static const u8 *set_amap;              // the set's own pose table; a PLAY step brings its own
+static u8 *play;                        // a PLAY step rebuilt: its beats, pose table, own poses
+static const u8 *own_poses;
+static u16 play_bytes;
 static const u8 *scene_assets,*scene_steps;
 static const u8 *opening_story, *opening_title;
 static const u8 *scene_flow;
@@ -122,6 +126,7 @@ static void pan_jump(u8 p, const u8 *b)
 #define UI_SHARED(s) (cgfx + UIC_##s)
 static const u8 walk_seq[16] = { 2, 1, 1, 0, 0, 0, 1, 1, 2, 3, 3, 4, 4, 4, 3, 3 };
 
+#define ACTOR_OWN(id) ((id) & 0x4000 ? own_poses + (u16)((id) & 0x3FFF) * UNIT_FB : RT_NULL)
 #include "../actors.inc"
 #include "../text.inc"
 #include "../contour.h"
@@ -176,6 +181,76 @@ static void scene_progress(void)
     }
 }
 
+// A PLAY step (tools/scene_pack.py): a STORY packed, its script and its own poses rebuilt in
+// `play`, its picture turned back from columns. The picture's buffer, not filled yet, takes
+// every unpacked stream in turn.
+#define PLAY_HEAD 22                    // its fixed part; then 8 bytes a pose chunk, its stream
+#define POSE_CHUNK 48
+static u8 play_script(const u8 *s)
+{
+    const u8 *h = s + PLAY_HEAD, *q, *actor, *text;
+    u16 beats = RD16(s, 3), actors = RD16(s, 4), table = RD16(s, 2), i, at, n = RD16(s, 10);
+    u8 *o = play + RD16(s, 0), before = 0, last[16][8];
+    own_poses = o;
+    if (n) {
+        char name[9]; u16 size; const u8 *bank;
+        memcpy(name, s + 10, 8); name[8] = 0;
+        bank = resource_file(name, &size);
+        if (!bank || size < 6 || RD32(bank, 0) != 0x46505031UL) return 0;
+        for (; n; n--, h += 8) {
+            if (RD16(h, 0) >= RD16(bank, 2)) return 0;
+            zx0_unpack(bank + RD16(bank + 6, RD16(h, 0)), vbuf);
+            for (i = 0, q = vbuf; i < POSE_CHUNK; i++) {
+                u8 col, row, *d;
+                if (!(h[2 + (i >> 3)] & (0x80 >> (i & 7)))) { q += UNIT_FB; continue; }
+                for (col = 0; col < 2; col++)
+                    for (row = 0, d = o + col; row < UNIT_SH; row++, d += 2) {
+                        d[0] = *q++; d[2 * UNIT_SH] = *q++; d[4 * UNIT_SH] = *q++; d[6 * UNIT_SH] = *q++;
+                    }
+                o += UNIT_FB;
+            }
+        }
+    }
+    zx0_unpack(h, vbuf);
+    q = vbuf; actor = q + 4 * beats; text = actor + 8 * actors;
+    n = (u16)(RD16(s, 0) - table) >> 1;
+    for (i = 0, o = play + table; i < n; i++) { *o++ = text[i]; *o++ = text[i + n]; }
+    text += 2 * n;
+    memset(last, 0, sizeof last);
+    play[0] = 0; play[1] = (u8)beats;
+    for (i = 0, at = (u16)(2 + 2 * beats); i < beats; i++, q++) {
+        u8 k, a;
+        play[2 + 2 * i] = (u8)(at >> 8); play[3 + 2 * i] = (u8)at;
+        o = play + at;
+        *o++ = q[0]; *o++ = a = q[beats]; *o++ = q[2 * beats]; *o++ = q[3 * beats];
+        for (a &= 15; a; a--) {
+            const u8 *c = actor++; u8 *p;
+            *o++ = before ^= *c; p = last[before >> 4];
+            for (k = 1; k < 8; k++) { c += actors; *o++ = p[k] = k > 1 && k < 6 ? (u8)(p[k] + *c) : (u8)(p[k] ^ *c); }
+        }
+        for (k = 2; k; ) if (!(*o++ = *text++)) k--;
+        at = (u16)(o - play);
+        if (at & 1) { *o = 0; at++; }
+    }
+    return 1;
+}
+static u8 play_picture(const u8 *s)
+{
+    u8 *t = malloc(pic_plane), *o = vbuf, k;
+    if (!t) return 0;
+    zx0_unpack(s, vbuf);
+    for (k = 0; k < 6; k++, o += pic_plane) {
+        const u8 *q = t; u16 x, y;
+        memcpy(t, o, pic_plane);
+        for (x = 0; x < pic_stride; x++) {
+            u8 *d = o + x;
+            for (y = pic_rows; y; y--, d += pic_stride) *d = *q++;
+        }
+    }
+    free(t);
+    return 1;
+}
+
 // A step begins (the battle engine's opening_stage for the chapel).
 static void step_start(void)
 {
@@ -214,11 +289,21 @@ static void step_start(void)
         memset(W->actor_key, 255, sizeof W->actor_key);
         W->dialog_key = 0xFFFF;
         if (s[0] == STEP_TITLE) { st.open_stage = OPEN_TITLE; opening_title = scene_assets + RD16(s, 1); return; }
-        if (s[0] == STEP_STORY||s[0]==STEP_NARRATE||s[0]==STEP_OVERLAY) {
+        if (s[0] == STEP_STORY||s[0]==STEP_NARRATE||s[0]==STEP_OVERLAY||s[0]==STEP_PLAY) {
             opening_story = scene_assets + RD16(s, 3);
             pic_shape(RD16(s, 2));
-            zx0_unpack(scene_assets + RD16(s, 1), vbuf);
-            picture_source=scene_assets+RD16(s,1);
+            if(s[0]==STEP_PLAY){
+                u8 ok;
+                ZB(25);ok=play_script(opening_story)&&play_picture(scene_assets+RD16(s,1));ZE(25);
+                if(!ok){set=RT_NULL;return;}
+                // (no table of its own: the set's, Orbonne's ffoa, shared with its battle)
+                amap=RD16(opening_story,2)<RD16(opening_story,0)?play+RD16(opening_story,2):set_amap;opening_story=play;picture_source=RT_NULL;
+                memset(ac_key,255,AC_N*2);  // another PLAY's poses have the same numbers
+            }else{
+                amap=set_amap;
+                zx0_unpack(scene_assets + RD16(s, 1), vbuf);
+                picture_source=scene_assets+RD16(s,1);
+            }
             if (!st.step || step_at((u8)(st.step - 1))[0] != STEP_WATER) scene_water = RT_NULL;
             water_ph = 255;
             st.open_stage = OPEN_CHAPEL;
@@ -227,7 +312,7 @@ static void step_start(void)
             // NARRATE bit0 means fade-in, not a one-pixel camera offset.
             // (a tall picture opens on its first beat's window, its row beyond the step's byte)
             if(PIC_TALL&&s[0]!=STEP_OVERLAY){const u8 *b=opening_beat();pan_jump(b[3],b);}
-            else pan_jump(s[0]==STEP_STORY?s[1]:0,RT_NULL);
+            else pan_jump(s[0]==STEP_STORY||s[0]==STEP_PLAY?s[1]:0,RT_NULL);
             return;
         }
         if (s[0] == STEP_CARD) { st.open_stage = OPEN_DONE; return; }
@@ -258,9 +343,10 @@ static void release(void)
 {
     if (acache) free(acache);
     if (vbuf) free(vbuf);
+    if (play) free(play);
     if (W) free(W);
-    acache = RT_NULL; vbuf = RT_NULL; W = RT_NULL;
-    picture_bytes = 0;
+    acache = RT_NULL; vbuf = RT_NULL; play = RT_NULL; W = RT_NULL;
+    picture_bytes = play_bytes = 0;
 }
 
 void game_init(void)
@@ -269,8 +355,8 @@ void game_init(void)
 #ifndef __m68k__
     release();
 #endif
-    W = RT_NULL; vbuf = RT_NULL; acache = RT_NULL;   // statics survive between runs
-    picture_bytes = 0;
+    W = RT_NULL; vbuf = RT_NULL; play = RT_NULL; acache = RT_NULL;   // statics survive between runs
+    picture_bytes = play_bytes = 0;
     scene_save_loaded=scene_save_dirty=0;picture_source=RT_NULL;
     cgfx = rt_file("ffcu", &identity_size);
     contour_gfx=archive_art_tail(cgfx,identity_size);
@@ -298,7 +384,7 @@ void game_init(void)
 void game_scenario(u16 n)
 {
     char name[6] = "ffs0";
-    u16 size,asset_size,i,required=0;
+    u16 size,asset_size,i,required=0,rebuilt=0;
     memset(&st, 0, sizeof st); skip_ask = 0;
     if(!scene_save_dirty)scene_save_loaded=0;
     picture_source=RT_NULL;scene_water=RT_NULL;
@@ -366,6 +452,17 @@ void game_scenario(u16 n)
             }
             continue;
         }
+        if(s[0]==STEP_PLAY){
+            const u8 *p;u16 at=RD16(s,3);u32 bytes=PIC_COLS(RD16(s,2))*6UL*PIC_ROWS(RD16(s,2)),ram;
+            if(RD16(s,1)>=asset_size||(at&1)||at>=asset_size||asset_size-at<=PLAY_HEAD||bytes>0xFFF0UL||
+               PIC_COLS(RD16(s,2))<RT_W/8||PIC_COLS(RD16(s,2))>PIC_STRIDE_MAX){set=RT_NULL;return;}
+            p=scene_assets+at;ram=RD16(p,0)+(u32)RD16(p,9)*UNIT_FB;
+            if(!RD16(p,3)||RD16(p,3)>255||RD16(p,1)>bytes||(RD16(p,10)&&bytes<POSE_CHUNK*UNIT_FB)||
+               RD16(p,2)>RD16(p,0)||RD16(p,10)>(asset_size-at-PLAY_HEAD)/8||ram>0xFFF0UL){set=RT_NULL;return;}
+            if(bytes>required)required=(u16)bytes;
+            if(ram>rebuilt)rebuilt=(u16)ram;
+            continue;
+        }
         if(s[0]<STEP_TITLE||s[0]>STEP_OVERLAY||RD16(s,1)>=asset_size||
            ((s[0]==STEP_STORY||s[0]==STEP_NARRATE||s[0]==STEP_OVERLAY)&&
             (PIC_COLS(RD16(s,2))<RT_W/8||PIC_COLS(RD16(s,2))>PIC_STRIDE_MAX||
@@ -382,6 +479,7 @@ void game_scenario(u16 n)
         if (!amap && map[0] == 'f' && map[1] == 'f' && map[3] == 'a' && !map[4])
             amap = route_part(map[2], 4, RT_NULL);     // a route's pose table, in its container
         if (*map && !amap) { set = RT_NULL; return; }
+        set_amap = amap;
     }
     // Reserve once for this set's widest picture, including all four depth
     // planes. Titles/cards need none; narrower sets release the old excess.
@@ -389,6 +487,11 @@ void game_scenario(u16 n)
         if(vbuf)free(vbuf);
         vbuf=RT_NULL;picture_bytes=0;
         if(required){vbuf=malloc(required);if(!vbuf){set=RT_NULL;return;}picture_bytes=required;}
+    }
+    if(rebuilt!=play_bytes){
+        if(play)free(play);
+        play=RT_NULL;play_bytes=0;
+        if(rebuilt){play=malloc(rebuilt);if(!play){set=RT_NULL;return;}play_bytes=rebuilt;}
     }
     memset(W, 0, sizeof *W);
     actor_reset(); W->dialog_key = 0xFFFF;

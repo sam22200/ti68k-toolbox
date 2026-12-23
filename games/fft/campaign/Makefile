@@ -872,6 +872,10 @@ water-scene-test: data/ffs3.bin data/ffs1.bin
 scene-test: data/ffs1.bin
 	$(CC) $(PC_CFLAGS) -o fftscn_test test_scene.c $(RT_CORE) $(RT_SW)
 	$(RUN_LOCK) ./fftscn_test
+.PHONY: scene-pack-test
+scene-pack-test: data/ffs1.bin ../tools/scene_pack.py
+	$(PY) check_scene_pack.py
+test: scene-pack-test
 .PHONY: actor-cache-test
 actor-cache-test:
 	@mkdir -p x/qa

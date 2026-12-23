@@ -186,6 +186,7 @@ def scene_parts(source, name, shared_serif):
         if kind==1 and not shared_serif:starts.add(a)
         elif kind in (2,4,5):starts.update((a,c))
         elif kind==3:starts.add(a)
+        elif kind==9:starts.update((a,c))
         elif kind==6:starts.add(a)
         elif kind==7:pass
         elif kind!=1:raise ValueError(f'{name}: unsupported scene operation')
@@ -200,6 +201,7 @@ def scene_parts(source, name, shared_serif):
         elif kind==5:values=[picture(a),b,assets[c:c+1+2*assets[c]]]
         elif kind==6:values=[assets[a:a+word(assets,a+4)],b,c]
         elif kind==7:values=[a,b,c]
+        elif kind==9:values=[picture(a),b,picture(c)]     # scene_pack.py: a stream ends each
         else:
             end=a+1
             for _ in range(assets[a]):end=assets.index(0,end+3)+1
