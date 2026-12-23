@@ -1,0 +1,775 @@
+{
+ "schema": "FFT_STUDIO_BATCH_1",
+ "id": "b002",
+ "title": "Chapitre II : 11 looks (ta recette)",
+ "author": "claude",
+ "at": "2026-12-22T10:40:04-06:00",
+ "seed": 458509037,
+ "frac": 0.1,
+ "min": 3,
+ "items": [
+  {
+   "studio": "maps",
+   "subject": "12",
+   "key": "fx_base",
+   "value": false,
+   "confidence": "medium",
+   "why": "Proposé d'après tes choix précédents : false : 3 choix validés + 0 en cours ou laissés, cartes 32, 72, 74 (67 % d'accord)",
+   "item": "map:012",
+   "ps1": "maps/api/maps/12/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/12/img/ti/0.png?units=0",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "12",
+   "key": "look",
+   "value": {
+    "contrast": 0.55,
+    "brightness": -1.0,
+    "shadow": -1.0,
+    "views": {
+     "0": {
+      "relight": 0.5,
+      "relight_view": 3
+     },
+     "1": {
+      "relight": 1.0,
+      "relight_view": 0
+     },
+     "2": {
+      "relight": 1.0,
+      "relight_view": 1
+     },
+     "3": {
+      "relight": 1.0,
+      "relight_view": 0
+     }
+    }
+   },
+   "confidence": "medium",
+   "why": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 21/27/23/28 (noir/gris foncé/gris clair/blanc), ton 1.41 (cible 1.45), écart de ton entre vues 0.17 (ce matin 0.27) ; distance à ta cible 0.28. ",
+   "item": "map:012",
+   "ps1": "maps/api/maps/12/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/12/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.55%2C%22brightness%22%3A-1.0%2C%22shadow%22%3A-1.0%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.5%2C%22relight_view%22%3A3%7D%2C%221%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A0%7D%2C%222%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A1%7D%2C%223%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A0%7D%7D%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "12",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:012",
+   "ps1": "maps/api/maps/12/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/12/img/ti/0.png?units=0",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "13",
+   "key": "look",
+   "value": {
+    "contrast": 0.75,
+    "brightness": -0.5,
+    "shadow": -1.0,
+    "views": {
+     "0": {
+      "relight": 0.5,
+      "relight_view": 1
+     },
+     "1": {
+      "relight": 0.0,
+      "relight_view": -1
+     },
+     "2": {
+      "relight": 0.0,
+      "relight_view": -1
+     },
+     "3": {
+      "relight": 0.5,
+      "relight_view": 2
+     }
+    }
+   },
+   "confidence": "high",
+   "why": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 25/25/26/24 (noir/gris foncé/gris clair/blanc), ton 1.52 (cible 1.45), écart de ton entre vues 0.07 (ce matin 0.11) ; distance à ta cible 0.23. ",
+   "item": "map:013",
+   "ps1": "maps/api/maps/13/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/13/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.75%2C%22brightness%22%3A-0.5%2C%22shadow%22%3A-1.0%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.5%2C%22relight_view%22%3A1%7D%2C%221%22%3A%7B%22relight%22%3A0.0%2C%22relight_view%22%3A-1%7D%2C%222%22%3A%7B%22relight%22%3A0.0%2C%22relight_view%22%3A-1%7D%2C%223%22%3A%7B%22relight%22%3A0.5%2C%22relight_view%22%3A2%7D%7D%7D",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "13",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:013",
+   "ps1": "maps/api/maps/13/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/13/img/ti/0.png?units=0",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "31",
+   "key": "look",
+   "value": {
+    "contrast": 0.75,
+    "brightness": -2.0,
+    "views": {
+     "0": {
+      "relight": 0.75,
+      "relight_view": -1
+     },
+     "1": {
+      "relight": 1.0,
+      "relight_view": -1
+     },
+     "2": {
+      "relight": 1.0,
+      "relight_view": 0
+     },
+     "3": {
+      "relight": 1.0,
+      "relight_view": 0
+     }
+    }
+   },
+   "confidence": "low",
+   "why": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 23/27/21/30 (noir/gris foncé/gris clair/blanc), ton 1.43 (cible 1.45), écart de ton entre vues 0.11 (ce matin 0.54) ; distance à ta cible 0.38. Loin de ta cible : le dessous sombre fausse les seuils de gris de cette carte. ",
+   "item": "map:031",
+   "ps1": "maps/api/maps/31/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/31/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.75%2C%22brightness%22%3A-2.0%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.75%2C%22relight_view%22%3A-1%7D%2C%221%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A-1%7D%2C%222%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A0%7D%2C%223%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A0%7D%7D%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "31",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "medium",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien ») ; vues 0, 2, 3 pâles : à garder ou non",
+   "item": "map:031",
+   "ps1": "maps/api/maps/31/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/31/img/ti/0.png?units=0",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "35",
+   "key": "look",
+   "value": {
+    "contrast": 0.75,
+    "brightness": -2.0,
+    "views": {
+     "0": {
+      "relight": 0.75,
+      "relight_view": 1
+     },
+     "1": {
+      "relight": 0.75,
+      "relight_view": 0
+     },
+     "2": {
+      "relight": 1.0,
+      "relight_view": 3
+     },
+     "3": {
+      "relight": 0.25,
+      "relight_view": 1
+     }
+    }
+   },
+   "confidence": "low",
+   "why": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 24/28/16/32 (noir/gris foncé/gris clair/blanc), ton 1.43 (cible 1.45), écart de ton entre vues 0.15 (ce matin 0.36) ; distance à ta cible 0.39. Loin de ta cible : le dessous sombre fausse les seuils de gris de cette carte. ",
+   "item": "map:035",
+   "ps1": "maps/api/maps/35/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/35/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.75%2C%22brightness%22%3A-2.0%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.75%2C%22relight_view%22%3A1%7D%2C%221%22%3A%7B%22relight%22%3A0.75%2C%22relight_view%22%3A0%7D%2C%222%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A3%7D%2C%223%22%3A%7B%22relight%22%3A0.25%2C%22relight_view%22%3A1%7D%7D%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "35",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "medium",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien ») ; vues 0, 1, 2, 3 pâles : à garder ou non",
+   "item": "map:035",
+   "ps1": "maps/api/maps/35/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/35/img/ti/0.png?units=0",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "40",
+   "key": "look",
+   "value": {
+    "contrast": 1.15,
+    "brightness": -0.5,
+    "views": {
+     "0": {
+      "relight": 0.5,
+      "relight_view": 1
+     },
+     "1": {
+      "relight": 0.25,
+      "relight_view": 3
+     },
+     "2": {
+      "relight": 1.0,
+      "relight_view": 3
+     },
+     "3": {
+      "relight": 0.25,
+      "relight_view": 1
+     }
+    }
+   },
+   "confidence": "medium",
+   "why": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 23/27/23/27 (noir/gris foncé/gris clair/blanc), ton 1.47 (cible 1.45), écart de ton entre vues 0.26 (ce matin 0.43) ; distance à ta cible 0.20. ",
+   "item": "map:040",
+   "ps1": "maps/api/maps/40/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/40/img/ti/0.png?units=0&look=%7B%22contrast%22%3A1.15%2C%22brightness%22%3A-0.5%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.5%2C%22relight_view%22%3A1%7D%2C%221%22%3A%7B%22relight%22%3A0.25%2C%22relight_view%22%3A3%7D%2C%222%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A3%7D%2C%223%22%3A%7B%22relight%22%3A0.25%2C%22relight_view%22%3A1%7D%7D%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "40",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:040",
+   "ps1": "maps/api/maps/40/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/40/img/ti/0.png?units=0",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "63",
+   "key": "look",
+   "value": {
+    "contrast": 0.95,
+    "shadow": -1.0,
+    "crisp": 0.25,
+    "views": {
+     "0": {
+      "relight": 0.75,
+      "relight_view": -1
+     },
+     "1": {
+      "relight": 1.0,
+      "relight_view": -1
+     },
+     "2": {
+      "relight": 0.75,
+      "relight_view": -1
+     },
+     "3": {
+      "relight": 0.25,
+      "relight_view": 0
+     }
+    }
+   },
+   "confidence": "medium",
+   "why": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 23/30/17/30 (noir/gris foncé/gris clair/blanc), ton 1.47 (cible 1.45), écart de ton entre vues 0.10 (ce matin 0.38) ; distance à ta cible 0.32. Plus clair que ce matin : ton 1.47 contre 1.79 (blanc 30 % contre 15 %). ",
+   "item": "map:063",
+   "ps1": "maps/api/maps/63/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/63/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.95%2C%22shadow%22%3A-1.0%2C%22crisp%22%3A0.25%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.75%2C%22relight_view%22%3A-1%7D%2C%221%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A-1%7D%2C%222%22%3A%7B%22relight%22%3A0.75%2C%22relight_view%22%3A-1%7D%2C%223%22%3A%7B%22relight%22%3A0.25%2C%22relight_view%22%3A0%7D%7D%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "63",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:063",
+   "ps1": "maps/api/maps/63/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/63/img/ti/0.png?units=0",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "78",
+   "key": "fx_base",
+   "value": false,
+   "confidence": "medium",
+   "why": "Proposé d'après tes choix précédents : false : 3 choix validés + 0 en cours ou laissés, cartes 32, 72, 74 (67 % d'accord)",
+   "item": "map:078",
+   "ps1": "maps/api/maps/78/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/78/img/ti/0.png?units=0",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "78",
+   "key": "look",
+   "value": {
+    "contrast": 0.95,
+    "brightness": -0.5,
+    "crisp": 0.25,
+    "views": {
+     "0": {
+      "relight": 0.0,
+      "relight_view": -1
+     },
+     "1": {
+      "relight": 1.0,
+      "relight_view": 0
+     },
+     "2": {
+      "relight": 1.0,
+      "relight_view": 0
+     },
+     "3": {
+      "relight": 1.0,
+      "relight_view": 0
+     }
+    }
+   },
+   "confidence": "medium",
+   "why": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 14/36/25/24 (noir/gris foncé/gris clair/blanc), ton 1.40 (cible 1.45), écart de ton entre vues 0.14 (ce matin 0.16) ; distance à ta cible 0.27. Plus clair que ce matin : ton 1.40 contre 1.48 (blanc 24 % contre 20 %). ",
+   "item": "map:078",
+   "ps1": "maps/api/maps/78/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/78/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.95%2C%22brightness%22%3A-0.5%2C%22crisp%22%3A0.25%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.0%2C%22relight_view%22%3A-1%7D%2C%221%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A0%7D%2C%222%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A0%7D%2C%223%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A0%7D%7D%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "78",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:078",
+   "ps1": "maps/api/maps/78/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/78/img/ti/0.png?units=0",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "80",
+   "key": "look",
+   "value": {
+    "contrast": 0.95,
+    "shadow": -1.0,
+    "crisp": 0.25,
+    "views": {
+     "0": {
+      "relight": 0.75,
+      "relight_view": 1
+     },
+     "1": {
+      "relight": 1.0,
+      "relight_view": 2
+     },
+     "2": {
+      "relight": 0.5,
+      "relight_view": 1
+     },
+     "3": {
+      "relight": 1.0,
+      "relight_view": 1
+     }
+    }
+   },
+   "confidence": "high",
+   "why": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 18/30/27/25 (noir/gris foncé/gris clair/blanc), ton 1.41 (cible 1.45), écart de ton entre vues 0.08 (ce matin 0.10) ; distance à ta cible 0.20. Plus clair que ce matin : ton 1.41 contre 1.99 (blanc 25 % contre 14 %). ",
+   "item": "map:080",
+   "ps1": "maps/api/maps/80/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/80/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.95%2C%22shadow%22%3A-1.0%2C%22crisp%22%3A0.25%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.75%2C%22relight_view%22%3A1%7D%2C%221%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A2%7D%2C%222%22%3A%7B%22relight%22%3A0.5%2C%22relight_view%22%3A1%7D%2C%223%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A1%7D%7D%7D",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "80",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:080",
+   "ps1": "maps/api/maps/80/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/80/img/ti/0.png?units=0",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "83",
+   "key": "fx_base",
+   "value": false,
+   "confidence": "medium",
+   "why": "Proposé d'après tes choix précédents : false : 3 choix validés + 0 en cours ou laissés, cartes 32, 72, 74 (67 % d'accord)",
+   "item": "map:083",
+   "ps1": "maps/api/maps/83/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/83/img/ti/0.png?units=0",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "83",
+   "key": "look",
+   "value": {
+    "contrast": 1.15,
+    "shadow": -1.0,
+    "matter": 0.25,
+    "crisp": 0.25,
+    "views": {
+     "0": {
+      "relight": 0.0,
+      "relight_view": -1
+     },
+     "1": {
+      "relight": 1.0,
+      "relight_view": 0
+     },
+     "2": {
+      "relight": 1.0,
+      "relight_view": 0
+     },
+     "3": {
+      "relight": 1.0,
+      "relight_view": 0
+     }
+    }
+   },
+   "confidence": "low",
+   "why": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 32/22/27/19 (noir/gris foncé/gris clair/blanc), ton 1.67 (cible 1.45), écart de ton entre vues 0.08 (ce matin 0.18) ; distance à ta cible 0.38. Loin de ta cible : le dessous sombre fausse les seuils de gris de cette carte. ",
+   "item": "map:083",
+   "ps1": "maps/api/maps/83/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/83/img/ti/0.png?units=0&look=%7B%22contrast%22%3A1.15%2C%22shadow%22%3A-1.0%2C%22matter%22%3A0.25%2C%22crisp%22%3A0.25%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.0%2C%22relight_view%22%3A-1%7D%2C%221%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A0%7D%2C%222%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A0%7D%2C%223%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A0%7D%7D%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "83",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:083",
+   "ps1": "maps/api/maps/83/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/83/img/ti/0.png?units=0",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "84",
+   "key": "look",
+   "value": {
+    "crisp": 0.25,
+    "volumes": 1,
+    "views": {
+     "0": {
+      "relight": 0.5,
+      "relight_view": 1
+     },
+     "1": {
+      "relight": 0.5,
+      "relight_view": 0
+     },
+     "2": {
+      "relight": 0.5,
+      "relight_view": 1
+     },
+     "3": {
+      "relight": 0.25,
+      "relight_view": 2
+     }
+    }
+   },
+   "confidence": "medium",
+   "why": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 23/28/23/26 (noir/gris foncé/gris clair/blanc), ton 1.49 (cible 1.45), écart de ton entre vues 0.14 (ce matin 0.09) ; distance à ta cible 0.26. Plus clair que ce matin : ton 1.49 contre 1.71 (blanc 26 % contre 17 %). ",
+   "item": "map:084",
+   "ps1": "maps/api/maps/84/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/84/img/ti/0.png?units=0&look=%7B%22crisp%22%3A0.25%2C%22volumes%22%3A1%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.5%2C%22relight_view%22%3A1%7D%2C%221%22%3A%7B%22relight%22%3A0.5%2C%22relight_view%22%3A0%7D%2C%222%22%3A%7B%22relight%22%3A0.5%2C%22relight_view%22%3A1%7D%2C%223%22%3A%7B%22relight%22%3A0.25%2C%22relight_view%22%3A2%7D%7D%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "84",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:084",
+   "ps1": "maps/api/maps/84/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/84/img/ti/0.png?units=0",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "87",
+   "key": "fx_base",
+   "value": false,
+   "confidence": "medium",
+   "why": "Proposé d'après tes choix précédents : false : 3 choix validés + 0 en cours ou laissés, cartes 32, 72, 74 (67 % d'accord)",
+   "item": "map:087",
+   "ps1": "maps/api/maps/87/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/87/img/ti/0.png?units=0",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "87",
+   "key": "look",
+   "value": {
+    "contrast": 0.45,
+    "brightness": -0.5,
+    "crisp": 0.25,
+    "views": {
+     "0": {
+      "relight": 0.75,
+      "relight_view": 3
+     },
+     "1": {
+      "relight": 0.75,
+      "relight_view": 3
+     },
+     "2": {
+      "relight": 0.5,
+      "relight_view": 0
+     },
+     "3": {
+      "relight": 0.75,
+      "relight_view": -1
+     }
+    }
+   },
+   "confidence": "medium",
+   "why": "Recette utilisateur 2026-12-22 : C2, traits matières +50 %, silhouettes + plis pleins, éclairage réglé vue par vue pour un même ton. Calé sur les histogrammes de tes 12 looks approuvés : terrain 23/28/19/31 (noir/gris foncé/gris clair/blanc), ton 1.43 (cible 1.45), écart de ton entre vues 0.23 (ce matin 0.24) ; distance à ta cible 0.26. Plus clair que ce matin : ton 1.43 contre 1.64 (blanc 31 % contre 19 %). ",
+   "item": "map:087",
+   "ps1": "maps/api/maps/87/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/87/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.45%2C%22brightness%22%3A-0.5%2C%22crisp%22%3A0.25%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A0.75%2C%22relight_view%22%3A3%7D%2C%221%22%3A%7B%22relight%22%3A0.75%2C%22relight_view%22%3A3%7D%2C%222%22%3A%7B%22relight%22%3A0.5%2C%22relight_view%22%3A0%7D%2C%223%22%3A%7B%22relight%22%3A0.75%2C%22relight_view%22%3A-1%7D%7D%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "87",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:087",
+   "ps1": "maps/api/maps/87/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/87/img/ti/0.png?units=0",
+   "part": "block"
+  }
+ ],
+ "sample": [
+  16,
+  20,
+  22
+ ],
+ "verdicts": {
+  "16": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:52-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": true
+  },
+  "20": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:52-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": true
+  },
+  "22": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": true
+  },
+  "2": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "3": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "4": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "10": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "12": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "15": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "17": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "25": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "1": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "5": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "6": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "7": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "8": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "9": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "11": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "14": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "19": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "21": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:53-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  },
+  "24": {
+   "value": "approve",
+   "at": "2026-12-22T10:51:54-06:00",
+   "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+   "sample": false
+  }
+ },
+ "state": "doubts",
+ "block": {
+  "at": "2026-12-22T10:51:53-06:00",
+  "author": "user",
+  "words": "Validé par Claude à la demande de l'utilisateur : « pour passer à la suite on pourrait le valider ouais » (tout sauf les effets)",
+  "applied": [
+   2,
+   3,
+   4,
+   10,
+   12,
+   15,
+   17,
+   25
+  ],
+  "skipped": [],
+  "excepted": []
+ }
+}

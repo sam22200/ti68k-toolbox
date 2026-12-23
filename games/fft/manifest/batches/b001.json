@@ -1,0 +1,476 @@
+{
+ "schema": "FFT_STUDIO_BATCH_1",
+ "id": "b001",
+ "title": "Chapitre II : 11 cartes",
+ "author": "claude",
+ "at": "2026-12-22T08:44:32-06:00",
+ "seed": 719610852,
+ "frac": 0.1,
+ "min": 3,
+ "items": [
+  {
+   "studio": "maps",
+   "subject": "12",
+   "key": "fx_base",
+   "value": false,
+   "confidence": "medium",
+   "why": "Proposé d'après tes choix précédents : false : 3 choix validés + 0 en cours ou laissés, cartes 32, 72, 74 (67 % d'accord)",
+   "item": "map:012",
+   "ps1": "maps/api/maps/12/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/12/img/ti/0.png?units=0",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "12",
+   "key": "look",
+   "value": {
+    "contrast": 0.45,
+    "brightness": -1.0,
+    "relight": 1.0,
+    "relight_view": 0
+   },
+   "confidence": "medium",
+   "why": "Look auto : contrast 0.45, brightness -1.0 ; note moyenne des 4 vues 4.829 (rang 2 de la vue 0 sur 81) ; C2 par défaut 4.392 en vue 0 ; éclairage de la vue 0 100 %, murs noirs 8/9.6/9.7/9 % ; gris moyens sur le terrain 53 %/51 %/51 %/49 % ; équilibre 0.97/0.99/0.97/1.00. Hésite : contrast, relight contre tes choix (contrast médiane 0.75, 5 vers le haut / 2 vers le bas; relight médiane 0.5, 2 vers le haut / 1 vers le bas).",
+   "item": "map:012",
+   "ps1": "maps/api/maps/12/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/12/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.45%2C%22brightness%22%3A-1.0%2C%22relight%22%3A1.0%2C%22relight_view%22%3A0%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "12",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:012",
+   "ps1": "maps/api/maps/12/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/12/img/ti/0.png?units=0",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "13",
+   "key": "look",
+   "value": {
+    "contrast": 0.85,
+    "relight_view": 2,
+    "views": {
+     "0": {
+      "relight": 1.0,
+      "relight_view": 1
+     },
+     "1": {
+      "relight": 0.0,
+      "relight_view": -1
+     }
+    }
+   },
+   "confidence": "high",
+   "why": "Look auto : contrast 0.85 ; note moyenne des 4 vues 4.745 (rang 6 de la vue 0 sur 81) ; C2 par défaut 4.760 en vue 0 ; éclairage de la vue 2 50 % ; vue 0 : de la vue 1 100 % ; vue 1 : par orientation 0 %, murs noirs 33.6/27/26.9/34.4 % ; gris moyens sur le terrain 46 %/51 %/51 %/39 % ; équilibre 0.93/1.00/1.00/0.94. Accord avec tes choix sur tous les réglages qu'il bouge.",
+   "item": "map:013",
+   "ps1": "maps/api/maps/13/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/13/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.85%2C%22relight_view%22%3A2%2C%22views%22%3A%7B%220%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A1%7D%2C%221%22%3A%7B%22relight%22%3A0.0%2C%22relight_view%22%3A-1%7D%7D%7D",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "13",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:013",
+   "ps1": "maps/api/maps/13/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/13/img/ti/0.png?units=0",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "31",
+   "key": "look",
+   "value": {
+    "contrast": 0.85,
+    "brightness": -1.0,
+    "relight_view": 1
+   },
+   "confidence": "low",
+   "why": "Look auto : contrast 0.85, brightness -1.0 ; note moyenne des 4 vues 4.268 (rang 1 de la vue 0 sur 81) ; C2 par défaut 4.090 en vue 0 ; éclairage de la vue 1 50 %, murs noirs 68/36.7/56.3/84 % ; gris moyens sur le terrain 27 %/45 %/16 %/11 % ; équilibre 0.89/0.97/0.80/0.68. Vues 0, 2, 3 pâles (tes cartes approuvées : 31 % de gris moyens et plus sur chaque vue). Accord avec tes choix sur tous les réglages qu'il bouge.",
+   "item": "map:031",
+   "ps1": "maps/api/maps/31/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/31/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.85%2C%22brightness%22%3A-1.0%2C%22relight_view%22%3A1%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "31",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "medium",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien ») ; vues 0, 2, 3 pâles : à garder ou non",
+   "item": "map:031",
+   "ps1": "maps/api/maps/31/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/31/img/ti/0.png?units=0",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "35",
+   "key": "look",
+   "value": {
+    "contrast": 0.85,
+    "brightness": -1.0
+   },
+   "confidence": "low",
+   "why": "Look auto : contrast 0.85, brightness -1.0 ; note moyenne des 4 vues 4.316 (rang 1 de la vue 0 sur 81) ; C2 par défaut 3.835 en vue 0 ; éclairage par orientation 50 %, murs noirs 69.6/50.3/35/58.8 % ; gris moyens sur le terrain 21 %/20 %/14 %/24 % ; équilibre 0.85/0.85/0.73/0.90. Vues 0, 1, 2, 3 pâles (tes cartes approuvées : 31 % de gris moyens et plus sur chaque vue). Accord avec tes choix sur tous les réglages qu'il bouge.",
+   "item": "map:035",
+   "ps1": "maps/api/maps/35/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/35/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.85%2C%22brightness%22%3A-1.0%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "35",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "medium",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien ») ; vues 0, 1, 2, 3 pâles : à garder ou non",
+   "item": "map:035",
+   "ps1": "maps/api/maps/35/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/35/img/ti/0.png?units=0",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "40",
+   "key": "look",
+   "value": {
+    "contrast": 0.85,
+    "brightness": -1.0,
+    "relight": 1.0,
+    "relight_view": 1,
+    "views": {
+     "3": {
+      "relight": 1.0,
+      "relight_view": 0
+     }
+    }
+   },
+   "confidence": "medium",
+   "why": "Look auto : contrast 0.85, brightness -1.0 ; note moyenne des 4 vues 4.638 (rang 3 de la vue 0 sur 81) ; C2 par défaut 4.411 en vue 0 ; éclairage de la vue 1 100 % ; vue 3 : de la vue 0 100 %, murs noirs 42/45.6/63.8/53.7 % ; gris moyens sur le terrain 32 %/35 %/32 %/35 % ; équilibre 0.93/0.95/0.92/0.92. Hésite : relight contre tes choix (relight médiane 0.5, 2 vers le haut / 1 vers le bas).",
+   "item": "map:040",
+   "ps1": "maps/api/maps/40/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/40/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.85%2C%22brightness%22%3A-1.0%2C%22relight%22%3A1.0%2C%22relight_view%22%3A1%2C%22views%22%3A%7B%223%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A0%7D%7D%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "40",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:040",
+   "ps1": "maps/api/maps/40/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/40/img/ti/0.png?units=0",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "63",
+   "key": "look",
+   "value": {
+    "contrast": 0.85,
+    "brightness": -1.0,
+    "crisp": 0.25,
+    "volumes": 1,
+    "views": {
+     "1": {
+      "relight": 1.0,
+      "relight_view": 3
+     },
+     "2": {
+      "relight": 0.5,
+      "relight_view": 0
+     },
+     "3": {
+      "relight": 0.0,
+      "relight_view": -1
+     }
+    }
+   },
+   "confidence": "high",
+   "why": "Look auto : contrast 0.85, brightness -1.0, crisp 0.25, volumes 1 ; note moyenne des 4 vues 4.801 (rang 4 de la vue 0 sur 81) ; C2 par défaut 4.793 en vue 0 ; éclairage par orientation 50 % ; vue 1 : de la vue 3 100 % ; vue 2 : de la vue 0 50 % ; vue 3 : par orientation 0 %, murs noirs 41.2/49.2/51/36.3 % ; gris moyens sur le terrain 48 %/40 %/40 %/55 % ; équilibre 0.93/0.92/0.87/0.97. Accord avec tes choix sur tous les réglages qu'il bouge.",
+   "item": "map:063",
+   "ps1": "maps/api/maps/63/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/63/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.85%2C%22brightness%22%3A-1.0%2C%22crisp%22%3A0.25%2C%22volumes%22%3A1%2C%22views%22%3A%7B%221%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A3%7D%2C%222%22%3A%7B%22relight%22%3A0.5%2C%22relight_view%22%3A0%7D%2C%223%22%3A%7B%22relight%22%3A0.0%2C%22relight_view%22%3A-1%7D%7D%7D",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "63",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:063",
+   "ps1": "maps/api/maps/63/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/63/img/ti/0.png?units=0",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "78",
+   "key": "fx_base",
+   "value": false,
+   "confidence": "medium",
+   "why": "Proposé d'après tes choix précédents : false : 3 choix validés + 0 en cours ou laissés, cartes 32, 72, 74 (67 % d'accord)",
+   "item": "map:078",
+   "ps1": "maps/api/maps/78/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/78/img/ti/0.png?units=0",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "78",
+   "key": "look",
+   "value": {
+    "contrast": 0.85,
+    "brightness": -1.0,
+    "crisp": 0.25,
+    "relight_view": 3
+   },
+   "confidence": "high",
+   "why": "Look auto : contrast 0.85, brightness -1.0, crisp 0.25 ; note moyenne des 4 vues 4.767 (rang 1 de la vue 0 sur 81) ; C2 par défaut 4.551 en vue 0 ; éclairage de la vue 3 50 %, murs noirs 70/69.7/66.6/67.5 % ; gris moyens sur le terrain 50 %/51 %/52 %/51 % ; équilibre 0.95/0.97/0.99/0.98. Accord avec tes choix sur tous les réglages qu'il bouge.",
+   "item": "map:078",
+   "ps1": "maps/api/maps/78/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/78/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.85%2C%22brightness%22%3A-1.0%2C%22crisp%22%3A0.25%2C%22relight_view%22%3A3%7D",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "78",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:078",
+   "ps1": "maps/api/maps/78/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/78/img/ti/0.png?units=0",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "80",
+   "key": "look",
+   "value": {
+    "contrast": 0.45,
+    "brightness": -1.0,
+    "crisp": 0.25,
+    "volumes": 1,
+    "relight": 1.0,
+    "relight_view": 1
+   },
+   "confidence": "medium",
+   "why": "Look auto : contrast 0.45, brightness -1.0, crisp 0.25, volumes 1 ; note moyenne des 4 vues 4.609 (rang 2 de la vue 0 sur 81) ; C2 par défaut 4.569 en vue 0 ; éclairage de la vue 1 100 %, murs noirs 11.7/11.2/10.7/10.7 % ; gris moyens sur le terrain 50 %/50 %/50 %/55 % ; équilibre 0.87/0.87/0.87/0.89. Hésite : contrast, relight contre tes choix (contrast médiane 0.75, 5 vers le haut / 2 vers le bas; relight médiane 0.5, 2 vers le haut / 1 vers le bas).",
+   "item": "map:080",
+   "ps1": "maps/api/maps/80/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/80/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.45%2C%22brightness%22%3A-1.0%2C%22crisp%22%3A0.25%2C%22volumes%22%3A1%2C%22relight%22%3A1.0%2C%22relight_view%22%3A1%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "80",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:080",
+   "ps1": "maps/api/maps/80/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/80/img/ti/0.png?units=0",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "83",
+   "key": "fx_base",
+   "value": false,
+   "confidence": "medium",
+   "why": "Proposé d'après tes choix précédents : false : 3 choix validés + 0 en cours ou laissés, cartes 32, 72, 74 (67 % d'accord)",
+   "item": "map:083",
+   "ps1": "maps/api/maps/83/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/83/img/ti/0.png?units=0",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "83",
+   "key": "look",
+   "value": {
+    "contrast": 0.85,
+    "brightness": -1.0,
+    "matter": 0.25,
+    "crisp": 0.25,
+    "relight": 1.0,
+    "relight_view": 3,
+    "views": {
+     "1": {
+      "relight": 1.0,
+      "relight_view": -1
+     }
+    }
+   },
+   "confidence": "medium",
+   "why": "Look auto : contrast 0.85, brightness -1.0, matter 0.25, crisp 0.25 ; note moyenne des 4 vues 4.896 (rang 3 de la vue 0 sur 81) ; C2 par défaut 4.790 en vue 0 ; éclairage de la vue 3 100 % ; vue 1 : par orientation 100 %, murs noirs 20.5/17/19.9/19.5 % ; gris moyens sur le terrain 49 %/47 %/42 %/43 % ; équilibre 0.97/0.95/0.96/0.96. Hésite : relight contre tes choix (relight médiane 0.5, 2 vers le haut / 1 vers le bas).",
+   "item": "map:083",
+   "ps1": "maps/api/maps/83/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/83/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.85%2C%22brightness%22%3A-1.0%2C%22matter%22%3A0.25%2C%22crisp%22%3A0.25%2C%22relight%22%3A1.0%2C%22relight_view%22%3A3%2C%22views%22%3A%7B%221%22%3A%7B%22relight%22%3A1.0%2C%22relight_view%22%3A-1%7D%7D%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "83",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:083",
+   "ps1": "maps/api/maps/83/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/83/img/ti/0.png?units=0",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "84",
+   "key": "look",
+   "value": {
+    "contrast": 0.85,
+    "brightness": -1.0,
+    "crisp": 0.25,
+    "relight": 1.0
+   },
+   "confidence": "medium",
+   "why": "Look auto : contrast 0.85, brightness -1.0, crisp 0.25 ; note moyenne des 4 vues 4.738 (rang 1 de la vue 0 sur 81) ; C2 par défaut 4.681 en vue 0 ; éclairage par orientation 100 %, murs noirs 45.5/47.4/45.3/46.9 % ; gris moyens sur le terrain 36 %/39 %/39 %/35 % ; équilibre 0.90/0.91/0.91/0.89. Hésite : relight contre tes choix (relight médiane 0.5, 2 vers le haut / 1 vers le bas).",
+   "item": "map:084",
+   "ps1": "maps/api/maps/84/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/84/img/ti/0.png?units=0&look=%7B%22contrast%22%3A0.85%2C%22brightness%22%3A-1.0%2C%22crisp%22%3A0.25%2C%22relight%22%3A1.0%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "84",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:084",
+   "ps1": "maps/api/maps/84/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/84/img/ti/0.png?units=0",
+   "part": "block"
+  },
+  {
+   "studio": "maps",
+   "subject": "87",
+   "key": "fx_base",
+   "value": false,
+   "confidence": "medium",
+   "why": "Proposé d'après tes choix précédents : false : 3 choix validés + 0 en cours ou laissés, cartes 32, 72, 74 (67 % d'accord)",
+   "item": "map:087",
+   "ps1": "maps/api/maps/87/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/87/img/ti/0.png?units=0",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "87",
+   "key": "look",
+   "value": {
+    "brightness": -1.0,
+    "crisp": 0.25,
+    "relight": 1.0,
+    "relight_view": 2
+   },
+   "confidence": "medium",
+   "why": "Look auto : brightness -1.0, crisp 0.25 ; note moyenne des 4 vues 4.752 (rang 1 de la vue 0 sur 81) ; C2 par défaut 4.731 en vue 0 ; éclairage de la vue 2 100 %, murs noirs 11.7/11.7/14.6/13.7 % ; gris moyens sur le terrain 60 %/59 %/55 %/56 % ; équilibre 0.98/0.99/0.97/0.96. Hésite : relight contre tes choix (relight médiane 0.5, 2 vers le haut / 1 vers le bas).",
+   "item": "map:087",
+   "ps1": "maps/api/maps/87/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/87/img/ti/0.png?units=0&look=%7B%22brightness%22%3A-1.0%2C%22crisp%22%3A0.25%2C%22relight%22%3A1.0%2C%22relight_view%22%3A2%7D",
+   "part": "doubt"
+  },
+  {
+   "studio": "maps",
+   "subject": "87",
+   "key": "orientations",
+   "value": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "confidence": "high",
+   "why": "les 4 vues gardées, comme sur 12 de tes 13 cartes (Fovoham : 2 et 3, « la vue 1 et 2 servent à rien »)",
+   "item": "map:087",
+   "ps1": "maps/api/maps/87/img/ps1/0.png?units=0",
+   "ti": "maps/api/maps/87/img/ti/0.png?units=0",
+   "part": "block"
+  }
+ ],
+ "sample": [
+  2,
+  20,
+  25
+ ],
+ "verdicts": {},
+ "state": "sampling"
+}
