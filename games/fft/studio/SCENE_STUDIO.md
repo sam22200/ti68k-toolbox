@@ -230,8 +230,16 @@ Thieves Fort 033, Fort Zeakden 059, Orbonne 074 and 0f8, Zirekile Falls 089, Lio
 Riovanes's roof 127 and inside 148, the church 15f, Limberry's cemetery 1aa) does not get its
 own picture: it shows the look ripped and shipped by the map Studio for that map (one ripped
 version per map), in the scene's view. The Scene Studio decides only the view, the frame and
-the camera there; no trim (a battle map has none). The crop page still draws these maps with
-the scene recipe until the scene extractor (M2b) reads the map's battle banks.
+the camera there; no trim (a battle map has none).
+Done (2026-12-23): `scenestudio.scene_picture`, which every page, film and TI build draws from,
+takes those maps' greys from `build.canvas_picture` (the map record's look in force, its water
+baked: on the bank's rows, the bank's own pixels, checked against the shipped ffdv2 and ffqv2),
+as soon as the map is `ripped`, `approved` or `shipped` in the map Studio; a look changed there
+shows in the scene. The depth layers stay the scene's: same polygons, same projection. Before
+the rip (059: map 49), the scene recipe's picture stands in and the pages say so; the scene's
+view gate then waits for the map's approval. A trim or an outline is refused there. 02a is not
+one of them: map 94 is only a scene map. Replayed by the real player with the rips: 018 335,268
+cycles at most, 03b 322,800, 033 346,526, PC = TI.
 
 ### The scene camera, read from the script (2026-12-21)
 
@@ -334,8 +342,9 @@ bytes:
 - Tried, not kept: the texts of all scenes in one stream (-2.8 KB, 23 KB more to unpack a scene), planes
   xor'ed or interleaved (0.5 KB at most), one picture for 044 and 04c, same room and view (-3 KB, but 5
   rows apart: a framing would move).
-- Not done: the scenes on battle maps (018, 02a, 033, 03b, 059: 19.6 KB of pictures) reading their
-  colours from the map's own bank. Those maps are not ripped yet.
+- Not done: the scenes on battle maps (018, 03b, 033, 059) reading their colours from the map's own
+  bank on the TI. They now show the same pixels (maps 85 and 91 are ripped), but still carry their
+  own picture, about 4 KB each.
 - The battle views took the same idea the same day (campaign/CORE_REACH_ARCHIVE.md).
 
 ### The furniture outline, « Détourage » (2026-12-21)
