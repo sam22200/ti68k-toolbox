@@ -1,0 +1,239 @@
+/* The Sprite Studio's TI look on the console: a C twin of units.sprite (games/fft/tools/units.py),
+   so that a knob shows at once instead of after a round trip to the PC. The PC stays the
+   reference: it renders the same trial and its picture replaces this one when it arrives.
+   games/fft/studio/test_sprlook.py holds the two equal, pixel for pixel: a rule changed in
+   units.sprite is changed here too. Included by studio_spr.inc, and alone by that test. */
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define SL_W 16
+#define SL_H 26
+#define SL_FOOT 21
+#define SL_SHIN 8                                       /* units.SHIN */
+#define SL_MAX 128                                      /* a source drawing's side at most */
+#define SL_MAXG 32                                      /* black groups in the face at most */
+
+typedef struct {
+    double scale, fill;
+    int light, contrast, vote /* 0 majority, 1 dark, 2 mean */, line, ffline, skin, eyes, eye_guard;
+    int hair, clothes, materials, eye_h, eye_gap, eye_dy, glint;
+} SprLook;
+
+typedef struct { int size, ymin, ymax, sx; unsigned char cols[SL_MAX]; } SlGroup;
+
+/* the group's fullest column, the nearest to x (units.sprite's col) */
+static int sl_col(const SlGroup *g, int w, double x)
+{
+    int i, m = 0, best = -1;
+    for (i = 0; i < w; i++) if (g->cols[i] > m) m = g->cols[i];
+    for (i = 0; i < w; i++) if (g->cols[i] == m && (best < 0 || fabs(i - x) < fabs(best - x))) best = i;
+    return best;
+}
+
+static int sl_isskin(int c) { return c >= 13 && c <= 15; }
+
+/* cv: w x h palette indices (0 transparent), the feet anchor at (ox, oy) of it; pal: BGR555.
+   out: greys 0-3, -1 transparent. 0 when the pose does not fit (units.sprite's assertion). */
+static int spr_look_render(const unsigned char *src, int w, int h, int ox, int oy, const unsigned short *pal,
+                           int lift, int bob, int dx, int dy, const SprLook *k, signed char out[SL_H][SL_W])
+{
+    static unsigned char cv[SL_MAX * SL_MAX], eye[SL_MAX * SL_MAX], skin[SL_MAX * SL_MAX];
+    static short stack[SL_MAX * 8];
+    int n[SL_H][SL_W], opq[SL_H][SL_W], skins[SL_H][SL_W], bd[SL_H][SL_W], hist[SL_H][SL_W][4];
+    signed char g[SL_H][SL_W];
+    unsigned char m[SL_H + 2][SL_W + 2], edge[SL_H][SL_W], isskin[SL_H][SL_W], eyepx[SL_H][SL_W];
+    double lum[16], cut[3], c = 14.5, kk = 1 - .15 * k->contrast;
+    int grey[16], ramp[16], top = -1, chin, x, y, i, j, r, npos = 0, pos[2][2], tty[SL_MAX], ttx[SL_MAX];
+    static SlGroup gr[SL_MAXG];
+    static unsigned char lab[SL_MAX * SL_MAX];
+    int ng = 0, pick[2]; double gx[2], mid = 0;
+    static const int T[3] = {7, 16, 22};
+
+    if (w <= 0 || h <= 0 || w > SL_MAX || h > SL_MAX) return 0;
+    for (i = 0; i < 3; i++) cut[i] = c + (T[i] - c) * kk - k->light;
+    for (i = 0; i < 16; i++) {
+        lum[i] = (pal[i] & 31) * .299 + (pal[i] >> 5 & 31) * .587 + (pal[i] >> 10 & 31) * .114;
+        grey[i] = lum[i] <= cut[0] ? 3 : lum[i] <= cut[1] ? 2 : lum[i] <= cut[2] ? 1 : 0;
+    }
+    if (k->ffline) grey[1] = 3;
+    ramp[0] = ramp[1] = ramp[2] = -1;                   /* units.ramps */
+    for (i = 3, j = 0; i < 16; i++) { if (i > 3 && (lum[i] < lum[i - 1] || i == 13)) j++; ramp[i] = j; }
+    memcpy(cv, src, (size_t)w * h);
+#define CV(yy, xx) ((yy) >= 0 && (yy) < h && (xx) >= 0 && (xx) < w ? cv[(yy) * w + (xx)] : 0)
+    for (y = 0; y < h && top < 0; y++) {
+        for (x = j = 0; x < w; x++) j += cv[y * w + x] > 0;
+        if (j > 2) top = y;
+    }
+    if (top < 0) return 0;
+    if (k->glint && !lift)
+        for (y = top + 5; y < top + 14 && y < h; y++) for (x = 0; x < w; x++) if (cv[y * w + x] == 2) cv[y * w + x] = 14;
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++)
+        skin[y * w + x] = y >= top + 5 && y < top + 14 && sl_isskin(cv[y * w + x]);
+    /* the eyes: FFT's line colour inside the skin, rows 7-10 under the hair's top */
+    memset(eye, 0, (size_t)w * h);
+#define SK(yy, xx) ((yy) >= 0 && (yy) < h && (xx) >= 0 && (xx) < w && (skin[(yy) * w + (xx)] || cv[(yy) * w + (xx)] == 2))
+    for (y = top + 7; y < top + 11 && y < h; y++) for (x = 0; x < w; x++)
+        eye[y * w + x] = CV(y, x) == 1 && CV(y - 1, x) && CV(y + 1, x) && CV(y, x - 1) && CV(y, x + 1)
+                         && (SK(y - 1, x) || SK(y + 1, x) || SK(y, x - 1) || SK(y, x + 1));
+    memset(lab, 0, (size_t)w * h);
+    for (y = top + 7; y < top + 11 && y < h; y++) for (x = 0; x < w; x++) {
+        int sp = 0;
+        SlGroup *q = &gr[ng];
+        if (!eye[y * w + x] || ng == SL_MAXG) continue;
+        memset(q, 0, sizeof *q); q->ymin = h;
+        eye[y * w + x] = 0; stack[sp++] = (short)(y * w + x);
+        while (sp) {                                    /* 8-connected; at most 4 rows of w */
+            int p = stack[--sp], py = p / w, px = p % w, a, b;
+            lab[p] = (unsigned char)(ng + 1);
+            q->size++; q->sx += px; q->cols[px]++;
+            if (py < q->ymin) q->ymin = py;
+            if (py > q->ymax) q->ymax = py;
+            for (a = -1; a <= 1; a++) for (b = -1; b <= 1; b++) {
+                int qy = py + a, qx = px + b;
+                if (qy < 0 || qy >= h || qx < 0 || qx >= w || !eye[qy * w + qx]) continue;
+                eye[qy * w + qx] = 0; stack[sp++] = (short)(qy * w + qx);
+            }
+        }
+        ng++;
+    }
+    {
+        int ord[SL_MAXG];                               /* largest first, equal ones as met */
+        for (i = 0; i < ng; i++) {
+            for (j = i; j > 0 && gr[ord[j - 1]].size < gr[i].size; j--) ord[j] = ord[j - 1];
+            ord[j] = i;
+        }
+        npos = ng < 2 ? ng : 2;
+        for (i = 0; i < npos; i++) { pick[i] = ord[i]; gx[i] = (double)gr[ord[i]].sx / gr[ord[i]].size; }
+        if (k->eye_guard && ng > 1) {                   /* the pair two columns apart in the lightest skin */
+            int bf = 1 << 20, bl = 0;
+            for (i = 0; i < ng; i++) for (j = i + 1; j < ng; j++) {
+                const SlGroup *p = &gr[ord[i]], *q = &gr[ord[j]];
+                int a = sl_col(p, w, (double)q->sx / q->size), b = sl_col(q, w, a), light = 0;
+                int far = abs(abs(a - b) - 2) + 4 * (abs(p->ymin - q->ymin) > 2);
+                for (y = top + 5; y < top + 14 && y < h; y++) for (x = 0; x < w; x++) {
+                    int u, v, hit = 0;
+                    if (cv[y * w + x] != 14 && cv[y * w + x] != 15) continue;
+                    for (u = y - 1; u <= y + 1; u++) for (v = x - 1; v <= x + 1; v++)
+                        if (u >= 0 && u < h && v >= 0 && v < w && (lab[u * w + v] == ord[i] + 1 || lab[u * w + v] == ord[j] + 1)) hit = 1;
+                    light += hit;
+                }
+                if (far < bf || (far == bf && light > bl)) {
+                    bf = far; bl = light; pick[0] = ord[i]; pick[1] = ord[j]; gx[0] = a; gx[1] = b;
+                }
+            }
+        }
+        for (i = 0; i < npos; i++) {
+            int rows = gr[pick[i]].ymax - gr[pick[i]].ymin + 1;
+            mid += gr[pick[i]].ymin + (rows < 2 ? rows : 2) / 2.;
+        }
+        if (npos == 2) mid /= 2;
+        if (!k->eyes || lift) npos = 0;
+    }
+    /* every source pixel into its TI cell */
+    if (!k->eye_guard || lift) bob = 0;                 /* the walk's body cut where it stands */
+    for (y = 0; y < h; y++)
+        tty[y] = (int)floor(((y < oy - SL_SHIN ? y + bob : y) + .5 - oy) * k->scale) + SL_FOOT - lift + dy;
+    for (x = 0; x < w; x++) ttx[x] = (int)floor((x + .5 - ox) * k->scale) + SL_W / 2 + dx;
+    memset(opq, 0, sizeof opq); memset(skins, 0, sizeof skins); memset(bd, 0, sizeof bd);
+    memset(hist, 0, sizeof hist); memset(n, 0, sizeof n);
+    /* n counts the source pixels of a cell, those outside the drawing too */
+    for (y = -40; y < h + 40; y++) {
+        int ty = y >= 0 && y < h ? tty[y] : (int)floor(((y < oy - SL_SHIN ? y + bob : y) + .5 - oy) * k->scale) + SL_FOOT - lift + dy;
+        if (ty < 1 || ty >= SL_H || y - oy < -96 || y - oy >= 32) continue;
+        for (x = -40; x < w + 40; x++) {
+            int tx = x >= 0 && x < w ? ttx[x] : (int)floor((x + .5 - ox) * k->scale) + SL_W / 2 + dx;
+            if (tx >= 1 && tx < SL_W - 1 && x - ox >= -64 && x - ox < 64) n[ty][tx]++;
+        }
+    }
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+        int v = cv[y * w + x], ty = tty[y], tx = ttx[x];
+        if (!v) continue;
+        if (ty >= SL_H - 1) return 0;
+        if (ty < 1 || tx < 1 || tx >= SL_W - 1) continue;
+        opq[ty][tx]++; skins[ty][tx] += skin[y * w + x];
+        if (!k->ffline || v != 1) hist[ty][tx][grey[v]]++;
+        if (k->materials && ramp[v] >= 0) {
+            static const signed char D[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+            for (i = 0; i < 4; i++) {
+                int q = CV(y + D[i][0], x + D[i][1]);
+                if (ramp[q] >= 0 && ramp[q] != ramp[v]) { bd[ty][tx]++; break; }
+            }
+        }
+    }
+    chin = (int)floor((top + bob + 14 + .5 - oy) * k->scale) + SL_FOOT + dy;
+    memset(m, 0, sizeof m);
+    for (y = 0; y < SL_H; y++) for (x = 0; x < SL_W; x++) {
+        int *t = hist[y][x], s, v;
+        m[y + 1][x + 1] = n[y][x] > 0 && (k->fill != .5 ? opq[y][x] >= n[y][x] * k->fill : opq[y][x] * 2 >= n[y][x]);
+        if (k->vote == 1) { t[2] *= 2; t[3] *= 3; }
+        s = t[0] + t[1] + t[2] + t[3];
+        if (!s) v = 3;
+        else if (k->vote == 2) v = (int)rint((double)(t[1] + 2 * t[2] + 3 * t[3]) / s);
+        else for (v = 0, i = 1; i < 4; i++) if (t[i] > t[v]) v = i;
+        isskin[y][x] = skins[y][x] * 2 >= (s > 1 ? s : 1);
+        if (isskin[y][x]) v = v > k->skin ? v - k->skin : 0;
+        else if (k->materials && bd[y][x] * 3 >= (n[y][x] > 1 ? n[y][x] : 1)) v = v + k->materials > 3 ? 3 : v + k->materials;
+        if ((k->hair || k->clothes) && !lift) {
+            if (y < chin && !isskin[y][x]) v = v > k->hair ? v - k->hair : 0;
+            if (y >= chin) v = v + k->clothes > 3 ? 3 : v + k->clothes;
+        }
+        g[y][x] = (signed char)v;
+    }
+#define M(yy, xx) m[(yy) + 1][(xx) + 1]
+    for (y = 0; y < SL_H; y++) for (x = 0; x < SL_W; x++) {
+        edge[y][x] = M(y, x) && !(M(y - 1, x) && M(y + 1, x) && M(y, x - 1) && M(y, x + 1));
+        out[y][x] = !M(y, x) ? -1 : k->line && edge[y][x] ? 3 : g[y][x];
+    }
+    for (i = 0; i < npos; i++) {
+        pos[i][0] = (int)floor((gr[pick[i]].ymin + .5 - oy) * k->scale) + SL_FOOT + dy + k->eye_dy;
+        pos[i][1] = (int)floor((gx[i] + .5 - ox) * k->scale) + SL_W / 2 + dx;
+    }
+    if (npos == 2 && pos[1][1] < pos[0][1])
+        for (i = 0; i < 2; i++) { j = pos[0][i]; pos[0][i] = pos[1][i]; pos[1][i] = j; }
+    if (npos == 2 && pos[1][1] - pos[0][1] < k->eye_gap) pos[1][1] = pos[0][1] + k->eye_gap;
+    if (k->eye_guard && npos) {                         /* both on one row, centred on the drawing's */
+        y = (int)rint((mid + bob - oy) * k->scale - k->eye_h / 2.) + SL_FOOT + dy + k->eye_dy;
+        for (i = 0; i < npos; i++) pos[i][0] = y;
+    }
+    memset(eyepx, 0, sizeof eyepx);
+    for (i = 0; i < npos; i++) for (r = 0; r < k->eye_h; r++) {
+        y = pos[i][0] + r; x = pos[i][1];
+        if (y >= 0 && y < SL_H && x >= 0 && x < SL_W && M(y, x) && !edge[y][x]) { out[y][x] = 3; eyepx[y][x] = 1; }
+    }
+    if (k->eye_guard)                                   /* no black stuck to an eye: one grey lighter */
+        for (i = 0; i < npos; i++) for (r = 0; r < k->eye_h; r++) {
+            static const signed char D[4][2] = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
+            y = pos[i][0] + r; x = pos[i][1];
+            if (y < 0 || y >= SL_H || x < 0 || x >= SL_W || !eyepx[y][x]) continue;
+            for (j = 0; j < 4; j++) {
+                int a = y + D[j][0], b = x + D[j][1];
+                if (a < SL_H && M(a, b) && !eyepx[a][b] && out[a][b] >= (j < 2 ? 3 : 2) && (j < 2 || !edge[a][b])) out[a][b]--;
+            }
+        }
+    for (y = 0; y < SL_H; y++) for (x = 0; x < SL_W; x++)       /* the white outline */
+        if (!M(y, x) && (M(y - 1, x) || M(y + 1, x) || M(y, x - 1) || M(y, x + 1))) out[y][x] = 0;
+    return 1;
+#undef CV
+#undef SK
+#undef M
+}
+
+/* The TI portrait (common_portraits.convert): src 17 x 27 palette indices (0 transparent),
+   out 32 x 29 greys, -1 transparent. */
+static void spr_portrait_render(const unsigned char *src, const unsigned short *pal, int plight, int pcontrast,
+                                int pskin, signed char out[29][32])
+{
+    int x, y, i, g[16], b = 7 - plight + pcontrast, d = 16 - plight, l = 22 - plight - pcontrast;
+    unsigned char m[31][34];
+    for (i = 0; i < 16; i++) {
+        double lum = (pal[i] & 31) * .299 + (pal[i] >> 5 & 31) * .587 + (pal[i] >> 10 & 31) * .114;
+        g[i] = lum <= b ? 3 : lum <= d ? 2 : lum <= l ? 1 : 0;
+        if (pskin && i >= 13 && g[i]) g[i]--;
+    }
+    memset(m, 0, sizeof m); memset(out, -1, 29 * 32);
+    for (y = 0; y < 27; y++) for (x = 0; x < 17; x++)
+        if ((i = src[y * 17 + x] & 15)) { out[y + 1][x + 1] = (signed char)g[i]; m[y + 2][x + 2] = 1; }
+    for (y = 0; y < 29; y++) for (x = 0; x < 32; x++)
+        if (!m[y + 1][x + 1] && (m[y][x + 1] || m[y + 2][x + 1] || m[y + 1][x] || m[y + 1][x + 2])) out[y][x] = 0;
+}

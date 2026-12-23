@@ -448,7 +448,7 @@ def test_look_knobs():
     for lk in (dict(hair=1), dict(clothes=1), dict(materials=1), dict(eye_h=3), dict(glint=True)):
         assert (ss.ti_frame(i, '3', ss.look_norm(lk))[0] != base).any(), lk
     rows = [ln.split('\t') for ln in t.look_files('gafgarion')['gafgarion/look.txt'].decode().splitlines()[1:]]
-    assert all(len(r) == 6 for r in rows)
+    assert all(len(r) == 7 and len(r[6].split('|')) == len(r[3].split('|')) for r in rows)      # the raw values
     assert {r[0] for r in rows if r[5] == 'A'} == {'eye_h', 'eye_gap', 'eye_dy', 'glint'}
 
 
@@ -533,7 +533,7 @@ def test_portrait():
     assert bytes(interface.planes(ss.portrait_ti(i), 32)) == cp.portrait(disc, files, ss.sheet(i)['name'])
     assert (ss.portrait_ti(i, dict(plight=2)) != ss.portrait_ti(i)).any()
     f = t.look_files('algus')
-    assert [ln.split('\t')[0] for ln in f['algus/look.txt'].decode().splitlines() if ln.endswith('\tP')] == \
+    assert [ln.split('\t')[0] for ln in f['algus/look.txt'].decode().splitlines() if ln.split('\t')[5:6] == ['P']] == \
         ['plight', 'pcontrast', 'pskin']
     assert f['algus/pti.spp'][:4] == b'SPP1' and f['algus/pps1.spp'][:4] == b'SPP1'
     t._apply(dict(type='ptry', key='algus', value='plight=5'), {})
