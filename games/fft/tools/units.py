@@ -237,6 +237,9 @@ def thresholds(look):
     return [c + (t - c) * k - look['light'] for t in (7, 16, 22)]
 
 
+SHIN = 8                         # source rows over the feet's anchor where the walk's raise ends
+
+
 def walk_bob(tiles):
     """Source rows the walk raises the head in this frame, 0-2: its 32 x 40 tile's height."""
     return next((-33 - t[1] for t in tiles if t[0] == -17 and t[4:6] == (32, 40) and -35 <= t[1] < -33), 0)
@@ -305,11 +308,12 @@ def sprite(spr, tiles, lift=0, look=None):
     dx, dy = lk.get('shift') or (0, 0)                              # S7: the pose moved in its cell
     up, bob = ys, 0
     if lk['eye_guard'] and not lift:
-        # the walk's (and idle's) head is one drawing raised 0, 1 or 2 source pixels: cut into TI
-        # rows where it stands, or 0.6 cuts it another way on each frame and the face flickers
-        # (Delita, user 2026-12-23); the neck takes up the difference
+        # the walk (and idle) raises the whole body 0, 1 or 2 source pixels: cut into TI rows where
+        # it stands, or 0.6 cuts it another way on each frame and the face flickers (Delita, user
+        # 2026-12-23). The shins take up the difference: at the neck it ate the chin, the collar
+        # and the shoulder (Agrias, same day)
         bob = walk_bob(tiles)
-        up = np.where(ys < top + 14, ys + bob, ys)
+        up = np.where(ys < oy - SHIN, ys + bob, ys)
     ty = np.floor((up + .5 - oy) * scale).astype(int) + FOOT - lift + dy
     tx = np.floor((xs + .5 - ox) * scale).astype(int) + W // 2 + dx
     ok = (ty >= 1) & (ty < H) & (tx >= 1) & (tx < W - 1)            # room for the outline (a raised
@@ -341,7 +345,7 @@ def sprite(spr, tiles, lift=0, look=None):
         g = np.where((acc(bd) * 3 >= n.clip(1)) & ~isskin, np.minimum(g + lk['materials'], 3), g)
     if (lk['hair'] or lk['clothes']) and not lift:
         # S7: the head (hair, the face's rows) lighter, the body under the chin darker
-        chin = int(np.floor((top + 14 + .5 - oy) * scale)) + FOOT + dy
+        chin = int(np.floor((top + bob + 14 + .5 - oy) * scale)) + FOOT + dy
         rows = np.arange(H)[:, None]
         g = np.where((rows < chin) & ~isskin, np.maximum(g - lk['hair'], 0), g)
         g = np.where(rows >= chin, np.minimum(g + lk['clothes'], 3), g)

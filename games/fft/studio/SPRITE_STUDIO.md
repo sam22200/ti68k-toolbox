@@ -348,10 +348,10 @@ stays reproducible by `make from-iso` + golden.
     - S9: Reflet blanc des yeux makes FFT's white CRT glint in the face (colour 2) skin.
 - **Yeux protégés** (`eye_guard`, user 2026-12-23, on in `units.LOOK`): « éviter les yeux en carré
   noir 2x2 ou en L », and the ones that swing during the walk; the model is Delita's walk.
-  - The walk's head is nearly one drawing (a few pixels apart), raised 0, 1 or 2 source pixels;
-    at 0.6 each height was cut into TI rows another way, so the face flickered. It is now cut
-    where it stands (`bob` in `units.sprite`): the head keeps still, the neck takes up the
-    difference; the body, arms and legs are cut as before.
+  - The walk raises the whole body 0, 1 or 2 source pixels; at 0.6 each height was cut into TI
+    rows another way, so the face flickered. It is now cut where it stands (`walk_bob` in
+    `units.py`) and the shins take up the difference (`SHIN`). Taken at the neck, it ate the
+    chin, the collar and the shoulder (Agrias, user 2026-12-23).
   - The eyes are the pair two columns apart in the lightest skin, not the two largest black
     groups: the knight's lock of hair was taken for an eye.
   - Both eyes on one row; black beside them turns dark grey, a dark pixel right over or under
