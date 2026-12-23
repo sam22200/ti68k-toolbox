@@ -93,6 +93,7 @@ first heading is its entry here, so make it say what the file is for.
 
 - [ABILITIES.md](campaign/ABILITIES.md) -- Shared abilities: source IDs and modular evaluation
 - [BAR_SERVICE.md](campaign/BAR_SERVICE.md) -- Playable Bar and Chapter I rumor rules
+- [BATTLES.md](campaign/BATTLES.md) -- Story battles: what ends them, what they pay, who joins (from the disc)
 - [BREEDING.md](campaign/BREEDING.md) -- World calendar and breeding backend (2026-11-14)
 - [BUDGET_LEDGER.md](campaign/BUDGET_LEDGER.md) -- Archive budget ledger, per content pack
 - [CAMPAIGN_PACK_REPORT.md](campaign/CAMPAIGN_PACK_REPORT.md) -- FFT campaign: measured storage and accepted pack plan

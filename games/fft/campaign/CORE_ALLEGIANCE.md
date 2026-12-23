@@ -43,8 +43,7 @@ The oracle covers human native camps and their guest ownership mapping.
 Original control-flag retention on already player-controlled Invite recipients
 is not fully represented: native Invitation consistently forces AI until the
 next battle. Full four-camp manual control, monsters, Monster Talk/FingerGuard
-producers and source recruitment confirmation/dismissal menus remain outside
-this milestone.
+producers remain outside this milestone.
 
 ## Shared implementation
 
@@ -81,9 +80,21 @@ with one helper: these concepts intentionally differ.
 Victory export retains a charmed player, excludes a charmed enemy, removes an
 imported player permanently converted to the enemy and remaps live roster
 slots after compaction. Newly invited unowned actors occupy a free roster slot
-at victory. Repeated saves cannot duplicate a recruit; a full16-member roster
-keeps every existing member. Automatic enrolment into a free slot is a native
-adaptation; original recruitment choices and dismissal UI are not implemented.
+at victory, if the player says so. Repeated saves cannot duplicate a recruit. **The question (2026-12-23)**: after the spoils and the
+Brave/Faith notices, one page a recruit (portrait, level, job, HP, MP, Brave, Faith) asks
+Join or Refuse, as REQUIRE.OUT's panel (`recruit.h`, `campaign/recruit_ui.inc`, in
+MOD_CONFIG with the notices: 9,474 bytes of the 9,628 zone; box fitted to its options, the glove outside it,
+its finger touching the left border at the end of its sway, as the user asked). A refused unit is marked DC_GONE, which the save
+leaves out. **A full party (16)**: Join opens the members one by one, as the source's
+`require_select_party_unit_to_remove.c` (its L1/R1 are [<] and [>]); the one picked answers
+with its farewell, Remove gives its place to the recruit, Quit goes back to the members and
+[ESC] to the question. Its equipment goes back to the bag at once (99 at most). Never offered: Ramza (the source shows him refusing), an egg, a member
+away on a proposition or named by a report still to be read, one lost in this battle. The
+recruit carries the member's save slot (`RECRUIT_FOR` in `Unit.slot`) until the victory's
+save, where `party_update` takes the member out and closes the ranks; `test_save.c check_dismissals`.
+Before 2026-12-23 no recruit ever joined a loaded party: `party_load` left every enemy
+and guest in party slot 0, the first member's; `check_allegiance.c` set 255 by hand and hid
+it. `test_save.c check_recruits` holds both.
 No save is written merely by applying an ability. Existing raw attributes,
 job/JP/learned/equipment export is reused. Manual Auto-battle cancellation
 respects forced control from Charm/Invite in portable and native input paths.
