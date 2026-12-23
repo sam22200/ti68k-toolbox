@@ -71,6 +71,8 @@ SCHEMA = 'FFT_STUDIO_MAP_1'
 DEPTH_MAX = map_budget.DEPTH_MAX           # core_limits.h FFT_CORE_DEPTH_MAX, a RAM cap
 SC_HMAX = map_budget.SC_HMAX               # chapters.h
 TIGHT = 512                                # under this many spare depth bytes: orange
+RC_RA = 327146 / 448281                    # a view by columns over the same by rows, twelve maps
+                                           # (PACK1_INVENTORY.md section 9): sizes recorded before 2026-12-23
 GREYS = np.array([255, 170, 85, 0], np.uint8)
 
 # The maps that ship today: their banks, the window the bank keeps (first rendered row) and
@@ -1413,11 +1415,14 @@ def verdict(m):
     level = max([LIGHTS.index(p['level']) for p in probs if p['level'] in LIGHTS] + [0])
     built = rec.get('built') or {}
     bytes_ = [v['bytes'] for v in views] if shipped else built.get('bytes')
+    old = bool(bytes_) and not shipped and built.get('codec') != 'RC'          # built by rows: scaled
+    if old:
+        bytes_ = [round(b * RC_RA) for b in bytes_]
     return dict(map=m, name=rec['name'], light=LIGHTS[level], problems=probs,
                 result=result(LIGHTS[level], probs, spare), shipped=shipped,
                 depth=depths, depth_max=DEPTH_MAX, spare=spare, worst_view=worst,
                 rows=[v['rows'] for v in views], bytes=bytes_,
-                archive=sum(bytes_) if bytes_ else None, water_tiles=water,
+                archive=sum(bytes_) if bytes_ else None, archive_scaled=old, water_tiles=water,
                 width=views[0]['width'], shift=[centre_shift(m, r) for r in range(4)],
                 undo=len(rec.get('undo', [])), redo=len(rec.get('redo', [])),
                 built=built or None, fx=fx)

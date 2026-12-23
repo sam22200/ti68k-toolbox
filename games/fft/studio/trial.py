@@ -502,7 +502,7 @@ def verdict(res, keep=(0, 1, 2, 3)):
 
 def estimate(m):
     """What PACK1_INVENTORY.md planned for map m: section 2's four R4 views (section 8's
-    re-measure when the map has one), section 9's measured RA/R4 ratio, section 7's per-map
+    re-measure when the map has one), section 9's measured RC/R4 ratio, section 7's per-map
     data. None for a map outside Chapter I's inventory."""
     text = INVENTORY.read_text()
     r4 = None
@@ -515,11 +515,11 @@ def estimate(m):
             r4 = int(g[1].replace(',', ''))
     if r4 is None:
         return None
-    g = re.search(r'four RA views \|\s*([\d,]+)\s*\|\s*\*\*Measured\*\*: ([\d,]+) as R4', text)
+    g = re.search(r'four RC views \|\s*([\d,]+)\s*\|\s*\*\*Measured\*\*: ([\d,]+) as R4', text)
     ratio = int(g[1].replace(',', '')) / int(g[2].replace(',', ''))
     g = re.search(r'Per-map data, 12 x ([\d,]+)', text)
     per_map = int(g[1].replace(',', ''))
-    return dict(r4_views=r4, ra_ratio=round(ratio, 4), views=round(r4 * ratio), map_data=per_map,
+    return dict(r4_views=r4, view_ratio=round(ratio, 4), views=round(r4 * ratio), map_data=per_map,
                 total=round(r4 * ratio) + per_map, source='games/fft/campaign/PACK1_INVENTORY.md')
 
 
@@ -539,11 +539,29 @@ def sizes(m, made):
     if est and len(made['keep']) < 4:
         est = dict(est, views=round(est['views'] * len(made['keep']) / 4), kept=len(made['keep']))
         est['total'] = est['views'] + est['map_data']
-    out = dict(real=real, estimate=est)
+    return compared(dict(real=real, estimate=est, codec='RC'))
+
+
+def compared(out):
+    real, est = out['real'], out['estimate']
     if est:
         out['delta'] = {k: real[k] - est[k] for k in ('views', 'map_data', 'total')}
         out['delta_pct'] = round(100 * (real['total'] - est['total']) / est['total'], 1)
     return out
+
+
+def scaled(res):
+    """A result recorded before the views went by columns (2026-12-23), its views at today's size;
+    any other as it is."""
+    s = res.get('sizes')
+    if not s or s.get('codec') == 'RC' or 'views' not in s['real']:
+        return res
+    def part(p):
+        if not p:
+            return p
+        cut = p['views'] - round(p['views'] * ms.RC_RA)
+        return dict(p, **{k: p[k] - cut for k in ('views', 'total', 'ti') if k in p})
+    return dict(res, sizes=compared(dict(s, real=part(s['real']), estimate=part(s.get('estimate')), scaled=True)))
 
 
 # ---------------------------------------------------------------- the whole trial
@@ -600,6 +618,7 @@ def headline(res):
         return '✗ ' + res['fails'][0][:100]
     if not res.get('passed'):
         return 'rippée, pas jouée'
+    res = scaled(res)
     s, rot = res.get('sizes', {}), (res.get('ti3ds') or {}).get('rotations', {}).get('rot') or []
     e = s.get('estimate')
     ti = s['real'].get('ti')
@@ -613,6 +632,7 @@ def headline(res):
 def summary(res):
     """A few French lines for the CLI, the web and the console."""
     out = []
+    res = scaled(res)
     s = res.get('sizes')
     if s:
         r, e = s['real'], s['estimate']
@@ -659,7 +679,7 @@ def report(res):
     """The trial's result as rows [{level, label, value}] (level ok / warn / bad / info): the
     web's and the console's Résultat page, one place for both (user 2026-12-10: "un endroit
     où on lise le résultat réel")."""
-    rows = []
+    rows, res = [], scaled(res)
     add = lambda level, label, value: rows.append(dict(level=level, label=label, value=value))
     fails = res.get('fails')
     if fails:
@@ -683,6 +703,8 @@ def report(res):
                                             ('%+.1f' % s['delta_pct']).replace('.', ',')))
         else:
             add('info', 'Estimation PACK1', 'aucune (hors inventaire du chapitre I)')
+    if s and s.get('scaled'):
+        add('info', 'Tailles', 'essai d\'avant le 23/12 : vues ramenées au rangement par colonnes (−27 %), à refaire pour le chiffre exact')
     d = res.get('depth')
     if d:
         add('warn' if ms.DEPTH_MAX - max(d) < ms.TIGHT else 'ok', 'Profondeur par vue',

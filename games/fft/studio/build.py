@@ -107,7 +107,7 @@ def apply(m, author='claude', record=True):
     scene = dict(sc_top=top - (ms.geometry(m)['oy'] - ms.extract.SC_OY), sc_h=rows)
     info = dict(at=ms.now(), author=author, scene=scene, decisions=decided, dir=str(out.relative_to(ms.ROOT)) if out.is_relative_to(ms.ROOT) else str(out),
                 depth=[x['depth'] for x in views], bytes=[x['bytes'] for x in views],
-                worst=max(x['depth'] for x in views if x['kept']),
+                codec='RC', worst=max(x['depth'] for x in views if x['kept']),
                 spare=ms.DEPTH_MAX - max(x['depth'] for x in views if x['kept']),
                 archive=sum(x['bytes'] for x in views if x['kept']),
                 same_as_shipped=[x['same_as_shipped'] for x in views], views=views)

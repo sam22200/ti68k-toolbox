@@ -852,7 +852,7 @@ function MapView({m, stamp, busy}) {
       <div class="stats">
         <div class="stat"><b>${v.depth[v.worst_view]}</b><span>pire vue (${v.worst_view}) / ${v.depth_max} o</span><${Meter} value=${v.depth[v.worst_view]} max=${v.depth_max}/></div>
         <div class="stat"><b style=${{color: v.spare < 0 ? 'var(--red)' : v.spare < 512 ? 'var(--orange)' : 'var(--green)'}}>${v.spare}</b><span>octets de marge</span></div>
-        <div class="stat"><b>${v.archive ?? '—'}</b><span>${v.archive ? 'o d\'archive (4 vues)' : 'archive : Construire'}</span></div>
+        <div class="stat"><b>${v.archive_scaled ? '≈ ' : ''}${v.archive ?? '—'}</b><span>${v.archive ? 'o d\'archive (4 vues)' : 'archive : Construire'}</span></div>
         <div class="stat"><b>${v.rows[0]}×${v.width}</b><span>lignes × px</span></div>
         <div class="stat"><b>${v.water_tiles}</b><span>cases d'eau</span></div>
       </div>
