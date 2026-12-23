@@ -323,6 +323,13 @@ static int st_parse_look(const char *v, LookParams *p)
     /* the grey thresholds: 0 the whole geometry, 1 without the underside */
     while (*v && *v != '\n' && *v != ';') v++;
     if (*v == ';') p->thresholds = atoi(++v);
+    /* the rules of 2026-12-22: unify (0..1), blocks (0-3), trees (0, 1) */
+    while (*v && *v != '\n' && *v != ';') v++;
+    if (*v == ';') p->unify = strtod(++v, NULL);
+    while (*v && *v != '\n' && *v != ';') v++;
+    if (*v == ';') p->blocks = atoi(++v);
+    while (*v && *v != '\n' && *v != ';') v++;
+    if (*v == ';') p->trees = atoi(++v);
     return local;
 }
 
@@ -357,8 +364,8 @@ static int st_lp_same(const LookParams *a, const LookParams *b)
 #define ST_D(f) (fabs(a->f - b->f) > 0.005)
     if (a->style != b->style || a->rim != b->rim || a->outline != b->outline || a->seams != b->seams
         || a->features != b->features || a->volumes != b->volumes || a->fold != b->fold || a->relight_view != b->relight_view
-        || a->under != b->under || a->thresholds != b->thresholds
-        || ST_D(contrast) || ST_D(brightness) || ST_D(shadow) || ST_D(colour) || ST_D(matter) || ST_D(crisp) || ST_D(light) || ST_D(relight)
+        || a->under != b->under || a->thresholds != b->thresholds || a->blocks != b->blocks || a->trees != b->trees
+        || ST_D(unify) || ST_D(contrast) || ST_D(brightness) || ST_D(shadow) || ST_D(colour) || ST_D(matter) || ST_D(crisp) || ST_D(light) || ST_D(relight)
         || a->noff != b->noff || a->nel != b->nel) return 0;
 #undef ST_D
     for (i = 0; i < a->noff; i++) if (a->offp[i] != b->offp[i] || a->offs[i] != b->offs[i]) return 0;

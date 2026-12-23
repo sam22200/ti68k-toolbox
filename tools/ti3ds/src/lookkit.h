@@ -20,6 +20,8 @@ typedef struct {
     double *lum, *sat, *mode;          /* the distinct (luminance, saturation, commonest sample) triples */
     unsigned nmat;
     double *matM, *matT;               /* each material's mean luminance and target (look.materials) */
+    double *matV;                      /* and its mean in this view (the unify knob, kit v8; NULL before) */
+    unsigned char *grain;              /* each pixel's ground kind (look._grain, kit v8): 1 natural, 2 a tree */
     unsigned char *mat;                /* each canvas pixel's material, 0 none else 1 + index */
     unsigned char *marks;              /* 1 wall facing left, 2 right, 4 seam, 8 an element's edge */
     unsigned nel;                      /* the wall elements this view shows (look.elements) */
@@ -57,6 +59,9 @@ typedef struct {
     double vrelight[4];                /* vset[r] 1 = view r takes vrelight[r] / vview[r] */
     int under;                         /* the underside's grey: 0 absent (white) .. 3 black (look under) */
     int thresholds;                    /* 0 the grey thresholds over the whole geometry, 1 without the underside */
+    double unify;                      /* 0..1: each material's tone in this view moved to its four views' */
+    int blocks;                        /* 0 off, 1-3 natural ground in blocks (blur radius + a majority vote) */
+    int trees;                         /* 1: each tree material one grey */
 } LookParams;
 
 /* a look on one line, as look.wire writes it (look.from_wire reads it back): the console's
@@ -78,7 +83,7 @@ static int lookkit_wire(const LookParams *p, char *out, size_t n)
     }
     LK_PUT(";%d;%d;%.6g;%d;", p->volumes, p->fold, p->relight, p->relight_view);
     for (i = 0, o2 = 0; i < 4; i++) if (p->vset[i]) LK_PUT("%s%d:%.6g:%d", o2++ ? "," : "", i, p->vrelight[i], p->vview[i]);
-    LK_PUT(";%d;%d", p->under, p->thresholds);
+    LK_PUT(";%d;%d;%.6g;%d;%d", p->under, p->thresholds, p->unify, p->blocks, p->trees);
 #undef LK_PUT
     return 0;
 }
@@ -88,6 +93,7 @@ static void lookkit_free(LookKit *k)
     free(k->lum); free(k->sat); free(k->idx); free(k->bits); free(k->rimd); free(k->extra); free(k->pal);
     free(k->matM); free(k->matT); free(k->mat); free(k->mode); free(k->marks);
     free(k->elkind); free(k->elnum); free(k->elem); free(k->ring); free(k->brk); free(k->facing); free(k->relight); free(k->master);
+    free(k->matV); free(k->grain);
     memset(k, 0, sizeof *k);
 }
 
@@ -121,7 +127,7 @@ static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
     unsigned char *body, *p;
     memset(k, 0, sizeof *k);
     k->rot = -1;
-    if (n < 56 || memcmp(b, "T3LK", 4) || (ver = lk_u16(b + 4)) < 1 || ver > 7) return "kit illisible";
+    if (n < 56 || memcmp(b, "T3LK", 4) || (ver = lk_u16(b + 4)) < 1 || ver > 8) return "kit illisible";
     start = ver >= 2 ? 60 : 56;
     nm = ver >= 2 && n >= 60 ? lk_u16(b + 56) : 0;
     ne = ver >= 4 && n >= 60 ? lk_u16(b + 58) : 0;
@@ -137,7 +143,7 @@ static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
     px = (unsigned)k->W * k->H;
     want = (ver >= 3 ? 24ul : 16ul) * np + (wide ? 4ul : 2ul) * px + 4ul * px + (nm ? 16ul * nm + px : 0)
            + (ver >= 3 ? px : 0) + (ver >= 4 ? 3ul * ne + 2ul * px : 0) + (ver >= 5 ? px : 0)
-           + (ver >= 6 ? px + 8ul * 505 : 0) + (ver >= 7 ? 8ul * 1010 : 0);
+           + (ver >= 6 ? px + 8ul * 505 : 0) + (ver >= 7 ? 8ul * 1010 : 0) + (ver >= 8 ? 8ul * nm + px : 0);
     if (!(body = malloc(want))) return "mémoire";
     len = want;
     if (uncompress(body, &len, b + start, zlen) != Z_OK || len != want) { free(body); return "kit corrompu"; }
@@ -193,6 +199,16 @@ static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
         for (i = 0; i < px; i++) if (k->facing[i] > 4) { free(body); lookkit_free(k); return "kit corrompu"; }
     }
     for (i = 0; i < 1010; i++) k->master[i] = ver >= 7 ? lk_f64(p + 8 * i) : -1;
+    if (ver >= 7) p += 8 * 1010;
+    if (!(k->grain = calloc(px, 1))) { free(body); lookkit_free(k); return "mémoire"; }
+    if (ver >= 8) {
+        if (nm) {
+            if (!(k->matV = malloc(8u * nm))) { free(body); lookkit_free(k); return "mémoire"; }
+            for (i = 0; i < nm; i++) k->matV[i] = lk_f64(p + 8 * i);
+        }
+        p += 8 * nm;
+        memcpy(k->grain, p, px); p += px;
+    }
     free(body);
     for (i = 0; i < px; i++) if (k->idx[i] >= np) { lookkit_free(k); return "kit corrompu"; }
     return 0;
@@ -291,6 +307,64 @@ static int lk_volumes(const LookKit *k, unsigned char *out, int level, int ledge
     return 0;
 }
 
+/* the blocks knob's two regions (look.block_masks): natural ground's tops 1, its sides 2 */
+static unsigned char lk_region(const LookKit *k, unsigned i)
+{
+    return k->grain[i] == 1 && !(k->bits[i] & (1 | 4 | 128)) ? (k->bits[i] & 2 ? 2 : 1) : 0;
+}
+
+/* look.blocks_blur in place: each region pixel's luminance the mean of its region's pixels
+   over the (2r+1)^2 square of the values before the blur, summed dy then dx. 0, or -1 */
+__attribute__((optimize("fp-contract=off")))
+static int lk_blocks_blur(const LookKit *k, double *small, const unsigned char *reg, int r)
+{
+    int W = k->W, H = k->H, x, y, dx, dy;
+    double *src = malloc(8u * W * H);
+    if (!src) return -1;
+    memcpy(src, small, 8u * W * H);
+    for (y = 0; y < H; y++)
+        for (x = 0; x < W; x++) {
+            unsigned i = (unsigned)y * W + x;
+            double s = 0, c = 0;
+            if (!reg[i]) continue;
+            for (dy = -r; dy <= r; dy++) {
+                if (y + dy < 0 || y + dy >= H) continue;
+                for (dx = -r; dx <= r; dx++) {
+                    unsigned j = (unsigned)(y + dy) * W + x + dx;
+                    if (x + dx < 0 || x + dx >= W || reg[j] != reg[i]) continue;
+                    s += src[j]; c += 1;
+                }
+            }
+            small[i] = s / c;
+        }
+    free(src);
+    return 0;
+}
+
+/* look.blocks_majority: g holds the cut greys of every region pixel (the whole canvas); a
+   region pixel whose grey fewer of its 8 neighbours in the region share than the most
+   shared one, held by five or more, takes that grey (the darkest on a tie) into out */
+static void lk_blocks_majority(const LookKit *k, const signed char *g, const unsigned char *reg, signed char *out)
+{
+    int W = k->W, H = k->H, x, y, dx, dy, c;
+    for (y = 0; y < H; y++)
+        for (x = 0; x < W; x++) {
+            unsigned i = (unsigned)y * W + x;
+            int cnt[4] = { 0, 0, 0, 0 }, best, maj;
+            if (!reg[i]) continue;
+            for (dy = -1; dy <= 1; dy++)
+                for (dx = -1; dx <= 1; dx++) {
+                    unsigned j;
+                    if ((!dx && !dy) || y + dy < 0 || y + dy >= H || x + dx < 0 || x + dx >= W) continue;
+                    j = (unsigned)(y + dy) * W + x + dx;
+                    if (reg[j] == reg[i]) cnt[g[j]]++;
+                }
+            best = cnt[3]; maj = 3;
+            for (c = 2; c >= 0; c--) if (cnt[c] > best) { best = cnt[c]; maj = c; }
+            out[i] = (signed char)(best >= 5 && cnt[g[i]] < best ? maj : g[i]);
+        }
+}
+
 static int lk_offset(const LookKit *k, const LookParams *p, unsigned i, int g)
 {
     int j;
@@ -310,6 +384,8 @@ static int lookkit_render(const LookKit *k, const LookParams *p, unsigned char *
     int W = k->W, x, y, rim = p->rim < 0 ? k->rim : p->rim, outline = p->outline < 0 ? k->outline : p->outline;
     unsigned n = (unsigned)W * k->H, i;
     double st[3], shade[3], bshift, *small = NULL;
+    unsigned char *reg = NULL;          /* the blocks knob's regions (lk_region) */
+    signed char *voted = NULL;          /* and their greys after the vote */
     const double *q = p->thresholds && k->hasqtop ? k->qtop : k->q;
     int shaded = 0, lt = p->style == LK_C2_LIGHT ? 1 : 2, ledges = p->style == LK_C2 || p->style == LK_C2_LIGHT;
     unsigned char treat[256];          /* each element's treatment (look.treatments), [0] none */
@@ -344,16 +420,20 @@ static int lookkit_render(const LookKit *k, const LookParams *p, unsigned char *
     /* the luminance the greys are cut from: the matter knob pulls the materials apart
        (each one's grain calmed, its mean moved to its target), the colour knob folds the
        saturation in */
-    if (p->colour != 0 || (p->matter != 0 && k->nmat) || p->crisp != 0 || p->light != 0 || p->relight != 0) {
+    if (p->colour != 0 || (p->matter != 0 && k->nmat) || p->crisp != 0 || p->light != 0 || p->relight != 0
+        || (p->unify != 0 && k->matV) || (p->trees && k->nmat) || p->blocks) {
         if (!(small = malloc(8u * n))) return -1;
         for (i = 0; i < n; i++) {
             double v = k->lum[k->idx[i]];
             int sd = k->marks[i] & 1 ? -1 : k->marks[i] & 2 ? 1 : 0;
             if (p->crisp != 0) v = v + p->crisp * (k->mode[k->idx[i]] - v);   /* the commonest sample */
+            if (p->unify != 0 && k->matV && k->mat[i])       /* this view's material mean to its four views' */
+                v = v + p->unify * (k->matM[k->mat[i] - 1] - k->matV[k->mat[i] - 1]);
             if (p->matter != 0 && k->nmat && k->mat[i]) {
                 double M = k->matM[k->mat[i] - 1];
                 v = M + (1 - p->matter / 2) * (v - M) + p->matter * (k->matT[k->mat[i] - 1] - M);
             }
+            if (p->trees && k->nmat && k->mat[i] && k->grain[i] == 2) v = k->matT[k->mat[i] - 1];   /* a tree one grey */
             if (p->light != 0 && sd) v = v - ((p->light * sd) * (q[2] - q[0])) / 4;   /* + : left walls lit */
             if (p->colour != 0) v = v - ((p->colour * (k->sat[k->idx[i]] - k->med)) * (q[2] - q[0])) / 2;
             if (p->relight != 0 && p->relight_view >= 0) {   /* lit as the master view (look.master_tables) */
@@ -367,6 +447,11 @@ static int lookkit_render(const LookKit *k, const LookParams *p, unsigned char *
             small[i] = v;
         }
     }
+    if (p->blocks) {                    /* natural ground in blocks: the blur (look.blocks_blur) */
+        if (!(reg = malloc(n))) { free(small); return -1; }
+        for (i = 0; i < n; i++) reg[i] = lk_region(k, i);
+        if (lk_blocks_blur(k, small, reg, p->blocks)) { free(small); free(reg); return -1; }
+    }
 #define LK_SMALL(i) (small ? small[i] : k->lum[k->idx[i]])
     /* the walls' own black threshold (the shadow knob), from all the canvas's walls */
     if (p->shadow != 0) {
@@ -374,7 +459,7 @@ static int lookkit_render(const LookKit *k, const LookParams *p, unsigned char *
         for (i = 0; i < n; i++) if (k->bits[i] & 2) { nw++; if (LK_SMALL(i) <= st[0]) cnt++; }
         if (nw) {
             double *wv = malloc(8u * nw), share, v;
-            if (!wv) { free(small); return -1; }
+            if (!wv) { free(small); free(reg); return -1; }
             for (i = 0; i < n; i++) if (k->bits[i] & 2) wv[j++] = LK_SMALL(i);
             qsort(wv, nw, 8, lk_cmp);
             share = ((double)cnt / nw) * 100;
@@ -384,15 +469,23 @@ static int lookkit_render(const LookKit *k, const LookParams *p, unsigned char *
             shaded = 1;
         }
     }
+    if (p->blocks) {                    /* and the majority vote on the cut greys (look.blocks_majority) */
+        signed char *cut = malloc(n);
+        if (!cut || !(voted = malloc(n))) { free(cut); free(small); free(reg); return -1; }
+        for (i = 0; i < n; i++) if (reg[i]) cut[i] = (signed char)lk_quant(LK_SMALL(i), shaded && (k->bits[i] & 2) ? shade : st);
+        lk_blocks_majority(k, cut, reg, voted);
+        free(cut);
+    }
     for (y = 0; y < k->rows; y++)
         for (x = 0; x < W; x++) {
             unsigned j = (unsigned)(k->top + y) * W + x;
             int b = k->bits[j], g, rd = k->rimd[j] & 15;
-            g = lk_quant(LK_SMALL(j), shaded && (b & 2) ? shade : st);
+            g = voted && reg[j] ? voted[j] : lk_quant(LK_SMALL(j), shaded && (b & 2) ? shade : st);
             if (b & 1) g = 0;
             if (b & 4) g = lk_quant(k->lum[k->idx[j]], q);
             if (!(b & 1)) g = lk_offset(k, p, j, g);
-            if (p->seams && (k->marks[j] & 4) && (p->seams == 1 || (b & 4) || (p->seams == 3 && !((k->top + y + x) & 1))))
+            if (p->seams && (k->marks[j] & 4) && (p->seams == 1 || (b & 4) || (p->seams == 3 && !((k->top + y + x) & 1)))
+                && !(p->blocks && k->grain[j] == 1 && !(b & 4)))
                 g = g + 1 > 3 ? 3 : g + 1;   /* a seam (2: the water's only, 3: and one other in two): one grey darker */
             if (anyt && k->elem[j]) {           /* a wall element: fill, or contour (its edge black) */
                 int t = treat[k->elem[j]], kd = k->elkind[k->elem[j] - 1];
@@ -412,7 +505,7 @@ static int lookkit_render(const LookKit *k, const LookParams *p, unsigned char *
             out[y * W + x] = (unsigned char)g;
         }
 #undef LK_SMALL
-    free(small);
+    free(small); free(reg); free(voted);
     return p->volumes ? lk_volumes(k, out, p->volumes, ledges, p->fold >= 1 && p->fold <= 3 ? p->fold : 3) : 0;
 }
 

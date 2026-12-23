@@ -123,6 +123,22 @@ resources (`FX_BANKS`, `packages/core.json`, index `ffex`), not chapter data.
   `fx-parade-test`, `debug-cast-test`, `effect-pool-test` (every bank part fits its block),
   `fx-navbuf-test`, `fx-twice-test`, `effects-check`, `gen-cast-keys` (cast key scripts for
   `ti-cycles` films). The DEBUG page's Cast action forces any unit's action.
+- **P5 tooling bilan** (2026-12-22, effects frozen: proposals only, nothing approved;
+  `studio/EFFECT_STUDIO.md` § P5, `experiments/fft-ringstack/`):
+  - *Per-family verdicts*: 384 effects, 136 families. 135 heads to judge cover 347
+    effects: 212 members inherit (74 high, 89 medium, 49 low confidence); the 37
+    `nothing-visible` stay one by one. With the batch approval (high = a block judged on
+    a 10 % sample) that is 135 + 8 + 138 + 37 = 318 gestures instead of 384, 238 if the
+    medium ones also go in the block; the 20 biggest families' heads alone cover 128.
+  - *Plan V3, at its 6 KB rate*: a colour twin (same drawing, 0.99) saves 6,000 bytes:
+    Death Sentence plays Accumulate (tier 3). Families with the same shapes colour-blind
+    (0.80+) add Eye Gouge -> Goblin Punch (tier 1), Fire / Thunder Breath -> Ice Breath
+    (tier 2): 24,000 bytes in all (tier 1: 6,000). Whole families would merge 22 planned
+    banks (132,000; tier 1: 42,000), but their shapes read 0.49-0.79 apart: the user's call.
+  - *Ring stack routine* (not wired): Raise, Reflect, Dark Holy as data, 859 bytes instead
+    of ~18,000, for 4,028 bytes of resident code and tables plus 696 of work RAM: a gain
+    from three effects on, not for Raise alone. Blade Beam and Finish Touch exceed the
+    ~310k author budget.
 - **Open**: Flare over the ceiling (7,623 px wide at its largest); composing frames at the
   focus transitions (`act_t` 16 and 46) collide with peaks; effects draw over the scenery
   (no depth test that survives the water bank); the thinner cuts of Stasis, Split Punch,

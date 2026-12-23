@@ -1696,10 +1696,13 @@ Per frame the original:
    `g_effect_ring_stack_mesh_brightness_table`, and the texture scroll becomes
    which of the four greys a band sits on.
 
-Estimated, NOT measured: a few thousand cycles for the lattice and the
-projection, and a convex scanline fill over the 50-ish rows the cone covers. It
-has to be built and put under `ti-cycles` before any number here is worth
-quoting -- see section 12, the 10 KB promise.
+**Built and measured (2026-12-22, `experiments/fft-ringstack/`, not wired):** one
+routine for the 29 effects that reach a ring stack, their data 9,940 bytes in all
+(103-1,054 an effect), the routine 2,986 bytes of code + 1,042 of tables. The
+lattice is within 0.56 px of `effect_mesh.RingStack`, TI = PC. The estimate above
+was optimistic: the lattice alone is 18k, and Holy Explosion's column peaks at
+151k a frame in C with one asm loop (Reflect 78k, Raise 67k, Finish Touch's
+full-screen rings 581k). Read its README before quoting a number.
 
 What makes it worth building rather than baking: **thirty-one effects are this
 routine**, its sibling `update_ring_mesh_state` is thirty-two more, and a

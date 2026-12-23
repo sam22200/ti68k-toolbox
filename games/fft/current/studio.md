@@ -70,8 +70,9 @@ and the CLI `tools/bin/fft-studio` for Claude. All share `studio/mapstudio.py`, 
   concession, green).
 - Pack proposals (`studio/packprep.py`, P3 "cartes par lot", 2026-12-22): per combat map
   of a pack, the look (`look.calibrate`: the user's recipe fitted to the greys of their
-  approved looks, thresholds with or without the underside, whichever fits, a lighting
-  per view for one tone;
+  approved looks, thresholds with or without the underside, whichever fits; since the b004
+  duel one lighting for the four views, each material's tone shared by them, natural
+  ground in blocks, trees one grey, the walls' joints kept;
   the ledger's taste for the knobs outside its search; skill `fft-studio`
   `references/look-knobs.md`), the depth remedy in the extraction
   order, the kept views and the ledger's effects, each PROPOSED with a `confidence`

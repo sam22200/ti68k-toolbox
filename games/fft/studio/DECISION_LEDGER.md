@@ -123,6 +123,16 @@ goes through `ledger.safe`, so a ledger error never breaks a decision.
   recipe fitted to the greys of their approved looks (`look.calibrate`, target
   `ledger.look_target()`, re-measured by `fft-studio ledger target --adopt`), its
   confidence its distance to them.
+- The b004 blind duel (2026-12-22, chapter II's 8 looks) gave four rules: one material,
+  one tone in all four views; ground and foliage in blocks like the desert they made by
+  hand (map 76); trees one tone, never black and white; readable details kept (slabs,
+  timber, tiles, ramps, banners). They said the per-view shadows mattered only for a
+  material to keep one tone across views; shadows and projections hurt reading. Coded
+  as the `unify`, `blocks` and `trees` knobs and the `assess` terms (coherence, grain,
+  detail) that `calibrate` minimises with one lighting for every view. On their boards:
+  087 and 080 « mieux la nouvelle règle »; 035 too, but the ramparts' joints were lost
+  (unify at 1 lifted the stone in view 2): the detail term brought them back with unify
+  .5, which they kept (« v2 pour les deux », 035 and 087).
 
 ## 5. History (backfill, 2026-12-20)
 

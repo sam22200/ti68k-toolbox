@@ -52,8 +52,10 @@ class Classify(unittest.TestCase):
         # a records snapshot holds the live Studio records only (the standing OK, 2026-12-22)
         self.assertEqual(gc.records_only(['games/fft/manifest/maps/103.json', 'games/fft/manifest/maps/progress.json',
                                           'games/fft/manifest/scenes/01a.json', 'games/fft/manifest/sprites/ramza.json',
-                                          'games/fft/manifest/effects/E034.json', 'games/fft/manifest/ledger.jsonl']), [])
-        for f in ('games/fft/manifest/golden.json', 'games/fft/campaign/shipped.mk', 'games/fft/studio/look.py',
+                                          'games/fft/manifest/effects/E034.json', 'games/fft/manifest/ledger.jsonl',
+                                          'games/fft/manifest/batches/b001.json',
+                                          'games/fft/manifest/batches/events.jsonl']), [])
+        for f in ('games/fft/manifest/batches/x.json', 'games/fft/manifest/golden.json', 'games/fft/campaign/shipped.mk', 'games/fft/studio/look.py',
                   'games/fft/manifest/maps/022/x.json', 'games/fft/campaign/packages/chapter-01.json', 'README.md'):
             self.assertEqual(gc.records_only([f]), [f], f)
         self.assertEqual(self.lane('games/fft/manifest/ledger.jsonl'), 'fast')
@@ -277,12 +279,15 @@ class Keeper(unittest.TestCase):
         for rel, text in (('scenes/01a.json', '{"decisions": {"staging": {"value": "normal"}}}'),
                           ('scenes/033.json', '{"decisions": {"staging": {"value": "face"}}}'),
                           ('scenes/bad.json', '{'), ('maps/103.json', '{}'), ('maps/022/x.json', '{}'),
-                          ('effects/E034.json', '{}'), ('ledger.jsonl', '{"a": 1}\n{"a": 2}\n')):
+                          ('effects/E034.json', '{}'), ('ledger.jsonl', '{"a": 1}\n{"a": 2}\n'),
+                          ('batches/b001.json', '{}'), ('batches/events.jsonl', '{"a": 1}\n{"a": 2}\n')):
             (man / rel).parent.mkdir(parents=True, exist_ok=True)
             (man / rel).write_text(text)
             os.utime(man / rel, (0, 0))
         files, refused, busy = g.snapshot_files(server)
-        self.assertEqual(sorted(files), ['games/fft/manifest/effects/E034.json', 'games/fft/manifest/ledger.jsonl',
+        self.assertEqual(sorted(files), ['games/fft/manifest/batches/b001.json',
+                                         'games/fft/manifest/batches/events.jsonl',
+                                         'games/fft/manifest/effects/E034.json', 'games/fft/manifest/ledger.jsonl',
                                          'games/fft/manifest/maps/103.json', 'games/fft/manifest/scenes/01a.json'])
         self.assertEqual(sorted(refused), ['games/fft/manifest/scenes/033.json', 'games/fft/manifest/scenes/bad.json'])
         self.assertEqual(busy, [])
@@ -294,7 +299,8 @@ class Keeper(unittest.TestCase):
         self.assertEqual(g.ledger_union(b'{"a": 1}\n', b'{"a": 1}\n'), b'{"a": 1}\n')
         self.assertEqual([g.group_of('games/fft/manifest/' + p) for p in (
             'maps/103.json', 'maps/progress.json', 'scenes/01a.json', 'sprites/ramza.json', 'effects/E0.json',
-            'ledger.jsonl')], ['maps', 'maps', 'scenes', 'sprites', 'effects', 'ledger'])
+            'ledger.jsonl', 'batches/b001.json')],
+            ['maps', 'maps', 'scenes', 'sprites', 'effects', 'ledger', 'batches'])
 
     def test_snapshot_cancelled(self):
         # a snapshot cancelled from the queue is a verdict: the same records are not resubmitted
@@ -331,6 +337,8 @@ class Keeper(unittest.TestCase):
         (man / 'scenes').mkdir(parents=True)
         (man / 'scenes/001.json').write_text('{"main": 1}')
         (man / 'ledger.jsonl').write_text('{"m": 1}\n')
+        (man / 'batches').mkdir()
+        (man / 'batches/b001.json').write_text('{"main": 1}')
         sh(self.work, 'git', 'add', 'games')
         sh(self.work, 'git', 'commit', '--quiet', '-m', 'records')
         sh(self.work, 'git', 'push', '--quiet', 'origin', 'HEAD:main')
@@ -341,12 +349,15 @@ class Keeper(unittest.TestCase):
         (sm / 'scenes/001.json').write_text('{"live": 1}')        # untracked there, tracked on main
         (sm / 'scenes/01a.json').write_text('{"live": 2}')
         (sm / 'ledger.jsonl').write_text('{"s": 1}\n')
+        (sm / 'batches').mkdir()
+        (sm / 'batches/b001.json').write_text('{"live": 3}')
         g.SERVER_TREE, g.SNAP = server, g.HOME / 'snapshot'
         g.server_tree_update(type('A', (), {'port': 1})())
         self.assertEqual(sh(server, 'git', 'rev-parse', 'HEAD'), sh(self.work, 'git', 'rev-parse', 'origin/main'))
         self.assertEqual((sm / 'scenes/001.json').read_text(), '{"live": 1}')
         self.assertEqual((sm / 'scenes/01a.json').read_text(), '{"live": 2}')
         self.assertEqual((sm / 'ledger.jsonl').read_text(), '{"m": 1}\n{"s": 1}\n')
+        self.assertEqual((sm / 'batches/b001.json').read_text(), '{"live": 3}')
 
     def test_main_moved_shipping(self):
         self.assertFalse(self.moved_main('games/fft/fft.c'))     # the gate must run again

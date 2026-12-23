@@ -20,6 +20,12 @@ E3, decisions (records in games/fft/manifest/effects/, choices only):
   fft-effects coverage [--refresh] [--top N]   which planned bank could play each unripped effect
   fft-effects twins [--at 0.80] [--propose]     near-identical planned effects; --propose writes
                                           Claude's 'share' proposals (never over the user's verdict)
+  fft-effects colour-twins [--at 0.95] [--proof F.png] [--propose]   pairs drawing the same shapes
+                                          whatever their colours (fxshape), with what cover_score said;
+                                          --propose: Claude's 'share' with a planned/shipped representative
+  fft-effects families [--propose]        verdicts by family (fxfamily): each family's head and what
+                                          its members would inherit; --propose writes Claude's
+                                          proposals for the heads the user judged
   fft-effects forgotten [--top 15]        unplanned effects nothing covers: suggestions, not rips
   fft-effects categories [--cat C] [--claude]   every effect of the game (384) by category:
                                           Claude's proposal until the user picks (--claude: those only)
@@ -112,6 +118,12 @@ def main():
     s.add_argument('--top', type=int, default=40)
     s = sub.add_parser('twins')
     s.add_argument('--at', type=float, default=D.TWIN_AT)
+    s.add_argument('--propose', action='store_true')
+    s = sub.add_parser('colour-twins')
+    s.add_argument('--at', type=float, default=0.95)
+    s.add_argument('--proof')
+    s.add_argument('--propose', action='store_true')
+    s = sub.add_parser('families')
     s.add_argument('--propose', action='store_true')
     s = sub.add_parser('forgotten')
     s.add_argument('--top', type=int, default=15)
@@ -224,6 +236,30 @@ def main():
         else:
             for g in D.twins(a.at):
                 print(' | '.join('%s %s %.2f' % (m['id'], m['name'], m['score']) for m in g['members']))
+    elif a.cmd == 'colour-twins':
+        import fxshape
+        pairs = fxshape.colour_twins(a.at)
+        for x in pairs:
+            print('%.3f %s %-18s %s %-18s cover %s%s' % (x['score'], x['a'], x['names'][0][:18], x['b'],
+                                                      x['names'][1][:18], x['cover'], '  NOUVEAU' if x['new'] else ''))
+        if a.proof:
+            print(fxshape.proof([x for x in pairs if x['new']] or pairs[:8], a.proof))
+        if a.propose:
+            rows = F.catalogue()
+            planned = {r['id'] for r in rows if r['effect'] is not None and r['duplicate_of'] is None}
+            shipped = {r['id'] for r in rows if r['shipped']}
+            fxshape.propose(fxshape.groups(pairs, planned, shipped, a.at), planned, shipped)
+    elif a.cmd == 'families':
+        import fxfamily
+        rows = fxfamily.plan()
+        if a.propose:
+            fxfamily.propose(rows)
+        else:
+            for f in rows:
+                hv = f['head_verdict']
+                print('%-24s %2d  chef %s  %s  conf %.2f' % (f['family'][:24], f['size'], f['head'],
+                                                          hv['value'] if hv else 'à juger', f['confidence']))
+            print(fxfamily.tally(rows))
     elif a.cmd == 'forgotten':
         for x in D.forgotten(a.top):
             print('%-5s %-20s %s' % (x['id'], x['abilities'][0][:20], x['why']))

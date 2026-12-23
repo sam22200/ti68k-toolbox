@@ -58,6 +58,8 @@ CONTENT = {
     'golden': re.compile(r'^games/fft/manifest/golden\.json$'),
     # the decision ledger (studio/ledger.py): the user's choices, read by no generator
     'ledger': re.compile(r'^games/fft/manifest/ledger\.jsonl$'),
+    # the review batches (studio/batch.py): what the user judged, read by no generator
+    'batches': re.compile(r'^games/fft/manifest/batches/(b[0-9]{3}\.json|events\.jsonl)$'),
     # the Studios' own code (ti-commit's Studio-only rule): it feeds the rips (shipped.mk's
     # rules, the scene and effect pickers), so the fast lane rebuilds and checks what moved
     'studio-code': re.compile(r'^games/fft/studio/[a-z0-9_]+\.py$'),
@@ -66,7 +68,7 @@ MAP = re.compile(r'^games/fft/manifest/maps/([0-9]{3})\.json$')
 # What a records snapshot (`fft-studio snapshot`, `fft-gate submit --records`) may hold: the
 # live Studio records the 8091 server writes, nothing else. Such a branch merges without a
 # card (the user's standing OK, 2026-12-22) only if the gate leaves golden.json unchanged.
-RECORDS = ('maps', 'catalogue', 'scenes', 'sprites', 'effects', 'ledger')
+RECORDS = ('maps', 'catalogue', 'scenes', 'sprites', 'effects', 'ledger', 'batches')
 
 
 def records_only(files):
