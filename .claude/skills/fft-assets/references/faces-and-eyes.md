@@ -13,9 +13,10 @@ touching the converter, its console twin or a character's look. History and meas
    wiped the face's own shades (« trop violent »).
 3. **Between the eyes**: white or light grey (`eye_mid`, light grey at most by default).
 4. **The eyes look where the face looks.** FFT's bodies are seen at 45 degrees, so the eyes sit
-   ahead in the head, not in its middle; facing us (pose 3) they are centred. Pose 4 is pose 2
-   mirrored: its picture is the reference for the other side.
-5. **Both eyes stay visible**: the front one is never put on the outline.
+   ahead in the head, not in its middle: the front eye **against the edge of the face**, that edge
+   softened to dark grey (Ramza's pose 12 is the user's model: « ça semble idéal »). Facing us
+   (pose 3) they are centred. Pose 4 is pose 2 mirrored, and so is its picture.
+5. **Both eyes stay visible**, and **they never move in the head** from one frame to the next.
 6. **The head bounces** one whole TI row on the low frames of the walk (9 and 13), and the hair's
    shades live. A head locked in place looked frozen.
 7. **Keep the details**: hair, chin, collar and shoulder. The legs absorb the bounce.
@@ -48,14 +49,17 @@ of the web page, SELECT on the 3DS. The console holds `SPR_MAXK` knobs.
 
 A still pose hides an eye that jumps and a head that is frozen. On the 3DS look page, ZR twice:
 five characters walk, PS1 over TI, under the knobs tried; hold ZL for the looks in force. Never
-judge a rule on Ramza alone: his face has a skin pixel ahead of the front eye, most have none.
+judge a rule on Ramza alone: his cheek slants, most do not.
 
 ## Traps
 
 - Halving puts two eyes in neighbouring columns; pushing always the right one centred the eyes of
   every face turned left (68 of 85 bodies a column off their own mirror).
-- Pushing them ahead everywhere put the front eye on the outline of 42 of 85 bodies: one eye left.
-  Decide from the walk's middle frame (`front_room`), one answer a body, or the eyes jump.
+- Pushing them one column ahead everywhere put the front eye on the outline of 42 of 85 bodies:
+  one eye left. An estimate of the edge from the source missed by a column either way. The column
+  is worked out on the real cut of the walk's middle frame (`front_column`), once a body.
+- Where the cheek slants (Ramza), the front eye's lower pixel is on the outline: black already.
+- Refused by the user: the eye on the outline, a skin pixel ahead of the eye, a wider face.
 - The two largest black groups are not the eyes: a lock of hair is larger (the knight).
 - Shadows and hair pass for eyes on the back poses of 12 to 54 bodies.
 - `studio_sprlook.inc` is the C twin that draws on the console: every rule goes in both, and

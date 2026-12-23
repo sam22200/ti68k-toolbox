@@ -369,8 +369,9 @@ stays reproducible by `make from-iso` + golden.
     face moves: a white cut there wiped its shades (user 2026-12-23, « trop violent »).
     Between the two eyes, light grey at most (Ramza, user 2026-12-23; 18 bodies).
   - The eyes look ahead (user 2026-12-23: « on a voulu trop centrer les yeux »; the game's bodies
-    stand at 45 degrees): on a turned face the front eye is the one pushed, unless it would land on
-    the outline. Pose 2 is now pose 4's mirror on 84 bodies of 85, both eyes whole on about 75.
+    stand at 45 degrees): a turned face's front eye is against the edge of the face, softened to
+    dark grey (80 bodies of 85), in a column worked out once a body on the walk's middle frame, so
+    no step moves it. Pose 4 is pose 2 mirrored.
     Pose 3, facing us, is centred.
   - The other poses: the walk's face is searched in them (`find_walk_face`) and its eyes used;
     Ramza's pose 36 had them on a shadow. No eyes on a body seen from the back.
