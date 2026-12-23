@@ -149,12 +149,12 @@ Sand Mouse (2026-12-17 to 12-19, bands 3-8), each with its committed record.
 | Depth margin, shipped maps | Orbonne 32, Gariland 216 bytes | skill `fft-studio`, "The light" |
 | Effects, free cycles at the peak / on average | 96,600 / 160,000 | `studio/effects.py` `PEAK_FREE`, `MEAN_FREE` |
 | Archive ceiling, empty Titanium | 2,555,826 - 131,072 reserve = 2,424,754 | `BUDGET_LEDGER.md` |
-| Core / content per pack | 902,105 / 1,522,649 | `BUDGET_LEDGER.md` (generated 2026-12-14) |
-| Pack I margin | 198,882 (180,000 earmarked for magic effects, 18,882 free) | idem |
-| Other packs' margin (cold estimates) | II-A 514,533, II-B 773,497, III-A 701,757, III-B 586,698, IV-A 474,595, IV-B 589,345, IV-C 549,609 | idem |
+| Core / content per pack | 914,786 / 1,509,968 | `BUDGET_LEDGER.md` (generated 2026-12-23) |
+| Pack I margin | 286,238 (180,000 earmarked for magic effects, 106,238 free) | idem |
+| Other packs' margin (cold estimates) | II-A 544,211, II-B 803,547, III-A 730,475, III-B 592,231, IV-A 507,412, IV-B 622,064, IV-C 586,103 | idem |
 | 3DS send | 20 MB max (user); console measured 545 KB/s | STUDIO_PLAN P2 item 5 |
 
-Unit rates (map views 35,399, pose 322, portrait 348, ...) and the estimate method:
+Unit rates (map views 27,262 by columns, pose 322, portrait 348, ...) and the estimate method:
 STUDIO_PLAN section 9. Pack boundaries: eight main packs (decided 2026-11-24).
 
 ## Measurements still true
