@@ -408,7 +408,10 @@ def rotations(state, out, keep=(0, 1, 2, 3)):
             return
         out['rot'] = [still()]
         for _ in range(len(keep)):                # [F1]: +1, to the next kept view (fft.c, TURN_FRAMES)
-            emu.keys('F1', gap=10)
+            # Held 6 frames, a quick finger: /keys' tap lasts 3, and one long game frame after a turn
+            # hides it (map 91, 2026-12-23: 2 of 120 press times lost before the views by columns, 3
+            # after; none of 120 at 6 frames, either build).
+            emu.post('/script', b'0 F1\n6\n'); emu.post('/wait'); emu.frames(10)
             out['rot'].append(still())
         out['events'] = [e['text'] for e in emu.events()]
     finally:
