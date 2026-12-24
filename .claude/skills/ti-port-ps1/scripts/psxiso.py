@@ -27,8 +27,8 @@ class Disc:
         self.f = open(path, 'rb')
 
     def sector(self, lba):
-        self.f.seek(lba * self.raw + self.off)
-        return self.f.read(2048)
+        # no shared position: a server's threads read at once, and seek + read mixed their sectors
+        return os.pread(self.f.fileno(), 2048, lba * self.raw + self.off)
 
     def read(self, lba, size):
         out = bytearray()
