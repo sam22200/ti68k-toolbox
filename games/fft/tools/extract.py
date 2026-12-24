@@ -376,6 +376,8 @@ RECORDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'manife
 USE_RECORDS = True
 OVERRIDE = {}                                   # (map, key): value, for measurements
 _records = {}
+SCENE_TRIM = None                               # map -> the trim of the scenes played on it, None for a
+                                                # combat map: set by the map Studio (mapstudio.scene_trim)
 
 
 def legacy(m, key):
@@ -388,7 +390,7 @@ def legacy(m, key):
     if key == 'props_dropped':
         return [list(t) for t in PROPS_DROPPED.get(m, [])]
     if key == 'trim':
-        return None                      # combat maps: nothing trimmed (the Scene Studio's)
+        return SCENE_TRIM(m) if SCENE_TRIM else None     # combat maps: nothing trimmed (the Scene Studio's)
     raise KeyError(key)
 
 
@@ -433,7 +435,7 @@ def shipped_polygons(mesh, nx, nz, m=None):
     return [q for i, q in enumerate(polys) if i not in drop] if drop else polys
 
 
-def trimmed(polys, nx, nz, trim):
+def trimmed(polys, nx, nz, trim, rot=None):
     """The polygons a scene map's trim drops (the Scene Studio, studio/SCENE_STUDIO.md): with
     trim = {view, walls, hmax}, the walls standing on the `walls` tile rows nearest view's
     camera (polygons more than one height unit tall, as the chapel's cutaway, opening_assets) and
@@ -444,7 +446,14 @@ def trimmed(polys, nx, nz, trim):
     whatever stands on those rows more than one unit above its tile's lowest polygon goes too:
     the flat tops of the cut walls, beams, sills and upper floors that stayed floating in
     mid-air (the user: Lesalia's wall tops, Lionel's black bars, Bethla's floor slabs); the floor
-    stays. None (every combat map): nothing."""
+    stays. None (every combat map): nothing.
+
+    A scene map in the map Studio has a cut per view and scene, {views: {rot: [trim or None]}}:
+    view rot loses what all its scenes cut; without rot nothing goes (mapstudio.geometry keeps
+    one polygon list for the four views)."""
+    if trim and 'views' in trim:
+        cuts = trim['views'].get(rot)
+        return set.intersection(*[trimmed(polys, nx, nz, c) for c in cuts]) if cuts else set()
     if not trim:
         return set()
     rot, walls, hmax = trim.get('view', 0), trim.get('walls', 0), trim.get('hmax')
@@ -570,7 +579,7 @@ def quant_thresholds(measure, pcts=(25, 55, 82)):
     return q
 
 
-def ground_polygons(mesh, nx, nz, m=None):
+def ground_polygons(mesh, nx, nz, m=None, rot=None):
     """The terrain the rim follows: the source's polygons less every prop (terrain()'s
     decorative tiles: trees, cacti, towers) and, when dropped, the skirt."""
     polys = polygons(mesh)
@@ -578,7 +587,7 @@ def ground_polygons(mesh, nx, nz, m=None):
     drop = set(prop_polygons(polys, top, props, nx, nz))
     if DROP_UNDERSIDE and decision(MAP if m is None else m, 'underside') != 'keep':
         drop |= {i for i, q in enumerate(polys) if q[1] is None}
-    drop |= trimmed(polys, nx, nz, decision(MAP if m is None else m, 'trim'))
+    drop |= trimmed(polys, nx, nz, decision(MAP if m is None else m, 'trim'), rot)
     return [q for i, q in enumerate(polys) if i not in drop]
 
 

@@ -1114,7 +1114,9 @@ static int st_scene_filmed(int i)
 }
 
 /* the bridge to the Scene Studio (user 2026-12-21: « quand je clique sur 062 bah ça ne l'ouvre
-   pas »): a second touch on the scene map opens its first filmed scene there */
+   pas »): the button « Ouvrir la scène » opens the map's first filmed scene there. A second
+   touch rips the map, as a combat map's touch does (user 2026-12-24: « J'aimerais pouvoir
+   ripper la map / vue ») */
 static void st_scene_open(int i)
 {
     char id[8];
@@ -1152,10 +1154,8 @@ static void st_scene_sheet(void)
                  : strchr(r, 'P') ? "filmée PS1" : strchr(r, 'R') ? "fiche, pas de film" : "pas encore rippée");
         y += 14 * text_wrap(&font_small, 20, y, TOP_W - 32, 1, t, strchr(r, 'P') ? C_TXT : C_MUTED);
     }
-    if ((i = st_scene_filmed(st_scn_on)) >= 0) {
-        snprintf(t, sizeof t, "Touche-la encore : ouvre %.*s dans le Studio scènes.", (int)strcspn(q->sc[i], " "), q->sc[i]);
-        text_wrap(&font_small, 12, y + 8, TOP_W - 24, 3, t, C_ACCENT);
-    } else text_wrap(&font_small, 12, y + 8, TOP_W - 24, 3, "Pas encore filmée : le Studio scènes la rippera sur une orientation, recadrée, en mode cinématique (fft-scenes record S sur le PC).", C_MUTED);
+    y += 8 + 14 * text_wrap(&font_small, 12, y + 8, TOP_W - 24, 3, "Touche-la encore : elle s'ouvre dans le ripper, sur la vue de ses scènes. Le look que tu y règles devient le leur.", C_ACCENT);
+    if (st_scene_filmed(st_scn_on) < 0) text_wrap(&font_small, 12, y + 4, TOP_W - 24, 2, "Aucune scène filmée pour l'instant (fft-scenes record S sur le PC).", C_MUTED);
 }
 
 static void st_sheet(void)
@@ -1436,7 +1436,10 @@ static void studio_draw_maps(void)
         snprintf(t, sizeof t, "%03d %s", q->map, q->name);
         text_wrap(&font_small, x + 18, y + 4, left - x - 20, 1, t, !strcmp(q->state, "à faire") ? C_MUTED : C_TXT);
     }
-    {   /* the sync by hand (user 2026-12-10), with its times: what is waiting goes now, the map comes back whole */
+    if (st_scn_mode && st_scn_on >= 0) {        /* the scene map touched: its rip, its scene */
+        button(4, 190, 102, 24, "Ripper la vue", 1);
+        button(110, 190, 102, 24, "Ouvrir la scène", 0);
+    } else {   /* the sync by hand (user 2026-12-10), with its times: what is waiting goes now, the map comes back whole */
         char a[24], b[24];
         st_hhmm(a, sizeof a, st_recv_t); st_hhmm(b, sizeof b, st_send_t);
         button(4, 190, 102, 24, "▲ Envoyer au PC", st_pending() ? 1 : 0);
@@ -1444,8 +1447,8 @@ static void studio_draw_maps(void)
         snprintf(t, sizeof t, "reçu %s", a); text(&font_small, 218, 189, t, C_MUTED);
         snprintf(t, sizeof t, "envoyé %s", b); text(&font_small, 218, 201, t, C_MUTED);
     }
-    text(&font_small, 8, 222, st_scn_mode ? "Touche une carte : ses scènes en haut · rip au Studio scènes"
-         : st_want >= 0 ? "Demandée au PC : elle s'ouvre à la prochaine synchro"
+    text(&font_small, 8, 222, st_want >= 0 ? "Demandée au PC : elle s'ouvre à la prochaine synchro"
+         : st_scn_mode ? "Touche une carte : ses scènes en haut · encore : le ripper"
          : "✎ en cours ⚑ à revoir ⚒ rippée ✓ validée ★ livrée ✦ looks TI essai", C_MUTED);
 }
 
@@ -1785,6 +1788,8 @@ static void studio_open(void)
         st_trial_wait = st_ship_wait = st_ship_arm = 0; st_news[0] = 0;
         st_page = 0; st_zoom = 1; st_sy = 0; st_pin_x = st_pin_y = -1; st_status[0] = 0; st_status_left = ST_STATUS_FRAMES;
         if (st_rot > 3 || !st_img[0][st_rot]) st_rot = 0;
+        if (!(st_keep >> st_rot & 1))                /* a scene map: the view its scenes are seen from */
+            for (st_rot = 0; st_rot < 3 && !(st_keep >> st_rot & 1); st_rot++) {}
         st_sy = st_sy_mid();                         /* opens on the middle of the map */
         snprintf(st_status, sizeof st_status, "%03d %s · %s · fiche complète : Décis.", st_map, st_name, st_light);
     }
@@ -2021,13 +2026,17 @@ static void studio_touch(int x, int y, int down_edge)
         for (i = st_maps_top; i < st_list_n() && i < st_maps_top + 2 * ST_MAP_ROWS; i++) {
             int j = i - st_maps_top;
             if (!hit(x, y, 4 + (j & 1) * 158, 30 + (j >> 1) * 26, 154, 23)) continue;
-            if (st_scn_mode && st_scn_on == i) st_scene_open(i);   /* a second touch: the bridge */
-            else if (st_scn_mode) {
+            if (st_scn_mode && st_scn_on != i) {
                 st_scn_on = i; st_dirty_top = 1;
-                st_say(st_scene_filmed(i) >= 0 ? "Touche-la encore pour l'ouvrir dans le Studio scènes"
-                       : "Carte de scène pas encore filmée : sa fiche est en haut");
-            } else st_ask(st_maps[i].map);
+                st_say("Touche-la encore pour la ripper");
+            } else st_ask(st_scn_mode ? st_scn[i].map : st_maps[i].map);
             break;
+        }
+        if (st_scn_mode && st_scn_on >= 0) {
+            if (hit(x, y, 4, 190, 102, 24)) st_ask(st_scn[st_scn_on].map);
+            if (hit(x, y, 110, 190, 102, 24)) st_scene_open(st_scn_on);
+            bot_dirty = 1;
+            return;
         }
         if (hit(x, y, 4, 190, 102, 24)) {             /* Envoyer: the taps queued go now, the PC takes them in 2 s */
             int n;
@@ -2256,7 +2265,11 @@ static void studio_touch(int x, int y, int down_edge)
             st_page = 2;
             st_scn_mode = 0;
             for (i = 0; i < st_nmaps && st_maps[i].map != st_map; i++) {}
-            st_maps_top = i < st_nmaps ? i / (2 * ST_MAP_ROWS) * (2 * ST_MAP_ROWS) : 0;
+            if (i == st_nmaps) {                       /* a scene map: its own list */
+                for (i = 0; i < st_nscn && st_scn[i].map != st_map; i++) {}
+                if (i < st_nscn) { st_scn_mode = 1; st_scn_on = i; }
+            }
+            st_maps_top = i < st_list_n() ? i / (2 * ST_MAP_ROWS) * (2 * ST_MAP_ROWS) : 0;
             bot_dirty = 1;
             return;
         }

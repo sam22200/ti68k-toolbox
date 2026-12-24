@@ -278,20 +278,74 @@ def map_state(sid):
 
 def map_key(sid):
     """What a picture of the scene's battle map depends on (its rip state and decisions there),
-    for the caches: a look changed in the map Studio shows in the scene. None off a battle map."""
+    for the caches: a look changed in the map Studio shows in the scene. None for a scene map
+    without a look of its own."""
     m, st = map_state(sid)
     if m is None:
-        return None
+        if map_look(sid) is None:
+            return None
+        m, st = scene(sid)['map'], RIPPED[0]
     ms = _ms()
     return m, st in RIPPED, json.dumps({k: ms.decision(m, k) for k in ms.DECISIONS}, sort_keys=True)
+
+
+_on, _crops = None, {}
+
+
+def map_scenes(m):
+    """(views, trim) scene-only map m opens with in the map Studio: every view its story scenes
+    are seen from, and {views: {view: [each scene's cut, or None]}} (extract.trimmed), with the
+    objects it takes out ('remove') and the part of the picture it shows ('frame': x, y, w, h).
+    A proposal waiting counts: it is what the user is judging. ([], None) on a map fought on."""
+    global _on
+    if _on is None:                    # built aside: the views' threads ask at once
+        on = {}
+        for s in catalogue():
+            if s['kind'] != 'battle' and not battle_map(s['scene']):
+                on.setdefault(s['map'], []).append(s['scene'])
+        _on = on
+    key = tuple((s, record_path(s).stat().st_mtime_ns if record_path(s).exists() else 0) for s in _on.get(m, ()))
+    if not key:
+        return [], None
+    if _crops.get(m, (None,))[0] != key:
+        def pick(s, k):
+            d = record(s)['decisions'].get(k) or {}
+            return d.get('value') if d.get('state') == 'proposed' else value(s, k)
+        cuts = {}
+        for s, _ in key:
+            view, cut, f = pick(s, 'view'), pick(s, 'trim'), pick(s, 'frame')
+            gone = sorted(k for k, st in ((pick(s, 'outline') or {}).get('objects') or {}).items() if st == 'remove')
+            cut = dict(cut or {}, view=view, **({'remove': gone} if gone else {}),
+                       **({'frame': f.get('span') or [f['x'], f['y'], f['w'], 100]} if f else {}))
+            cuts.setdefault(view, []).append(cut)
+        _crops[m] = key, (sorted(cuts), dict(views=dict(sorted(cuts.items()))))
+    return _crops[m][1]
+
+
+def map_look(sid):
+    """The look the user gave the scene's own map in the map Studio (a map no battle uses), None
+    until then: the scene keeps the scene recipe's picture."""
+    import scene_picture
+    m = scene(sid)['map']
+    return None if battle_map(sid) else scene_picture.map_look(m, _ms().record_path(m))
 
 
 _rips = {}
 
 
-def map_rip(sid, rot):
-    """(greys on the battle map's whole canvas, its tile (0, 0) row) of the rip scene sid shows
-    in view rot; None off a battle map or before its map is ripped."""
+def map_rip(sid, rot, trim=None):
+    """(greys on the map's whole canvas, its tile (0, 0) row) of the rip scene sid shows in view
+    rot: the battle map's once ripped, or a scene map's under the look the user gave it, cut
+    by trim; None before either."""
+    if map_look(sid) is not None:
+        import scene_picture
+        m = scene(sid)['map']
+        key = (rot, map_key(sid), json.dumps(trim, sort_keys=True))
+        if key not in _rips:
+            while len(_rips) >= 8:
+                _rips.pop(next(iter(_rips)), None)
+            _rips[key] = scene_picture.look_greys(m, rot, trim)
+        return _rips[key]
     m, st = map_state(sid)
     if st not in RIPPED:
         return None
@@ -305,7 +359,10 @@ def map_rip(sid, rot):
 
 
 def map_text(sid):
-    """What the pages say of the picture of a scene on a battle map, '' for the others."""
+    """What the pages say of the picture of a scene on a battle map or on a map with its own
+    look, '' for the others."""
+    if map_look(sid) is not None:
+        return 'Image : le look réglé sur la carte %d dans le ripper de cartes' % scene(sid)['map']
     m, st = map_state(sid)
     return '' if m is None else 'Image : le rip de la carte de combat %d' % m if st in RIPPED else \
         'Image : provisoire, la carte de combat %d n\'est pas encore rippée' % m
@@ -332,9 +389,14 @@ def _valid(key, v):
                 raise ValueError('trim.walls: 0..8 tiles, or [left, right]')
     elif key == 'frame':
         if v is not None:
+            span = v.get('span')
             v = dict(x=int(v['x']) // 8 * 8, y=int(v['y']), w=int(v.get('w', 160)))   # x on a byte column
             if v['w'] not in (160, 224):
                 raise ValueError('frame.w: 160 (fixed) or 224 (64 px of pan, as the chapel)')
+            if span:                             # all the scene shows, its camera's moves included
+                v['span'] = [int(k) for k in span]
+                if len(span) != 4 or not (160 <= v['span'][2] <= 320 and v['span'][3] >= 100):
+                    raise ValueError('frame.span: [x, y, w, h], 160 x 100 at least')
     elif key == 'staging':
         if v not in STAGINGS:
             raise ValueError('staging: ' + ' | '.join(STAGINGS))
@@ -1108,7 +1170,8 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
     ('record': the decision in force, or a value) draws its rings and takes out the objects it
     removes (found still lists them, for the pages; diag: the depth of what is drawn).
     On a battle map (battle_map): no trim, no outline, no furniture listed, and the map Studio's
-    greys once the map is ripped (map_rip; `rip` names it, None: the scene recipe's, for now)."""
+    greys once the map is ripped (map_rip; `rip` names it, None: the scene recipe's, for now).
+    On any other map: the look the user gave it in the map Studio, once there is one."""
     import extract
     import scene_picture as sp
     m = scene(sid)['map']
@@ -1143,6 +1206,10 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
         if mr:
             sp.repaint(p, *mr)
             p['rip'] = fought
+    elif map_look(sid) is not None:
+        sp.repaint(p, *map_rip(sid, rot, dict(trim or dict(view=rot), remove=gone) if gone else trim),
+                   found=r[5], outlined=outline)
+        p['rip'] = m
     return p
 
 

@@ -168,7 +168,7 @@ def signature(m):
     rec = ms.record(m)
     # the values IN FORCE: a proposal changes no picture, its approval does (2026-12-10: an
     # approved look changed only a state, the pictures were never re-sent)
-    pics = json.dumps([{k: ms.decision(m, k) for k in rec['decisions']}, rec['units']], sort_keys=True, default=str)
+    pics = json.dumps([{k: ms.decision(m, k) for k in rec['decisions']}, rec['units'], ms.scene_trim(m)], sort_keys=True, default=str)
     import catalog as cat                    # the rip state too: Validée / À revoir on the console
     text = json.dumps([rec['annotations'], rec['decisions'], cat.progress().get(str(m)), rec.get('looks'), rec.get('duel'),
                        rec.get('trial', {}).get('at'), rec.get('asks'), rec.get('ship'), rec.get('fx_proposals')],
@@ -192,7 +192,7 @@ def maps_list(shown=None, v=None):
     rows = sorted([r for r in c['maps'] if r['ripper']],         # the scene maps: another studio
                   key=lambda r: (r['kind'] not in cat.CAMPAIGN or not r['pack'],
                                             order.get(r['pack'], 99), r['order'] or 0, r['map']))
-    if shown is not None and all(r['map'] != shown for r in rows):
+    if shown is not None and all(r['map'] != shown for r in rows) and not ms.scene_views(shown):   # (Scènes has it)
         rows.append(dict(map=shown, name=v['name'], light=v['light'], state='todo', pack=''))
     def pictos(f, w):
         return ''.join(c for c, on in (('L', f.get('looks')), ('P', f.get('proposed')), ('T', f.get('trial') is True),
@@ -209,8 +209,8 @@ def scenes_list():
     scenes use: map TAB name TAB chapter TAB the scenes 'id ch.N trigger' joined by ';' TAB
     each one's rip state in the Scene Studio, joined by ';' ('P' its PS1 film, 'T' its TI
     film, 'R' its record; '-' none). A touch shows the map's scenes on the top screen, a
-    second one opens the first filmed scene in the Scene Studio (the bridge, user 2026-12-21:
-    « quand je clique sur 062 bah ça ne l'ouvre pas »)."""
+    second one opens the map in the ripper on its scenes' view (user 2026-12-24: « J'aimerais
+    pouvoir ripper la map / vue »), a button the first filmed scene in the Scene Studio."""
     import catalog as cat
     return ''.join('%d\t%s\t%s\t%s\t%s\n' % (r['map'], _flat(r['name'])[:40], r['chapter'] or '-',
                                              ';'.join('%s ch.%d %s' % (s['scene'], s['chapter'], s['trigger_fr'])
@@ -250,6 +250,9 @@ def info(m, v=None, rec=None):
         out.append(' · '.join(where))
     if row.get('story'):
         out.append(row['story'])
+    if row.get('kind') == 'scene':             # its rip is one look, for the scenes played on it
+        out.append('Scènes : %s · vue %s' % (', '.join(s['scenario'] for s in row['scenes']), ', '.join(map(str, ms.scene_views(m)))))
+        out.append('Le look réglé ici devient celui de ces scènes. Sans réglage, elles gardent leur image.')
     foes = []
     for b in row.get('battles', []):
         foes += ['%s x%d' % (n, k) for n, k in b.get('enemies', [])]

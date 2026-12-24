@@ -101,6 +101,8 @@ def map_assets(disc,files,number,prefix,chapel=False):
         m,view,trim,frame=scene_picture.decisions('001')
         assert m==number
         pic=scene_picture.picture(*scene_picture.render(disc,files,number,view,trim))
+        if scene_picture.map_look(number) is not None:      # the map's look, set in the map Studio
+            scene_picture.repaint(pic,*scene_picture.look_greys(number,view,trim))
         g=pic['grey'];shade=np.zeros((nx*nz,5),int)
         Image.fromarray(np.array([255,170,85,0],np.uint8)[g]).save(OUT/'chapel-cutaway.png')
     else:

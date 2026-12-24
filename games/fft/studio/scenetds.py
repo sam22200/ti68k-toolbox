@@ -482,12 +482,14 @@ def apply(o):
         if o['key'] not in ('view', 'trim', 'frame', 'staging', 'outline') or o['state'] not in ('approved', 'rejected'):
             raise ValueError('decision %r %r' % (o['key'], o['state']))
         d = sc.record(sid)['decisions'][o['key']]
+        # what cannot be answered is dropped, said: raised, it stayed on the console, tried again
+        # every round (2026-12-24: an outline refused twice)
         if o['state'] == 'approved' and d.get('author') == 'default':
             if d.get('value') is None:           # a guess with nothing in it: chosen in the web client's map step
-                raise ValueError('%s: no value to approve yet' % o['key'])
+                return '%s: no value to approve yet on %s' % (o['key'], sid)
             sc.decide(sid, o['key'], d['value'], 'user', note='3DS : la valeur par défaut, choisie')
         elif o['state'] == 'rejected' and d.get('state') != 'proposed':
-            raise ValueError('%s: nothing proposed to refuse' % o['key'])
+            return '%s: nothing proposed to refuse on %s' % (o['key'], sid)
         else:
             sc.set_state(sid, o['key'], o['state'], 'user')
         return '%s %s on %s' % (o['key'], o['state'], sid)

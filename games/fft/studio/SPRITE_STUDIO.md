@@ -398,10 +398,10 @@ stays reproducible by `make from-iso` + golden.
     Ramza's pose 36 had them on a shadow. No eyes on a body seen from the back.
   - Knobs `eye_mid` (the darkest grey between the eyes), `eye_dx`, `eye_dy` (position, the greys
     around them follow). All the eyes' knobs are in the « Yeux » list: a section of the web page,
-    SELECT on the console. The rules, to read first: `fft-assets`' `references/faces-and-eyes.md`.
+    the « Yeux » tab (or SELECT) on the console. The rules, to read first: `fft-assets`' `references/faces-and-eyes.md`.
   - Front walk, frames 9-13, without -> with: bodies whose eyes move 90 -> 8 (three of them
     beasts), a black pixel beside an eye 370 images of 445 -> 0.
-  - S10: S8 and S9 are the « Yeux » list's knobs (« Avancé » until 2026-12-23): SELECT on the look page switches lists, and the
+  - S10: S8 and S9 are the « Yeux » list's knobs (« Avancé » until 2026-12-23): the tabs Base | Yeux | Portrait in the look page's header (2026-12-24), or SELECT, switch lists, and the
     list scrolls (9 rows).
   - S3: the look page's Claude button (L) asks the Claude session left open on the PC for a
     look; no API credits are used. `ss.ask(key, 'look')` puts it in the record's `asks`,

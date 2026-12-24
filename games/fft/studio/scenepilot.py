@@ -84,6 +84,34 @@ def view_kept(sid):
     return max(held, key=held.get)
 
 
+def film_crop(sid):
+    """{view, trim, frame} the real player's film of sid shows (scenepilot_ti.py's build): its
+    view, the walls cut there, the opening window, and all the camera reaches (frame.span)."""
+    st = Stage(sid)
+    built = json.loads((sc.WORK / sid / 'ti-real' / 'build.json').read_text())
+    if built['view'] != st.rot:
+        raise ValueError('%s: the film was built on view %d, the scene is on view %d now' % (sid, built['view'], st.rot))
+    w = built['window']
+    x, y, wide, high = w['x'], w['y'], w['w'], w['h']         # (the white sky above it is not the map's)
+    frame = dict(x=int(np.clip(st.frame['x'], x, x + wide - 160)), y=int(np.clip(st.frame['y'], y, y + high - 100)), w=160)
+    if (wide, high) != (160, 100):
+        frame['span'] = [x, y, wide, high]
+    return dict(view=st.rot, trim=None if sc.battle_map(sid) else st.trim, frame=frame)
+
+
+def propose_crop(sid):
+    """Claude proposes the film's crop in the scene's record; what the user decided stays.
+    Returns the keys written."""
+    out = []
+    for key, v in film_crop(sid).items():
+        d = sc.record(sid)['decisions'].get(key) or {}
+        if d.get('author') == 'user' or (key == 'trim' and sc.battle_map(sid)) or d.get('value') == sc._valid(key, v):
+            continue
+        sc.decide(sid, key, v, author='claude', note='le cadrage du film final')
+        out.append(key)
+    return out
+
+
 def mirror(rot, facing):
     return bool((DIRECTION[rot][FACE[(facing // 1024) & 3]] ^ 2) & 2)
 

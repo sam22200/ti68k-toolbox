@@ -34,9 +34,9 @@ ASSETS_PY := $(addprefix ../tools/,opening_assets.py extract.py units.py weapons
         battle.py management_research.py management_assets.py art.py isometric_style.py oracle.py \
         record_views.py contour_assets.py band_views.py scene_picture.py) \
         ../studio/scenecrop.py ../studio/scenepilot.py          # the chapel's people: the picture's own projection
-# the chapel's view, trim and window: scene 001's Scene Studio record
+# the chapel's view, trim and window: scene 001's Scene Studio record; its look: map 062's, once the user gives it one
 # and the unit frames: the approved sprite looks, and fftu/fftw that common_actors pools into ffca/ffcb
-data/assets.stamp: $(ASSETS_PY) ../manifest/scenes/001.json $(wildcard ../manifest/sprites/*.json ../fftu.bin ../fftw.bin)
+data/assets.stamp: $(ASSETS_PY) ../manifest/scenes/001.json $(wildcard ../manifest/maps/062.json) $(wildcard ../manifest/sprites/*.json ../fftu.bin ../fftw.bin)
 	$(MAKE) assets
 # asked every time: after a change to units.py alone, the stamp was judged against the old fftu.bin,
 # rebuilt later, and the assets ran again behind the campaign's ffca.89y (2026-12-23: "ffca:
