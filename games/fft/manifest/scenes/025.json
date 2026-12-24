@@ -41,14 +41,14 @@
   },
   "frame": {
    "value": {
-    "x": 136,
-    "y": 46,
+    "x": 120,
+    "y": 86,
     "w": 160
    },
    "state": "proposed",
    "author": "claude",
-   "at": "2026-12-21T16:52:22-06:00",
-   "note": "cadre sur la scène de dialogue : acteurs à chaque réplique du film PS1 (100 % dans le cadre), vide 0 %",
+   "at": "2026-12-24T16:02:15-06:00",
+   "note": "le cadrage du film final",
    "previous": {
     "value": null,
     "state": "approved",
@@ -70,6 +70,13 @@
    "author": "default",
    "at": "2026-12-21T03:43:15-06:00",
    "note": "no weather on the disc"
+  },
+  "outline": {
+   "value": null,
+   "state": "approved",
+   "author": "default",
+   "at": "2026-12-24T16:02:15-06:00",
+   "note": "default: a first guess, to choose in the map step"
   }
  },
  "undo": [
@@ -261,6 +268,54 @@
       "author": "claude",
       "at": "2026-12-21T16:52:22-06:00",
       "note": "cadre sur la scène de dialogue : acteurs à chaque réplique du film PS1 (100 % dans le cadre), vide 0 %",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:43:15-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T16:02:15-06:00",
+   "what": "frame",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "frame"
+     ],
+     "before": {
+      "value": {
+       "x": 136,
+       "y": 46,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T16:52:22-06:00",
+      "note": "cadre sur la scène de dialogue : acteurs à chaque réplique du film PS1 (100 % dans le cadre), vide 0 %",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:43:15-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     },
+     "after": {
+      "value": {
+       "x": 120,
+       "y": 86,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-24T16:02:15-06:00",
+      "note": "le cadrage du film final",
       "previous": {
        "value": null,
        "state": "approved",

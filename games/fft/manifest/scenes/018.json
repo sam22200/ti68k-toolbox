@@ -12,11 +12,11 @@
  "notes": [],
  "decisions": {
   "view": {
-   "value": 2,
+   "value": 3,
    "state": "proposed",
    "author": "claude",
-   "at": "2026-12-21T03:43:14-06:00",
-   "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)",
+   "at": "2026-12-24T16:02:08-06:00",
+   "note": "le cadrage du film final",
    "previous": {
     "value": 2,
     "state": "approved",
@@ -34,14 +34,14 @@
   },
   "frame": {
    "value": {
-    "x": 88,
-    "y": 88,
+    "x": 96,
+    "y": 99,
     "w": 160
    },
    "state": "proposed",
    "author": "claude",
-   "at": "2026-12-21T16:52:21-06:00",
-   "note": "cadre sur la scène de dialogue : acteurs à chaque réplique du film PS1 (100 % dans le cadre), vide 8 %",
+   "at": "2026-12-24T16:02:08-06:00",
+   "note": "le cadrage du film final",
    "previous": {
     "value": null,
     "state": "approved",
@@ -63,6 +63,13 @@
    "author": "default",
    "at": "2026-12-21T03:43:14-06:00",
    "note": "no weather on the disc"
+  },
+  "outline": {
+   "value": null,
+   "state": "approved",
+   "author": "default",
+   "at": "2026-12-24T16:02:08-06:00",
+   "note": "default: a first guess, to choose in the map step"
   }
  },
  "undo": [
@@ -125,6 +132,94 @@
       "author": "claude",
       "at": "2026-12-21T16:52:21-06:00",
       "note": "cadre sur la scène de dialogue : acteurs à chaque réplique du film PS1 (100 % dans le cadre), vide 8 %",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:43:14-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T16:02:08-06:00",
+   "what": "view",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "view"
+     ],
+     "before": {
+      "value": 2,
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T03:43:14-06:00",
+      "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)",
+      "previous": {
+       "value": 2,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:43:14-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     },
+     "after": {
+      "value": 3,
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-24T16:02:08-06:00",
+      "note": "le cadrage du film final",
+      "previous": {
+       "value": 2,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:43:14-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T16:02:08-06:00",
+   "what": "frame",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "frame"
+     ],
+     "before": {
+      "value": {
+       "x": 88,
+       "y": 88,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T16:52:21-06:00",
+      "note": "cadre sur la scène de dialogue : acteurs à chaque réplique du film PS1 (100 % dans le cadre), vide 8 %",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:43:14-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     },
+     "after": {
+      "value": {
+       "x": 96,
+       "y": 99,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-24T16:02:08-06:00",
+      "note": "le cadrage du film final",
       "previous": {
        "value": null,
        "state": "approved",
