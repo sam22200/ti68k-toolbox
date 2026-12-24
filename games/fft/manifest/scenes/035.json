@@ -14,16 +14,30 @@
   "view": {
    "value": 2,
    "state": "approved",
-   "author": "default",
-   "at": "2026-12-21T09:49:26-06:00",
-   "note": "default: a first guess, to choose in the map step"
+   "author": "user",
+   "at": "2026-12-24T17:38:22-06:00",
+   "note": "",
+   "previous": {
+    "value": 2,
+    "state": "approved",
+    "author": "default",
+    "at": "2026-12-24T17:38:08-06:00",
+    "note": "default: a first guess, to choose in the map step"
+   }
   },
   "trim": {
    "value": null,
    "state": "approved",
-   "author": "default",
-   "at": "2026-12-21T09:49:26-06:00",
-   "note": "default: a first guess, to choose in the map step"
+   "author": "user",
+   "at": "2026-12-24T17:38:22-06:00",
+   "note": "",
+   "previous": {
+    "value": null,
+    "state": "approved",
+    "author": "default",
+    "at": "2026-12-24T17:38:08-06:00",
+    "note": "default: a first guess, to choose in the map step"
+   }
   },
   "frame": {
    "value": {
@@ -37,9 +51,9 @@
      196
     ]
    },
-   "state": "proposed",
+   "state": "approved",
    "author": "claude",
-   "at": "2026-12-24T16:02:36-06:00",
+   "at": "2026-12-24T17:38:08-06:00",
    "note": "le cadrage du film final",
    "previous": {
     "value": null,
@@ -253,6 +267,184 @@
        "state": "approved",
        "author": "default",
        "at": "2026-12-21T09:49:26-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T17:38:08-06:00",
+   "what": "view approved",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "view"
+     ],
+     "before": {
+      "value": 2,
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-21T09:49:26-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     },
+     "after": {
+      "value": 2,
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-24T17:38:08-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T17:38:08-06:00",
+   "what": "trim approved",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "trim"
+     ],
+     "before": {
+      "value": null,
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-21T09:49:26-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     },
+     "after": {
+      "value": null,
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-24T17:38:08-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T17:38:08-06:00",
+   "what": "frame approved",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "frame"
+     ],
+     "before": {
+      "value": {
+       "x": 136,
+       "y": 100,
+       "w": 160,
+       "span": [
+        120,
+        4,
+        192,
+        196
+       ]
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-24T16:02:36-06:00",
+      "note": "le cadrage du film final",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T09:49:26-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     },
+     "after": {
+      "value": {
+       "x": 136,
+       "y": 100,
+       "w": 160,
+       "span": [
+        120,
+        4,
+        192,
+        196
+       ]
+      },
+      "state": "approved",
+      "author": "claude",
+      "at": "2026-12-24T17:38:08-06:00",
+      "note": "le cadrage du film final",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T09:49:26-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T17:38:22-06:00",
+   "what": "view",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "view"
+     ],
+     "before": {
+      "value": 2,
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-24T17:38:08-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     },
+     "after": {
+      "value": 2,
+      "state": "approved",
+      "author": "user",
+      "at": "2026-12-24T17:38:22-06:00",
+      "note": "",
+      "previous": {
+       "value": 2,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-24T17:38:08-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T17:38:22-06:00",
+   "what": "trim",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "trim"
+     ],
+     "before": {
+      "value": null,
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-24T17:38:08-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     },
+     "after": {
+      "value": null,
+      "state": "approved",
+      "author": "user",
+      "at": "2026-12-24T17:38:22-06:00",
+      "note": "",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-24T17:38:08-06:00",
        "note": "default: a first guess, to choose in the map step"
       }
      }
