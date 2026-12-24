@@ -257,7 +257,7 @@ def tracks(sid):
                 j += 1
             if j < len(v) and (v[j]['x'], v[j]['z']) == (s['x'], s['z']) and v[j]['anim'] not in WALK:
                 s['anim'], s['frame'] = v[j]['anim'], v[j]['frame']
-    return out
+    return pb.leaves(out, [s['t'] for s in snaps])
 
 
 # which script the game plays for a unit seen from the camera (fft_decomp
@@ -329,7 +329,7 @@ def runs(samples):
     """An actor's animation runs: [anim, t0, t1, frames sampled, their times]."""
     out = []
     for k, s in enumerate(samples):
-        t1 = samples[k + 1]['t'] if k + 1 < len(samples) else s['t'] + .5
+        t1 = s.get('end') or (samples[k + 1]['t'] if k + 1 < len(samples) else s['t'] + .5)
         if out and out[-1][0] == s['anim'] and abs(out[-1][2] - s['t']) < .6:
             out[-1][2] = t1
             out[-1][3].append(s['frame'])
@@ -584,7 +584,7 @@ class Stage:
         """(x, y, z, facing, frame) at t, or None when not on stage."""
         v = self.tr[cid]
         k = max((n for n, s in enumerate(v) if s['t'] <= t), default=None)
-        if k is None or t - v[k]['t'] > .6:
+        if k is None or t - v[k]['t'] > pb.AWAY or t >= v[k].get('end', t + 1):
             return None
         a, b = v[k], v[k + 1] if k + 1 < len(v) else None
         f = (t - a['t']) / (b['t'] - a['t']) if b and b['t'] > a['t'] else 0
