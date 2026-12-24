@@ -2,8 +2,31 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "wiegraf",
  "disc": "7af579c7bcfd46f2",
- "converter": "62fae39464faabfc",
- "poses": {},
+ "converter": "9d8370ec066b55cf",
+ "poses": {
+  "E13:232": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 02a, 0.5 s à l'écran ; geste unique de wiegraf pendant sa réplique (02a, réplique 4)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E26:224": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 044, 0.8 s à l'écran ; geste unique de wiegraf pendant sa réplique (044, réplique 6)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  }
+ },
  "costumes": {},
  "notes": [],
  "look": {
@@ -18,5 +41,124 @@
  "sheets": [
   "WIGU",
   "H78"
- ]
+ ],
+ "undo": [
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E13:232",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E13:232"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 02a, 0.5 s à l'écran ; geste unique de wiegraf pendant sa réplique (02a, réplique 4)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E26:224",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E26:224"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 044, 0.8 s à l'écran ; geste unique de wiegraf pendant sa réplique (044, réplique 6)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E13:232",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E13:232"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 02a, 0.5 s à l'écran ; geste unique de wiegraf pendant sa réplique (02a, réplique 4)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 02a, 0.5 s à l'écran ; geste unique de wiegraf pendant sa réplique (02a, réplique 4)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E26:224",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E26:224"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 044, 0.8 s à l'écran ; geste unique de wiegraf pendant sa réplique (044, réplique 6)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 044, 0.8 s à l'écran ; geste unique de wiegraf pendant sa réplique (044, réplique 6)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": []
 }

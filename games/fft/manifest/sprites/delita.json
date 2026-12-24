@@ -2,8 +2,53 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "delita",
  "disc": "7af579c7bcfd46f2",
- "converter": "62fae39464faabfc",
- "poses": {},
+ "converter": "9d8370ec066b55cf",
+ "poses": {
+  "E2:211": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 007, 27.3 s à l'écran ; geste E2:601 : 126.3 s à l'écran, 124 px de la pose de combat la plus proche",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E2:212": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 007, 4.7 s à l'écran ; geste unique de delita pendant sa réplique (007, réplique 6)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E22:213": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 033, 2.7 s à l'écran ; geste unique de delita pendant sa réplique (033, réplique 5)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E23:218": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 03b, 0.5 s à l'écran ; geste unique de delita pendant sa réplique (03b, réplique 4)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  }
+ },
  "costumes": {},
  "notes": [],
  "look": {
@@ -20,5 +65,240 @@
   "DILY",
   "DILY2",
   "DILY3"
- ]
+ ],
+ "undo": [
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E2:211",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E2:211"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 007, 27.3 s à l'écran ; geste E2:601 : 126.3 s à l'écran, 124 px de la pose de combat la plus proche",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E2:212",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E2:212"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 007, 4.7 s à l'écran ; geste unique de delita pendant sa réplique (007, réplique 6)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E22:213",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E22:213"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 033, 2.7 s à l'écran ; geste unique de delita pendant sa réplique (033, réplique 5)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E23:218",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E23:218"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 03b, 0.5 s à l'écran ; geste unique de delita pendant sa réplique (03b, réplique 4)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E2:211",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E2:211"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 007, 27.3 s à l'écran ; geste E2:601 : 126.3 s à l'écran, 124 px de la pose de combat la plus proche",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 007, 27.3 s à l'écran ; geste E2:601 : 126.3 s à l'écran, 124 px de la pose de combat la plus proche",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E2:212",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E2:212"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 007, 4.7 s à l'écran ; geste unique de delita pendant sa réplique (007, réplique 6)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 007, 4.7 s à l'écran ; geste unique de delita pendant sa réplique (007, réplique 6)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E22:213",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E22:213"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 033, 2.7 s à l'écran ; geste unique de delita pendant sa réplique (033, réplique 5)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 033, 2.7 s à l'écran ; geste unique de delita pendant sa réplique (033, réplique 5)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E23:218",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E23:218"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 03b, 0.5 s à l'écran ; geste unique de delita pendant sa réplique (03b, réplique 4)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 03b, 0.5 s à l'écran ; geste unique de delita pendant sa réplique (03b, réplique 4)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": []
 }

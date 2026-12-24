@@ -2,7 +2,7 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "mina_m",
  "disc": "7af579c7bcfd46f2",
- "converter": "62fae39464faabfc",
+ "converter": "9d8370ec066b55cf",
  "poses": {
   "142": {
    "verdict": {
@@ -23,6 +23,17 @@
     "note": null,
     "substitute": null
    }
+  },
+  "E0:243": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 001, 0.3 s à l'écran ; geste E0:611 : 13.5 s à l'écran, 130 px de la pose de combat la plus proche",
+    "substitute": null,
+    "confidence": "haute"
+   }
   }
  },
  "costumes": {},
@@ -39,5 +50,66 @@
   "by": "user",
   "at": "2026-12-20T17:49:39",
   "note": "3DS : réglage de base validé"
- }
+ },
+ "undo": [
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E0:243",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E0:243"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 001, 0.3 s à l'écran ; geste E0:611 : 13.5 s à l'écran, 130 px de la pose de combat la plus proche",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E0:243",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E0:243"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 001, 0.3 s à l'écran ; geste E0:611 : 13.5 s à l'écran, 130 px de la pose de combat la plus proche",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 001, 0.3 s à l'écran ; geste E0:611 : 13.5 s à l'écran, 130 px de la pose de combat la plus proche",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": []
 }

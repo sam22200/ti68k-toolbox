@@ -2,8 +2,20 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "fixed_male_chemist",
  "disc": "7af579c7bcfd46f2",
- "converter": "62fae39464faabfc",
- "poses": {},
+ "converter": "9d8370ec066b55cf",
+ "poses": {
+  "E2:213": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 007, 11.0 s à l'écran ; geste E2:603 : 11.0 s à l'écran, 105 px de la pose de combat la plus proche",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  }
+ },
  "costumes": {},
  "notes": [],
  "look": {
@@ -18,5 +30,66 @@
  },
  "sheets": [
   "ITEM_M"
- ]
+ ],
+ "undo": [
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E2:213",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E2:213"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 007, 11.0 s à l'écran ; geste E2:603 : 11.0 s à l'écran, 105 px de la pose de combat la plus proche",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E2:213",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E2:213"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 007, 11.0 s à l'écran ; geste E2:603 : 11.0 s à l'écran, 105 px de la pose de combat la plus proche",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 007, 11.0 s à l'écran ; geste E2:603 : 11.0 s à l'écran, 105 px de la pose de combat la plus proche",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": []
 }
