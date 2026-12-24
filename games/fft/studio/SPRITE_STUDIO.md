@@ -134,7 +134,8 @@ converter, costume) as its bucket, so the ledger learns which of Claude's drops 
   (`units.frame_record` + `extract.lzsa1pack`, mirror pooled), TI distances, clusters and
   `propose`, records, notes and events.
 - `tools/scene_poses.py`: which animations each event of chapters 1-4 plays (UnitAnim 0x11,
-  WalkToAnim 0x79, UnitAnimRotate 0x8c), with LoadEvtchr's bank; the EVTCHR banks decoded
+  WalkToAnim 0x79, UnitAnimRotate 0x8c; unit 0, every unit there is, gives one use per unit
+  of the ENTD, `everyone`), with LoadEvtchr's bank; the EVTCHR banks decoded
   (SEQ, 40 SHP frames, 256 x 200 image, CLUTs). Matches the Chapter I census exactly (26
   banks, 617 frames shown).
 - `tools/action_anims.py`: which battle actions play which animation (BATTLE.BIN ability
