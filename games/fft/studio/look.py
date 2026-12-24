@@ -402,7 +402,9 @@ def _polyset(m):
     g = ms.geometry(m)
     if 'polyset' not in g:
         g['polyset'] = hashlib.sha256(repr([(v.tobytes(), None if uv is None else np.asarray(uv).tobytes(),
-                                             pl, pg) for v, uv, pl, pg in g['polys']]).encode()).hexdigest()[:16]
+                                             pl, pg) for v, uv, pl, pg in g['polys']]).encode()
+                                      + (repr([(r, sorted(c)) for r, c in g['cut'].items()] + [g['shown']]).encode()
+                                         if g['cut'] else b'')).hexdigest()[:16]
     return g['polyset']
 
 
@@ -419,9 +421,12 @@ def base(m, rot):
     def make():
         K = extract.K
         with ms.canvas(g):
-            lum, diag, face, zb, cidx, pid = extract.render(g['polys'], g['tex'], g['pal'], rot, g['nx'],
+            lum, diag, face, zb, cidx, pid = extract.render(ms.view_polys(g, rot), g['tex'], g['pal'], rot, g['nx'],
                                                             g['nz'], g['sc_h'], return_depth=True,
                                                             return_index=True, return_poly=True)
+        off = ms.unshown(g, rot, K, False)
+        if off is not None:                      # outside what a scene map's scenes show
+            lum[off], diag[off], face[off], zb[off], cidx[off], pid[off] = extract.BG, -1, -1, -1e9, -1, -1
         h = g['sc_h']
         c = g['pal'].reshape(-1)[np.clip(cidx, 0, 255)].astype(int)
         rgb = np.stack([c & 31, c >> 5 & 31, c >> 10 & 31])
@@ -763,9 +768,12 @@ def _ground(m, rot):
     one the rim follows -- the user 2026-12-09: the edge of the map, not its scenery."""
     g = ms.geometry(m)
     with ms.canvas(g):
-        lum = extract.render(extract.ground_polygons(g['mesh'], g['nx'], g['nz'], m), g['tex'], g['pal'],
+        lum = extract.render(extract.ground_polygons(g['mesh'], g['nx'], g['nz'], m, rot), g['tex'], g['pal'],
                              rot, g['nx'], g['nz'], g['sc_h'])[0]
     K, h = extract.K, g['sc_h']
+    off = ms.unshown(g, rot, K, False)
+    if off is not None:
+        lum[off] = extract.BG
     return (lum != extract.BG).reshape(h, K, extract.SC_W, K).mean((1, 3)) >= .5
 
 
@@ -802,12 +810,13 @@ def thresholds(m, pcts, top=0):
     return q
 
 
-def _edges(m):
-    k = ('edges', m, _polyset(m))
+def _edges(m, rot):
+    g = ms.geometry(m)
+    k = ('edges', m, _polyset(m), rot if g['cut'].get(rot) else None)
     with _mem_lock:
         if k not in _mem:
             import isometric_style
-            _mem[k] = isometric_style.ledges(ms.geometry(m)['polys'])
+            _mem[k] = isometric_style.ledges(ms.view_polys(g, rot))
         return _mem[k]
 
 
@@ -973,7 +982,7 @@ def kit(m, rot):
     def ledges():
         import isometric_style
         with ms.canvas(gm):
-            return dict(ledge=isometric_style.outline(np.zeros(bg.shape, np.uint8), b['zb'], _edges(m), rot,
+            return dict(ledge=isometric_style.outline(np.zeros(bg.shape, np.uint8), b['zb'], _edges(m, rot), rot,
                                                       gm['nx'], gm['nz'])[1])
     ledge = ms._cached('look-ledge|%d|%d|%s|%s' % (m, rot, _polyset(m), _code()), ledges)['ledge']
     top, rows = window(m, rot)
@@ -1049,7 +1058,8 @@ def outline_mask(m, rot):
     if not cards:
         return np.zeros((h, W), bool)
     with ms.canvas(g):
-        zc = extract.render([g['polys'][i] for i in cards], g['tex'], g['pal'], rot, g['nx'], g['nz'], h,
+        shown = ms.view_polys(g, rot)
+        zc = extract.render([shown[i] for i in cards], g['tex'], g['pal'], rot, g['nx'], g['nz'], h,
                             return_depth=True)[3]
     zb = b['zb']
     front = (zc > -1e8) & (zc == zb)

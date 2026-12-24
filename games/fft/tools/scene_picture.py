@@ -218,16 +218,7 @@ def render(disc, files, m, rot, trim=None, canvas=None, found=False):
             objs = furniture(polys, tex, pal, top, nx, nz)
             gone = {i for o in objs if o['key'] in remove for i in o['polys']}
             polys = [q for i, q in enumerate(polys) if i not in gone]
-        ys = []
-        for v, *_ in polys:                 # the view's rows (opening_assets' crop assert)
-            x, z, h = v[:, 0] / 28, v[:, 2] / 28, -v[:, 1] / 12
-            u, w = ((x, z), (nz - z, x), (nx - x, nz - z), (z, nx - x))[rot]
-            ys.append((u + w) * 6 - h * 6)
-        ys = np.concatenate(ys)
-        oy = max(64, int(np.ceil(-ys.min())) + 4)
-        rows = max(212, -(-(oy + int(np.ceil(ys.max())) + 8) // 4) * 4)
-        if canvas:
-            oy, rows = canvas
+        oy, rows = canvas or canvas_rows(polys, rot, nx, nz)
         extract.SC_OY = oy
         out = extract.render(polys, tex, pal, rot, nx, nz, rows, return_depth=True, return_index=True,
                              return_poly=found)
@@ -253,6 +244,18 @@ def render(disc, files, m, rot, trim=None, canvas=None, found=False):
     if found:
         return lum, diag, cidx, pal, (oy, rows), (labels, objs)
     return lum, diag, cidx, pal, (oy, rows)
+
+
+def canvas_rows(polys, rot, nx, nz):
+    """(tile (0, 0)'s row, rows) of a scene's canvas: the view's rows (opening_assets' crop assert)."""
+    ys = []
+    for v, *_ in polys:
+        x, z, h = v[:, 0] / 28, v[:, 2] / 28, -v[:, 1] / 12
+        u, w = ((x, z), (nz - z, x), (nx - x, nz - z), (z, nx - x))[rot]
+        ys.append((u + w) * 6 - h * 6)
+    ys = np.concatenate(ys)
+    oy = max(64, int(np.ceil(-ys.min())) + 4)
+    return oy, max(212, -(-(oy + int(np.ceil(ys.max())) + 8) // 4) * 4)
 
 
 _T = np.linspace(0, 1, 9)

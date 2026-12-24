@@ -623,7 +623,7 @@ assert (p_['planes'][2:] == own_['planes'][2:]).all(), 'the scene keeps its dept
 key_ = sc.map_key('059')
 ms.decide(49, 'water_tone', 'dark', note='test')
 assert sc.map_key('059') != key_, 'a decision on the map redraws the scene'
-# a map no battle uses opens in the map Studio on its scenes' view, cut as the first one shows it
+# a map no battle uses opens in the map Studio on its scenes' views, cut as they show it
 # (the user, 2026-12-24); its scenes keep their picture until the user sets a look there, then
 # take it, cut and ringed as before, and an undo gives the first picture back
 import scene_picture as sp_  # noqa: E402
@@ -631,8 +631,27 @@ import tds  # noqa: E402
 views_, trim_ = sc.map_scenes(23)
 assert views_ == sorted({sc.value(s, 'view') if (sc.record(s)['decisions']['view']).get('state') != 'proposed'
                          else sc.record(s)['decisions']['view']['value'] for s in ('035', '039')}), views_
-assert trim_['remove'] == ['c2.5'] and ms.scene_trim(23) == trim_ and extract.decision(23, 'trim') == trim_, trim_
+cuts_ = {r: [c.get('remove') for c in v] for r, v in trim_['views'].items()}
+assert ['c2.5'] in cuts_[2] and ms.scene_trim(23) == trim_ and extract.decision(23, 'trim') == trim_, trim_
 assert ms.decision(23, 'orientations') == views_ and sc.map_scenes(49) == ([], None) == sc.map_scenes(22)
+# each view loses what its own scenes cut, and is blank outside what they show
+sc.decide('039', 'view', 1, author='claude')
+sc.decide('039', 'trim', dict(view=1, walls=[2, 2], hmax=9), author='claude')
+sc.decide('039', 'frame', dict(x=96, y=113, w=160, span=[96, 113, 168, 124]), author='claude')
+sc.decide('035', 'frame', dict(x=120, y=60, w=160), author='claude')
+g_ = ms.geometry(23)
+assert ms.scene_views(23) == [1, 2] and len(g_['cut'][1]) > len(g_['cut'][2]) > 0 and set(g_['shown']) == {1, 2}
+x0_, y0_, x1_, y1_ = g_['shown'][1]
+assert (x1_ - x0_, y1_ - y0_, x0_) == (168 + 16, 124 + 16, 96 - 8), g_['shown']
+assert sum(not q[0].any() for q in ms.view_polys(g_, 1)) >= len(g_['cut'][1]) and ms.view_polys(g_, 0) is g_['polys']
+assert ms.unshown(g_, 0) is None and not ms.unshown(g_, 1)[y0_:y1_, x0_:x1_].any() and ms.unshown(g_, 1).sum() > 30000
+views_, trim_ = sc.map_scenes(23)
+for bad_ in ([0, 0, 100, 100], [0, 0, 160]):
+    try:
+        sc._valid('frame', dict(x=0, y=0, w=160, span=bad_))
+        raise AssertionError('span %r' % bad_)
+    except ValueError:
+        pass
 before_ = sc.scene_picture('035', outline='record')
 assert before_['rip'] is None and sc.map_look('035') is None and sc.map_key('035') is None and not sc.map_text('035')
 ms.decide(23, 'look', dict(contrast=.2), author='claude', state='proposed')

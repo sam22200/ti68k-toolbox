@@ -246,9 +246,12 @@ cycles at most, 03b 322,800, 033 346,526, PC = TI.
 The user: « J'aimerais pouvoir ripper la map / vue de la scène ». A scene map now opens in
 the map Studio like a combat map (web: « Ripper la vue » in the Scènes list; 3DS: a second
 touch in Cartes > Scènes, or the same button; « Ouvrir la scène » goes to the Scene Studio).
-It opens on the view its scenes are seen from (`orientations` follows them), whole, cut by the
-first scene's trim with the objects it takes out (`scenestudio.map_scenes`, a proposal
-included; `extract.SCENE_TRIM`). No depth budget, no Rip + test and no Livrer there: no battle.
+It opens on the view its scenes are seen from (`orientations` follows them), each view without
+the walls all its scenes cut and the objects they take out, and blank outside what they show
+(`frame`, or `frame.span` when the camera moves, 8 px of margin): `scenestudio.map_scenes`, a
+proposal included, `extract.SCENE_TRIM`, `mapstudio.view_polys` / `unshown`. Two scenes on one
+view: what either shows stays. `fft-scenes crop S...` proposes the final film's own view, walls
+and window (`scenepilot.film_crop`): the user starts from the framing they approved in it. No depth budget, no Rip + test and no Livrer there: no battle.
 
 The look the user sets there is the scenes' (`scene_picture.map_look`: neither the seed's C2
 nor a proposal): each scene draws it with its own view, trim, outline and frame, its depth

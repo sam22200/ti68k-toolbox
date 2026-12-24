@@ -294,8 +294,9 @@ _on, _crops = None, {}
 
 def map_scenes(m):
     """(views, trim) scene-only map m opens with in the map Studio: every view its story scenes
-    are seen from, and the first one's cut, the objects it takes out in it ('remove'). A
-    proposal waiting counts: it is what the user is judging. ([], None) on a map fought on."""
+    are seen from, and {views: {view: [each scene's cut, or None]}} (extract.trimmed), with the
+    objects it takes out ('remove') and the part of the picture it shows ('frame': x, y, w, h).
+    A proposal waiting counts: it is what the user is judging. ([], None) on a map fought on."""
     global _on
     if _on is None:                    # built aside: the views' threads ask at once
         on = {}
@@ -310,12 +311,14 @@ def map_scenes(m):
         def pick(s, k):
             d = record(s)['decisions'].get(k) or {}
             return d.get('value') if d.get('state') == 'proposed' else value(s, k)
-        first = key[0][0]
-        trim, gone = pick(first, 'trim'), sorted(k for k, st in ((pick(first, 'outline') or {}).get('objects') or {}).items()
-                                                 if st == 'remove')
-        if gone:
-            trim = dict(trim or dict(view=pick(first, 'view')), remove=gone)
-        _crops[m] = key, (sorted({pick(s, 'view') for s, _ in key}), trim)
+        cuts = {}
+        for s, _ in key:
+            view, cut, f = pick(s, 'view'), pick(s, 'trim'), pick(s, 'frame')
+            gone = sorted(k for k, st in ((pick(s, 'outline') or {}).get('objects') or {}).items() if st == 'remove')
+            cut = dict(cut or {}, view=view, **({'remove': gone} if gone else {}),
+                       **({'frame': f.get('span') or [f['x'], f['y'], f['w'], 100]} if f else {}))
+            cuts.setdefault(view, []).append(cut)
+        _crops[m] = key, (sorted(cuts), dict(views=dict(sorted(cuts.items()))))
     return _crops[m][1]
 
 
@@ -386,9 +389,14 @@ def _valid(key, v):
                 raise ValueError('trim.walls: 0..8 tiles, or [left, right]')
     elif key == 'frame':
         if v is not None:
+            span = v.get('span')
             v = dict(x=int(v['x']) // 8 * 8, y=int(v['y']), w=int(v.get('w', 160)))   # x on a byte column
             if v['w'] not in (160, 224):
                 raise ValueError('frame.w: 160 (fixed) or 224 (64 px of pan, as the chapel)')
+            if span:                             # all the scene shows, its camera's moves included
+                v['span'] = [int(k) for k in span]
+                if len(span) != 4 or not (160 <= v['span'][2] <= 320 and v['span'][3] >= 100):
+                    raise ValueError('frame.span: [x, y, w, h], 160 x 100 at least')
     elif key == 'staging':
         if v not in STAGINGS:
             raise ValueError('staging: ' + ' | '.join(STAGINGS))

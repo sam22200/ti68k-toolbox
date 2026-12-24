@@ -166,20 +166,63 @@ def geometry(m):
             tex[:, 1::2] = (t >> 4).reshape(1024, 128)
             pal = np.array(struct.unpack_from('<256H', mesh, struct.unpack_from('<I', mesh, 0x44)[0])).reshape(16, 16)
             polys = extract.shipped_polygons(mesh, nx, nz, m)
-            remove = (extract.decision(m, 'trim') or {}).get('remove')
-            if remove:                          # a scene's objects taken out (scene_picture.render)
+            trim = extract.decision(m, 'trim') or {}
+
+            def gone(polys, keys):              # a scene's objects taken out (scene_picture.render)
                 import scene_picture
-                gone = {i for o in scene_picture.furniture(polys, tex, pal, extract.terrain(mesh, nx, nz)[1], nx, nz)
-                        if o['key'] in remove for i in o['polys']}
-                polys = [q for i, q in enumerate(polys) if i not in gone]
+                return {i for o in scene_picture.furniture(polys, tex, pal, extract.terrain(mesh, nx, nz)[1], nx, nz)
+                        if o['key'] in keys for i in o['polys']} if keys else set()
+            if trim.get('remove'):
+                out = gone(polys, trim['remove'])
+                polys = [q for i, q in enumerate(polys) if i not in out]
             p = struct.unpack_from('<I', mesh, 0x68)[0]
             cells = [mesh[p + 2 + 8 * i:p + 10 + 8 * i] for i in range(nx * nz)]
             # The canvas: the game's own (extract.frame: every view whole, the underside
             # included; Mandalia used to lose its front corner, user 2026-12-09)
             oy, sc_h = extract.frame(mesh, nx, nz, maxh, m)
+            # a scene map: what each view loses (what all its scenes cut and take out) and the
+            # part of the picture they show, on this canvas
+            cut, shown = {}, {}
+            for rot, scenes in (trim.get('views') or {}).items():
+                import scene_picture
+                drops, boxes = [], []
+                for c in scenes:
+                    drop = extract.trimmed(polys, nx, nz, c)
+                    keep = [i for i in range(len(polys)) if i not in drop]
+                    drop |= {keep[i] for i in gone([polys[i] for i in keep], (c or {}).get('remove'))}
+                    drops.append(drop)
+                    if (c or {}).get('frame'):
+                        x, y, w, h = c['frame']
+                        y += oy - scene_picture.canvas_rows([q for i, q in enumerate(polys) if i not in drop], rot, nx, nz)[0]
+                        boxes.append((x - SHOWN_EDGE, y - SHOWN_EDGE, x + w + SHOWN_EDGE, y + h + SHOWN_EDGE))
+                cut[rot] = set.intersection(*drops)
+                if len(boxes) == len(scenes):
+                    b = np.array(boxes)
+                    shown[rot] = tuple(int(v) for v in (*np.maximum(b[:, :2].min(0), 0), *b[:, 2:].max(0)))
         _geo[k] = dict(mesh=mesh, nx=nx, nz=nz, maxh=maxh, tex=tex, pal=pal, polys=polys,
-                       cells=cells, sc_h=sc_h, oy=oy)
+                       cells=cells, sc_h=sc_h, oy=oy, cut=cut, shown=shown)
     return _geo[k]
+
+
+SHOWN_EDGE = 8          # pixels kept around what a scene map's scenes show
+
+
+def view_polys(g, rot):
+    """The polygons view rot draws, at their indices in g['polys']: what its scenes cut is
+    shrunk to a point, which extract.render skips."""
+    cut = g['cut'].get(rot)
+    return [(q[0] * 0, *q[1:]) if i in cut else q for i, q in enumerate(g['polys'])] if cut else g['polys']
+
+
+def unshown(g, rot, k=1, source=True):
+    """The mask, k samples a pixel, of what no scene of view rot shows; None: all is shown.
+    source False: base()'s mirrored canvas."""
+    if rot not in g['shown']:
+        return None
+    x0, y0, x1, y1 = (v * k for v in g['shown'][rot])
+    out = np.ones((g['sc_h'] * k, extract.SC_W * k), bool)
+    out[y0:y1, x0:x1] = False
+    return out if source else np.fliplr(out)
 
 
 @contextlib.contextmanager
@@ -349,7 +392,7 @@ def source_view(m, rot, underside=None):
     def make():
         import cosmetic_prop_review as cpr
         with canvas(g, source_camera=True):
-            polys = g['polys']
+            polys = view_polys(g, rot)
             try:
                 if underside is not None:
                     extract.OVERRIDE[(m, 'underside')] = underside
@@ -359,6 +402,9 @@ def source_view(m, rot, underside=None):
             finally:
                 extract.OVERRIDE.pop((m, 'underside'), None)
         K = extract.K
+        off = unshown(g, rot, K)
+        if off is not None:
+            diag[off] = -1
         d = diag[K // 2::K, K // 2::K]
         cover = (diag >= 0).reshape(g['sc_h'], K, extract.SC_W, K).mean((1, 3)) > .5
         # the two frontmost depths' masks, as extract.views() packs them: the ragged span
