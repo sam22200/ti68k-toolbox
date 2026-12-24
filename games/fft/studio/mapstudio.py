@@ -1318,6 +1318,8 @@ def verdict(m):
         import look
         worst_wall = (0.0, 0, '')
         for r, v in enumerate(views):
+            if r not in (scene_views(m) or range(4)):      # a scene map: only the views its scenes show
+                continue
             t, n = look.window(m)
             face = np.fliplr(look.base(m, r)['face'])[t:t + n]
             for k, side in ((1, '+x'), (2, '-x'), (3, '+z'), (4, '-z')):
