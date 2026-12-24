@@ -1109,7 +1109,7 @@ static void spr_top_look(void)
     int i, s = 2, w, x0, y = 6;
     if (spr_adv == 2) { spr_top_portrait(); target(bot_img, BOT_W); return; }
     if (spr_cmp) { if (spr_cmp == 1) spr_top_cmp(); else spr_top_walk(); target(bot_img, BOT_W); return; }
-    snprintf(t, sizeof t, "Reconstruction PS1 · %s", spr_rows[spr_loaded].name);
+    snprintf(t, sizeof t, "Reconstruction PS1 · %s", spr_rows[spr_loaded].name);   /* the name: here only */
     text(&font_title, 8, y, t, C_TXT); y += font_title.line + 6;
     if (spr_ready() && spr_nrep) {
         w = spr_ps.w * s + 4;
@@ -1264,12 +1264,23 @@ static void spr_draw_top(void)
     target(bot_img, BOT_W);
 }
 
+/* the look page's three lists as tabs in its header (user 2026-12-24: the eyes' list was only
+   on SELECT, « Je vois pas ça sur 3DS »); SELECT still goes round them */
+static const char *const SPR_TABS[3] = { "Base", "Yeux", "Portrait" };
+#define SPR_TAB_W 58
+
+static void spr_tab(int n)
+{
+    spr_adv = n; spr_kmove(0); spr_dirty_top = 1; bot_dirty = 1;
+    say(n == 1 ? "Yeux : position, couleur entre eux, taille · ZR : la marche" :
+        n == 2 ? "Portrait : sa conversion en quatre gris" : "Réglages de base");
+}
+
 static void spr_bot_look(void)
 {
-    char t[96];
     int i, s = 2, w, x0;
-    snprintf(t, sizeof t, "%s · %s", spr_adv == 2 ? "Portrait" : spr_adv ? "Yeux" : "Look de base", spr_rows[spr_loaded].name);
-    header(t, C_ACCENT);
+    header("", C_ACCENT);
+    for (i = 0; i < 3; i++) button(26 + i * (SPR_TAB_W + 3), 3, SPR_TAB_W, 20, SPR_TABS[i], spr_adv == i);
     text_r(&font_small, BOT_W - 6, 8, "Signaler · START", C_MUTED);
     if (spr_adv == 2 && spr_pt.n == 2) {               /* S11: the TI portrait tried */
         x0 = (BOT_W - spr_pt.w * s) / 2;
@@ -1490,11 +1501,7 @@ static void spr_keys(u32 down, u32 held)
         if (down & (KEY_DUP | KEY_CPAD_UP)) spr_kmove(-1);
         if (down & KEY_ZR) { spr_cmp = (spr_cmp + 1) % 3; spr_dirty_top = 1; }
         spr_wk_force = (held & KEY_ZL) != 0;
-        if (down & KEY_SELECT) {
-            spr_adv = (spr_adv + 1) % 3; spr_kmove(0); spr_dirty_top = 1;
-            say(spr_adv == 1 ? "Yeux : position, couleur entre eux, taille · ZR : la marche" :
-                spr_adv == 2 ? "Portrait : sa conversion en quatre gris" : "Réglages de base");
-        }
+        if (down & KEY_SELECT) spr_tab((spr_adv + 1) % 3);
         if (down & (KEY_DRIGHT | KEY_CPAD_RIGHT)) spr_look_try(1);
         if (down & (KEY_DLEFT | KEY_CPAD_LEFT)) spr_look_try(-1);
         if (down & KEY_A) spr_look_ok();
@@ -1568,6 +1575,7 @@ static void spr_touch(int x, int y, int down_edge)
         return;
     }
     if (spr_page == 2) {
+        if (y < 26 && x >= 26 && x < 26 + 3 * (SPR_TAB_W + 3)) { spr_tab((x - 26) / (SPR_TAB_W + 3)); return; }
         if (y >= 197 && y < 225) {
             if (x < 63) spr_look_ok();
             else if (x < 125) spr_look_reset();
