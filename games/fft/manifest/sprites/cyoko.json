@@ -2,7 +2,7 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "cyoko",
  "disc": "7af579c7bcfd46f2",
- "converter": "2088868afbeb2bdd",
+ "converter": "ff2d27d575bdcfce",
  "poses": {},
  "costumes": {},
  "notes": [],
@@ -13,10 +13,49 @@
    "note": null,
    "author": "user",
    "at": "2026-12-21T18:22:54-06:00",
-   "state": "pending"
+   "state": "done",
+   "done_at": "2026-12-24T16:37:08-06:00",
+   "done_by": "claude"
   }
  ],
  "sheets": [
   "CYOKO"
- ]
+ ],
+ "look": {
+  "value": {
+   "light": 1,
+   "contrast": 1
+  },
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-24T16:37:08-06:00",
+  "note": null,
+  "body": "FMB1"
+ },
+ "undo": [
+  {
+   "at": "2026-12-24T16:37:08-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": null,
+     "after": {
+      "value": {
+       "light": 1,
+       "contrast": 1
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-24T16:37:08-06:00",
+      "note": null,
+      "body": "FMB1"
+     }
+    }
+   ]
+  }
+ ],
+ "redo": []
 }
