@@ -299,6 +299,61 @@ static int spr_look_render(const unsigned char *src, int w, int h, int ox, int o
 #undef M
 }
 
+/* A monster's wide body (monster_formation_review.thumbnail, spritestudio.ti_frame's ring): the
+   family's own scale in thousandths, 64 x 64, feet at (32, 44); 0 when it leaves its frame. */
+#define SB_W 64
+#define SB_FX 32
+#define SB_FY 44
+static int spr_body_render(const unsigned char *cv, int w, int h, int ox, int oy, const unsigned short *pal,
+                           int milli, const SprLook *k, signed char out[SB_W][SB_W])
+{
+    static const int T[3] = {7, 16, 22};
+    static short n[SB_W][SB_W], body[SB_W][SB_W], hist[SB_W][SB_W][4];
+    static unsigned char m[SB_W + 2][SB_W + 2];
+    int grey[16], tx[128], ty[128], x, y, i;
+    double kk = 1 - .15 * k->contrast, cut[3];
+    for (i = 0; i < 3; i++) cut[i] = 14.5 + (T[i] - 14.5) * kk - k->light;
+    for (i = 0; i < 16; i++) {
+        double lum = (pal[i] & 31) * .299 + (pal[i] >> 5 & 31) * .587 + (pal[i] >> 10 & 31) * .114;
+        grey[i] = lum <= cut[0] ? 3 : lum <= cut[1] ? 2 : lum <= cut[2] ? 1 : 0;
+    }
+    if (k->ffline) grey[1] = 3;
+    for (i = 0; i < 128; i++) {                         /* the source window: 128 x 128, the anchor at (64, 96) */
+        tx[i] = (int)floor((i + .5 - 64) * milli / 1000) + SB_FX;
+        ty[i] = (int)floor((i + .5 - 96) * milli / 1000) + SB_FY;
+    }
+    memset(n, 0, sizeof n); memset(body, 0, sizeof body); memset(hist, 0, sizeof hist); memset(m, 0, sizeof m);
+    for (y = 0; y < 128; y++) for (x = 0; x < 128; x++) {
+        int sy = y - 96 + oy, sx = x - 64 + ox, v;
+        if (ty[y] < 0 || ty[y] >= SB_W || tx[x] < 0 || tx[x] >= SB_W) continue;
+        n[ty[y]][tx[x]]++;
+        if (sy < 0 || sy >= h || sx < 0 || sx >= w || !(v = cv[sy * w + sx])) continue;
+        body[ty[y]][tx[x]]++;
+        if (!k->ffline || v != 1) hist[ty[y]][tx[x]][grey[v]]++;
+    }
+    for (y = 0; y < SB_W; y++) for (x = 0; x < SB_W; x++) {
+        short *t = hist[y][x];
+        int s, v = 0;
+        out[y][x] = -1;
+        if (!n[y][x] || body[y][x] < n[y][x] * k->fill) continue;
+        if (!x || !y || x == SB_W - 1 || y == SB_W - 1) return 0;
+        m[y + 1][x + 1] = 1;
+        if (k->vote == 1) { t[2] *= 2; t[3] *= 3; }
+        s = t[0] + t[1] + t[2] + t[3];
+        if (!s) v = 3;
+        else if (k->vote == 2) v = (int)rint((double)(t[1] + 2 * t[2] + 3 * t[3]) / s);
+        else for (i = 1; i < 4; i++) if (t[i] > t[v]) v = i;
+        out[y][x] = (signed char)v;
+    }
+    for (y = 0; y < SB_W; y++) for (x = 0; x < SB_W; x++) {
+        int all = m[y][x + 1] && m[y + 2][x + 1] && m[y + 1][x] && m[y + 1][x + 2];
+        int any = m[y][x + 1] || m[y + 2][x + 1] || m[y + 1][x] || m[y + 1][x + 2];
+        if (m[y + 1][x + 1]) { if (k->line && !all) out[y][x] = 3; }
+        else if (any) out[y][x] = 0;
+    }
+    return 1;
+}
+
 /* The TI portrait (common_portraits.convert): src 17 x 27 palette indices (0 transparent),
    out 32 x 29 greys, -1 transparent. */
 static void spr_portrait_render(const unsigned char *src, const unsigned short *pal, int plight, int pcontrast,
