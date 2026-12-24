@@ -584,7 +584,7 @@ function App() {
         ${[['nuit', '#1a1e28'], ['ivoire', '#f4f1ea'], ['contraste', '#000']].map(([k, col]) => html`<button class=${theme === k ? 'on' : ''} style=${{background: col}} title=${k} onClick=${() => setTheme(k)}></button>`)}
       </div>
     </header>
-    ${mode === 'cat' ? html`<${Catalogue} stamp=${stamp} open=${open}/>` : mode === 'scn' ? html`<${SceneMaps} stamp=${stamp}/>` : html`<${Studio} stamp=${stamp} cur=${cur} setCur=${m => transition(() => setCur(m))} busy=${busy}/>`}
+    ${mode === 'cat' ? html`<${Catalogue} stamp=${stamp} open=${open}/>` : mode === 'scn' ? html`<${SceneMaps} stamp=${stamp} open=${open}/>` : html`<${Studio} stamp=${stamp} cur=${cur} setCur=${m => transition(() => setCur(m))} busy=${busy}/>`}
     <${Toasts} list=${toasts}/>`;
 }
 
@@ -665,21 +665,22 @@ function Catalogue({stamp, open}) {
 
 // ---------------------------------------------------------------- the scene maps (user 2026-12-21)
 // The maps only the story's scenes use, listed before any rip (catalog.scene_maps): thumbnail,
-// chapter and the scenes played there, each a link to the Scene Studio. Ripped later there:
-// one orientation, trimmed, the cinematic mode.
-function SceneMaps({stamp}) {
+// chapter and the scenes played there, each a link to the Scene Studio. A map opens in the ripper on
+// its scenes' view (user 2026-12-24): the look set there becomes theirs.
+function SceneMaps({stamp, open}) {
   const [rows, setRows] = useState(null);
   const [sel, setSel] = useState(null);
   useEffect(() => { api('api/scene-maps').then(setRows); }, [stamp]);
   useEffect(() => { const k = e => e.key === 'Escape' && setSel(null); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   if (!rows) return html`<div class="empty">Chargement des cartes de scène…</div>`;
+  const go = async m => { await api(`api/maps/${m}/open`, {}); open(m); };
   const link = x => `http://${location.hostname}:${x.port}${x.path}`;
   const scn = x => html`<a href=${link(x)} target="_blank" title=${'ouvrir ' + x.id + ' dans le Studio scènes'} style="color:var(--accent);font-weight:600">scène ${x.scene}</a> <span class="muted">ch. ${x.chapter} · ${x.trigger_fr}</span>`;
   const r = sel !== null && rows.find(x => x.map === sel);
   return html`<div class="cat fade">
     <div class="card"><div class="muted">Cartes de scène · utilisées seulement par les scènes de l'histoire, sans combat</div>
       <div class="h"><span class="big-num">${rows.length}</span><span class="muted">cartes · ${rows.reduce((a, x) => a + x.scenes.length, 0)} scènes</span></div>
-      <p class="muted" style="margin:6px 0 0">Pas encore rippées : le Studio scènes les rippera sur une orientation, recadrées, en mode cinématique.</p></div>
+      <p class="muted" style="margin:6px 0 0">Ouvre une carte dans le ripper : elle s'affiche recadrée, sur la vue de ses scènes, et le look que tu y règles devient le leur.</p></div>
     ${[1, 2, 3, 4, null].map(ch => {
       const mine = rows.filter(x => x.chapter === ch);
       if (!mine.length) return null;
@@ -697,7 +698,8 @@ function SceneMaps({stamp}) {
       <p>${r.story}</p>
       <h3 style="margin:16px 0 6px">Scènes sur cette carte</h3>
       <table>${r.scenes.map(x => html`<tr><td>${scn(x)}</td></tr>`)}</table>
-      <p class="muted" style="margin-top:14px">Pas encore rippée : le Studio scènes la rippera sur une orientation, recadrée, en mode cinématique.</p>
+      <p style="margin-top:14px"><button class="btn primary" onClick=${() => go(r.map)}>Ripper la vue</button></p>
+      <p class="muted">Tant que tu n'as réglé aucun look, ses scènes gardent leur image.</p>
     </aside>`}
   </div>`;
 }
@@ -800,6 +802,8 @@ function MapView({m, stamp, busy}) {
   const togglePick = n => setElPick(a => a.includes(n) ? a.filter(x => x !== n) : [...a, n]);
   const load = useCallback(() => api('api/maps/' + m).then(x => { setD(x); setK(i => i + 1); }), [m]);
   useEffect(() => { load(); }, [stamp, m]);
+  useEffect(() => { const ks = d && d.record.map === m && d.record.decisions.orientations?.value;   // a scene map opens on its scenes' view
+    if (ks && !ks.includes(rot)) setRot(ks[0]); }, [d && d.record.map]);
   useEffect(() => store.set('studio-rot', rot), [rot]);
   useEffect(() => store.set('studio-layout', layout), [layout]);
   useEffect(() => store.set('studio-tab', tab), [tab]);
