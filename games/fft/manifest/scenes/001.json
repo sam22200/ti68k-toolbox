@@ -15,8 +15,15 @@
    "value": 1,
    "state": "approved",
    "author": "user",
-   "at": "2026-12-23T09:00:00-06:00",
-   "note": "« vue 1 est tres bien » (2026-12-23): one view for the whole scene, the PS1's from 41 s on; the near wall cut as the PS1 leaves it out"
+   "at": "2026-12-23T06:56:53-06:00",
+   "note": "",
+   "previous": {
+    "value": 2,
+    "state": "approved",
+    "author": "shipped",
+    "at": "2026-12-21T03:16:47-06:00",
+    "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+   }
   },
   "trim": {
    "value": {
@@ -28,9 +35,20 @@
     "hmax": 9
    },
    "state": "approved",
-   "author": "claude",
-   "at": "2026-12-23T09:00:00-06:00",
-   "note": "« vue 1 est tres bien » (2026-12-23): one view for the whole scene, the PS1's from 41 s on; the near wall cut as the PS1 leaves it out"
+   "author": "user",
+   "at": "2026-12-23T06:56:53-06:00",
+   "note": "",
+   "previous": {
+    "value": {
+     "view": 1,
+     "walls": 2,
+     "hmax": 9
+    },
+    "state": "approved",
+    "author": "shipped",
+    "at": "2026-12-19T09:36:50",
+    "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+   }
   },
   "frame": {
    "value": {
@@ -39,9 +57,20 @@
     "w": 224
    },
    "state": "approved",
-   "author": "claude",
-   "at": "2026-12-23T09:00:00-06:00",
-   "note": "« vue 1 est tres bien » (2026-12-23): one view for the whole scene, the PS1's from 41 s on; the near wall cut as the PS1 leaves it out"
+   "author": "user",
+   "at": "2026-12-23T06:56:54-06:00",
+   "note": "",
+   "previous": {
+    "value": {
+     "x": -24,
+     "y": 48,
+     "w": 224
+    },
+    "state": "approved",
+    "author": "shipped",
+    "at": "2026-12-19T09:36:50",
+    "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+   }
   },
   "staging": {
    "value": "normal",
@@ -56,6 +85,13 @@
    "author": "default",
    "at": "2026-12-21T03:16:47-06:00",
    "note": "no weather on the disc"
+  },
+  "outline": {
+   "value": null,
+   "state": "approved",
+   "author": "shipped",
+   "at": "2026-12-23T06:56:53-06:00",
+   "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
   }
  },
  "undo": [
@@ -81,6 +117,160 @@
       "author": "shipped",
       "at": "2026-12-21T03:16:47-06:00",
       "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-23T06:56:53-06:00",
+   "what": "view",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "trim"
+     ],
+     "before": {
+      "value": {
+       "view": 2,
+       "walls": 2,
+       "hmax": 9
+      },
+      "state": "approved",
+      "author": "shipped",
+      "at": "2026-12-19T09:36:50",
+      "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+     },
+     "after": {
+      "value": {
+       "view": 1,
+       "walls": 2,
+       "hmax": 9
+      },
+      "state": "approved",
+      "author": "shipped",
+      "at": "2026-12-19T09:36:50",
+      "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+     }
+    },
+    {
+     "path": [
+      "decisions",
+      "view"
+     ],
+     "before": {
+      "value": 2,
+      "state": "approved",
+      "author": "shipped",
+      "at": "2026-12-21T03:16:47-06:00",
+      "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+     },
+     "after": {
+      "value": 1,
+      "state": "approved",
+      "author": "user",
+      "at": "2026-12-23T06:56:53-06:00",
+      "note": "",
+      "previous": {
+       "value": 2,
+       "state": "approved",
+       "author": "shipped",
+       "at": "2026-12-21T03:16:47-06:00",
+       "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-23T06:56:53-06:00",
+   "what": "trim",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "trim"
+     ],
+     "before": {
+      "value": {
+       "view": 1,
+       "walls": 2,
+       "hmax": 9
+      },
+      "state": "approved",
+      "author": "shipped",
+      "at": "2026-12-19T09:36:50",
+      "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+     },
+     "after": {
+      "value": {
+       "view": 1,
+       "walls": [
+        0,
+        4
+       ],
+       "hmax": 9
+      },
+      "state": "approved",
+      "author": "user",
+      "at": "2026-12-23T06:56:53-06:00",
+      "note": "",
+      "previous": {
+       "value": {
+        "view": 1,
+        "walls": 2,
+        "hmax": 9
+       },
+       "state": "approved",
+       "author": "shipped",
+       "at": "2026-12-19T09:36:50",
+       "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-23T06:56:54-06:00",
+   "what": "frame",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "frame"
+     ],
+     "before": {
+      "value": {
+       "x": -24,
+       "y": 48,
+       "w": 224
+      },
+      "state": "approved",
+      "author": "shipped",
+      "at": "2026-12-19T09:36:50",
+      "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+     },
+     "after": {
+      "value": {
+       "x": 48,
+       "y": 40,
+       "w": 224
+      },
+      "state": "approved",
+      "author": "user",
+      "at": "2026-12-23T06:56:54-06:00",
+      "note": "",
+      "previous": {
+       "value": {
+        "x": -24,
+        "y": 48,
+        "w": 224
+       },
+       "state": "approved",
+       "author": "shipped",
+       "at": "2026-12-19T09:36:50",
+       "note": "the shipped chapel (opening_assets.map_assets): view 2, the camera-side walls cut on two tiles, nothing above height 9, 224 x 100 at (-24, 48)"
+      }
      }
     }
    ]

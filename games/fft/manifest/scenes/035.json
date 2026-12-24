@@ -56,6 +56,24 @@
    "author": "disc",
    "at": "2026-12-21T09:49:26-06:00",
    "note": "forced by the disc: storm, effect 66b (strength 3, ATTACK.OUT byte 3 = 3)"
+  },
+  "outline": {
+   "value": {
+    "objects": {
+     "c2.5": "remove"
+    }
+   },
+   "state": "approved",
+   "author": "user",
+   "at": "2026-12-23T01:49:17-06:00",
+   "note": "cyprès retiré : « faudrait le virer » (remarque sur le film, 2026-12-22), scènes mergées avec son OK le 2026-12-23",
+   "previous": {
+    "value": null,
+    "state": "approved",
+    "author": "default",
+    "at": "2026-12-23T01:49:17-06:00",
+    "note": "default: a first guess, to choose in the map step"
+   }
   }
  },
  "undo": [
@@ -138,6 +156,43 @@
        "state": "approved",
        "author": "default",
        "at": "2026-12-21T09:49:26-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-23T01:49:17-06:00",
+   "what": "outline",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "outline"
+     ],
+     "before": {
+      "value": null,
+      "state": "approved",
+      "author": "default",
+      "at": "2026-12-23T01:49:17-06:00",
+      "note": "default: a first guess, to choose in the map step"
+     },
+     "after": {
+      "value": {
+       "objects": {
+        "c2.5": "remove"
+       }
+      },
+      "state": "approved",
+      "author": "user",
+      "at": "2026-12-23T01:49:17-06:00",
+      "note": "cyprès retiré : « faudrait le virer » (remarque sur le film, 2026-12-22), scènes mergées avec son OK le 2026-12-23",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-23T01:49:17-06:00",
        "note": "default: a first guess, to choose in the map step"
       }
      }
