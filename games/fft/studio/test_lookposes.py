@@ -45,6 +45,11 @@ pid = next(iter(want))
 assert pid not in lp.allowed(7)
 ss.approve('algus', pid)
 assert pid in lp.allowed(7) and pid not in lp.todo('algus')
+ss.decide('algus', pid, 'dropped', substitute='E6:247')              # Claude's replacement: not until the user says so
+ss.decide('zalbag', 'E6:248', 'dropped', substitute='E6:247')
+assert lp.swapped(7) == {} == lp.swapped(8)
+ss.approve('zalbag', 'E6:248')
+assert lp.swapped(8) == {'E6:248': 'E6:247'} and 'E6:248' not in lp.allowed(8) | set(lp.todo('zalbag'))
 assert len(look('larg', 'user')) == 1                               # every pose of theirs seen in a film
 assert ss._owner(100) == ss._owner(61) == 'fixed_male_knight'       # KNIGHT_M.SPR under two ids
 q = dict(pose='0', native30=False, verdict=None, scenes=[])

@@ -79,6 +79,15 @@ def allowed(sheet, rec=None):
     return mine | set(json.loads(SEEN.read_text())['poses'].get(str(sheet), ()))
 
 
+def swapped(sheet):
+    """{event pose: the pose the user has drawn in its place} on a sheet: dropped, with a
+    substitute, by them (01c: the stone's last ring is a broken circle at the TI's scale)."""
+    key = ss._owner(sheet)
+    v = {p: q.get('verdict') or {} for p, q in (ss.record(key)['poses'] if key else {}).items()}
+    return {p: str(q['substitute']) for p, q in v.items()
+            if q.get('state') == 'approved' and q['value'] == 'dropped' and q.get('substitute')}
+
+
 def refresh(chapter=1, log=print):
     import scenebatch as sb
     import scenepilot as sp
