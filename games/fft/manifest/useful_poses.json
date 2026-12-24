@@ -1734,6 +1734,14 @@
       "why": "geste E6:623 : 5.3 s à l'écran, 116 px de la pose de combat la plus proche, près de la ligne de coupe",
       "confidence": "moyenne"
      },
+     "E6:245": {
+      "t": 0.8,
+      "scenes": [
+       "01c"
+      ],
+      "why": "sans autre pose qui la remplace",
+      "confidence": "basse"
+     },
      "E6:247": {
       "t": 0.3,
       "scenes": [
