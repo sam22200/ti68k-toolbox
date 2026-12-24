@@ -8,13 +8,37 @@ import datetime
 import json
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import core  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / '.claude/skills/ti-port-ps1/scripts'))
+import psxiso  # noqa: E402
+
+
+def disc_threads():
+    """The disc reader under a server's threads (2026-12-23: seek + read on one shared file mixed
+    the sectors of requests made at once; Ramza's shapes stayed wrong in the page until a restart)."""
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / 'd.bin'
+        p.write_bytes(b''.join(bytes([n % 251]) * 2048 for n in range(400)) + b'x')     # 2048-byte sectors
+        disc, bad = psxiso.Disc(str(p)), []
+
+        def reads(k):
+            for _ in range(20):
+                b = disc.read(k * 40, 40 * 2048)
+                bad.extend(j for j in range(40) if b[2048 * j] != (k * 40 + j) % 251)
+        threads = [threading.Thread(target=reads, args=(k,)) for k in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        assert not bad, '%d sectors mixed' % len(bad)
 
 
 def main():
+    disc_threads()
     t = datetime.datetime.fromisoformat(core.now())
     assert t.utcoffset() is not None and t.microsecond == 0
     with tempfile.TemporaryDirectory() as d:
