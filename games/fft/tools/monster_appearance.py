@@ -5,6 +5,34 @@ retain their actual job names, stats, abilities, offspring and save identities.
 These are visual choices after inspecting the three native-size conversions,
 not a luminance-score winner. Keep this policy shared by later art builders.
 """
+import functools
+import json
+import os
+from pathlib import Path
+
+BODY = 'FMB1'                 # the mark of a look tuned on a monster's wide body (Sprite Studio)
+
+
+@functools.lru_cache(maxsize=None)
+def _looks(folder):
+    import decision_rule
+    out = {}
+    for f in sorted(folder.glob('*.json')) if folder.is_dir() else []:
+        rec = json.loads(f.read_text())
+        look = rec.get('look') or {}
+        if look.get('body') == BODY and decision_rule.in_force(look)[0]:
+            out.update((name, dict(decision_rule.value(look) or {})) for name in rec.get('sheets') or [])
+    return out
+
+
+def approved_look(path):
+    """The look the user approved for the family drawn from sheet `path` (BATTLE/<name>.SPR),
+    {} without one. A look without the BODY mark was tuned on the human converter (the
+    Skeleton's, 2026-12-20) and never reaches a wide body."""
+    folder = os.environ.get('FFT_SPRITE_RECORDS') or Path(__file__).resolve().parents[1] / 'manifest/sprites'
+    return _looks(Path(folder)).get(Path(path).stem, {})
+
+
 REPRESENTATIVE_JOBS = (
     94,   # Chocobo: light face/chest, visible eye; avoid the black silhouette
     97,   # Goblin: separated face, hand and tunic

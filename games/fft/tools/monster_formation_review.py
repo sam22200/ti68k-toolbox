@@ -16,14 +16,19 @@ import battle
 import extract
 import interface
 import management_data
-from monster_appearance import REPRESENTATIVE_JOBS, appearance_job
+from monster_appearance import REPRESENTATIVE_JOBS, appearance_job, approved_look
 import monster_ko_review as source
 from review_files import save_image, write_changed
+import units
 
 
 def thumbnail(canvas, spr, palette, *, scale_milli=None, width=32, height=26,
-              feet=(16, 21), outline=True):
-    """outline=False leaves the white ring out: a body bank's packer adds its own."""
+              feet=(16, 21), outline=True, look=None):
+    """outline=False leaves the white ring out: a body bank's packer adds its own.
+    look: the Sprite Studio's knobs a wide body knows (light, contrast, fill, vote, line,
+    ffline: units.sprite's own rules); units.LOOK's values are the reviewed conversion.
+    studio_sprlook.inc's spr_body_render is its C twin."""
+    lk = dict(units.LOOK, **(look or {}))
     yy, xx = np.mgrid[:128, :128]
     opaque = canvas != 0
     # Preserve the source feet origin; the selected family palette shares this fit.
@@ -44,17 +49,25 @@ def thumbnail(canvas, spr, palette, *, scale_milli=None, width=32, height=26,
     pal = np.frombuffer(spr, '<u2', 16, palette*32).astype(int)
     rgb = np.stack((pal & 31, (pal >> 5) & 31, (pal >> 10) & 31), 1)*255/31
     lum = rgb @ np.array([.299, .587, .114])*31/255
-    tones = np.where(lum <= 7, 3, np.where(lum <= 16, 2, np.where(lum <= 22, 1, 0)))
-    tones[1] = 3
+    t0, t1, t2 = units.thresholds(lk)
+    tones = np.where(lum <= t0, 3, np.where(lum <= t1, 2, np.where(lum <= t2, 1, 0)))
+    if lk['ffline']:
+        tones[1] = 3
     total, body = count(np.ones_like(opaque)), count(opaque)
-    mask = (body*2 >= total) & (total > 0)
-    hist = np.stack([count(opaque & (canvas != 1) & (tones[canvas] == g)) for g in range(4)], 2)
+    mask = (body >= total*lk['fill']) & (total > 0)
+    votes = opaque & (canvas != 1) if lk['ffline'] else opaque
+    hist = np.stack([count(votes & (tones[canvas] == g)) for g in range(4)], 2)
+    if lk['vote'] == 'dark':
+        hist = hist*np.array([1, 1, 2, 3])
+    won = np.rint((hist*np.arange(4)).sum(2)/hist.sum(2).clip(1)).astype(int) if lk['vote'] == 'mean' \
+        else hist.argmax(2)
     gray = np.full((height, width), -1, dtype=int)
-    gray[mask] = np.where(hist.sum(2) > 0, hist.argmax(2), 3)[mask]
+    gray[mask] = np.where(hist.sum(2) > 0, won, 3)[mask]
     cross = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]])
     edge = mask & ~ndimage.binary_erosion(mask, structure=cross)
     ring = ndimage.binary_dilation(mask, structure=cross) & ~mask
-    gray[edge] = 3
+    if lk['line']:
+        gray[edge] = 3
     if outline:
         gray[ring] = 0
     color = np.full((height, width, 3), 170, np.uint8)
@@ -94,9 +107,9 @@ def build(cue, out):
             spr, shp, seq = [disc.read(*files[p]) for p in paths]
             hashes.update({p: hashlib.sha256(v).hexdigest() for p, v in zip(paths, (spr, shp, seq))})
             frame, wait = source.first_frame(seq, 6)
-            sheet_cache[sheet] = spr, source.compose(spr, source.shape(shp, frame)), frame, wait
-        spr, canvas, frame, wait = sheet_cache[sheet]
-        gray, rgb, scale = thumbnail(canvas, spr, palette)
+            sheet_cache[sheet] = spr, source.compose(spr, source.shape(shp, frame)), frame, wait, approved_look(path)
+        spr, canvas, frame, wait, look = sheet_cache[sheet]
+        gray, rgb, scale = thumbnail(canvas, spr, palette, look=look)
         # SPR stores portrait palettes in its upper eight CLUT rows.
         portrait_spr = bytearray(spr)
         portrait_spr[8*32:9*32] = spr[(8+palette)*32:(9+palette)*32]
