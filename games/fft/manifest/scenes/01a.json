@@ -12,11 +12,11 @@
  "notes": [],
  "decisions": {
   "view": {
-   "value": 1,
+   "value": 2,
    "state": "proposed",
    "author": "claude",
-   "at": "2026-12-21T03:43:10-06:00",
-   "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)",
+   "at": "2026-12-24T16:02:10-06:00",
+   "note": "le cadrage du film final",
    "previous": {
     "value": 2,
     "state": "approved",
@@ -27,14 +27,18 @@
   },
   "trim": {
    "value": {
-    "view": 1,
-    "walls": 2,
-    "hmax": 9
+    "view": 2,
+    "walls": [
+     2,
+     3
+    ],
+    "hmax": 6,
+    "caps": true
    },
    "state": "proposed",
    "author": "claude",
-   "at": "2026-12-22T05:41:12-06:00",
-   "note": "repassé en proposé (décision de l utilisateur, 2026-12-22) : la reproposition du 2026-12-21 après la perte avait été marquée approuvée par Claude ; à réapprouver avec la vue de 01a",
+   "at": "2026-12-24T16:02:10-06:00",
+   "note": "le cadrage du film final",
    "previous": {
     "value": {
      "view": 1,
@@ -49,14 +53,14 @@
   },
   "frame": {
    "value": {
-    "x": 104,
-    "y": 68,
+    "x": 176,
+    "y": 101,
     "w": 160
    },
    "state": "proposed",
    "author": "claude",
-   "at": "2026-12-21T16:52:22-06:00",
-   "note": "cadre sur la scène de dialogue : acteurs à chaque réplique du film PS1 (100 % dans le cadre), vide 14 %",
+   "at": "2026-12-24T16:02:10-06:00",
+   "note": "le cadrage du film final",
    "previous": {
     "value": null,
     "state": "approved",
@@ -410,6 +414,204 @@
        "author": "claude",
        "at": "2026-12-21T03:43:11-06:00",
        "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T16:02:10-06:00",
+   "what": "view",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "trim"
+     ],
+     "before": {
+      "value": {
+       "view": 1,
+       "walls": 2,
+       "hmax": 9
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-22T05:41:12-06:00",
+      "note": "repassé en proposé (décision de l utilisateur, 2026-12-22) : la reproposition du 2026-12-21 après la perte avait été marquée approuvée par Claude ; à réapprouver avec la vue de 01a",
+      "previous": {
+       "value": {
+        "view": 1,
+        "walls": 2,
+        "hmax": 9
+       },
+       "state": "approved",
+       "author": "claude",
+       "at": "2026-12-21T03:43:11-06:00",
+       "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)"
+      }
+     },
+     "after": {
+      "value": {
+       "view": 2,
+       "walls": 2,
+       "hmax": 9
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-22T05:41:12-06:00",
+      "note": "repassé en proposé (décision de l utilisateur, 2026-12-22) : la reproposition du 2026-12-21 après la perte avait été marquée approuvée par Claude ; à réapprouver avec la vue de 01a",
+      "previous": {
+       "value": {
+        "view": 1,
+        "walls": 2,
+        "hmax": 9
+       },
+       "state": "approved",
+       "author": "claude",
+       "at": "2026-12-21T03:43:11-06:00",
+       "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)"
+      }
+     }
+    },
+    {
+     "path": [
+      "decisions",
+      "view"
+     ],
+     "before": {
+      "value": 1,
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T03:43:10-06:00",
+      "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)",
+      "previous": {
+       "value": 2,
+       "state": "approved",
+       "author": "user",
+       "at": "2026-12-21T03:16:49-06:00",
+       "note": "3DS : la valeur par défaut, choisie"
+      }
+     },
+     "after": {
+      "value": 2,
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-24T16:02:10-06:00",
+      "note": "le cadrage du film final",
+      "previous": {
+       "value": 2,
+       "state": "approved",
+       "author": "user",
+       "at": "2026-12-21T03:16:49-06:00",
+       "note": "3DS : la valeur par défaut, choisie"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T16:02:10-06:00",
+   "what": "trim",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "trim"
+     ],
+     "before": {
+      "value": {
+       "view": 2,
+       "walls": 2,
+       "hmax": 9
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-22T05:41:12-06:00",
+      "note": "repassé en proposé (décision de l utilisateur, 2026-12-22) : la reproposition du 2026-12-21 après la perte avait été marquée approuvée par Claude ; à réapprouver avec la vue de 01a",
+      "previous": {
+       "value": {
+        "view": 1,
+        "walls": 2,
+        "hmax": 9
+       },
+       "state": "approved",
+       "author": "claude",
+       "at": "2026-12-21T03:43:11-06:00",
+       "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)"
+      }
+     },
+     "after": {
+      "value": {
+       "view": 2,
+       "walls": [
+        2,
+        3
+       ],
+       "hmax": 6,
+       "caps": true
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-24T16:02:10-06:00",
+      "note": "le cadrage du film final",
+      "previous": {
+       "value": {
+        "view": 1,
+        "walls": 2,
+        "hmax": 9
+       },
+       "state": "approved",
+       "author": "claude",
+       "at": "2026-12-21T03:43:11-06:00",
+       "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T16:02:10-06:00",
+   "what": "frame",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "frame"
+     ],
+     "before": {
+      "value": {
+       "x": 104,
+       "y": 68,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T16:52:22-06:00",
+      "note": "cadre sur la scène de dialogue : acteurs à chaque réplique du film PS1 (100 % dans le cadre), vide 14 %",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:16:48-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     },
+     "after": {
+      "value": {
+       "x": 176,
+       "y": 101,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-24T16:02:10-06:00",
+      "note": "le cadrage du film final",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:16:48-06:00",
+       "note": "default: a first guess, to choose in the map step"
       }
      }
     }
