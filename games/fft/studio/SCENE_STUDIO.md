@@ -15,7 +15,7 @@ ledger (`DECISION_LEDGER.md`, `fft-studio ledger`), written by `scenes.decide` /
 Contracts this follows: `../STUDIO_PLAN.md` section 7 (the automaton: the original and the
 port, frame against frame), section 8 (scene format, B1 expected), P5 and "Scene maps: a
 Scene Studio, not the map ripper" (one orientation = the scene camera, surroundings trimmed,
-cinematic mode; scene maps stay out of the combat ripper via `catalog.COMBAT`).
+cinematic mode; scene maps stay out of the combat list via `catalog.COMBAT`, and open from the Scènes one).
 
 ## How to run it
 
@@ -240,6 +240,23 @@ the rip (059: map 49), the scene recipe's picture stands in and the pages say so
 view gate then waits for the map's approval. A trim or an outline is refused there. 02a is not
 one of them: map 94 is only a scene map. Replayed by the real player with the rips: 018 335,268
 cycles at most, 03b 322,800, 033 346,526, PC = TI.
+
+### The look of a map only scenes use (2026-12-24)
+
+The user: « J'aimerais pouvoir ripper la map / vue de la scène ». A scene map now opens in
+the map Studio like a combat map (web: « Ripper la vue » in the Scènes list; 3DS: a second
+touch in Cartes > Scènes, or the same button; « Ouvrir la scène » goes to the Scene Studio).
+It opens on the view its scenes are seen from (`orientations` follows them), whole, cut by the
+first scene's trim with the objects it takes out (`scenestudio.map_scenes`, a proposal
+included; `extract.SCENE_TRIM`). No depth budget, no Rip + test and no Livrer there: no battle.
+
+The look the user sets there is the scenes' (`scene_picture.map_look`: neither the seed's C2
+nor a proposal): each scene draws it with its own view, trim, outline and frame, its depth
+unchanged. Until then a scene keeps the scene recipe's picture, byte for byte; undo gives it
+back. The opening's builder reads the same rule (`opening_assets.py`, map 062's record).
+
+`scenepilot_ti.py S publish` makes the real player's film (`play`) the TI film of the Studio's
+pages and of the console; until 2026-12-24 they still showed Orbonne's first version.
 
 ### The scene camera, read from the script (2026-12-21)
 

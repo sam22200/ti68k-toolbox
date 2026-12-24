@@ -180,7 +180,7 @@ bulk (the Sprite Studio's poses) builds entries with `batch.entry(...)` and call
 | how a look is computed (the kit), every knob (outline, colour, matter, under, relight, master view, per-view lighting, crisp, light, seams, features, elements, volumes, fold), auto lighting, centring, still water | `references/look-knobs.md` |
 | the plan behind the Studio (phases, try-in-game, the scene automaton, the ledger) | `games/fft/STUDIO_PLAN.md`, sections 4-6 and P2 |
 | ripping a story scene, the method and the user's rules | skill `fft-scenes` |
-| story scenes and scene-only maps: the Scene Studio (`fft-scenes`, port 8093: one view ripped and trimmed, PS1 film vs TI film on one timeline, notes) | `games/fft/studio/SCENE_STUDIO.md` |
+| story scenes: the Scene Studio (a scene-only map's look is set in the map Studio, from its Scènes list; `fft-scenes`, port 8093: one view ripped and trimmed, PS1 film vs TI film on one timeline, notes) | `games/fft/studio/SCENE_STUDIO.md` |
 
 ## The 3DS client
 
