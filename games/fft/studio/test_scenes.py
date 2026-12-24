@@ -490,6 +490,12 @@ try:
     assert scenepilot.pose_of(who[1], 231, 501) == 'E14:231' and scenepilot.pose_of(who[1], 220, 601) == 'E15:220'
 finally:
     sc.cast, posebudget.ss._scene_uses = real_cast, real_uses
+# an actor leaves with the first snapshot without it (01c: the stone's ring counted for the 10 s
+# until Zalbag, under its id); one snapshot missed (a record caught being rewritten) is no exit
+s_ = lambda t, anim=645, frame=248: dict(t=t, anim=anim, frame=frame)      # noqa: E731
+gone = posebudget.leaves({8: [s_(0), s_(.1), s_(10., 2, 2)], 1: [s_(0), s_(.2)]}, [0, .1, .2, .5, 10.])
+assert [q.get('end') for q in gone[8] + gone[1]] == [None, .2, None, None, .5], gone
+assert all([r[1:3] for r in f(gone[8])] == [[0, .2], [10., 10.5]] for f in (posebudget.runs, scenepilot.runs))
 # a sprite seen from the kept view, not from the PS1's (001: Ramza turns to Gafgarion, facing
 # 2048 -> 1024 -> 2048, seen from view 1 as two backs; from view 2 he shows his face)
 turn = [dict(anim=4, frame=8, facing=f) for f in (2048, 1024, 2048)]

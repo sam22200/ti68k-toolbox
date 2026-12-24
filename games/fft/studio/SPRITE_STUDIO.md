@@ -168,6 +168,9 @@ the TI draws (`manifest/useful_poses.json`):
 - scenes: the event poses left on screen after the chapter's budget (P2 below), the ones already
   seen in a film left out (`manifest/scene_poses.json`). An approved one is drawn at the next build
   of its scene (`lookposes.allowed`).
+  One the user drops for another (`decide(..., 'dropped', substitute=)`) is drawn as that other
+  (`lookposes.swapped`: 01c's last ring E6:248, broken at the TI's scale, as E6:247).
+  An actor's time on screen ends with the first snapshot without it (`posebudget.leaves`).
 - Chapter I, 2026-12-23: 40 poses to show in all, 26 for the eight approved characters that have
   any, out of some 200 to 500 poses each.
 Every other pose is `useless` (hidden on the web unless asked, `Poses` filter; not on the

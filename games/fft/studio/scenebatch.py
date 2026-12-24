@@ -33,7 +33,7 @@ import numpy as np
 
 import scenestudio as sc
 import spritestudio as ss
-from lookposes import SEEN, allowed
+from lookposes import SEEN, allowed, swapped
 import scenepilot as sp
 import scenepilot_ti as spt
 
@@ -121,6 +121,9 @@ def scene_bud(st, csub):
                 if s is not None:
                     sub[k] = s
                 poses[k] = dict(near=s, dist=d, confidence=c)
+        for pid, s in swapped(w['sheet']).items():         # the user's own replacement, over the budget's
+            sub[(w['sheet'], pid)] = s
+            poses.setdefault((w['sheet'], pid), dict(near=s, dist=None, confidence='haute'))
     return dict(sub=sub, poses=poses)
 
 

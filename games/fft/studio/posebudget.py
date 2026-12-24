@@ -22,6 +22,7 @@ trace readers here (actors, tracks, runs, screen_time) are the shared ones.
 
   posebudget.py CHAPTER [--json OUT] [--propose]   the chapter's numbers, its proposals
 """
+import bisect
 import json
 import math
 import sys
@@ -124,24 +125,40 @@ def actors(sid):
     return out
 
 
+AWAY = .6                       # s: an actor missing from the trace longer than this has left the stage
+
+
+def leaves(samples, times):
+    """Marks each actor's last sample before it leaves with `end`, the first snapshot (times,
+    sorted) without it. 01c: the ring of Algus's stone, gone 0.1 s later, counted for the 10 s
+    until Zalbag, under the same id, came on stage."""
+    for v in samples.values():
+        for k, s in enumerate(v):
+            after = v[k + 1]['t'] if k + 1 < len(v) else float('inf')
+            n = bisect.bisect_right(times, s['t'])
+            if after - s['t'] > AWAY and n < len(times) and times[n] < after:
+                s['end'] = min(times[n], s['t'] + AWAY)
+    return samples
+
+
 def bank_of(who, anim):
     return who['banks'].get(anim, who['bank'])
 
 
 def tracks(sid):
     """Per cast id, the samples in time order: t (s), x, y, z, facing, frame, anim, line."""
-    out = {}
-    for snap in snapshots(sid):
+    out, snaps = {}, snapshots(sid)
+    for snap in snaps:
         for u in snap['units']:
             out.setdefault(u['id'], []).append(dict(u, t=snap['f'] / T60, line=snap['line']))
-    return out
+    return leaves(out, [s['f'] / T60 for s in snaps])
 
 
 def runs(samples):
     """An actor's animation runs: [anim, t0, t1, frames sampled, their times]."""
     out = []
     for k, s in enumerate(samples):
-        t1 = samples[k + 1]['t'] if k + 1 < len(samples) else s['t'] + .5
+        t1 = s.get('end') or (samples[k + 1]['t'] if k + 1 < len(samples) else s['t'] + .5)
         if out and out[-1][0] == s['anim'] and abs(out[-1][2] - s['t']) < .6:
             out[-1][2] = t1
             out[-1][3].append(s['frame'])
