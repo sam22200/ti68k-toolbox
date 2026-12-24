@@ -21,3 +21,13 @@
 {"at": "2026-12-22T12:45:40-06:00", "studio": "batch", "kind": "judged", "batch": "b003", "index": 3, "item": "map:087", "value": "approve", "author": "user"}
 {"at": "2026-12-22T12:45:40-06:00", "studio": "batch", "kind": "block", "batch": "b003", "applied": 1, "skipped": 0, "author": "user"}
 {"at": "2026-12-22T13:18:43-06:00", "studio": "batch", "kind": "created", "batch": "b004", "items": 8, "block": 2, "seed": 507990350, "author": "claude"}
+{"at": "2026-12-24T09:29:22-06:00", "studio": "batch", "kind": "created", "batch": "b005", "items": 26, "block": 22, "seed": 746698601, "author": "claude"}
+{"at": "2026-12-24T11:11:30-06:00", "studio": "batch", "kind": "judged", "batch": "b005", "index": 0, "item": "pose:ramza/E0:241", "value": "approve", "author": "user"}
+{"at": "2026-12-24T11:11:30-06:00", "studio": "batch", "kind": "judged", "batch": "b005", "index": 1, "item": "pose:ramza/E0:242", "value": "approve", "author": "user"}
+{"at": "2026-12-24T11:11:30-06:00", "studio": "batch", "kind": "judged", "batch": "b005", "index": 6, "item": "pose:delita/E22:213", "value": "approve", "author": "user"}
+{"at": "2026-12-24T11:11:30-06:00", "studio": "batch", "kind": "judged", "batch": "b005", "index": 7, "item": "pose:delita/E23:218", "value": "approve", "author": "user"}
+{"at": "2026-12-24T11:11:30-06:00", "studio": "batch", "kind": "judged", "batch": "b005", "index": 10, "item": "pose:algus/E6:211", "value": "approve", "author": "user"}
+{"at": "2026-12-24T11:11:30-06:00", "studio": "batch", "kind": "judged", "batch": "b005", "index": 16, "item": "pose:algus/E11:237", "value": "approve", "author": "user"}
+{"at": "2026-12-24T11:11:30-06:00", "studio": "batch", "kind": "judged", "batch": "b005", "index": 21, "item": "pose:wiegraf/E26:224", "value": "approve", "author": "user"}
+{"at": "2026-12-24T13:13:30-06:00", "studio": "batch", "kind": "judged", "batch": "b005", "index": 19, "item": "pose:zalbag/E6:248", "value": "reject", "author": "user"}
+{"at": "2026-12-24T13:13:30-06:00", "studio": "batch", "kind": "block", "batch": "b005", "applied": 1, "skipped": 17, "author": "user"}

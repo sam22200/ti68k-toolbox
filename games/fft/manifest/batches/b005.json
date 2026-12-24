@@ -1,0 +1,501 @@
+{
+ "schema": "FFT_STUDIO_BATCH_1",
+ "id": "b005",
+ "title": "Poses de scène : 8 personnages",
+ "author": "claude",
+ "at": "2026-12-24T09:29:22-06:00",
+ "seed": 746698601,
+ "frac": 0.1,
+ "min": 3,
+ "items": [
+  {
+   "studio": "sprites",
+   "subject": "ramza",
+   "key": "pose:E0:241",
+   "value": "kept",
+   "confidence": "medium",
+   "why": "scène 001, 0.3 s à l'écran ; geste E0:609 : 13.5 s à l'écran, 149 px de la pose de combat la plus proche, près de la ligne de coupe",
+   "item": "pose:ramza/E0:241",
+   "ps1": "sprites/api/characters/ramza/ps1/E0:241.png",
+   "ti": "sprites/api/characters/ramza/ti/E0:241.png",
+   "part": "doubt"
+  },
+  {
+   "studio": "sprites",
+   "subject": "ramza",
+   "key": "pose:E0:242",
+   "value": "kept",
+   "confidence": "medium",
+   "why": "scène 001, 13.2 s à l'écran ; geste E0:609 : 13.5 s à l'écran, 149 px de la pose de combat la plus proche, près de la ligne de coupe",
+   "item": "pose:ramza/E0:242",
+   "ps1": "sprites/api/characters/ramza/ps1/E0:242.png",
+   "ti": "sprites/api/characters/ramza/ti/E0:242.png",
+   "part": "doubt"
+  },
+  {
+   "studio": "sprites",
+   "subject": "ramza",
+   "key": "pose:E9:210",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 02c, 0.4 s à l'écran ; geste unique de ramza pendant sa réplique (02c, réplique 7)",
+   "item": "pose:ramza/E9:210",
+   "ps1": "sprites/api/characters/ramza/ps1/E9:210.png",
+   "ti": "sprites/api/characters/ramza/ti/E9:210.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "ramza",
+   "key": "pose:E11:210",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 025, 0.1 s à l'écran ; geste unique de ramza pendant sa réplique (025, réplique 24)",
+   "item": "pose:ramza/E11:210",
+   "ps1": "sprites/api/characters/ramza/ps1/E11:210.png",
+   "ti": "sprites/api/characters/ramza/ti/E11:210.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "delita",
+   "key": "pose:E2:211",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 007, 27.3 s à l'écran ; geste E2:601 : 126.3 s à l'écran, 124 px de la pose de combat la plus proche",
+   "item": "pose:delita/E2:211",
+   "ps1": "sprites/api/characters/delita/ps1/E2:211.png",
+   "ti": "sprites/api/characters/delita/ti/E2:211.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "delita",
+   "key": "pose:E2:212",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 007, 4.7 s à l'écran ; geste unique de delita pendant sa réplique (007, réplique 6)",
+   "item": "pose:delita/E2:212",
+   "ps1": "sprites/api/characters/delita/ps1/E2:212.png",
+   "ti": "sprites/api/characters/delita/ti/E2:212.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "delita",
+   "key": "pose:E22:213",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 033, 2.7 s à l'écran ; geste unique de delita pendant sa réplique (033, réplique 5)",
+   "item": "pose:delita/E22:213",
+   "ps1": "sprites/api/characters/delita/ps1/E22:213.png",
+   "ti": "sprites/api/characters/delita/ti/E22:213.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "delita",
+   "key": "pose:E23:218",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 03b, 0.5 s à l'écran ; geste unique de delita pendant sa réplique (03b, réplique 4)",
+   "item": "pose:delita/E23:218",
+   "ps1": "sprites/api/characters/delita/ps1/E23:218.png",
+   "ti": "sprites/api/characters/delita/ti/E23:218.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "algus",
+   "key": "pose:E4:220",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 018, 0.2 s à l'écran ; geste unique de algus pendant sa réplique (018, réplique 0)",
+   "item": "pose:algus/E4:220",
+   "ps1": "sprites/api/characters/algus/ps1/E4:220.png",
+   "ti": "sprites/api/characters/algus/ti/E4:220.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "algus",
+   "key": "pose:E5:211",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 01a, 0.4 s à l'écran ; geste unique de algus pendant sa réplique (01a, réplique 5)",
+   "item": "pose:algus/E5:211",
+   "ps1": "sprites/api/characters/algus/ps1/E5:211.png",
+   "ti": "sprites/api/characters/algus/ti/E5:211.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "algus",
+   "key": "pose:E6:211",
+   "value": "kept",
+   "confidence": "medium",
+   "why": "scène 01c, 10.5 s à l'écran ; geste E6:601 : 10.5 s à l'écran, 41 px de la pose de combat la plus proche, près de la ligne de coupe",
+   "item": "pose:algus/E6:211",
+   "ps1": "sprites/api/characters/algus/ps1/E6:211.png",
+   "ti": "sprites/api/characters/algus/ti/E6:211.png",
+   "part": "doubt"
+  },
+  {
+   "studio": "sprites",
+   "subject": "algus",
+   "key": "pose:E6:212",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 01c, 0.3 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+   "item": "pose:algus/E6:212",
+   "ps1": "sprites/api/characters/algus/ps1/E6:212.png",
+   "ti": "sprites/api/characters/algus/ti/E6:212.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "algus",
+   "key": "pose:E6:213",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 01c, 0.9 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+   "item": "pose:algus/E6:213",
+   "ps1": "sprites/api/characters/algus/ps1/E6:213.png",
+   "ti": "sprites/api/characters/algus/ti/E6:213.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "algus",
+   "key": "pose:E6:215",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 01c, 0.4 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+   "item": "pose:algus/E6:215",
+   "ps1": "sprites/api/characters/algus/ps1/E6:215.png",
+   "ti": "sprites/api/characters/algus/ti/E6:215.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "algus",
+   "key": "pose:E6:217",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 01c, 0.3 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+   "item": "pose:algus/E6:217",
+   "ps1": "sprites/api/characters/algus/ps1/E6:217.png",
+   "ti": "sprites/api/characters/algus/ti/E6:217.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "algus",
+   "key": "pose:E11:236",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 025, 7.0 s à l'écran ; geste E11:626 : 8.6 s à l'écran, 123 px de la pose de combat la plus proche",
+   "item": "pose:algus/E11:236",
+   "ps1": "sprites/api/characters/algus/ps1/E11:236.png",
+   "ti": "sprites/api/characters/algus/ti/E11:236.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "algus",
+   "key": "pose:E11:237",
+   "value": "kept",
+   "confidence": "medium",
+   "why": "scène 025, 6.8 s à l'écran ; geste E11:627 : 6.8 s à l'écran, 137 px de la pose de combat la plus proche, près de la ligne de coupe",
+   "item": "pose:algus/E11:237",
+   "ps1": "sprites/api/characters/algus/ps1/E11:237.png",
+   "ti": "sprites/api/characters/algus/ti/E11:237.png",
+   "part": "doubt"
+  },
+  {
+   "studio": "sprites",
+   "subject": "algus",
+   "key": "pose:E11:238",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 025, 47.5 s à l'écran ; geste unique de algus pendant sa réplique (025, réplique 1)",
+   "item": "pose:algus/E11:238",
+   "ps1": "sprites/api/characters/algus/ps1/E11:238.png",
+   "ti": "sprites/api/characters/algus/ti/E11:238.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "zalbag",
+   "key": "pose:E6:231",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 01c, 0.1 s à l'écran ; geste unique de zalbag pendant sa réplique (01c, réplique 10)",
+   "item": "pose:zalbag/E6:231",
+   "ps1": "sprites/api/characters/zalbag/ps1/E6:231.png",
+   "ti": "sprites/api/characters/zalbag/ti/E6:231.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "zalbag",
+   "key": "pose:E6:248",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 01c, 10.0 s à l'écran ; geste E6:645 : 10.0 s à l'écran, 166 px de la pose de combat la plus proche",
+   "item": "pose:zalbag/E6:248",
+   "ps1": "sprites/api/characters/zalbag/ps1/E6:248.png",
+   "ti": "sprites/api/characters/zalbag/ti/E6:248.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "wiegraf",
+   "key": "pose:E13:232",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 02a, 0.5 s à l'écran ; geste unique de wiegraf pendant sa réplique (02a, réplique 4)",
+   "item": "pose:wiegraf/E13:232",
+   "ps1": "sprites/api/characters/wiegraf/ps1/E13:232.png",
+   "ti": "sprites/api/characters/wiegraf/ti/E13:232.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "wiegraf",
+   "key": "pose:E26:224",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 044, 0.8 s à l'écran ; geste unique de wiegraf pendant sa réplique (044, réplique 6)",
+   "item": "pose:wiegraf/E26:224",
+   "ps1": "sprites/api/characters/wiegraf/ps1/E26:224.png",
+   "ti": "sprites/api/characters/wiegraf/ti/E26:224.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "agrias",
+   "key": "pose:E0:231",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 001, 0.3 s à l'écran ; geste unique de agrias pendant sa réplique (001, réplique 3)",
+   "item": "pose:agrias/E0:231",
+   "ps1": "sprites/api/characters/agrias/ps1/E0:231.png",
+   "ti": "sprites/api/characters/agrias/ti/E0:231.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "agrias",
+   "key": "pose:E0:232",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 001, 0.9 s à l'écran ; geste unique de agrias pendant sa réplique (001, réplique 3)",
+   "item": "pose:agrias/E0:232",
+   "ps1": "sprites/api/characters/agrias/ps1/E0:232.png",
+   "ti": "sprites/api/characters/agrias/ti/E0:232.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "mina_m",
+   "key": "pose:E0:243",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 001, 0.3 s à l'écran ; geste E0:611 : 13.5 s à l'écran, 130 px de la pose de combat la plus proche",
+   "item": "pose:mina_m/E0:243",
+   "ps1": "sprites/api/characters/mina_m/ps1/E0:243.png",
+   "ti": "sprites/api/characters/mina_m/ti/E0:243.png",
+   "part": "block"
+  },
+  {
+   "studio": "sprites",
+   "subject": "fixed_male_chemist",
+   "key": "pose:E2:213",
+   "value": "kept",
+   "confidence": "high",
+   "why": "scène 007, 11.0 s à l'écran ; geste E2:603 : 11.0 s à l'écran, 105 px de la pose de combat la plus proche",
+   "item": "pose:fixed_male_chemist/E2:213",
+   "ps1": "sprites/api/characters/fixed_male_chemist/ps1/E2:213.png",
+   "ti": "sprites/api/characters/fixed_male_chemist/ti/E2:213.png",
+   "part": "block"
+  }
+ ],
+ "sample": [
+  6,
+  7,
+  21
+ ],
+ "verdicts": {
+  "0": {
+   "value": "approve",
+   "at": "2026-12-24T11:11:30-06:00",
+   "words": "Oui, sauf ces deux (Zalbag E6:248, Algus E5:211)",
+   "sample": false
+  },
+  "1": {
+   "value": "approve",
+   "at": "2026-12-24T11:11:30-06:00",
+   "words": "Oui, sauf ces deux (Zalbag E6:248, Algus E5:211)",
+   "sample": false
+  },
+  "6": {
+   "value": "approve",
+   "at": "2026-12-24T11:11:30-06:00",
+   "words": "Oui, sauf ces deux (Zalbag E6:248, Algus E5:211)",
+   "sample": true
+  },
+  "7": {
+   "value": "approve",
+   "at": "2026-12-24T11:11:30-06:00",
+   "words": "Oui, sauf ces deux (Zalbag E6:248, Algus E5:211)",
+   "sample": true
+  },
+  "10": {
+   "value": "approve",
+   "at": "2026-12-24T11:11:30-06:00",
+   "words": "Oui, sauf ces deux (Zalbag E6:248, Algus E5:211)",
+   "sample": false
+  },
+  "16": {
+   "value": "approve",
+   "at": "2026-12-24T11:11:30-06:00",
+   "words": "Oui, sauf ces deux (Zalbag E6:248, Algus E5:211)",
+   "sample": false
+  },
+  "21": {
+   "value": "approve",
+   "at": "2026-12-24T11:11:30-06:00",
+   "words": "Oui, sauf ces deux (Zalbag E6:248, Algus E5:211)",
+   "sample": true
+  },
+  "19": {
+   "value": "reject",
+   "at": "2026-12-24T13:13:30-06:00",
+   "words": "Oui, fais ça (Algus E5:211 gardé, l'anneau E6:247 à la place de Zalbag E6:248)",
+   "sample": false
+  },
+  "2": {
+   "value": "skipped",
+   "why": "plus proposée (approved)",
+   "at": "2026-12-24T13:13:30-06:00"
+  },
+  "3": {
+   "value": "skipped",
+   "why": "plus proposée (approved)",
+   "at": "2026-12-24T13:13:30-06:00"
+  },
+  "4": {
+   "value": "skipped",
+   "why": "plus proposée (approved)",
+   "at": "2026-12-24T13:13:30-06:00"
+  },
+  "5": {
+   "value": "skipped",
+   "why": "plus proposée (approved)",
+   "at": "2026-12-24T13:13:30-06:00"
+  },
+  "8": {
+   "value": "skipped",
+   "why": "plus proposée (approved)",
+   "at": "2026-12-24T13:13:30-06:00"
+  },
+  "9": {
+   "value": "approve",
+   "at": "2026-12-24T13:13:30-06:00",
+   "words": "Oui, fais ça (Algus E5:211 gardé, l'anneau E6:247 à la place de Zalbag E6:248)",
+   "sample": false
+  },
+  "11": {
+   "value": "skipped",
+   "why": "plus proposée (approved)",
+   "at": "2026-12-24T13:13:30-06:00"
+  },
+  "12": {
+   "value": "skipped",
+   "why": "plus proposée (approved)",
+   "at": "2026-12-24T13:13:30-06:00"
+  },
+  "13": {
+   "value": "skipped",
+   "why": "plus proposée (approved)",
+   "at": "2026-12-24T13:13:30-06:00"
+  },
+  "14": {
+   "value": "skipped",
+   "why": "plus proposée (approved)",
+   "at": "2026-12-24T13:13:30-06:00"
+  },
+  "15": {
+   "value": "skipped",
+   "why": "plus proposée (approved)",
+   "at": "2026-12-24T13:13:30-06:00"
+  },
+  "17": {
+   "value": "skipped",
+   "why": "plus proposée (approved)",
+   "at": "2026-12-24T13:13:30-06:00"
+  },
+  "18": {
+   "value": "skipped",
+   "why": "plus proposée (approved)",
+   "at": "2026-12-24T13:13:30-06:00"
+  },
+  "20": {
+   "value": "skipped",
+   "why": "plus proposée (approved)",
+   "at": "2026-12-24T13:13:30-06:00"
+  },
+  "22": {
+   "value": "skipped",
+   "why": "plus proposée (approved)",
+   "at": "2026-12-24T13:13:30-06:00"
+  },
+  "23": {
+   "value": "skipped",
+   "why": "plus proposée (approved)",
+   "at": "2026-12-24T13:13:30-06:00"
+  },
+  "24": {
+   "value": "skipped",
+   "why": "plus proposée (approved)",
+   "at": "2026-12-24T13:13:30-06:00"
+  },
+  "25": {
+   "value": "skipped",
+   "why": "plus proposée (approved)",
+   "at": "2026-12-24T13:13:30-06:00"
+  }
+ },
+ "state": "closed",
+ "block": {
+  "at": "2026-12-24T13:13:30-06:00",
+  "author": "user",
+  "words": "Oui, fais ça (Algus E5:211 gardé, l'anneau E6:247 à la place de Zalbag E6:248)",
+  "applied": [
+   9
+  ],
+  "skipped": [
+   2,
+   3,
+   4,
+   5,
+   8,
+   11,
+   12,
+   13,
+   14,
+   15,
+   17,
+   18,
+   20,
+   22,
+   23,
+   24,
+   25
+  ],
+  "excepted": [
+   19
+  ]
+ }
+}
