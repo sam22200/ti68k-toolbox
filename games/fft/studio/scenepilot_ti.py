@@ -949,19 +949,33 @@ def play(sid='00d', limit=6000, log=print):
 def publish(sid, log=print):
     """The real player's film of a scene (play) as the Studio's TI film (x/studio/scenes/S/ti,
     scenestudio.film_ti's files): the web client and the console show the scene as it will
-    ship, beside the PS1. A line spread over several boxes keeps the first one's frame."""
+    ship, beside the PS1. A line spread over several boxes keeps the first one's frame. Each box
+    finds its line by its words (the trace's line numbers are the pilot's, not the film's)."""
     import re
     import shutil
     from PIL import Image
     src, out = folder(sid), sc.WORK / sid / 'ti'
     px = np.load(src / 'frames.npy')
-    trace = json.loads((src / 'build.json').read_text())['trace']
-    ps1, lines = sc.track(sid, 'ps1')['lines'], {}
+    ps1, lines, at = sc.track(sid, 'ps1')['lines'], {}, -1
+
+    def words(s):
+        t = ascii_text(s).lower().replace(' ', '')
+        return re.sub('[^a-z0-9]', '', t) or t           # « ...... » is a line too
+    said = [words(x['text']) for x in ps1]
     for m in re.finditer(r'tilog: dlg (\d+) (\d+) ([^|]*)\|(.*)', (src / 'player.log').read_text()):
         beat = int(m[2])
-        k = trace[beat]['line']
+        w = words(m[4])
+        # the rest of this line, else the nearest one not shown yet, a later one first, else this
+        # line's box opened again
+        again = at >= 0 and w in words(lines[at]['text'])
+        k = next((j for j in [at] * (at >= 0 and not again)
+                  + sorted((j for j in range(len(ps1)) if j not in lines), key=lambda j: (abs(j - at - 1), j < at))
+                  + [at] * again if w in said[j]), None)
+        if k is None:
+            raise ValueError('%s: no line of the PS1 film says %r' % (sid, m[4]))
+        at = k
         if k in lines:
-            lines[k]['text'] += ' ' + m[4].strip()
+            lines[k]['text'] += '' if again else ' ' + m[4].strip()
         else:
             lines[k] = dict(i=int(m[1]), f=int(m[1]), beat=beat, event=ps1[k]['event'], message=ps1[k]['message'],
                             speaker=m[3], text=m[4].strip())
