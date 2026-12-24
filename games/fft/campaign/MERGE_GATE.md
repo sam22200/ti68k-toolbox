@@ -101,7 +101,8 @@ COMMIT is in origin/main (a test fix its records need), then the next run drops 
 `~/workspace/.fft-gate/snapshot/` (`last.json` per kind, `log.jsonl`). Updating the server's tree
 to main, 8091 stopped: `fft-gate server-tree-update` (refused while 8091 listens) sets the
 records aside in `~/workspace/.fft-gate/aside/DATE`, checks out origin/main and copies them back
-over it (live wins, the ledger as a union); a plain checkout refuses or loses them.
+over it (live wins, the ledger as a union, but the built `maps/catalog.json` is main's); a plain
+checkout refuses or loses them.
 
 ## Nightly
 

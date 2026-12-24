@@ -594,6 +594,7 @@ SNAP_TREE = HOME / 'records'
 SNAP = HOME / 'snapshot'                        # last.json, log.jsonl, the lock
 SETTLE = 10                                     # seconds: a record written since may be half written
 LEDGER = 'games/fft/manifest/ledger.jsonl'
+BUILT = 'games/fft/manifest/maps/catalog.json'      # built from the disc, no record: main's wins
 
 
 def snapshot_files(server):
@@ -779,7 +780,8 @@ def server_tree_update(a):
     """The server's tree moved to origin/main without losing a live record: refused while
     8091 listens; the records are set aside (kept in ~/workspace/.fft-gate/aside/DATE), the
     tree checked out (-f: its modified records are in the copy), the records copied back over
-    main's (live wins; the ledger as a union). Holds the snapshot lock meanwhile."""
+    main's (live wins; the ledger as a union; the built map catalogue stays main's: the live
+    one had kept its sizes of 2026-12-09). Holds the snapshot lock meanwhile."""
     import socket
     with socket.socket() as so:
         so.settimeout(1)
@@ -803,6 +805,8 @@ def server_tree_update(a):
             if not f.is_file():
                 continue
             dst = man / f.relative_to(aside)
+            if str(dst.relative_to(SERVER_TREE)) == BUILT and dst.exists():
+                continue
             data = f.read_bytes()
             if str(dst.relative_to(SERVER_TREE)) == LEDGER:
                 data = ledger_union(dst.read_bytes() if dst.exists() else b'', data)
