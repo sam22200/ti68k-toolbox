@@ -134,7 +134,9 @@ exit 1 while one is missing; the bar above every tab of the page):
   event scripts (`scene_poses.uses`: every UnitAnim, WalkToAnim, UnitAnimRotate; event
   extras on a borrowed body left out, as that Studio does), each with its **look approved**
   in its record (`manifest/sprites/<person>.json`); a sheet the Sprite Studio does not know,
-  a use with no sheet and a body it does not open yet (non-human: chocobo...) are missing;
+  a use with no sheet and a body it does not open yet (non-human: chocobo...) are missing.
+  An animation played on unit 0 is played by every unit there is: in a scene it counts for
+  the people the PS1 film shows (the ENTD without a film), in a battle for nobody;
 - poses: each pose those animations show (battle SEQ frames of the person's canonical
   body, or `E<bank>:<frame>` of an EVTCHR bank) with a verdict, kept or dropped,
   **approved** there; a gesture whose EVTCHR bank is unknown is missing.

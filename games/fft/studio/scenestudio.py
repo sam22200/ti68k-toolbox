@@ -987,12 +987,17 @@ def _scene_poses(ss, sid):
     Sprite Studio's census of the event scripts (scene_poses.uses: every UnitAnim, WalkToAnim
     and UnitAnimRotate of the scenario's events); event extras on a borrowed body left out,
     as the Sprite Studio does. A pose id is the Sprite Studio's: the SHP frame, or
-    'E<bank>:<frame>' for an EVTCHR bank's frame."""
+    'E<bank>:<frame>' for an EVTCHR bank's frame. An animation given to every unit at once
+    counts, in a scene, for the people the film shows: the ENTD also holds units it never
+    draws (033's chocobo). In a battle it adds nobody: the fighters are the battle banks'."""
     out = {}
+    shown = {ss._owner(u['sheet']) for s in cast(sid)['cast'] for u in s['units']}
     for u in ss._scene_uses():
         if u['scenario'].lower() != sid or ss.extra(u):
             continue
         key = ss._owner(u['sheet']) if u.get('sheet') is not None else None
+        if u.get('everyone') and (u.get('kind') == 'battle' or shown and key not in shown):
+            continue
         e = out.setdefault(key if key is not None else ('?', u.get('sheet')),
                            dict(sheet=u.get('sheet'), poses=set(), unknown=[]))
         if key is None:

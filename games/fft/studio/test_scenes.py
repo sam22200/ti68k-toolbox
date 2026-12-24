@@ -236,6 +236,16 @@ assert all(p['id'] == 'pose:%s/%s' % (p['person'], p['pose']) and p['port'] == 8
 assert g['sprites'] == dict(port=8091, path='/sprites/')
 uses.append(dict(scenario='003', sheet=59, source='sheet', anim=2, bank=None, event='003', units=[4], clut=None))
 assert [(c['person'], c['ok']) for c in sc.gates('003')['characters']['items']] == [(None, False), ('boco', False)]
+# an animation given to every unit at once (unit 0) counts for the people the film shows, not
+# for the ENTD's units it never draws, and adds nobody to a battle
+every = [dict(scenario=s, sheet=i, source='sheet', anim=2, bank=None, event=s, units=[i], clut=None, everyone=True, kind=k)
+         for s, i, k in (('037', 7, 'scene'), ('037', 59, 'scene'), ('003', 7, 'battle'))]
+uses += every
+film, sc.cast = sc.cast, lambda sid: dict(sheets={}, cast=[dict(units=[dict(sheet=7)])])
+assert [c['person'] for c in sc.gates('037')['characters']['items']] == ['algus']
+assert [c['person'] for c in sc.gates('003')['characters']['items']] == [None, 'boco']
+sc.cast = film
+assert [c['person'] for c in sc.gates('037')['characters']['items']] == ['algus', 'boco']   # no film: the ENTD
 del sys.modules['spritestudio']
 
 # the 3DS client (scenetds.py, the console's "Studio scènes"): its samples, the TI frames it

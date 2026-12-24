@@ -13,7 +13,8 @@ disc) or INTERPRETATION.
 EVENT OPCODES (OBSERVED, include/fft/script.h, battle_script_unit_anim.c):
 - UnitAnim 0x11 (unit u16, anim u16, facing-lock flag); WalkToAnim 0x79 (unit u16, anim u16);
   UnitAnimRotate 0x8c (unit u16, rotation, anim u16 at +3). A unit id above 0xff names a
-  group (the op runs over every unit the group filter matches).
+  group (the op runs over every unit the group filter matches), and unit id 0 is every unit
+  that exists (battle_unit_try_get_misc_data_by_unit_id.c: id 0 gives filter mode 1).
 - LoadEvtchr 0x58 (slot, bank u16): the bank is 0x7800 bytes at bank * 0x7800 of
   EVENT/EVTCHR.BIN (battle_gfx_load_evtchr_thread.c: 15 sectors per bank).
 - EvtchrPalette 0x7f (unit u16, slot, CLUT index): see THE PALETTE below.
@@ -207,8 +208,9 @@ def _events(g):
 def uses(chapters=(1, 2, 3, 4)):
     """One dict per (event, sheet, animation, bank, EvtchrPalette in force) an event script plays: chapter, scenario,
     event, map, map_name, kind ('scene' / 'battle' / 'optional'), units (the script's unit
-    ids), sheet (None for a group op or a unit absent from the event's ENTD; such uses stay
-    one per unit id), anim, source
+    ids), sheet (None for a group op above 0xff or a unit absent from the event's ENTD; such
+    uses stay one per unit id), everyone (True when only ops on unit 0, every unit there is,
+    played it: one use per unit of the ENTD, which may hold units the scene never shows), anim, source
     ('sheet' / 'evtchr'), bank (None for 'sheet'), bank_from ('event' / 'previous event' /
     None), clut_bank and clut (the EvtchrPalette in force for that unit when it plays, else None:
     the same sheet can stand for two people, e.g. event 00E's unit 0x80 on Alma's sheet with
@@ -239,26 +241,30 @@ def uses(chapters=(1, 2, 3, 4)):
                             uid, anim = cc.u16(a, 0), cc.u16(a, 3)
                         else:
                             continue
-                        sheet = sheets.get(uid) if uid <= 0xff else None
                         if anim >= 500:
                             slot = 0 if anim < 600 else 1
                             bank, src = slots[slot], 'evtchr'
                             frm = None if bank is None else ('event' if slot in loaded else 'previous event')
                         else:
                             bank, src, frm = None, 'sheet', None
-                        cb, cl = pals.get(uid, (None, None))
-                        k = (sheet if sheet is not None else ('unit', uid), anim, bank, cb, cl)
-                        r = recs.get(k)
-                        if r is None:
-                            r = recs[k] = dict(chapter=n, scenario=g['scenario'], event='%03X' % e,
-                                               map=g['map'], map_name=g.get('map_name'), kind=kind,
-                                               units=[], sheet=sheet, anim=anim, source=src, bank=bank,
-                                               bank_from=frm, clut_bank=cb, clut=cl, ops=[], count=0)
-                        r['count'] += 1
-                        if uid not in r['units']:
-                            r['units'].append(uid)
-                        if op not in r['ops']:
-                            r['ops'].append(op)
+                        everyone = uid == 0 and bool(sheets)
+                        for uid in sheets if everyone else (uid,):
+                            sheet = sheets.get(uid) if uid <= 0xff else None
+                            cb, cl = pals.get(uid, (None, None))
+                            k = (sheet if sheet is not None else ('unit', uid), anim, bank, cb, cl)
+                            r = recs.get(k)
+                            if r is None:
+                                r = recs[k] = dict(chapter=n, scenario=g['scenario'], event='%03X' % e,
+                                                   map=g['map'], map_name=g.get('map_name'), kind=kind,
+                                                   units=[], sheet=sheet, everyone=everyone, anim=anim,
+                                                   source=src, bank=bank, bank_from=frm, clut_bank=cb,
+                                                   clut=cl, ops=[], count=0)
+                            r['everyone'] = r['everyone'] and everyone
+                            r['count'] += 1
+                            if uid not in r['units']:
+                                r['units'].append(uid)
+                            if op not in r['ops']:
+                                r['ops'].append(op)
                     out.extend(recs.values())
     return out
 

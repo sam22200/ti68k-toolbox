@@ -77,6 +77,10 @@ def test_attack_half():
     # event extras on a borrowed body are not the body's person (Goug, event 0A5)
     goug = [u for u in ss._scene_uses() if u['scenario'] == '0A4' and u['bank'] == 43]
     assert len(goug) == 5 and all(ss.extra(u) for u in goug)
+    # unit 0 is every unit there is, not a person: 037 moves its four people only that way
+    every = [u for u in ss._scene_uses() if u['scenario'] == '037' and u['everyone']]
+    assert {ss._owner(u['sheet']) for u in every} == {'ramza', 'delita', 'algus', 'alma'}
+    assert not any(u['units'] == [0] for u in ss._scene_uses())
 
 
 def test_lying_eyes():
