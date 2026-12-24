@@ -386,12 +386,16 @@ assert (w['x'], w['region'], w['context']) == (None, None, {'t': 5}), w   # no p
 scenetds.apply(dict(type='decision', scene='018', key='view', state='approved'))    # the default, chosen
 d = scenetds.sc.record('018')['decisions']['view']
 assert (d['state'], d['author']) == ('approved', 'user')
-for bad in (dict(key='trim', state='approved'), dict(key='view', state='rejected'), dict(key='look', state='approved')):
-    try:
-        scenetds.apply(dict(type='decision', scene='018', **bad))
-        raise AssertionError('applied %r' % bad)
-    except (ValueError, KeyError):
-        pass
+try:
+    scenetds.apply(dict(type='decision', scene='018', key='look', state='approved'))
+    raise AssertionError('a key the scenes do not have')
+except (ValueError, KeyError):
+    pass
+# nothing to answer: said and dropped, not raised (the console kept the request and tried it every round)
+was_ = scenetds.sc.record('018')['decisions']
+for void in (dict(key='trim', state='approved'), dict(key='view', state='rejected')):
+    assert 'no' in scenetds.apply(dict(type='decision', scene='018', **void)), void
+assert scenetds.sc.record('018')['decisions'] == was_
 scenetds.sc.decide('018', 'view', 3, author='claude')
 scenetds.apply(dict(type='decision', scene='018', key='view', state='rejected'))
 assert scenetds.sc.record('018')['decisions']['view']['value'] == d['value'], 'a refusal puts the previous one back'
@@ -619,4 +623,32 @@ assert (p_['planes'][2:] == own_['planes'][2:]).all(), 'the scene keeps its dept
 key_ = sc.map_key('059')
 ms.decide(49, 'water_tone', 'dark', note='test')
 assert sc.map_key('059') != key_, 'a decision on the map redraws the scene'
+# a map no battle uses opens in the map Studio on its scenes' view, cut as the first one shows it
+# (the user, 2026-12-24); its scenes keep their picture until the user sets a look there, then
+# take it, cut and ringed as before, and an undo gives the first picture back
+import scene_picture as sp_  # noqa: E402
+import tds  # noqa: E402
+views_, trim_ = sc.map_scenes(23)
+assert views_ == sorted({sc.value(s, 'view') if (sc.record(s)['decisions']['view']).get('state') != 'proposed'
+                         else sc.record(s)['decisions']['view']['value'] for s in ('035', '039')}), views_
+assert trim_['remove'] == ['c2.5'] and ms.scene_trim(23) == trim_ and extract.decision(23, 'trim') == trim_, trim_
+assert ms.decision(23, 'orientations') == views_ and sc.map_scenes(49) == ([], None) == sc.map_scenes(22)
+before_ = sc.scene_picture('035', outline='record')
+assert before_['rip'] is None and sc.map_look('035') is None and sc.map_key('035') is None and not sc.map_text('035')
+ms.decide(23, 'look', dict(contrast=.2), author='claude', state='proposed')
+assert sc.map_look('035') is None, 'a look proposed changes no scene'
+ms.decide(23, 'look', dict(contrast=.3), 'user')
+seen_ = []
+def greys_(m, rot):
+    seen_.append(extract.decision(m, 'trim'))
+    return np.full((ms.geometry(m)['sc_h'], 320), 1, np.uint8)
+build.canvas_picture = greys_
+look_ = sc.scene_picture('035', outline='record')
+assert look_['rip'] == 23 and sc.map_look('035') == dict(contrast=.3) and 'carte 23' in sc.map_text('035')
+assert seen_[0]['remove'] == ['c2.5'] and extract.decision(23, 'trim') == trim_, 'the objects taken out stay out'
+assert (look_['grey'][120] == 1).all() and (look_['planes'][2:] == before_['planes'][2:]).all()
+ms.undo(23); ms.undo(23)
+assert sc.map_look('035') is None and (sc.scene_picture('035', outline='record')['planes'] == before_['planes']).all()
+import trial  # noqa: E402
+assert 'carte de scène' in str(trial.trial(23, run=False)), 'no battle to try there'
 print('scenes: records, decisions, notes, timeline, trim, rip, gates and 3DS client, camera, outline, pilot: OK')

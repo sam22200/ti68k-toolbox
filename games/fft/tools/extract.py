@@ -376,6 +376,8 @@ RECORDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'manife
 USE_RECORDS = True
 OVERRIDE = {}                                   # (map, key): value, for measurements
 _records = {}
+SCENE_TRIM = None                               # map -> the trim of the scenes played on it, None for a
+                                                # combat map: set by the map Studio (mapstudio.scene_trim)
 
 
 def legacy(m, key):
@@ -388,7 +390,7 @@ def legacy(m, key):
     if key == 'props_dropped':
         return [list(t) for t in PROPS_DROPPED.get(m, [])]
     if key == 'trim':
-        return None                      # combat maps: nothing trimmed (the Scene Studio's)
+        return SCENE_TRIM(m) if SCENE_TRIM else None     # combat maps: nothing trimmed (the Scene Studio's)
     raise KeyError(key)
 
 

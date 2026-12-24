@@ -575,6 +575,8 @@ def trial(m, author='claude', run=True, record=True):
     ms.event('trial-start', map=m, author=author)
     res = dict(at=ms.now(), author=author, dir=str(out.relative_to(ms.ROOT)) if out.is_relative_to(ms.ROOT) else str(out))
     try:
+        if ms.scene_views(m):
+            raise ValueError('carte de scène, sans combat : son look va directement à ses scènes')
         shutil.rmtree(out / 'data', ignore_errors=True)
         (out / 'data').mkdir(parents=True)
         made = route(m, out / 'data', author, record=record)

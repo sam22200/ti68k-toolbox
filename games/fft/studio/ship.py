@@ -211,6 +211,8 @@ def ship(m, author='user', build_packages=True):
     try:
         if m in ms.SHIPPED:
             raise ValueError('carte livrée à la main (%s) : pas de route Studio' % ms.SHIPPED[m]['banks'])
+        if ms.scene_views(m):
+            raise ValueError('carte de scène, sans combat : son look va directement à ses scènes')
         if state not in ('ripped', 'approved', 'shipped'):
             raise ValueError('état « %s » : rippe et valide la carte d\'abord' % catalog.LABELS.get(state, state))
         if not tr.get('passed'):

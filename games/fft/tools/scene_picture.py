@@ -54,6 +54,41 @@ def decisions(sid):
     return rec['map'], in_force(d['view']), in_force(d['trim']), in_force(d['frame'])
 
 
+def map_look(m, path=None):
+    """The look the user gave scene map m in the map Studio (its record, manifest/maps/MMM.json),
+    None until they touch it: the seed's C2, or a proposal over it, changes no scene."""
+    path = path or RECORDS.parent / 'maps' / ('%03d.json' % m)
+    if not path.exists():
+        return None
+    d = json.loads(path.read_text())['decisions'].get('look') or {}
+    if d.get('state') == 'proposed':
+        d = d.get('previous') or {}
+    return None if d.get('state') not in ('approved', 'locked') or (d.get('author') or '').startswith('C2') \
+        else d.get('value')
+
+
+def look_greys(m, rot, trim):
+    """(greys on the map Studio's canvas, its tile (0, 0) row) of scene map m's view under its
+    look there and the scene's own trim (objects taken out included)."""
+    import sys
+    studio = str(Path(__file__).resolve().parent.parent / 'studio')
+    if studio not in sys.path:
+        sys.path.append(studio)
+    import build
+    import mapstudio
+    key, had = (m, 'trim'), (m, 'trim') in extract.OVERRIDE
+    with mapstudio._render:
+        old = extract.OVERRIDE.get(key)
+        extract.OVERRIDE[key] = dict(trim, view=rot) if trim else None
+        try:
+            return build.canvas_picture(m, rot), mapstudio.geometry(m)['oy']
+        finally:
+            if had:
+                extract.OVERRIDE[key] = old
+            else:
+                extract.OVERRIDE.pop(key, None)
+
+
 TALL_REACH = 40           # a column taller than FLOOR_REACH (035's cypresses: hidden behind, never proposed)
 FLOOR_REACH = 8          # an object rises at most this many levels above the floor around it
 EDGE = .05               # a polygon lying this close to the grid's edge plane is the wall itself
@@ -537,14 +572,17 @@ def picture(lum, diag, cidx, pal, canvas, found=None, outlined=None):
     return dict(grey=g, rgb=rgb, planes=np.stack([pack(g & 1), pack(g >> 1)] + layers), canvas=canvas)
 
 
-def repaint(p, grey, oy):
+def repaint(p, grey, oy, found=None, outlined=None):
     """picture()'s p with these greys instead of its own, in place: another canvas, the same
     projection, its tile (0, 0) on row oy (a battle map's rip, studio/build.canvas_picture).
-    The depth layers stay: the geometry is the same."""
+    The depth layers stay: the geometry is the same. found and outlined: picture()'s rings,
+    drawn again on these greys."""
     g = np.zeros_like(p['grey'])
     off = p['canvas'][0] - oy
     a, b = max(0, off), min(len(g), off + len(grey))
     g[a:b] = grey[a - off:b - off]
+    if outlined and found:
+        g = outline(g, found[0], found[1], outlined)
     p['grey'] = g
     p['planes'][0], p['planes'][1] = np.packbits(g & 1, axis=1), np.packbits(g >> 1, axis=1)
 

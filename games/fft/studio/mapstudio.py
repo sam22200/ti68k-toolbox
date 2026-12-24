@@ -112,6 +112,29 @@ def stamp():
     return core.stamp(EVENTS)
 
 
+# ---------------------------------------------------------------- the scene maps
+# A map only the story's scenes use opens here like any other (the user, 2026-12-24:
+# « J'aimerais pouvoir ripper la map / vue de la scène »): shown cut as its scenes show it, on
+# their view(s). The look set here is the scenes' own (scenestudio.scene_picture).
+
+SCENES_BY = 'Studio scènes'        # the author of a decision that follows the scenes' records
+
+
+def scene_trim(m):
+    """The cut (and the objects taken out) of the first scene on scene map m, None otherwise."""
+    import scenestudio
+    return scenestudio.map_scenes(m)[1]
+
+
+def scene_views(m):
+    """The views the scenes on scene map m are seen from, [] for a map fought on."""
+    import scenestudio
+    return scenestudio.map_scenes(m)[0]
+
+
+extract.SCENE_TRIM = scene_trim
+
+
 # ---------------------------------------------------------------- disc and geometry
 
 _disc = None
@@ -143,6 +166,12 @@ def geometry(m):
             tex[:, 1::2] = (t >> 4).reshape(1024, 128)
             pal = np.array(struct.unpack_from('<256H', mesh, struct.unpack_from('<I', mesh, 0x44)[0])).reshape(16, 16)
             polys = extract.shipped_polygons(mesh, nx, nz, m)
+            remove = (extract.decision(m, 'trim') or {}).get('remove')
+            if remove:                          # a scene's objects taken out (scene_picture.render)
+                import scene_picture
+                gone = {i for o in scene_picture.furniture(polys, tex, pal, extract.terrain(mesh, nx, nz)[1], nx, nz)
+                        if o['key'] in remove for i in o['polys']}
+                polys = [q for i, q in enumerate(polys) if i not in gone]
             p = struct.unpack_from('<I', mesh, 0x68)[0]
             cells = [mesh[p + 2 + 8 * i:p + 10 + 8 * i] for i in range(nx * nz)]
             # The canvas: the game's own (extract.frame: every view whole, the underside
@@ -739,7 +768,9 @@ def seed(m):
                      **legacy),
         'props_dropped': dict(value=extract.legacy(m, 'props_dropped'),
                               note='extract.PROPS_DROPPED', **legacy),
-        'orientations': dict(value=[0, 1, 2, 3], note='all four views ship', **legacy),
+        'orientations': dict(value=scene_views(m), note='the views its scenes are seen from',
+                             **dict(art, author=SCENES_BY)) if scene_views(m) else
+                        dict(value=[0, 1, 2, 3], note='all four views ship', **legacy),
         'water': dict(value=s['water'], note=s['water_source'], **art) if s else
                  dict(zip(('value', 'note'), water_seed(m)), **art),
         'water_tone': dict(value='light', note='one flat grey: the water shows only its effects, no PS1 '
@@ -818,6 +849,8 @@ def record(m):
         if k in ('weather', 'fx_weather') and d.get('author') in ('disc', 'approved art'):
             d.update(value=fresh[k]['value'], note=fresh[k]['note'],   # the disc's forced weather and
                      author=fresh[k]['author'])                        # its effect, until the user picks
+        if k == 'orientations' and d.get('author') == SCENES_BY:
+            d['value'] = scene_views(m) or [0, 1, 2, 3]      # a scene's view changed in its Studio
         if k == 'water_tone' and d.get('value') not in DECISIONS['water_tone']:   # scales and texture retired
             d.update(value=fresh[k]['value'], note=fresh[k]['note'])   # (user 2026-12-18: no underlayer)
         d['applied'] = m in SHIPPED and d.get('value') == fresh[k]['value']
@@ -1412,6 +1445,10 @@ def verdict(m):
     if answered:
         add('info', 'notes-answered', '%d réponse(s) de Claude à lire : %s.'
             % (len(answered), ', '.join('#%d' % a['id'] for a in answered)))
+    if scene_views(m):          # no battle there: neither its depth nor its rows bind, its scenes' own window does
+        probs = [p for p in probs if p['code'] in ('proposed', 'notes-open', 'notes-answered', 'shadows-dark')]
+        add('info', 'scene-map', 'Carte de scène : le look réglé ici devient celui de ses scènes. Sans réglage, '
+            'elles gardent leur image.')
     level = max([LIGHTS.index(p['level']) for p in probs if p['level'] in LIGHTS] + [0])
     built = rec.get('built') or {}
     bytes_ = [v['bytes'] for v in views] if shipped else built.get('bytes')
@@ -1419,7 +1456,8 @@ def verdict(m):
     if old:
         bytes_ = [round(b * RC_RA) for b in bytes_]
     return dict(map=m, name=rec['name'], light=LIGHTS[level], problems=probs,
-                result=result(LIGHTS[level], probs, spare), shipped=shipped,
+                result=dict(result(LIGHTS[level], probs, spare), **(dict(headline='Carte de scène, sans combat : '
+                            'pas de budget de profondeur.') if scene_views(m) and not level else {})), shipped=shipped,
                 depth=depths, depth_max=DEPTH_MAX, spare=spare, worst_view=worst,
                 rows=[v['rows'] for v in views], bytes=bytes_,
                 archive=sum(bytes_) if bytes_ else None, archive_scaled=old, water_tiles=water,

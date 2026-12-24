@@ -1673,23 +1673,24 @@ def row_costs(front):
 def window(m, rot=None):
     """(top, rows) of map m's scene window, the same for its four views: a shipped map's own,
     else the crop decision (rows, offset below the first lit row), else the whole content
-    when it fits SC_HMAX, else the SC_HMAX rows that cost the least depth over the worst view
+    of a scene map, or when it fits SC_HMAX, else the SC_HMAX rows that cost the least depth over the worst view
     (the census's cheapest window)."""
     if m in ms.SHIPPED:                  # (its rows written down: the views are built from it,
         return ms.SHIPPED[m]['top'], ms.SHIPPED[m]['rows']   # tools/record_views.py)
-    k = ('win', m, _polyset(m), json.dumps(ms.decision(m, 'crop')))
+    k = ('win', m, _polyset(m), json.dumps([ms.decision(m, 'crop'), ms.scene_views(m)]))
     with _mem_lock:
         if k in _mem:
             return _mem[k]
-    fronts = [front_masks(np.fliplr(base(m, r)['diag'])) for r in range(4)]
+    seen = ms.scene_views(m)             # a scene map: its scenes' views whole, their own window cuts them
+    fronts = [front_masks(np.fliplr(base(m, r)['diag'])) for r in seen or range(4)]
     lit = [np.nonzero(f.any(1))[0] for f in fronts]
     lo = min(int(x[0]) for x in lit if len(x))
     hi = max(int(x[-1]) for x in lit if len(x)) + 1
-    crop = ms.decision(m, 'crop')
+    crop = None if seen else ms.decision(m, 'crop')      # (a scene has no depth budget to crop for)
     if crop:
         rows, off = crop
         out = (lo + off, rows)
-    elif hi - lo <= ms.SC_HMAX:
+    elif seen or hi - lo <= ms.SC_HMAX:
         out = (lo, hi - lo)
     else:
         costs = np.max([row_costs(f) for f in fronts], 0)
