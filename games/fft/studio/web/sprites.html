@@ -109,7 +109,7 @@ async function undoCh(which) { await api(`api/characters/${S.key}/${which}`, {})
 async function open(key, keepAnim) {
   const p = S.cat.find(x => x.key === key);
   if (p && !p.opens) { $('#main').innerHTML = `<h2>${esc(p.label || p.name)}</h2><p class="dim">Corps ${esc(p.family)} : s'ouvre au jalon S2 (le convertisseur TI actuel est réservé aux humains).</p>`; S.key = key; drawCat(); return; }
-  if (S.key !== key) { S.anim = null; S.pose = null; }
+  if (S.key !== key) { clearTimeout(timer); S.anim = null; S.pose = null; }   // the last one's animation stops
   S.key = key; drawCat();
   if (!S.ch || S.ch.person.key !== key) $('#main').innerHTML = '<p class="dim">Chargement (décodage du disque, ~10 s la première fois)…</p>';
   try { S.ch = await api('api/characters/' + key); } catch (e) { $('#main').innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
