@@ -362,6 +362,8 @@ class Keeper(unittest.TestCase):
         (man / 'ledger.jsonl').write_text('{"m": 1}\n')
         (man / 'batches').mkdir()
         (man / 'batches/b001.json').write_text('{"main": 1}')
+        (man / 'maps').mkdir()
+        (man / 'maps/catalog.json').write_text('{"main": 1}')
         sh(self.work, 'git', 'add', 'games')
         sh(self.work, 'git', 'commit', '--quiet', '-m', 'records')
         sh(self.work, 'git', 'push', '--quiet', 'origin', 'HEAD:main')
@@ -374,6 +376,9 @@ class Keeper(unittest.TestCase):
         (sm / 'ledger.jsonl').write_text('{"s": 1}\n')
         (sm / 'batches').mkdir()
         (sm / 'batches/b001.json').write_text('{"live": 3}')
+        (sm / 'maps').mkdir()
+        (sm / 'maps/catalog.json').write_text('{"old": 1}')
+        (sm / 'maps/022.json').write_text('{"live": 4}')
         g.SERVER_TREE, g.SNAP = server, g.HOME / 'snapshot'
         g.server_tree_update(type('A', (), {'port': 1})())
         self.assertEqual(sh(server, 'git', 'rev-parse', 'HEAD'), sh(self.work, 'git', 'rev-parse', 'origin/main'))
@@ -381,6 +386,8 @@ class Keeper(unittest.TestCase):
         self.assertEqual((sm / 'scenes/01a.json').read_text(), '{"live": 2}')
         self.assertEqual((sm / 'ledger.jsonl').read_text(), '{"m": 1}\n{"s": 1}\n')
         self.assertEqual((sm / 'batches/b001.json').read_text(), '{"live": 3}')
+        self.assertEqual((sm / 'maps/022.json').read_text(), '{"live": 4}')
+        self.assertEqual((sm / 'maps/catalog.json').read_text(), '{"main": 1}')      # built, no record
 
     def test_main_moved_shipping(self):
         self.assertFalse(self.moved_main('games/fft/fft.c'))     # the gate must run again
