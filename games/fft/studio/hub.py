@@ -107,6 +107,9 @@ def serve(port=PORT, three_ds=False, host=None, redirects=True):
         importlib.import_module(mod)               # a broken Studio fails here, not at its first page
     import server
     server.start(three_ds, host, loop=False)
+    import lookposes
+    import spritestudio
+    spritestudio.AFTER_LOOK = lookposes.approved   # a look approved: its poses in one batch
     if three_ds:                                    # the Studios' one 3DS loop (S5)
         import sync3ds
         threading.Thread(target=sync3ds.loop, args=(server.SYNC['host'],),

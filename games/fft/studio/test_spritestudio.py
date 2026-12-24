@@ -428,9 +428,16 @@ def test_scene_only_and_steps():
     # S13: a scene gesture is held (01C's were 2/60 s each), a battle step keeps its wait and
     # its mirror reaches the console (Spin Fist's turn)
     sc = next(r for r in rows if r['key'] == 'scn:01C')
-    assert sum(st['wait'] >= t.SCENE_HOLD for st in sc['steps']) >= 10
-    lines = t.character_files('algus')['algus/animlist.txt'].decode().splitlines()
-    steps = [st for ln in lines for st in ln.split('\t')[-1].split()]       # Spin Fist turns (mirrored)
+    assert sc['steps'] and all(st['wait'] >= t.SCENE_HOLD for st in sc['steps'])
+    # only what the TI plays is listed (lookposes, user 2026-12-23): a battle animation beyond
+    # native30 only when the user approved one of its poses, or a scene not traced yet plays it
+    ch = t._character('algus')
+    use = {str(a['key']): a['use'] for a in ch['anims']}
+    listed = t.anim_rows(ch, [q['pose'] for q in t.shown(ch)])
+    assert 'useless' in use.values() and all(use[m] != 'useless' for r in listed for m in r['members'])
+    every = dict(ch, anims=[dict(a, use='useful') for a in ch['anims']])
+    steps = ['%d:%d%s' % (n, st['wait'], ':1' if st['flip'] & 1 else '')               # Spin Fist turns (mirrored)
+             for r in t.anim_rows(every, [q['pose'] for q in t.shown(every)]) for n, st in enumerate(r['steps'])]
     assert any(st.endswith(':1') for st in steps) and any(st.count(':') == 1 for st in steps)
 
 
@@ -444,6 +451,7 @@ def test_triage_default_middles():
     assert 'algus' not in t.TRIAL
     # S16: battle animations showing the same poses are one row, its verdict theirs
     ch = t._character('algus')
+    ch = dict(ch, anims=[dict(a, use='useful') for a in ch['anims']])      # the useless ones too: there they are many
     rows = t.anim_rows(ch, [q['pose'] for q in t.shown(ch)])
     sets = [frozenset(r['poses']) for r in rows if r['kind'][0] == 'C']
     assert len(sets) == len(set(sets)) and any(r.get('alike') for r in rows)

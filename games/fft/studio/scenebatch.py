@@ -33,6 +33,7 @@ import numpy as np
 
 import scenestudio as sc
 import spritestudio as ss
+from lookposes import SEEN, allowed
 import scenepilot as sp
 import scenepilot_ti as spt
 
@@ -113,16 +114,14 @@ def scene_bud(st, csub):
     scene's persons, poses {(sheet, pose): near, dist} for scenepilot.checks."""
     sub, poses = {}, {}
     for cid, w in st.who.items():
+        ok = allowed(w['sheet'])                 # what the user approved is drawn, whatever the budget says
         for (key, pid), (s, d, c) in csub.items():
-            if key == w['key']:
+            if key == w['key'] and pid not in ok:
                 k = (w['sheet'], pid)
                 if s is not None:
                     sub[k] = s
                 poses[k] = dict(near=s, dist=d, confidence=c)
     return dict(sub=sub, poses=poses)
-
-
-SEEN = sc.FFT / 'manifest/scene_poses.json'
 
 
 def hold(st, bud):
@@ -131,7 +130,6 @@ def hold(st, bud):
     shoulder, her sheet is that one pose). {'person sheet:pose': (what is drawn, px)}."""
     seen = json.loads(SEEN.read_text())
     bud.setdefault('groups', set(seen.get('groups', ())))      # glued bodies' pictures, by id (scenegroups.pic_id)
-    seen = {int(i): set(p) for i, p in seen['poses'].items()}
     held = {}
     for cid, w in st.who.items():
         i, played = w['sheet'], set()
@@ -142,7 +140,8 @@ def hold(st, bud):
         shown = {p: str(bud['sub'].get((i, p), p)) for p in played}
         if not nat:                        # its other frames are drawn as its idle pose, an event's
             shown = {p: q if q.startswith('E') else ss.idle_pose(i) for p, q in shown.items()}
-        new = {p for p, q in shown.items() if q.startswith('E') and q not in seen.get(i, ())}
+        ok = allowed(i)
+        new = {p for p, q in shown.items() if q.startswith('E') and q not in ok}
         if not new:
             continue
         keys, d = ss.distances(i, sorted(new) + nat)

@@ -212,7 +212,7 @@ g = sc.gates('01c')
 assert g['view']['ok']
 assert [(c['person'], c['ok']) for c in g['characters']['items']] == [('algus', True), ('alma', False)]
 assert [(x['person'], x['pose'], x['ok']) for x in g['poses']['items']] == [
-    ('algus', '7', True), ('algus', '8', False), ('algus', 'E6:211', False), ('alma', None, False)], g['poses']
+    ('algus', 'E6:211', False), ('alma', None, False)], g['poses']            # 7, 8: never drawn there (lookposes)
 assert not g['ready'] and not g['characters']['ok'] and not g['poses']['ok']
 recs['alma']['look'] = dict(state='approved')
 recs['algus']['poses'].update({p: dict(verdict=dict(value='kept', state='approved')) for p in ('8', 'E6:211')})

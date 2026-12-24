@@ -82,7 +82,7 @@ const api = (u, body) => fetch(u, body === undefined ? {} : {method:'POST', head
 const kb = b => b == null ? '—' : (b / 1024).toFixed(1) + ' Ko';
 const sClass = n => n === 0 ? 's0' : n === 1 ? 's1' : n <= 3 ? 's2' : 's4';
 const S = { cat: [], key: null, ch: null, anim: null, facing: 0, pose: null, speed: 1, playing: true,
-            pivot: 'anim', fcat: 'all', fverdict: 'all', dups: false, tab: 'combat', bg: 0, stamp: 0, dupMax: 8,
+            pivot: 'anim', fcat: 'all', fverdict: 'all', fuse: 'useful', dups: false, tab: 'combat', bg: 0, stamp: 0, dupMax: 8,
             mode: 'poses', look: null, lset: 'native30', lmax: 48, sweep: '', lbg: 1, lzoom: 3, knobs: null };
 const LCD = ['#d0d6be', '#969e87', '#5a6050', '#1e221c'];
 
@@ -121,7 +121,7 @@ async function open(key, keepAnim) {
 }
 
 function animsOf(tab) {
-  const l = S.ch.anims.filter(a => tab === 'combat' ? a.actions.length || !a.scenes.length : a.scenes.length);
+  const l = S.ch.anims.filter(a => S.fuse === 'all' || a.use === S.fuse).filter(a => tab === 'combat' ? a.actions.length || !a.scenes.length : a.scenes.length);
   if (tab === 'scene') l.sort((a, b) => (a.scenes[0].chapter - b.scenes[0].chapter) || a.scenes[0].scenario.localeCompare(b.scenes[0].scenario));
   return l;
 }
@@ -177,6 +177,7 @@ function render() {
       <option value="anim">Animation</option><option value="cat">Catégorie</option><option value="scenes">Nombre de scènes</option>
       <option value="verdict">Verdict</option><option value="dup">Doublons TI</option></select></label>
     <label class="small">Catégorie <select id="fcat"><option value="all">toutes</option><option value="combat">combat</option><option value="scene">scène</option><option value="scene1">scène unique</option><option value="none">usage inconnu</option></select></label>
+    <label class="small">Poses <select id="fuse">${Object.keys(USE).map(u => `<option value="${u}">${USE[u]} : ${ch.poses.filter(q => q.use === u).length}</option>`).join('')}<option value="all">toutes : ${ch.poses.length}</option></select></label>
     <label class="small">Verdict <select id="fverdict"><option value="all">tous</option><option value="none">à décider</option><option value="proposed">proposés par Claude</option><option value="kept">gardées</option><option value="dropped">abandonnées</option></select></label>
     <label class="small">Chapitre <select id="fchp"><option value="">tous</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
     <label class="small"><input type="checkbox" id="dups" ${S.dups ? 'checked' : ''}> doublons TI (≤ ${S.dupMax} px)</label>
@@ -186,9 +187,10 @@ function render() {
   document.querySelectorAll('[data-mode]').forEach(e => e.onclick = () => { S.mode = e.dataset.mode; render(); });
   document.querySelectorAll('[data-cos]').forEach(e => e.onclick = () => verdict(e.dataset.cos, e.dataset.v, true));
   if (S.mode === 'look') { clearTimeout(timer); drawLook(); return; }
-  $('#pivot').value = S.pivot; $('#fcat').value = S.fcat; $('#fverdict').value = S.fverdict;
+  $('#pivot').value = S.pivot; $('#fcat').value = S.fcat; $('#fverdict').value = S.fverdict; $('#fuse').value = S.fuse;
   $('#pivot').onchange = e => { S.pivot = e.target.value; drawPoses(); };
   $('#fcat').onchange = e => { S.fcat = e.target.value; drawPoses(); };
+  $('#fuse').onchange = e => { S.fuse = e.target.value; render(); };
   $('#fverdict').onchange = e => { S.fverdict = e.target.value; drawPoses(); };
   $('#dups').onchange = e => { S.dups = e.target.checked; drawPoses(); };
   $('#fchp').value = S.fchp || ''; $('#fchp').onchange = e => { S.fchp = e.target.value; drawPoses(); };
@@ -269,8 +271,10 @@ function schedule() {
 
 // ---------------------------------------------------------------- poses
 function category(q) { return q.combat && q.scene ? 'combat + scène' : q.combat ? 'combat' : q.scene ? 'scène' : 'usage inconnu'; }
+const USE = { useful: 'utiles (dessinées sur la TI)', later: 'plus tard (scènes pas encore tracées, dialogues de combat)', useless: 'inutiles (jamais dessinées)' };
 function keep(q) {
   const v = q.verdict;
+  if (S.fuse !== 'all' && q.use !== S.fuse) return false;       // the poses no TI screen draws stay out
   if (S.fcat === 'combat' && !q.combat) return false;
   if (S.fcat === 'scene' && !q.scene) return false;
   if (S.fcat === 'scene1' && q.n_scenes !== 1) return false;

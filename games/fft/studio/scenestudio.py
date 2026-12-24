@@ -984,6 +984,7 @@ def gates(sid):
         why = 'Studio de sprites absent de cet arbre (feat/fft-sprite-studio pas encore fusionnée)'
         return dict(view=view, characters=dict(ok=False, unavailable=why),
                     poses=dict(ok=False, unavailable=why), ready=False, sprites=SPRITE_STUDIO)
+    import lookposes
     chars, poses = [], []
     for key, e in sorted(_scene_poses(ss, sid).items(), key=lambda kv: str(kv[0])):
         if not isinstance(key, str):
@@ -1001,15 +1002,18 @@ def gates(sid):
                           look=look.get('state'), ok=look.get('state') == 'approved',
                           why=None if look.get('state') == 'approved' else
                           'look %s' % (look.get('state') or 'pas encore choisi')))
+        ok = lookposes.allowed(e['sheet'], rec)          # seen in a film, or approved in a batch
         for pid in sorted(e['poses'], key=ss._order):
+            if lookposes.drawn_in(key, pid, sid) is False:
+                continue                            # never drawn on the TI: nothing to judge
             v = rec['poses'].get(pid, {}).get('verdict') or {}
             poses.append(dict(person=key, pose=pid, verdict=v.get('value'), state=v.get('state'),
-                              ok=v.get('state') == 'approved', **items.ref(items.ident('pose', key, pid))))
+                              ok=v.get('state') == 'approved' or pid in ok, **items.ref(items.ident('pose', key, pid))))
         for u in e['unknown']:
             poses.append(dict(person=key, pose=None, anim=u['anim'], event=u['event'], ok=False,
                               why='geste %d (événement %s) : banque EVTCHR inconnue' % (u['anim'], u['event'])))
     c = dict(ok=bool(chars) and all(x['ok'] for x in chars), items=chars)
-    p = dict(ok=bool(poses) and all(x['ok'] for x in poses), items=poses)
+    p = dict(ok=(bool(poses) or sid in lookposes.traced()) and all(x['ok'] for x in poses), items=poses)
     return dict(view=view, characters=c, poses=p, ready=view['ok'] and c['ok'] and p['ok'],
                 sprites=SPRITE_STUDIO)
 

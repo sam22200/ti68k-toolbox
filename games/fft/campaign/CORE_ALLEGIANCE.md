@@ -27,6 +27,11 @@ function trials, not a full original action/menu/AI/recruitment playthrough.
   immunity and source context after formula preparation. Both commands use
   their actual source status rows (62/63), rather than an invented effect.
   Job and equipment immunity to Charm/Invite is read from the disc.
+  That is what keeps the unique enemies out of the roster: every job 1 to 73 is immune, so 73 of
+  the story battles' 74 unique enemies are (Miluda, Wiegraf and the bosses included). The one
+  exception is Algus at Fort Zeakden (scenario 04E, ENTD 191), an ordinary Knight (job 76) on
+  the disc: his battle, not built yet, must set `u->statuses.immune[1]|=64` on him. Generic
+  enemies can be invited; monsters too, with Monster Talk.
 - Charm changes the current camp and forces AI. It preserves the initial camp,
   lasts32 clock ticks, refreshes to32 when inflicted again and restores the
   initial camp on expiry/cure or mutable HP-damage cancellation. Successful
