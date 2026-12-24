@@ -2,7 +2,7 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "ramza",
  "disc": "7af579c7bcfd46f2",
- "converter": "62fae39464faabfc",
+ "converter": "9d8370ec066b55cf",
  "poses": {
   "0": {
    "verdict": {
@@ -1913,6 +1913,50 @@
     "note": null,
     "substitute": null
    }
+  },
+  "E0:241": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 001, 0.3 s à l'écran ; geste E0:609 : 13.5 s à l'écran, 149 px de la pose de combat la plus proche, près de la ligne de coupe",
+    "substitute": null,
+    "confidence": "moyenne"
+   }
+  },
+  "E0:242": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 001, 13.2 s à l'écran ; geste E0:609 : 13.5 s à l'écran, 149 px de la pose de combat la plus proche, près de la ligne de coupe",
+    "substitute": null,
+    "confidence": "moyenne"
+   }
+  },
+  "E9:210": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 02c, 0.4 s à l'écran ; geste unique de ramza pendant sa réplique (02c, réplique 7)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E11:210": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 025, 0.1 s à l'écran ; geste unique de ramza pendant sa réplique (025, réplique 24)",
+    "substitute": null,
+    "confidence": "haute"
+   }
   }
  },
  "costumes": {
@@ -1951,5 +1995,240 @@
   "by": "user",
   "at": "2026-12-20T18:27:26",
   "note": "3DS : réglage de base validé"
- }
+ },
+ "undo": [
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E0:241",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E0:241"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 001, 0.3 s à l'écran ; geste E0:609 : 13.5 s à l'écran, 149 px de la pose de combat la plus proche, près de la ligne de coupe",
+       "substitute": null,
+       "confidence": "moyenne"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E0:242",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E0:242"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 001, 13.2 s à l'écran ; geste E0:609 : 13.5 s à l'écran, 149 px de la pose de combat la plus proche, près de la ligne de coupe",
+       "substitute": null,
+       "confidence": "moyenne"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E9:210",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E9:210"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 02c, 0.4 s à l'écran ; geste unique de ramza pendant sa réplique (02c, réplique 7)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E11:210",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E11:210"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 025, 0.1 s à l'écran ; geste unique de ramza pendant sa réplique (025, réplique 24)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E0:241",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E0:241"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 001, 0.3 s à l'écran ; geste E0:609 : 13.5 s à l'écran, 149 px de la pose de combat la plus proche, près de la ligne de coupe",
+       "substitute": null,
+       "confidence": "moyenne"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 001, 0.3 s à l'écran ; geste E0:609 : 13.5 s à l'écran, 149 px de la pose de combat la plus proche, près de la ligne de coupe",
+       "substitute": null,
+       "confidence": "moyenne"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E0:242",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E0:242"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 001, 13.2 s à l'écran ; geste E0:609 : 13.5 s à l'écran, 149 px de la pose de combat la plus proche, près de la ligne de coupe",
+       "substitute": null,
+       "confidence": "moyenne"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 001, 13.2 s à l'écran ; geste E0:609 : 13.5 s à l'écran, 149 px de la pose de combat la plus proche, près de la ligne de coupe",
+       "substitute": null,
+       "confidence": "moyenne"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E9:210",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E9:210"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 02c, 0.4 s à l'écran ; geste unique de ramza pendant sa réplique (02c, réplique 7)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 02c, 0.4 s à l'écran ; geste unique de ramza pendant sa réplique (02c, réplique 7)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E11:210",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E11:210"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 025, 0.1 s à l'écran ; geste unique de ramza pendant sa réplique (025, réplique 24)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 025, 0.1 s à l'écran ; geste unique de ramza pendant sa réplique (025, réplique 24)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": []
 }

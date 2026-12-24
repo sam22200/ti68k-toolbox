@@ -2,8 +2,40 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "zalbag",
  "disc": "7af579c7bcfd46f2",
- "converter": "62fae39464faabfc",
- "poses": {},
+ "converter": "9d8370ec066b55cf",
+ "poses": {
+  "E6:231": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 01c, 0.1 s à l'écran ; geste unique de zalbag pendant sa réplique (01c, réplique 10)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E6:248": {
+   "verdict": {
+    "value": "dropped",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T13:13:37-06:00",
+    "note": "Oui, fais ça : l'anneau net E6:247 à la place (le bord droit de E6:248 disparaît sur la TI)",
+    "substitute": "E6:247"
+   }
+  },
+  "E6:245": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T13:22:03-06:00",
+    "note": "Oui, avec le caillou (scène 01c, le caillou d'Algus en vol)",
+    "substitute": null
+   }
+  }
+ },
  "costumes": {},
  "notes": [],
  "look": {
@@ -19,5 +51,178 @@
  "sheets": [
   "ZARU",
   "ZARU2"
- ]
+ ],
+ "undo": [
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E6:231",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:231"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 01c, 0.1 s à l'écran ; geste unique de zalbag pendant sa réplique (01c, réplique 10)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E6:248",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:248"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 01c, 10.0 s à l'écran ; geste E6:645 : 10.0 s à l'écran, 166 px de la pose de combat la plus proche",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E6:231",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:231"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 01c, 0.1 s à l'écran ; geste unique de zalbag pendant sa réplique (01c, réplique 10)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 01c, 0.1 s à l'écran ; geste unique de zalbag pendant sa réplique (01c, réplique 10)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T13:13:30-06:00",
+   "what": "verdict E6:248",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:248"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 01c, 10.0 s à l'écran ; geste E6:645 : 10.0 s à l'écran, 166 px de la pose de combat la plus proche",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "dropped",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T13:13:30-06:00",
+       "note": null,
+       "substitute": null
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T13:13:37-06:00",
+   "what": "verdict E6:248",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:248"
+     ],
+     "before": {
+      "verdict": {
+       "value": "dropped",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T13:13:30-06:00",
+       "note": null,
+       "substitute": null
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "dropped",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T13:13:37-06:00",
+       "note": "Oui, fais ça : l'anneau net E6:247 à la place (le bord droit de E6:248 disparaît sur la TI)",
+       "substitute": "E6:247"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T13:22:03-06:00",
+   "what": "verdict E6:245",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:245"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T13:22:03-06:00",
+       "note": "Oui, avec le caillou (scène 01c, le caillou d'Algus en vol)",
+       "substitute": null
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": []
 }

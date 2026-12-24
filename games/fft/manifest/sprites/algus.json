@@ -2,7 +2,7 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "algus",
  "disc": "7af579c7bcfd46f2",
- "converter": "62fae39464faabfc",
+ "converter": "9d8370ec066b55cf",
  "poses": {
   "57": {
    "verdict": {
@@ -163,6 +163,116 @@
     "note": "animation 44 gardée",
     "substitute": null
    }
+  },
+  "E4:220": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 018, 0.2 s à l'écran ; geste unique de algus pendant sa réplique (018, réplique 0)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E5:211": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T13:13:30-06:00",
+    "note": "scène 01a, 0.4 s à l'écran ; geste unique de algus pendant sa réplique (01a, réplique 5)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E6:211": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 01c, 10.5 s à l'écran ; geste E6:601 : 10.5 s à l'écran, 41 px de la pose de combat la plus proche, près de la ligne de coupe",
+    "substitute": null,
+    "confidence": "moyenne"
+   }
+  },
+  "E6:212": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 01c, 0.3 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E6:213": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 01c, 0.9 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E6:215": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 01c, 0.4 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E6:217": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 01c, 0.3 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E11:236": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 025, 7.0 s à l'écran ; geste E11:626 : 8.6 s à l'écran, 123 px de la pose de combat la plus proche",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E11:237": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 025, 6.8 s à l'écran ; geste E11:627 : 6.8 s à l'écran, 137 px de la pose de combat la plus proche, près de la ligne de coupe",
+    "substitute": null,
+    "confidence": "moyenne"
+   }
+  },
+  "E11:238": {
+   "verdict": {
+    "value": "kept",
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-24T11:11:30-06:00",
+    "note": "scène 025, 47.5 s à l'écran ; geste unique de algus pendant sa réplique (025, réplique 1)",
+    "substitute": null,
+    "confidence": "haute"
+   }
   }
  },
  "costumes": {},
@@ -205,5 +315,588 @@
    "note": null,
    "substitute": null
   }
- }
+ },
+ "undo": [
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E4:220",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E4:220"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 018, 0.2 s à l'écran ; geste unique de algus pendant sa réplique (018, réplique 0)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E5:211",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E5:211"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 01a, 0.4 s à l'écran ; geste unique de algus pendant sa réplique (01a, réplique 5)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E6:211",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:211"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 01c, 10.5 s à l'écran ; geste E6:601 : 10.5 s à l'écran, 41 px de la pose de combat la plus proche, près de la ligne de coupe",
+       "substitute": null,
+       "confidence": "moyenne"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E6:212",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:212"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 01c, 0.3 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E6:213",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:213"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 01c, 0.9 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E6:215",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:215"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 01c, 0.4 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E6:217",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:217"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 01c, 0.3 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E11:236",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E11:236"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 025, 7.0 s à l'écran ; geste E11:626 : 8.6 s à l'écran, 123 px de la pose de combat la plus proche",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E11:237",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E11:237"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 025, 6.8 s à l'écran ; geste E11:627 : 6.8 s à l'écran, 137 px de la pose de combat la plus proche, près de la ligne de coupe",
+       "substitute": null,
+       "confidence": "moyenne"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T09:29:22-06:00",
+   "what": "verdict E11:238",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E11:238"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 025, 47.5 s à l'écran ; geste unique de algus pendant sa réplique (025, réplique 1)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E4:220",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E4:220"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 018, 0.2 s à l'écran ; geste unique de algus pendant sa réplique (018, réplique 0)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 018, 0.2 s à l'écran ; geste unique de algus pendant sa réplique (018, réplique 0)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E6:211",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:211"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 01c, 10.5 s à l'écran ; geste E6:601 : 10.5 s à l'écran, 41 px de la pose de combat la plus proche, près de la ligne de coupe",
+       "substitute": null,
+       "confidence": "moyenne"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 01c, 10.5 s à l'écran ; geste E6:601 : 10.5 s à l'écran, 41 px de la pose de combat la plus proche, près de la ligne de coupe",
+       "substitute": null,
+       "confidence": "moyenne"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E6:212",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:212"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 01c, 0.3 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 01c, 0.3 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E6:213",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:213"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 01c, 0.9 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 01c, 0.9 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E6:215",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:215"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 01c, 0.4 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 01c, 0.4 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E6:217",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:217"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 01c, 0.3 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 01c, 0.3 s à l'écran ; geste unique de algus pendant sa réplique (01c, réplique 1)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E11:236",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E11:236"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 025, 7.0 s à l'écran ; geste E11:626 : 8.6 s à l'écran, 123 px de la pose de combat la plus proche",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 025, 7.0 s à l'écran ; geste E11:626 : 8.6 s à l'écran, 123 px de la pose de combat la plus proche",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E11:237",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E11:237"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 025, 6.8 s à l'écran ; geste E11:627 : 6.8 s à l'écran, 137 px de la pose de combat la plus proche, près de la ligne de coupe",
+       "substitute": null,
+       "confidence": "moyenne"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 025, 6.8 s à l'écran ; geste E11:627 : 6.8 s à l'écran, 137 px de la pose de combat la plus proche, près de la ligne de coupe",
+       "substitute": null,
+       "confidence": "moyenne"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T11:11:30-06:00",
+   "what": "approve E11:238",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E11:238"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 025, 47.5 s à l'écran ; geste unique de algus pendant sa réplique (025, réplique 1)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T11:11:30-06:00",
+       "note": "scène 025, 47.5 s à l'écran ; geste unique de algus pendant sa réplique (025, réplique 1)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T13:13:30-06:00",
+   "what": "approve E5:211",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E5:211"
+     ],
+     "before": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-24T09:29:22-06:00",
+       "note": "scène 01a, 0.4 s à l'écran ; geste unique de algus pendant sa réplique (01a, réplique 5)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     },
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-24T13:13:30-06:00",
+       "note": "scène 01a, 0.4 s à l'écran ; geste unique de algus pendant sa réplique (01a, réplique 5)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": []
 }
