@@ -170,7 +170,7 @@ def approved(key):
 
 
 def looks():
-    return [p['key'] for p in ss.persons() if (ss.record(p['key']).get('look') or {}).get('state') == 'approved']
+    return [p['key'] for p in ss.persons() if (ss.look_record(p['key']) or {}).get('state') == 'approved']
 
 
 if __name__ == '__main__':

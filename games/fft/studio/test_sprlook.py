@@ -53,6 +53,7 @@ def main():
         c = Path(d) / 'l.c'
         c.write_text('#include "%s"\nint look(const unsigned char*s,int w,int h,int ox,int oy,const unsigned short*p,'
                      'const char*t,const SprLook*k,void*o){SprFace f;return spr_face_read(t,&f)?spr_look_render(s,w,h,ox,oy,p,&f,k,o):-1;}\n'
+                     'int body(const unsigned char*s,int w,int h,int ox,int oy,const unsigned short*p,int m,const SprLook*k,void*o){return spr_body_render(s,w,h,ox,oy,p,m,k,o);}\n'
                      'void port(const unsigned char*s,const unsigned short*p,int a,int b,int c,void*o){spr_portrait_render(s,p,a,b,c,o);}\n' % SRC)
         subprocess.run(['cc', '-O2', '-Wall', '-Werror', '-ffp-contract=off', '-shared', '-fPIC', str(c), '-o', d + '/l.so', '-lm'], check=True)
         lib = ctypes.CDLL(d + '/l.so')
@@ -91,6 +92,33 @@ def main():
             lib.port(s.ctypes.data_as(ctypes.c_char_p), (ctypes.c_ushort * 16)(*pp), *v, out.ctypes.data_as(ctypes.c_void_p))
             want = ss.portrait_ti(i, dict(zip((k['key'] for k in ss.PORTRAIT_KNOBS), v)))
             assert (out == want).all(), (p['key'], 'portrait', v)
+        seen = set()                            # the monsters' wide body, every family, its shipped frames
+        for p in ss.persons():
+            fam = ss.fmb_of(p['canonical'])
+            if not p['opens'] or not fam:
+                continue
+            i = p['canonical']; seen.add(fam[0])
+            pids = [str(q) for q in ss.native_frames(i)][::1 if '--all' in sys.argv else 7]
+            blob, meta = st.look_src(i, pids)
+            assert blob, (p['key'], 'no source for the console')
+            frames, pal = unspp(blob)
+            ox, oy, milli, bx, by = map(int, meta.split(','))
+            pal = (ctypes.c_ushort * 16)(*pal)
+            mk = {k['key']: k for k in ss.FMB_KNOBS}
+            for t in range(4):
+                look = {k: ss.units.LOOK[k] if not t else rng.choice(v['values']) for k, v in mk.items()}
+                raw = {k: float(st.raw_values(v).split('|')[v['values'].index(look[k])]) for k, v in mk.items()}
+                kn = Look(0, raw['fill'], *(int(raw.get(k, 0)) for k in INTS))
+                for q, f in zip(pids, frames):
+                    out = np.empty((64, 64), np.int8)
+                    ok = lib.body(f.ctypes.data_as(ctypes.c_char_p), f.shape[1], f.shape[0], ox, oy, pal, milli, ctypes.byref(kn),
+                                  out.ctypes.data_as(ctypes.c_void_p))
+                    want = ss.ti_frame(i, q, look)[0]
+                    assert ok or want is None, (p['key'], q, look)
+                    if want is not None and not (out == want).all():
+                        raise AssertionError((p['key'], q, look, np.argwhere(out != want)[:6].tolist()))
+                    n += 1
+        assert len(seen) >= 14, seen
     print('console look = PC look: %d pictures, %.1f s' % (n, time.time() - t0))
 
 

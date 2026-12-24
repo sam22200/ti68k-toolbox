@@ -96,6 +96,11 @@ a second and the game about 30. A flying family hovers for its idle and uses
 its flight for walking, so the bank keeps five poses. The approved previews
 remain `monster_combat_review.py`'s; this writes the art the game draws.
 
+A family's look approved in the Sprite Studio (`manifest/sprites/<family>.json`, read by
+`monster_appearance.approved_look`) redraws its bodies, its formation picture and its previews.
+Measured 2026-12-24 with every family at the fullest fill (.25): 64,378 + 61,088 + 11,004
+bytes, 904 more than shipped, each bank under its 65,512 limit.
+
 `MONSTER_BODY_FAMILIES` picks the families. The default is the ten the 33
 Chapter I encounters place -- Chocobo, Goblin, Bomb, Cuar, Pisco Demon,
 Skeleton, Ahriman, Steel Hawk, Minitaurus and Dragon, listed by

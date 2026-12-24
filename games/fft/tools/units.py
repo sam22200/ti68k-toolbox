@@ -224,6 +224,8 @@ def approved_look(file, pose=None):
         for f in sorted(folder.glob('*.json')) if folder.is_dir() else []:
             rec = json.loads(f.read_text())
             look = rec.get('look') or {}
+            if look.get('body'):                    # a monster's wide body: monster_appearance.approved_look
+                look = {}
             sh = {p: tuple(decision_rule.value(s['shift'])) for p, s in rec.get('poses', {}).items()
                   if decision_rule.in_force(s.get('shift'))[0]}
             for name in rec.get('sheets') or []:
