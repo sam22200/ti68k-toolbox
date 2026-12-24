@@ -83,8 +83,8 @@ class Handler(BaseHTTPRequestHandler):
                 key = m[1]
                 if not m[2]:
                     lk = ss.look_of(key)
-                    return self.send(200, dict(knobs=ss.LOOK_KNOBS, shipped=ss.units.LOOK, look=lk,
-                                               look_id=ss.look_id(lk), record=ss.record(key).get('look')))
+                    return self.send(200, dict(knobs=ss.knobs(key), shipped=ss.units.LOOK, look=lk,
+                                               look_id=ss.look_id(lk), record=ss.look_record(key)))
                 pids = [x for x in q.get('poses', [''])[0].split(',') if x]
                 look = json.loads(q['look'][0]) if q.get('look') else None
                 if m[2] == '/cost':

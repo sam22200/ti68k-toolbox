@@ -116,7 +116,6 @@ async function open(key, keepAnim) {
   S.byPose = Object.fromEntries(S.ch.poses.map(q => [q.pose, q]));
   if (!S.anim || !S.ch.anims.find(a => a.key === S.anim)) S.anim = (S.ch.anims.find(a => a.key === '3') || S.ch.anims[0]).key;
   if (!S.ch.anims.some(a => a.actions.length)) S.tab = 'scene';     // a scene's person: no battle action
-  if (S.ch.fmb) S.mode = 'poses';                                    // a monster: the game's FMB1 body, no look
   render();
 }
 
@@ -139,9 +138,9 @@ function render() {
   $('#main').innerHTML = `
   <div class="row" style="justify-content:space-between">
     <div><h2>${esc((S.cat.find(c => c.key === P.key) || {}).label || P.name)}</h2>
-      <div class="dim">${ch.fmb ? `Monstre : le corps FMB1 que le combat dessine (famille du job ${ch.fmb[0]}, palette ${ch.fmb[1]}, échelle ${(ch.fmb[2] / 1000).toFixed(3)}${ch.fmb[3] ? ', volant' : ''}), cadre 64 x 64 ; pas de look à régler · ` : ''}${ch.sheet.evt ? `Personnage de scène : poses de la banque EVTCHR ${ch.sheet.evt[0]} (couleurs ${ch.sheet.evt[1]}), posées sur le corps de ${esc(ch.sheet.name)}` : `Corps canonique ${esc(ch.sheet.name)} (#${ch.sheet.id}, ${ch.sheet.shp}/${ch.sheet.seq})`} · chapitres ${P.chapters.join(', ')}</div>
-      <div class="tabs" style="margin-top:6px"><button data-mode="poses" class="${S.mode === 'poses' ? 'on' : ''}">Poses et animations</button>${ch.fmb ? '' : `<button data-mode="look" class="${S.mode === 'look' ? 'on' : ''}">Look TI du personnage</button>
-        <span class="small dim">look en vigueur : ${lookState()}</span>`}
+      <div class="dim">${ch.fmb ? `Monstre : le corps FMB1 que le combat dessine (famille du job ${ch.fmb[0]}, palette ${ch.fmb[1]}, échelle ${(ch.fmb[2] / 1000).toFixed(3)}${ch.fmb[3] ? ', volant' : ''}), cadre 64 x 64 · ` : ''}${ch.sheet.evt ? `Personnage de scène : poses de la banque EVTCHR ${ch.sheet.evt[0]} (couleurs ${ch.sheet.evt[1]}), posées sur le corps de ${esc(ch.sheet.name)}` : `Corps canonique ${esc(ch.sheet.name)} (#${ch.sheet.id}, ${ch.sheet.shp}/${ch.sheet.seq})`} · chapitres ${P.chapters.join(', ')}</div>
+      <div class="tabs" style="margin-top:6px"><button data-mode="poses" class="${S.mode === 'poses' ? 'on' : ''}">Poses et animations</button><button data-mode="look" class="${S.mode === 'look' ? 'on' : ''}">Look TI du personnage</button>
+        <span class="small dim">look en vigueur : ${lookState()}</span>
         <button onclick="undoCh('undo')" ${ch.undo ? '' : 'disabled'} title="Annule le dernier changement (verdict, décalage, animation, look)">↶ ${ch.undo}</button><button onclick="undoCh('redo')" ${ch.redo ? '' : 'disabled'} title="Rétablit le changement annulé">↷ ${ch.redo}</button></div>
       ${ch.costumes.length ? `<div class="small" style="margin-top:4px">Changements d'habit : ${costumes}</div>` : ''}</div>
     <div class="card bar">
@@ -392,7 +391,7 @@ function lookPoses() {
 }
 let lookTimer = null, lookSeq = 0;
 async function drawLook() {
-  if (!S.knobs) S.knobs = await api(`api/characters/${S.key}/look`);
+  if (!S.knobs || S.knobsFor !== S.key) { S.knobs = await api(`api/characters/${S.key}/look`); S.knobsFor = S.key; if (!S.knobs.knobs.some(k => k.key === S.sweep)) S.sweep = ''; }
   if (!S.look || S.lookFor !== S.key) { S.look = {...S.ch.look}; S.lookFor = S.key; }
   const K = S.knobs, sh = K.shipped, poses = lookPoses();
   const opt = (k, v, i) => `<option value="${i}" ${String(S.look[k.key]) === String(v) ? 'selected' : ''}>${esc((k.names || k.values)[i])}${String(v) === String(sh[k.key]) ? ' (livré)' : ''}</option>`;
@@ -402,8 +401,8 @@ async function drawLook() {
   $('#look').innerHTML = `
     <h3>Look TI de ${esc(S.ch.person.name)} : un réglage redessine toutes les poses</h3>
     <div class="knobs">${K.knobs.filter(k => !k.adv).map(knob).join('')}</div>
-    <h3 style="margin-top:12px">Yeux</h3>
-    <div class="knobs">${K.knobs.filter(k => k.adv).map(knob).join('')}</div>
+    ${K.knobs.some(k => k.adv) ? `<h3 style="margin-top:12px">Yeux</h3>
+    <div class="knobs">${K.knobs.filter(k => k.adv).map(knob).join('')}</div>` : ''}
     <div class="knobs" style="margin-top:10px">
       <div class="knob"><label>Poses montrées</label><select id="lset">
         <option value="native30">native30 (combat livré)</option><option value="combat">toutes celles de combat</option>

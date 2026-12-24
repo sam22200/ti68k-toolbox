@@ -90,7 +90,7 @@ def needs(sid):
             out.append(_el(items.ident('char', key), 'char', c['name'], 'unknown', c['why']))
             continue
         rec = ss.record(key)
-        look = rec.get('look') or {}
+        look = ss.look_record(key, rec) or {}
         out.append(_el(items.ident('char', key), 'char', 'look de %s' % c['name'],
                        'ok' if c['ok'] else 'proposed' if look.get('state') == 'proposed' or rec.get('look_claude') else 'todo'))
         if ss.person(key).get('named'):

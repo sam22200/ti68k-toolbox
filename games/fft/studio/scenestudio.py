@@ -1058,7 +1058,7 @@ def gates(sid):
                               why='corps pas encore ouvert dans le Studio de sprites (non humain)'))
             continue
         rec = ss.record(key)
-        look = rec.get('look') or {}
+        look = ss.look_record(key, rec) or {}
         chars.append(dict(person=key, name=ss.person(key)['name'], sheet=e['sheet'],
                           **items.ref(items.ident('char', key)),
                           look=look.get('state'), ok=look.get('state') == 'approved',

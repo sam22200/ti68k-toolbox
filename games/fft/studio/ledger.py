@@ -959,9 +959,15 @@ def sprite_likeness(ca, cb):
     return round(1 / (1 + 4 * d), 3)
 
 
+def human_looks(path=None):
+    """finals() of the looks, without the monsters': their wide body has its own converter."""
+    import spritestudio as ss
+    return {k: v for k, v in finals('sprites', 'look', path).items() if not ss.fmb_of(ss.person(k)['canonical'])}
+
+
 def sprite_taste(path=None):
     import spritestudio as ss
-    return taste_of(finals('sprites', 'look', path), [k['key'] for k in ss.LOOK_KNOBS], ss.look_norm, SPRITE_TOL)
+    return taste_of(human_looks(path), [k['key'] for k in ss.LOOK_KNOBS], ss.look_norm, SPRITE_TOL)
 
 
 def predict_sprite(key, path=None, taste=None, fin=None):
@@ -971,7 +977,7 @@ def predict_sprite(key, path=None, taste=None, fin=None):
     import spritestudio as ss
     import units
     taste = taste or sprite_taste(path)
-    fin = fin if fin is not None else finals('sprites', 'look', path)
+    fin = fin if fin is not None else human_looks(path)
     me = sprite_context(key)
     near = sorted(((sprite_likeness(me, sprite_context(s)), s) for s in fin if s != key), reverse=True)
     params, knobs = predict_from(taste, fin, {s: w for w, s in near}, key, SPRITE_TOL, top=SPRITE_TOP)
@@ -1002,7 +1008,7 @@ def sprite_check(path=None):
     """Leave-one-out on the approved looks: per knob, how often the prediction made without
     a person gives that person's own value. {knob: (right, asked)}, plus 'look' (all knobs)."""
     taste = sprite_taste(path)
-    fin = finals('sprites', 'look', path)
+    fin = human_looks(path)
     import spritestudio as ss
     out = {}
     for s in fin:
@@ -1027,11 +1033,11 @@ def propose_sprites(author='claude', keys=None, dry=False, path=None):
     one makes it a doubt in a batch. Returns [{key, value, confidence, note}]."""
     import spritestudio as ss
     taste = sprite_taste(path)
-    fin = finals('sprites', 'look', path)
+    fin = human_looks(path)
     out = []
     for p in ss.persons():
         k = p['key']
-        if keys and k not in keys or not p.get('opens', True):
+        if keys and k not in keys or not p.get('opens', True) or ss.fmb_of(p['canonical']):
             continue
         cur = ss.record(k).get('look') if ss.path(k).exists() else None
         if cur and (cur.get('state') == 'approved' or cur.get('by') == 'user'):

@@ -206,6 +206,7 @@ ss.timeline = lambda name, idx: dict(steps=[dict(frame=210 + idx)])
 ss.pose_id = lambda f, bank=None: str(f) if bank is None or f < 0xd2 else 'E%d:%d' % (bank, f)
 ss._order = lambda pid: (pid.startswith('E'), pid)
 ss.record = lambda k: recs[k]
+ss.look_record = lambda key, rec=None, field='look': (rec or ss.record(key)).get(field)
 sys.modules['spritestudio'] = ss
 sc.decide('01c', 'view', 2); sc.decide('01c', 'trim', None); sc.decide('01c', 'frame', dict(x=104, y=52, w=160))
 g = sc.gates('01c')

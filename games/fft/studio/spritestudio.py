@@ -547,9 +547,10 @@ def native_frames(i):
                    for st in timeline(sheet(i)['seq'], 2 * a + side)['steps']})
 
 
-def _fmb_gray(i, pid):
-    """The FMB1 body of one pose before its outline: monster_body_assets' conversion (the
-    family's scale and palette, the 64 x 64 canvas, feet at (32, 44)), greys 0-3, -1 empty."""
+def _fmb_gray(i, pid, look):
+    """The FMB1 body of one pose under a look, before its outline: monster_body_assets'
+    conversion (the family's scale and palette, the 64 x 64 canvas, feet at (32, 44)), greys
+    0-3, -1 empty."""
     from monster_formation_review import thumbnail
     _, _, scale, _ = fmb_of(i)
     spr = source(i, pid)[0]
@@ -557,10 +558,26 @@ def _fmb_gray(i, pid):
     if not cv.any():
         raise KeyError('empty pose')
     g = thumbnail(cv, spr, 0, scale_milli=scale, width=FMB_SIZE[0], height=FMB_SIZE[1],
-                  feet=FMB_FEET, outline=False)[0]
+                  feet=FMB_FEET, outline=False, look=look)[0]
     if not (g >= 0).any():
         raise KeyError('pose too thin: nothing left at the family scale')
     return g
+
+
+def fmb_box(i, pids):
+    """(x0, y0, x1, y1): the part of the 64 x 64 canvas these poses can reach under any look,
+    outline included (from the source drawings, so that a knob never moves the picture)."""
+    scale, box = fmb_of(i)[2], [64, 64, 0, 0]
+    for p in pids:
+        try:
+            ys, xs = np.nonzero(compose(i, p))
+        except KeyError:
+            continue
+        if len(ys):
+            x, y = (np.floor((v + .5) * scale / 1000).astype(int) + f for v, f in ((xs - OX, FMB_FEET[0]), (ys - OY, FMB_FEET[1])))
+            box = [min(box[0], x.min() - 1), min(box[1], y.min() - 1), max(box[2], x.max() + 2), max(box[3], y.max() + 2)]
+    box = [int(min(64, max(0, v))) for v in box]
+    return box if box[2] > box[0] else [0, 0, 64, 64]
 
 
 def _fmb_record(gray):
@@ -666,6 +683,18 @@ LOOK_KNOBS = [
 ]
 
 
+# What a monster's wide body knows of them (monster_formation_review.thumbnail): its scale is its
+# family's, fixed by the formation cell, and the rest looks for a human's face and clothes.
+# A TI pixel covers 1, 2 or 4 of its source pixels, so .34 would draw what .5 does: .25 instead.
+FMB_KNOBS = [dict(k, values=[.25, .5, .67]) if k['key'] == 'fill' else k
+             for k in LOOK_KNOBS if k['key'] in ('light', 'contrast', 'fill', 'vote', 'line', 'ffline')]
+
+
+def knobs(key):
+    """The look's knobs of a person."""
+    return FMB_KNOBS if fmb_of(person(key)['canonical']) else LOOK_KNOBS
+
+
 def _knob(d, v):
     if isinstance(d, bool):
         return v in (True, 1, '1', 'true', 'oui')
@@ -705,13 +734,33 @@ def look_cost(key, pids, look=None):
                 poses=len(pids), failed=bad)
 
 
+def look_record(key, rec=None, field='look'):
+    """A person's look record, None when it does not apply: on a monster, only one tuned on its
+    wide body counts (`body`); the Skeleton's was approved on the human converter."""
+    rec = (record(key) if path(key).exists() else {}) if rec is None else rec
+    lk = rec.get(field)
+    return lk if lk and lk.get('body') == _body(key) else None
+
+
+def _body(key):
+    from monster_appearance import BODY
+    return BODY if fmb_of(person(key)['canonical']) else None
+
+
+def _look_rec(key, look, **more):
+    v, body = look_norm(look), _body(key)
+    known = {k['key'] for k in knobs(key)}
+    return dict(value={k: v[k] for k in v if v[k] != units.LOOK[k] and k in known}, **more,
+                **({'body': body} if body else {}))
+
+
 def look_of(key):
     """The look in force for a person: its record's (proposed or approved), else the shipped."""
     f = path(key)
     mt = f.stat().st_mtime_ns if f.exists() else 0
     c = _c.get(('look', key))
     if not c or c[0] != mt:
-        v = (record(key).get('look') or {}).get('value') if mt else None
+        v = (look_record(key) or {}).get('value') if mt else None
         c = _c[('look', key)] = (mt, look_norm(v))
     return c[1]
 
@@ -736,15 +785,21 @@ AFTER_LOOK = None                # the live Studio's: called with the key when t
 def set_look(key, look, by='claude', note=None):
     """A person's look: Claude's is proposed, the user's approved; Claude never replaces an
     approved look: his then waits apart in `look_claude` (S3), for the console to try and the
-    user to validate. Returns the look in force."""
+    user to validate. Returns the look in force. On a monster, a look one of its shipped
+    poses cannot hold (the bank's 48 x 40 body) is refused: the game's build would fail."""
     key = person(key)['key']
+    i = person(key)['canonical']
+    if fmb_of(i):
+        lk = _look_rec(key, look)['value']
+        bad = {str(p): e for p in native_frames(i) for g, e in [ti_frame(i, p, lk)] if g is None}
+        if bad:
+            raise ValueError('look refusé, %d poses livrées ne tiennent plus : %s' % (len(bad), next(iter(bad.values()))))
     with _lock:
         rec = record(key)
-        cur = rec.get('look')
+        cur = look_record(key, rec)
         apart = by != 'user' and cur and cur.get('state') == 'approved'
         if apart:
-            v = look_norm(look)
-            rec['look_claude'] = dict(value={k: v[k] for k in v if v[k] != units.LOOK[k]}, by=by, at=now(), note=note)
+            rec['look_claude'] = _look_rec(key, look, by=by, at=now(), note=note)
             save(key, rec)
     if apart:
         ask_done(key, 'look')                   # outside the lock: ask_done takes it
@@ -755,9 +810,7 @@ def set_look(key, look, by='claude', note=None):
         if by == 'user':
             rec.pop('look_claude', None)
         before = core.parts(rec, UNDO_ROOTS)
-        v = look_norm(look)
-        rec['look'] = dict(value={k: v[k] for k in v if v[k] != units.LOOK[k]},
-                           state='approved' if by == 'user' else 'proposed', by=by, at=now(), note=note)
+        rec['look'] = _look_rec(key, look, state='approved' if by == 'user' else 'proposed', by=by, at=now(), note=note)
         core.push_change(rec, before, UNDO_ROOTS, 'look')
         save(key, rec)
     event('look', person=key, look=rec['look']['value'], by=by)
@@ -930,10 +983,12 @@ def look_sheet(key, pids, look=None, sweep=None, zoom=3, cols=12, bg=0):
         font = ImageFont.load_default()
     i = person(key)['canonical']
     base = look_norm(look_of(key) if look is None else look)
-    knob = next((k for k in LOOK_KNOBS if k['key'] == sweep), None)
+    knob = next((k for k in knobs(key) if k['key'] == sweep), None)
     rows = [dict(base, **{sweep: v}) for v in knob['values']] if knob else [base]
     pids = [str(p) for p in pids]
-    cw, ch, ph, lab = units.W * zoom + 6, units.H * zoom + 4, units.H * zoom, 100 if knob else 0
+    x0, y0, x1, y1 = fmb_box(i, pids) if fmb_of(i) else (0, 0, units.W, units.H)   # a TI frame's part shown
+    W, H = x1 - x0, y1 - y0
+    cw, ch, ph, lab = W * zoom + 6, H * zoom + 4, H * zoom, 100 if knob else 0
     if not knob:                                   # wrapped: one PS1 + TI pair per cell
         nrow = (len(pids) + cols - 1) // cols
         W_, H_ = min(len(pids), cols) * cw + 8, nrow * (ph + ch + 14) + 8
@@ -960,11 +1015,11 @@ def look_sheet(key, pids, look=None, sweep=None, zoom=3, cols=12, bg=0):
         s, err = ti_frame(i, pid, lk)
         if s is None:
             row['fail'][pid] = err
-            d.rectangle([x, y, x + units.W * zoom - 1, y + ph - 1], outline=(200, 80, 80))
+            d.rectangle([x, y, x + W * zoom - 1, y + ph - 1], outline=(200, 80, 80))
             d.text((x + 3, y + ph // 2 - 6), 'X', fill=(220, 90, 90), font=font)
             return
-        a = LCD[np.where(s < 0, bg, s)]
-        pic = Image.fromarray(a).resize((units.W * zoom, units.H * zoom), Image.NEAREST)
+        a = LCD[np.where(s < 0, bg, s)[y0:y1, x0:x1]]
+        pic = Image.fromarray(a).resize((W * zoom, H * zoom), Image.NEAREST)
         im.paste(pic, (x, y))
         c = cut(i, pid, lk)
         if c:
@@ -996,11 +1051,12 @@ def ti_frame(i, pid, look=None, shift=None):
     """The TI frame (H x W, greys 0-3, -1 transparent) by the shipped converter under a look
     (default: the look in force for the sheet's person) and the pose's shift (default: the
     one in force, S7), or the reason it cannot make one."""
-    if fmb_of(i):                                   # S2: the game's FMB1 body, no look of its own
-        key = ('ti', int(i), str(pid))
+    if fmb_of(i):                                   # S2: the game's FMB1 body
+        lk = look_norm(sheet_look(i) if look is None else look)
+        key = ('ti', int(i), str(pid), _look_key(lk))
         if key not in _c:
             try:
-                g = _fmb_gray(i, pid)
+                g = _fmb_gray(i, pid, lk)
                 _fmb_record(g)                      # the bank's limits (48 x 40, feet)
                 m = g >= 0
                 g = g.copy()
@@ -1008,8 +1064,8 @@ def ti_frame(i, pid, look=None, shift=None):
                 _c[key] = (g, None)
             except KeyError as e:
                 _c[key] = (None, str(e).strip("'"))
-            except ValueError as e:
-                _c[key] = (None, 'FMB1 : %s' % e)
+            except (ValueError, AssertionError) as e:
+                _c[key] = (None, 'FMB1 : %s' % (e or 'le corps sort de son cadre'))
         return _c[key]
     lk = look_norm(sheet_look(i) if look is None else look)
     sh = tuple(shift_of(i, pid) if shift is None else shift)
@@ -1182,7 +1238,7 @@ def cost(i, pid, look=None):
     if s is None:
         return None
     if fmb_of(i):                                   # its FMB1 frame and a 2-byte offset
-        g = _fmb_gray(i, pid)
+        g = _fmb_gray(i, pid, look_norm(sheet_look(i) if look is None else look))
         rec = _fmb_record(g)
         key = ('cost', rec)
         if key not in _c:
@@ -1579,7 +1635,7 @@ def character(key):
     lk = look_of(p['key'])
     return dict(person=p, sheet=sheet(i), fmb=fmb_of(i), anims=out_anims, poses=ps, ticks=TICKS, notes=rec['notes'], asks=rec.get('asks', []),
                 undo=len(rec.get('undo', [])), redo=len(rec.get('redo', [])),
-                look=lk, look_record=rec.get('look'), look_id=look_id(lk),
+                look=lk, look_record=look_record(p['key'], rec), look_id=look_id(lk),
                 box=bbox(i, [q['pose'] for q in ps]),
                 costumes=costumes, scene_studio=bool(SCENE_STUDIO),
                 budget=dict(native30=set_cost(i, native), native30_n=len(native),

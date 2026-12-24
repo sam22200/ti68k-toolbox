@@ -548,7 +548,7 @@ def test_fmb_monsters():
     for f in nat:                                   # every shipped frame converts
         g, err = ss.ti_frame(i, str(f))
         assert err is None and g.shape == ss.FMB_SIZE[::-1] and (g == 0).any()
-    g = ss._fmb_gray(i, str(nat[0]))
+    g = ss._fmb_gray(i, str(nat[0]), ss.look_norm(None))
     assert ss.cost(i, str(nat[0]))['bytes'] == len(mb.encode(g.clip(0, 3), g >= 0, ss.FMB_FEET)) + 2
     ch = ss.character('bom')
     assert ch['fmb'] and ch['budget']['native30'] > 0 and sum(q['native30'] for q in ch['poses']) == len(nat)
@@ -556,6 +556,46 @@ def test_fmb_monsters():
     assert ss.cut(i, str(nat[0])) == 0
     files = t.character_files('bom')
     assert any(k.endswith('ti.spp') for k in files)
+
+
+def test_monster_look():
+    # the user, 2026-12-24: a monster's look, six knobs; one look per family, nothing ships
+    # before it is approved, and a look tuned on the human converter never reaches a wide body
+    import monster_appearance as ma
+    import sprite_tds as t
+    assert [k['key'] for k in ss.knobs('bom')] == ['light', 'contrast', 'fill', 'vote', 'line', 'ffline']
+    assert ss.knobs('ramza') is ss.LOOK_KNOBS
+    i = ss.person('bom')['canonical']
+    pid = str(ss.native_frames(i)[0])
+    base = ss.ti_frame(i, pid, {})[0]
+    for k, v in (('light', 6), ('contrast', 3), ('fill', .25), ('fill', .67), ('vote', 'dark'), ('line', False), ('ffline', False)):
+        assert (ss.ti_frame(i, pid, {k: v})[0] != base).any(), k
+    assert (ss.ti_frame(i, pid, dict(scale=.4, eye_h=1))[0] == base).all(), 'a human knob does nothing'
+    old_look = ss.record('sukeru')                       # as the user approved it on the human converter, before S14
+    old_look['look'] = dict(value=dict(contrast=2), state='approved', by='user', at='2026-12-20T10:00:00')
+    ss.path('sukeru').write_text(json.dumps(old_look))
+    assert ss.record('sukeru')['look'] and ss.look_record('sukeru') is None
+    assert ss.look_of('sukeru') == ss.look_norm(None)
+    old = ss.RECORDS
+    folder = ma.os.environ.get('FFT_SPRITE_RECORDS')
+    try:
+        ss.set_look('bom', dict(light=4, eye_h=1), 'claude')
+        rec = ss.record('bom')['look']
+        assert rec['value'] == dict(light=4) and rec['body'] == ma.BODY and rec['state'] == 'proposed'
+        ma.os.environ['FFT_SPRITE_RECORDS'] = str(ss.RECORDS); ma._looks.cache_clear()
+        assert ma.approved_look('BATTLE/BOM.SPR') == {}, 'a proposal never ships'
+        ss.set_look('bom', dict(light=4), 'user'); ma._looks.cache_clear()
+        assert ma.approved_look('BATTLE/BOM.SPR') == dict(light=4) and ma.approved_look('BATTLE/CYOKO.SPR') == {}
+        assert ma.approved_look('BATTLE/SUKERU.SPR') == {}
+        f = t.look_files('bom')
+        head, *kn = f['bom/look.txt'].decode().splitlines()
+        assert head.split('\t')[0] == 'approved' and len(kn) == 6 and len(head.split('\t')[-1].split(',')) == 5
+        assert not any(k.endswith(('ref.spp', 'walk.spp', 'pti.spp')) for k in f)
+        ss.undo('bom'); ss.undo('bom')
+    finally:
+        ss.RECORDS = old
+        ma.os.environ.pop('FFT_SPRITE_RECORDS', None) if folder is None else ma.os.environ.update(FFT_SPRITE_RECORDS=folder)
+        ma._looks.cache_clear()
 
 
 def test_compare_with_shipped():

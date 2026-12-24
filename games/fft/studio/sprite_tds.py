@@ -134,7 +134,7 @@ def list_text(chars=None):
         rows.append('\t'.join(map(str, [
             c['key'], _flat(c['label']), ','.join(map(str, c['chapters'])) or '-', c['family'],
             sum(x['value'] == 'kept' for x in v), sum(x['value'] == 'dropped' for x in v),
-            sum(x['state'] == 'approved' for x in v), (rec.get('look') or {}).get('state') or '-',
+            sum(x['state'] == 'approved' for x in v), (ss.look_record(c['key'], rec) or {}).get('state') or '-',
             c['notes'], c['group'], int(c['opens'])])))
     return ('\n'.join(rows) + '\n').encode()
 
@@ -181,8 +181,16 @@ def _character(key):
     return _chars[key][1]
 
 
+def native(ch, pids):
+    got = {q['pose'] for q in ch['poses'] if q['native30']}
+    return [p for p in pids if p in got]
+
+
 def reps(ch, pids):
     """The base look's poses (REPS and the first armed native30 pose), as they are listed."""
+    if ch['fmb']:                                       # a monster: five of the poses the game draws
+        nat = native(ch, pids)
+        return [nat[k * (len(nat) - 1) // 4] for k in range(5)] if len(nat) >= 5 else nat
     armed = [q['pose'] for q in ch['poses'] if q['native30'] and int(q['pose']) > 33] if ch['poses'] else []
     return [p for p in list(REPS) + armed[:1] if p in pids]
 
@@ -370,35 +378,42 @@ def look_files(key):
     lk = ss.look_norm(TRIAL.get(key) or ss.look_of(key))
     i = ch['sheet']['id']
     cuts = [sum(1 for p in pids if ss.cut(i, p, v)) for v in (lk, ss.look_of(key))]   # 0.7 s
+    if ch['fmb']:                                       # those its frame cannot hold: set_look refuses them
+        cuts = [sum(1 for p in native(ch, pids) if ss.ti_frame(i, p, v)[0] is None) for v in (lk, ss.look_of(key))]
     lines = ['\t'.join([rec.get('state') or 'livré', rec.get('by') or '-', ','.join(str(pids.index(p)) for p in rp),
                         '1' if key in TRIAL else '0', str(cuts[0]), str(cuts[1]), str(len(pids)),
                         '1' if any(x['what'] == 'look' and x['state'] == 'pending' for x in ch['asks']) else '0',
-                        '1' if ss.record(key).get('look_claude') else '0',
+                        '1' if ss.look_record(key, field='look_claude') else '0',
                         (ss.record(key).get('portrait') or {}).get('state') or 'livré', '1' if key in PTRIAL else '0'])]
     src, meta = look_src(i, rp)
     lines[0] += '\t' + meta
-    for k in ss.LOOK_KNOBS:
+    for k in ss.knobs(key):
         vals = k['values']
         cur = next((n for n, v in enumerate(vals) if v == lk[k['key']]), 0)
         names = k.get('names') or [('%+g' % v if isinstance(v, int) and not isinstance(v, bool) else '%g' % v) for v in vals]
         lines.append('\t'.join([k['key'], _flat(k['label']), str(cur), '|'.join(_flat(n) for n in names),
                                _flat(k['help'])[:150], 'A' if k.get('adv') else '-', raw_values(k)]))
     pk = ss.portrait_norm(PTRIAL.get(key) or ss.portrait_of(key))
-    for k in ss.PORTRAIT_KNOBS:                # S11: the third list, SELECT twice
+    for k in () if ch['fmb'] else ss.PORTRAIT_KNOBS:    # S11: the third list (a monster's portrait has no knob)
         names = k.get('names') or ['%+d' % v for v in k['values']]
         lines.append('\t'.join([k['key'], _flat(k['label']), str(k['values'].index(pk[k['key']])),
                                '|'.join(names), _flat(k['help'])[:150], 'P', raw_values(k)]))
     frames = []
     for p in rp:
         s_, _ = ss.ti_frame(i, p, lk)
+        if ch['fmb']:                                   # the part of its frame its poses reach
+            x0, y0, x1, y1 = ss.fmb_box(i, rp)
+            s_ = (np.full((64, 64), -1) if s_ is None else s_)[y0:y1, x0:x1]
         frames.append(np.where(s_ < 0, 0, s_ + 1).astype(np.uint8))
     out = {key + '/look.txt': ('\n'.join(lines) + '\n').encode()}
     if frames:
         out[key + '/tilook.spp'] = spp(frames, [0] + [int(v) for v in _565(ss.LCD)])
-        out.update(ref_files(key, ch, rp, frames[0].shape))
-    out.update(portrait_files(key, i, pk))
+        if not ch['fmb']:
+            out.update(ref_files(key, ch, rp, frames[0].shape))
     out[key + '/looksrc.spp'] = src
-    out.update(walk_files(key))
+    if not ch['fmb']:
+        out.update(portrait_files(key, i, pk))
+        out.update(walk_files(key))
     return out
 
 
@@ -468,6 +483,9 @@ def look_src(i, pids):
     pals = {ss.source(i, p)[0][:32] for p in pids}
     if len(pals) != 1 or y1 - y0 > 128 or x1 - x0 > 128:
         return b'', '-'                                     # the PC's picture alone, as before
+    if ss.fmb_of(i):                                        # 'ox,oy,scale in thousandths,left,top of the part shown'
+        text = '%d,%d,%d,%d,%d' % (ss.OX - x0, ss.OY - y0, ss.fmb_of(i)[2], *ss.fmb_box(i, pids)[:2])
+        return spp([c[y0:y1, x0:x1] for c in cvs], [int(v) for v in np.frombuffer(pals.pop(), '<u2')]), text
     meta = ['%d,%d' % (ss.OX - x0, ss.OY - y0)]
     meta += [_face_meta(i, p) for p in pids]
     return spp([c[y0:y1, x0:x1] for c in cvs], [int(v) for v in np.frombuffer(pals.pop(), '<u2')]), ';'.join(meta)
@@ -533,10 +551,10 @@ def try_look(key, value):
         TRIAL[key] = ss.look_norm(None)
         return TRIAL[key]
     if value == 'claude':                      # S3: Claude's proposal beside an approved look
-        TRIAL[key] = ss.look_norm((ss.record(key).get('look_claude') or {}).get('value'))
+        TRIAL[key] = ss.look_norm((ss.look_record(key, field='look_claude') or {}).get('value'))
         return TRIAL[key]
     lk = dict(ss.look_norm(TRIAL.get(key) or ss.look_of(key)))
-    knobs = {k['key']: k for k in ss.LOOK_KNOBS}
+    knobs = {k['key']: k for k in ss.knobs(key)}
     for kv in str(value).split(';'):
         k, _, n = kv.partition('=')
         if k in knobs and n.strip().lstrip('-').isdigit():
@@ -574,8 +592,11 @@ def _apply(o, out):
         return '%s note #%d' % (key, nid)
     elif t == 'look':
         tried = TRIAL.pop(key, None)
-        ss.set_look(key, tried or ss.look_of(key), 'user',
-                    note='3DS : réglage de base validé' + ('' if tried else ' tel quel'))
+        try:
+            ss.set_look(key, tried or ss.look_of(key), 'user',
+                        note='3DS : réglage de base validé' + ('' if tried else ' tel quel'))
+        except ValueError as e:                # a monster's trial out of its frame: dropped, the look in force stays
+            return '%s %s' % (key, e)
         return '%s look approved' % key
     elif t == 'looktry':
         try_look(key, o.get('value', ''))
