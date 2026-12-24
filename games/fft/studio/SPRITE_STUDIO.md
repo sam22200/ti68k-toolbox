@@ -439,11 +439,19 @@ stays reproducible by `make from-iso` + golden.
     table (sheet, palette), recomputes its approved scale and its flying flag; `ti_frame`
     is the 64 x 64 canvas, feet (32, 44), with the bank's white outline; `cost` is the frame
     `monster_body_bank.encode` packs, plus its 2-byte offset; `native_frames` = the five
-    body poses front and back (hover and flight for a flyer). No look of its own (family
-    `FMB1`: web and 3DS skip the look page). Checked: the 874 frames the bank ships come
+    body poses front and back (hover and flight for a flyer). Checked: the 874 frames the bank ships come
     out identical. Frames from an SP2 file (special attacks) show their reason. Goblin,
     Piscodaemon and Skeleton, on a human SHP but drawn FMB1 in battle, move to it too: a
     look approved for them under the human converter no longer applies.
+  - Monsters' look (user 2026-12-24: « Oui, ajoute-les »): one per family, six knobs
+    (`FMB_KNOBS`: light, contrast, fill, vote, line, FFT line), on the web and on the 3DS, whose
+    converter `spr_body_render` is checked pixel for pixel (`test_sprlook.py`).
+    - Fill is .25/.5/.67: a TI pixel covers 1, 2 or 4 source pixels, so a human's .34 draws .5.
+    - The scale stays the family's (the formation cell); no eyes, portrait, walk or taste ledger.
+    - `look_record` reads only a look marked `body: FMB1`; an older one is ignored.
+    - `set_look` refuses a look under which a shipped pose leaves the 48 x 40 frame.
+    - The game reads an approved look through `monster_appearance.approved_look`; a proposal
+      never ships, and with none approved the three banks keep their bytes.
   - S5: ZR on the look page shows, at the top, the character under the look tried beside the
     characters already in the game (`units.CHARS`, each under its look in force), the same
     three poses (`ref.txt`, `ref.spp`).
