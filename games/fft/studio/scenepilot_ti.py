@@ -946,6 +946,37 @@ def play(sid='00d', limit=6000, log=print):
     return px, err, keys
 
 
+def publish(sid, log=print):
+    """The real player's film of a scene (play) as the Studio's TI film (x/studio/scenes/S/ti,
+    scenestudio.film_ti's files): the web client and the console show the scene as it will
+    ship, beside the PS1. A line spread over several boxes keeps the first one's frame."""
+    import re
+    import shutil
+    from PIL import Image
+    src, out = folder(sid), sc.WORK / sid / 'ti'
+    px = np.load(src / 'frames.npy')
+    trace = json.loads((src / 'build.json').read_text())['trace']
+    ps1, lines = sc.track(sid, 'ps1')['lines'], {}
+    for m in re.finditer(r'tilog: dlg (\d+) (\d+) ([^|]*)\|(.*)', (src / 'player.log').read_text()):
+        beat = int(m[2])
+        k = trace[beat]['line']
+        if k in lines:
+            lines[k]['text'] += ' ' + m[4].strip()
+        else:
+            lines[k] = dict(i=int(m[1]), f=int(m[1]), beat=beat, event=ps1[k]['event'], message=ps1[k]['message'],
+                            speaker=m[3], text=m[4].strip())
+    shutil.rmtree(out, ignore_errors=True)
+    (out / 'frames').mkdir(parents=True)
+    for i, fr in enumerate(px):
+        Image.fromarray(sc.GREYS[fr]).save(out / 'frames' / ('%05d.png' % i), optimize=True)
+    track = dict(side='ti', fps=TI_HZ, n=len(px), frames=len(px), width=160, height=100, lines=list(lines.values()),
+                 presses=json.loads((src / 'keys.json').read_text()), hold_s=.5, done=True, made=sc.now(),
+                 source='le vrai lecteur de scènes de la TI (scenepilot_ti)')
+    (out / 'track.json').write_text(json.dumps(track, indent=1, ensure_ascii=False) + '\n')
+    log('film TI %s : %d images, %d répliques' % (sid, len(px), len(lines)))
+    return track
+
+
 def measure(sid='00d', log=print):
     """The calculator's own code on the 68000 (tools/bin/ti-cycles, datasheet timings):
     native_scene.c built as the Makefile builds fftscn, with -DRT_CYCLES instead of -pack
@@ -1217,7 +1248,7 @@ def gifs(sid='00d', fps=16, side_fps=5, log=print):
 
 
 if __name__ == '__main__':
-    # scenepilot_ti.py SID [--rows N] [play]
+    # scenepilot_ti.py SID [--rows N] [play | measure | compare | gifs | publish]
     args = sys.argv[1:]
     sid = args[0] if args else '00d'
     rows = int(args[args.index('--rows') + 1]) if '--rows' in args else 3
@@ -1229,5 +1260,7 @@ if __name__ == '__main__':
         compare(sid)
     elif 'gifs' in args:
         gifs(sid)
+    elif 'publish' in args:
+        publish(sid)
     else:
         build(sid, rows)
