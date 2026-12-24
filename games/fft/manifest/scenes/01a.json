@@ -13,9 +13,9 @@
  "decisions": {
   "view": {
    "value": 2,
-   "state": "proposed",
+   "state": "approved",
    "author": "claude",
-   "at": "2026-12-24T16:02:10-06:00",
+   "at": "2026-12-24T17:38:08-06:00",
    "note": "le cadrage du film final",
    "previous": {
     "value": 2,
@@ -35,9 +35,9 @@
     "hmax": 6,
     "caps": true
    },
-   "state": "proposed",
+   "state": "approved",
    "author": "claude",
-   "at": "2026-12-24T16:02:10-06:00",
+   "at": "2026-12-24T17:38:08-06:00",
    "note": "le cadrage du film final",
    "previous": {
     "value": {
@@ -57,9 +57,9 @@
     "y": 101,
     "w": 160
    },
-   "state": "proposed",
+   "state": "approved",
    "author": "claude",
-   "at": "2026-12-24T16:02:10-06:00",
+   "at": "2026-12-24T17:38:08-06:00",
    "note": "le cadrage du film final",
    "previous": {
     "value": null,
@@ -605,6 +605,158 @@
       "state": "proposed",
       "author": "claude",
       "at": "2026-12-24T16:02:10-06:00",
+      "note": "le cadrage du film final",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:16:48-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T17:38:08-06:00",
+   "what": "view approved",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "view"
+     ],
+     "before": {
+      "value": 2,
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-24T16:02:10-06:00",
+      "note": "le cadrage du film final",
+      "previous": {
+       "value": 2,
+       "state": "approved",
+       "author": "user",
+       "at": "2026-12-21T03:16:49-06:00",
+       "note": "3DS : la valeur par défaut, choisie"
+      }
+     },
+     "after": {
+      "value": 2,
+      "state": "approved",
+      "author": "claude",
+      "at": "2026-12-24T17:38:08-06:00",
+      "note": "le cadrage du film final",
+      "previous": {
+       "value": 2,
+       "state": "approved",
+       "author": "user",
+       "at": "2026-12-21T03:16:49-06:00",
+       "note": "3DS : la valeur par défaut, choisie"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T17:38:08-06:00",
+   "what": "trim approved",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "trim"
+     ],
+     "before": {
+      "value": {
+       "view": 2,
+       "walls": [
+        2,
+        3
+       ],
+       "hmax": 6,
+       "caps": true
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-24T16:02:10-06:00",
+      "note": "le cadrage du film final",
+      "previous": {
+       "value": {
+        "view": 1,
+        "walls": 2,
+        "hmax": 9
+       },
+       "state": "approved",
+       "author": "claude",
+       "at": "2026-12-21T03:43:11-06:00",
+       "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)"
+      }
+     },
+     "after": {
+      "value": {
+       "view": 2,
+       "walls": [
+        2,
+        3
+       ],
+       "hmax": 6,
+       "caps": true
+      },
+      "state": "approved",
+      "author": "claude",
+      "at": "2026-12-24T17:38:08-06:00",
+      "note": "le cadrage du film final",
+      "previous": {
+       "value": {
+        "view": 1,
+        "walls": 2,
+        "hmax": 9
+       },
+       "state": "approved",
+       "author": "claude",
+       "at": "2026-12-21T03:43:11-06:00",
+       "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T17:38:08-06:00",
+   "what": "frame approved",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "frame"
+     ],
+     "before": {
+      "value": {
+       "x": 176,
+       "y": 101,
+       "w": 160
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-24T16:02:10-06:00",
+      "note": "le cadrage du film final",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:16:48-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     },
+     "after": {
+      "value": {
+       "x": 176,
+       "y": 101,
+       "w": 160
+      },
+      "state": "approved",
+      "author": "claude",
+      "at": "2026-12-24T17:38:08-06:00",
       "note": "le cadrage du film final",
       "previous": {
        "value": null,

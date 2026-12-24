@@ -13,9 +13,9 @@
  "decisions": {
   "view": {
    "value": 2,
-   "state": "proposed",
+   "state": "approved",
    "author": "claude",
-   "at": "2026-12-21T03:43:11-06:00",
+   "at": "2026-12-24T17:38:08-06:00",
    "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)",
    "previous": {
     "value": 2,
@@ -27,9 +27,9 @@
   },
   "trim": {
    "value": null,
-   "state": "proposed",
+   "state": "approved",
    "author": "claude",
-   "at": "2026-12-21T09:49:25-06:00",
+   "at": "2026-12-24T17:38:08-06:00",
    "note": "recadrage par défaut : extérieur, rien de coupé ; acteurs du film PS1",
    "previous": {
     "value": null,
@@ -51,9 +51,9 @@
      108
     ]
    },
-   "state": "proposed",
+   "state": "approved",
    "author": "claude",
-   "at": "2026-12-24T16:01:54-06:00",
+   "at": "2026-12-24T17:38:08-06:00",
    "note": "le cadrage du film final",
    "previous": {
     "value": null,
@@ -327,6 +327,146 @@
       "state": "proposed",
       "author": "claude",
       "at": "2026-12-24T16:01:54-06:00",
+      "note": "le cadrage du film final",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:43:11-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T17:38:08-06:00",
+   "what": "view approved",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "view"
+     ],
+     "before": {
+      "value": 2,
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T03:43:11-06:00",
+      "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)",
+      "previous": {
+       "value": 2,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:43:11-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     },
+     "after": {
+      "value": 2,
+      "state": "approved",
+      "author": "claude",
+      "at": "2026-12-24T17:38:08-06:00",
+      "note": "reproposé après la perte de la fiche (proposition du 2026-12-19)",
+      "previous": {
+       "value": 2,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:43:11-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T17:38:08-06:00",
+   "what": "trim approved",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "trim"
+     ],
+     "before": {
+      "value": null,
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-21T09:49:25-06:00",
+      "note": "recadrage par défaut : extérieur, rien de coupé ; acteurs du film PS1",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:43:11-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     },
+     "after": {
+      "value": null,
+      "state": "approved",
+      "author": "claude",
+      "at": "2026-12-24T17:38:08-06:00",
+      "note": "recadrage par défaut : extérieur, rien de coupé ; acteurs du film PS1",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:43:11-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-24T17:38:08-06:00",
+   "what": "frame approved",
+   "changes": [
+    {
+     "path": [
+      "decisions",
+      "frame"
+     ],
+     "before": {
+      "value": {
+       "x": 136,
+       "y": 108,
+       "w": 160,
+       "span": [
+        120,
+        108,
+        184,
+        108
+       ]
+      },
+      "state": "proposed",
+      "author": "claude",
+      "at": "2026-12-24T16:01:54-06:00",
+      "note": "le cadrage du film final",
+      "previous": {
+       "value": null,
+       "state": "approved",
+       "author": "default",
+       "at": "2026-12-21T03:43:11-06:00",
+       "note": "default: a first guess, to choose in the map step"
+      }
+     },
+     "after": {
+      "value": {
+       "x": 136,
+       "y": 108,
+       "w": 160,
+       "span": [
+        120,
+        108,
+        184,
+        108
+       ]
+      },
+      "state": "approved",
+      "author": "claude",
+      "at": "2026-12-24T17:38:08-06:00",
       "note": "le cadrage du film final",
       "previous": {
        "value": null,
