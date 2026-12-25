@@ -5869,8 +5869,9 @@ static const u8 *unit_frame(u8 rot, u8 i)
 #endif
     if (k) k += dir & 1;                              // a pose: front, back
     else {
-        // the walk's legs a quarter faster than the source's, as its tiles (WALK_FRAMES)
-        k = st.mode == M_WALK && i == st.sel ? walk_seq[(t + (t >> 2)) & 15] : idle_seq[t & 31];
+        // the walk's legs at the source's pace though its tiles go faster (WALK_FRAMES): a
+        // quarter faster, its poses took the decodes the units standing wait for (67 frames)
+        k = st.mode == M_WALK && i == st.sel ? walk_seq[t & 15] : idle_seq[t & 31];
         if (dir & 1) k += 5;
     }
     if (dir & 2) k += UNIT_FRAMES;

@@ -1289,7 +1289,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   No ability was used in these turns: the name box was not measured (~1 s kept from the
   grilling).
 - TARGET (30 fps, half the frames): a tile 7 frames, a climb, drop or jump 10 (a hop table);
-  since 2026-12-25 5 and 8, the legs a quarter faster (the user, after a session on the 3DS: the
+  since 2026-12-25 5 and 8, the legs unchanged (the user, after a session on the 3DS: the
   source's own pace, measured the same at 0.23 s a tile, felt slow: « 30 % plus rapide »);
   the attack: standing 5, wind-up to 13, blow to 16, the hit at 16 (hit pose 24, the number
   24), the EXP at +29, the JP at +51 (18 frames each), the menu at +78 (+28 when nothing is
