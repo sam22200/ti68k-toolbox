@@ -1,6 +1,7 @@
 /* written by audio_layout.py from audio_layout.c: do not edit */
 #define L_BattleBag 594
 #define L_CD_SOURCE_MAP 104
+#define L_CD_UNIT_NAMES 46
 #define L_Deploy 32
 #define L_Deploy__col 1
 #define L_Deploy__confirm 4
@@ -50,8 +51,11 @@
 #define L_Map__who 58
 #define L_Map__wrow 59
 #define L_ModCtx__cdesc 48
+#define L_ModCtx__common 398
+#define L_ModCtx__igfx 406
 #define L_ModCtx__items 200
 #define L_ModCtx__map_tiles 40
+#define L_ModCtx__pgfx 272
 #define L_ModCtx__state 28
 #define L_ModCtx__w 32
 #define L_Pending 8
@@ -71,7 +75,9 @@
 #define L_Scene__step 0
 #define L_State 2284
 #define L_State__abil 1834
+#define L_State__act 1800
 #define L_State__act_t 1824
+#define L_State__acted 1815
 #define L_State__ai 1859
 #define L_State__atk 1822
 #define L_State__crit 1826
@@ -84,6 +90,7 @@
 #define L_State__lvup 1854
 #define L_State__menu 1811
 #define L_State__mode 9
+#define L_State__moved 1814
 #define L_State__open_beat 2066
 #define L_State__open_fade 2077
 #define L_State__open_offset 2072
@@ -120,7 +127,13 @@
 #define L_Unit__female 11
 #define L_Unit__hp 54
 #define L_Unit__job 5
+#define L_Unit__level 6
 #define L_Unit__max_hp 56
+#define L_Unit__mp 58
+#define L_Unit__name 10
+#define L_Unit__team 3
+#define L_Unit__x 0
+#define L_Unit__z 1
 #define L_Work__dialog 51
 #define L_Work__dialog_key 346
 #define L_Work__path_step 26351

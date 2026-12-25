@@ -26,6 +26,7 @@ typedef struct {
     uint8_t *state; size_t state_len;      /* snapshot: now; timeline: the start */
     uint8_t *pre; size_t pre_len;          /* snapshot: the pre-roll checkpoint */
     char *inputs;                          /* timeline inputs, or the pre-roll's */
+    char *journal;                         /* the last events (monitor_journal), in report.json */
     uint64_t frames;
 } Bug;
 

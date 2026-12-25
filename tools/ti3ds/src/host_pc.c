@@ -162,6 +162,7 @@ int main(int argc, char **argv)
             FILE *f = fopen(v, "wb"); fwrite(png, 1, n, f); fclose(f); free(png);
             i++;
         } else if (!strcmp(a, "--audio-tables") && v) { if (audio_tables(v)) { fprintf(stderr, "ti3ds: cannot read %s\n", v); return 1; } i++;
+        } else if (!strcmp(a, "--journal")) { au_journal = 1;      /* off here: the game's checks read the other events */
         } else if (!strcmp(a, "--audio")) { static char j[65536]; audio_json(0, j, sizeof j); puts(j);
         } else if (!strcmp(a, "--hash")) {
             uint32_t h = 2166136261u, k;

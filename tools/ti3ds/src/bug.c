@@ -8,6 +8,7 @@
 #include "png.h"
 #include "state.h"
 #include "session.h"
+#include "monitor.h"
 
 #ifndef TI3DS_GIT
 #define TI3DS_GIT "dev"
@@ -18,14 +19,15 @@ volatile int *bug_kick(void) { return &kick; }
 
 void bug_free(Bug *b)
 {
-    free(b->annot); free(b->state); free(b->pre); free(b->inputs);
-    b->annot = NULL; b->state = NULL; b->pre = NULL; b->inputs = NULL;
+    free(b->annot); free(b->state); free(b->pre); free(b->inputs); free(b->journal);
+    b->annot = NULL; b->state = NULL; b->pre = NULL; b->inputs = NULL; b->journal = NULL;
 }
 
 void bug_capture(Bug *b, int mode)
 {
     bug_free(b);
     emu_lcd(b->lv, &b->levels);
+    b->journal = monitor_journal(60);
     session_random_hex(b->id, 16, 0);
     session_bug_name(b->title, sizeof b->title);
     b->desc[0] = 0;
@@ -96,10 +98,12 @@ static int put_png(const char *dir, const char *name, const Bug *b, int annotate
 
 int bug_write(Bug *b, char *dir, size_t dn, char *err, size_t errlen)
 {
-    char root[300], tmp[400], title[160], desc[1400], meta[3000], when[32], build[80], att[300] = "";
+    char root[300], tmp[400], title[160], desc[1400], *meta, when[32], build[80], att[300] = "";
     time_t t = time(NULL);
     struct tm *tm = localtime(&t);
     int bad = 0, delta = 0;
+    size_t cap = 3000 + (b->journal ? strlen(b->journal) : 0);
+    if (!(meta = malloc(cap))) { snprintf(err, errlen, "no memory"); return -1; }
     snprintf(root, sizeof root, "%s/bug-reports", session_root());
     mkdir(session_root(), 0777); mkdir(root, 0777);
     snprintf(tmp, sizeof tmp, "%s/.tmp-%s", root, b->id);
@@ -153,18 +157,19 @@ int bug_write(Bug *b, char *dir, size_t dn, char *err, size_t errlen)
         if (s) *s = 0;
         memmove(build, build + 7, strlen(build + 7) + 1);
     }
-    snprintf(meta, sizeof meta,
+    snprintf(meta, cap,
              "{\"report_id\": \"%s\", \"mode\": \"%s\", \"title\": \"%s\", \"description\": \"%s\", "
              "\"created_at\": \"%s\", \"clock\": \"console local time\", \"program\": \"%s\", \"archive\": \"%s\", "
              "\"game_build\": \"%s\", \"emulator_build\": \"ti3ds %s\", \"screenshot_attached\": %s, "
              "\"annotated\": %s, \"timeline_frames\": %llu, \"replayable\": %s, \"lcd_hash\": \"%08lx\", "
-             "\"emulated_s\": %.1f, \"states\": \"%s\", \"base_state\": \"%s\", \"attachments\": [%s]}",
+             "\"emulated_s\": %.1f, \"states\": \"%s\", \"base_state\": \"%s\", \"attachments\": [%s], \"journal\": %s}",
              b->id, b->mode == BUG_TIMELINE ? "timeline" : "snapshot", title, desc, when, session_program(),
              config_get("archive", ""), build, TI3DS_GIT, b->shot ? "true" : "false", b->annot ? "true" : "false",
              (unsigned long long)b->frames, b->inputs && !b->broken ? "true" : "false",
              (unsigned long)emu_lcd_hash(), emu_total_cycles() / (double)(emu_cycles_per_frame() * EMU_FPS),
-             delta ? "delta" : "full", delta ? config_get("base_state", "") : "", att);
+             delta ? "delta" : "full", delta ? config_get("base_state", "") : "", att, b->journal ? b->journal : "[]");
     bad |= put_file(tmp, "report.json", meta, strlen(meta));
+    free(meta);
     if (bad || rename(tmp, dir)) {
         snprintf(err, errlen, "SD: report not written (full?)");
         session_log("bug %s: SD write failed", b->id);

@@ -6,6 +6,7 @@
 #include <stddef.h>
 void monitor_event(const char *fmt, ...);
 size_t monitor_events_json(uint64_t since, char *out, size_t n);
+char *monitor_journal(int max);                 /* the last events, for a bug report */
 void monitor_arm(void);                         /* error breakpoints; after a boot or a state load */
 void monitor_disarm(void);
 int monitor_armed(void);

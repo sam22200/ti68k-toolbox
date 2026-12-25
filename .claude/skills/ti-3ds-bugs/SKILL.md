@@ -20,7 +20,7 @@ mark it instead.
 
 | File | What |
 |---|---|
-| `report.json` | title `<archive>_<DD-MM>_<SESSION>_<NN>`, description (often dictated, French), mode (snapshot / timeline), build, emulator |
+| `report.json` | title `<archive>_<DD-MM>_<SESSION>_<NN>`, description (often dictated, French), mode (snapshot / timeline), build, emulator; `journal`: the last 60 game events before it (turns, actions, HP, screens, AMS errors), read it first |
 | `screenshot.png` (+ `screenshot-raw.png`) | the screen at the bug, red pen strokes when annotated |
 | `pre.t3s` + `pre-inputs.log` | snapshot: the machine 10-20 s before and the keys since |
 | `state.t3s` | snapshot: the machine at the bug, rebuilt on the PC by replaying the pre-roll |

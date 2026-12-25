@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""src/audio_layout.h: where the battle's and the other screens' fields are, for audio.c and
-audio_screens.c, from audio_layout.c. build-3ds.sh runs it, so an app is always the current
+"""src/audio_layout.h: where the battle's and the other screens' fields are, for audio.c,
+audio_screens.c and journal.c, from audio_layout.c. build-3ds.sh runs it, so an app is always the current
 game's; nothing of the game's own build or checks does.
     audio_layout.py           rewrites the header when a structure of the game has changed
     audio_layout.py --check   1 when it no longer matches the game: the 3DS would stay silent there"""
@@ -16,6 +16,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT, out = HERE.parents[1], HERE / 'src/audio_layout.h'
 src, screens = ((HERE / 'src' / f).read_text() for f in ('audio.c', 'audio_screens.c'))
+src += (HERE / 'src/journal.c').read_text()
 used = set(re.findall(r'\bL_(\w+)', src + screens))
 used |= set(re.findall(r'\b(?:N|O|UP)\((\w+__\w+)\)', screens))
 used |= {'State__' + f for f in re.findall(r'\b[BH]\((\w+)\)', src)}

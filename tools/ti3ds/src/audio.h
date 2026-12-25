@@ -19,4 +19,5 @@ void audio_key(int tikey, int down);                  /* a key of the calculator
 void audio_reload(void);                             /* the RAM was replaced: no difference taken across it */
 int audio_next(uint32_t *cursor, AuEvent *out);      /* 1 = an event copied, the cursor moved on */
 size_t audio_json(uint32_t since, char *out, size_t n);
+extern int au_journal;                               /* journal.c: the game's events in words (monitor.c), sound files or not */
 #endif

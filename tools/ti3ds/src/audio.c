@@ -4,6 +4,10 @@
 #include "audio_in.h"
 #include "audio_layout.h"
 
+/* ---- the disc's tables (audio_rip.py): each map's tunes, the items' types, the weapons' sounds,
+   the abilities' effect files (-1 none), then the story's cues (audio_screens.c) ---- */
+static struct { char magic[4]; uint8_t map[128][4], type[256], swing[32], hit[32], guard[32]; int16_t effect[512]; } tab;
+
 #define EV_N 256u
 static AuEvent ev[EV_N];
 static volatile uint32_t ev_n;                       /* one producer: the emulation thread */
@@ -13,6 +17,7 @@ int au_ambient;
 void au_put(int kind, int id, int arg)
 {
     AuEvent *e = &ev[ev_n % EV_N];
+    if (!tab.magic[0]) return;                       /* no sound files: only the journal follows the game */
     if (kind == AU_ENV && id >> 8) au_ambient = 1;
     if ((kind == AU_ENV && id == 0xFF) || (kind == AU_OFF && id == 0xFFFF)) au_ambient = 0;
     e->frame = au_now; e->kind = (uint8_t)kind; e->id = (uint16_t)id; e->arg = (uint16_t)arg;
@@ -42,10 +47,6 @@ size_t audio_json(uint32_t since, char *out, size_t n)
                                e.kind == AU_ENV ? env_text(e.arg) : "");
     return at + (size_t)snprintf(out + at, n - at, "]}");
 }
-
-/* ---- the disc's tables (audio_rip.py): each map's tunes, the items' types, the weapons' sounds,
-   the abilities' effect files (-1 none), then the story's cues (audio_screens.c) ---- */
-static struct { char magic[4]; uint8_t map[128][4], type[256], swing[32], hit[32], guard[32]; int16_t effect[512]; } tab;
 
 int audio_tables(const char *path)
 {
@@ -171,6 +172,7 @@ void au_play(int tune, int fade)
     if (tune == tune_on) return;
     if (tune_on) put(AU_FADE, fade);
     if (tune) put(AU_MUSIC, tune);
+    if (tune && tab.magic[0]) jot("musique %d", tune);
     tune_on = tune;
 }
 
@@ -266,20 +268,21 @@ static void weather(void)                            /* battle_map_run_weather_c
     }
 }
 
-void audio_reload(void) { reloaded = 1; }
+void audio_reload(void) { if (!reloaded) jot("état chargé"); reloaded = 1; }
 
 void audio_frame(uint64_t frame)
 {
     int i, mode, t;
     au_now = (uint32_t)frame;
     m = emu_ram();
-    if (!tab.magic[0]) return;
-    if (reloaded) { st_slot = 0; memset(&o, 0, sizeof o); screens_leave(); story_reset(1); }
+    if (!tab.magic[0] && !au_journal) return;
+    if (reloaded) { journal_reset(); st_slot = 0; memset(&o, 0, sizeof o); screens_leave(); story_reset(1); }
     if (!find_state()) {
         if (o.turner) put(AU_OFF, o.turner);
         if (o.charge) put(AU_OFF, o.charge);
         memset(&o, 0, sizeof o);
         reloaded = 0; mod = 0;
+        journal_battle(0, 0, 0);
         screens_frame();
         return;
     }
@@ -317,6 +320,7 @@ void audio_frame(uint64_t frame)
         uint32_t w = rd32(mod + L_ModCtx__w);
         if (w < RAM - 32768) story_frame(w + L_Work__dialog, w + L_Work__dialog_key, (int)H(open_offset), B(open_beat));
     }
+    journal_battle(st, mod, desc);
     o.on = 1; o.tick = B(tick); o.mode = mode; o.act_t = t; o.atk = B(atk); o.tgt = B(tgt); o.abil = (int)H(abil); o.cx = B(cx); o.cz = B(cz); o.menu = B(menu); o.sub = B(sub); o.skill = B(skill);
     o.page = B(page); o.deny = B(deny); o.turn = B(turn); o.path_i = B(path_i);
     o.reveal = (int)H(open_reveal); o.offset = (int)H(open_offset); o.beat = B(open_beat); o.stage = B(open_stage);

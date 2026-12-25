@@ -37,7 +37,7 @@ for what, p in (('the Titanium image', t3.IMAGE), ('the sound tables', tables), 
         sys.exit(0)
 
 fails = []
-emu = t3.Emu.start(state, extra=['--audio-tables', str(tables)])
+emu = t3.Emu.start(state, extra=['--audio-tables', str(tables), '--journal'])
 emu.L.update({k: int(v) for k, v in re.findall(r'#define L_(\w+) (\d+)', (T3 / 'src/audio_layout.h').read_text())})
 
 
@@ -113,6 +113,10 @@ def story():
     check('Formation', heard(), ['sfx 1', 'fade 16', 'music 31'])
     emu.keys('ENTER', gap=60); heard(); emu.keys('RIGHT', gap=60)
     check('the next tab of a unit\'s sheet', heard(), ['sfx 6'])
+    told = [e['text'] for e in emu.events()]
+    check('the journal, screen by screen', [t for t in told if t.startswith(('écran', 'victoire'))][-9:],
+          ['victoire', 'écran : carte du monde', 'écran : ville', 'écran : magasin', 'écran : ville', 'écran : carte',
+           'écran : formation', 'écran : équipement', 'écran : capacités'])
 
 
 try:
@@ -135,6 +139,11 @@ try:
     back()
     emu.post(f'/mem?addr={unit(0, "hp")}', bytes(2)); emu.frames(1)
     check('Ramza falls: the man\'s cry', heard(), ['sfx 154'])
+    hurt = emu.events()[-1]['text']
+    check('the journal tells it', [hurt[:15], hurt[-9:]], ['  Ramza : PV 15', '-154), KO'])
+    r = emu.post('/bug?title=journal&desc=')
+    kept = emu.get(f"/fs/bug-reports/{r['report_id']}/report.json")['journal']
+    check('a bug report ends with it', [kept[-1].split('s  ', 1)[1]], [hurt])
     for end, want in ((1, ['fade 120']), (2, ['fade 90', 'music 50'])):
         back(); poke('end', end); emu.frames(1)
         check(['', 'victory at Orbonne: no tune', 'defeat: Game Over\'s tune'][end], heard(), want)

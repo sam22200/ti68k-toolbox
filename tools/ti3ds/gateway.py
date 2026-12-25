@@ -454,6 +454,8 @@ def markdown(root, out):
         if att:
             lines.append('- **Files**: ' + ', '.join(f'[{a}]({rel(os.path.join(d, a))})' for a in att))
         lines += ['', '> ' + ' '.join((m.get('description') or '(no description)').split()), '']
+        if m.get('journal'):                            # the game's last events before it (ti3ds journal.c)
+            lines += ['Just before:', '', '```', *m['journal'][-12:], '```', '']
         for name in ('screenshot.png', 'timeline.gif', 'preroll.gif'):
             if os.path.exists(os.path.join(d, name)):
                 lines += [f"![{name}]({rel(os.path.join(d, name))})", '']

@@ -78,6 +78,15 @@ changes hands 0x97, equipped 0x0A, learned 0x98, dismissed 9, saved or deployed 
 then 0x43, into a battle 0x6C. An ignored key is silent. The music fades out when no screen is found
 for 4 seconds (the game is left).
 
+## The journal
+
+The same observation, in words: `tools/ti3ds/src/journal.c` writes the turns, actions, hit points,
+places, screens and dialogue into the emulator's event list, beside the AMS errors. `ti-3ds events
+-f` follows it from the PC and every bug report ends with its last 60 lines. It needs no sound
+file, costs nothing in the game, and is off in the PC host unless asked (`--journal`). A place or a
+screen is told once it has held still: the AI tries tiles before it moves, the map's fade draws two
+screens in turn.
+
 ## Not there yet
 
 - Landing on grass, wood or a rug has the default landing sound (the original: 0x28, 0x3A).

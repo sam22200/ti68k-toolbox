@@ -76,6 +76,7 @@ static void spoken(uint32_t key)
             else if (!best || (best->event < sy.event && say[i].event > sy.event)) best = &say[i];
         }
     if (!best) return;
+    jot("dialogue : événement %d, message %d", best->event, best->order);
     if (best->event != sy.event) enter(best->event);
     run(best->order - 1, 1);
     sy.open = best->order;
@@ -214,7 +215,7 @@ static int map(void)
     int sc = N(Map__screen), result = (int)au_rd16(s + L_Map__result), was = old[L_Map__result] << 8 | old[L_Map__result + 1];
     calm = sc == O(Map__screen) ? calm + 1 : 0;      /* its fade draws with the screen that is left (worldmap.c) */
     if (!result && sc < 12 && calm >= 6) au_play(sc == SC_SHOP && N(Map__fur) ? T_FUR : tune[sc], 16);
-    if (money && old_money != au_rd32(money)) return S_GIL;
+    if (money && old_money != au_rd32(money)) { jot("gils : %u -> %u", (unsigned)old_money, (unsigned)au_rd32(money)); return S_GIL; }
     if (result != was) return result >= 100 ? S_LEAVE : S_CONFIRM;
     if (UP(Map__moving)) return S_PATH;
     if (O(Map__moving) && !N(Map__moving)) return S_ARRIVE;
@@ -321,11 +322,29 @@ static void still(void)                              /* the scenes' ambiences st
 
 void screens_leave(void) { prog = P_NONE; lost = au_now; room = 0; key = TIKEY_VOID; still(); }
 
+static void journal_screen(void)                     /* the program, then its own screen */
+{
+    static const char *const name[P_N] = { "", "titre", "scène", "déploiement", "carte du monde", "formation" };
+    static const char *const place[12] = { "carte", "ville", "magasin", "achat ou vente", "essayage", "bureau", "recrutement", "renommer", "fourreur", "bar", "rumeurs", "rumeur" };
+    static const char *const sheet[13] = { "équipe", "menu", "statut", "équipement", "capacités", "apprendre", "jobs", "choix d'un objet", "objet", "inventaire", "ordre", "tableau des jobs", "" };
+    static int was, screen, last, still;
+    int sc = prog == P_MAP ? N(Map__screen) : prog == P_MANAGE ? N(Manage__screen) : prog == P_TITLE ? N(Title__screen) : 0;
+    if (prog != was) { if (prog) jot("écran : %s", name[prog]); was = prog; screen = 0; }
+    still = sc == last ? still + 1 : 0; last = sc;   /* the map's fade draws both screens in turn */
+    if (sc != screen && still >= 6) {
+        if (prog == P_MAP && sc < 12) jot("écran : %s", place[sc]);
+        else if (prog == P_MANAGE && sc < 13) jot("écran : %s", sheet[sc]);
+        else if (prog == P_TITLE) jot("écran : %s", sc ? "sauvegardes" : "titre");
+        screen = sc;
+    }
+}
+
 void screens_frame(void)
 {
     static int (*const read[P_N])(void) = { NULL, title, scene, deploy, map, manage };
     int sound;
     find_program();
+    journal_screen();
     if (!prog) { if (au_now - lost == GRACE) { au_play(0, 30); still(); } return; }
     if (fresh) {
         memcpy(old, au_m + s, size[prog]);

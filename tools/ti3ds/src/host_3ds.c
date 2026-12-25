@@ -17,6 +17,7 @@
 #include "emu.h"
 #include "link.h"
 #include "state.h"
+#include "audio.h"
 #include "audio_3ds.h"
 #include "session.h"
 #include "http.h"
@@ -1027,11 +1028,11 @@ static void bug_submit(void)
     (void)err;
     if (send_phase || BUSY(JOB_SEND)) return;             /* already on its way */
     send_bug = bug;                                       /* the job owns the states and the drawing now */
-    bug.annot = NULL; bug.state = NULL; bug.pre = NULL; bug.inputs = NULL;
+    bug.annot = NULL; bug.state = NULL; bug.pre = NULL; bug.inputs = NULL; bug.journal = NULL;
     send_phase = 1;
     if (job_start(JOB_SEND)) {                            /* no thread: give everything back */
         send_phase = 0;
-        bug.annot = send_bug.annot; bug.state = send_bug.state; bug.pre = send_bug.pre; bug.inputs = send_bug.inputs;
+        bug.annot = send_bug.annot; bug.state = send_bug.state; bug.pre = send_bug.pre; bug.inputs = send_bug.inputs; bug.journal = send_bug.journal;
         memset(&send_bug, 0, sizeof send_bug);
         snprintf(bug_status, sizeof bug_status, "Envoi impossible, réessaie"); bug_status_err = 1;
     }
@@ -1997,6 +1998,7 @@ int main(void)
             else if ((emu_thread = threadCreate(emu_main, NULL, 64 * 1024, prio + 1, -2, false))) emu_core = 0;
         }
         session_log("emulation thread on core %d", emu_core);
+        au_journal = config_get_int("journal", 1);
         audio_start(ROOT "/audio", prio - 4);
     }
     /* the API last, just before the loop (after the boot, the SD scan and the emulation thread): a request arriving while the image loads killed
