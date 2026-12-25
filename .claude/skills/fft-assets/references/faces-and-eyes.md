@@ -109,9 +109,25 @@ drawing on images over five rounds (2026-12-25): one drawing for all was refused
 the grey slant first, then its own cells; show today's drawing beside, large, at real size and
 walking. "Today's is better" is an answer (Bomb, Hydra, Ahriman).
 
-**Not done**: the monsters on their own SHP, which no converter opens yet. `MON`: the demons
-(DEMON), Queklain (KYUKU), Velius (VERI), Zalera (ZARUE), Hashmalum (HASYU), Adramelk (ADORA),
-Byblos (BIBUROS), Reis's dragon (REZE_D), DAMI, HEBI, TETSU. `ARUTE` and `KANZEN`: Altima's two forms.
+**The demons and the bosses** (`monster_appearance.BOSSES`, open in the Sprite Studio since
+2026-12-25, in no bank yet). The proposed looks were accepted in one go to move on (user, 2026-12-25);
+some can be better: look at each again, on images, when its battle is ripped. All have light +2,
+contrast +2 (Queklain, Byblos: light +2 alone), their greys are flat without it.
+
+| Sheet | Eye on the disc | Accepted for now |
+|---|---|---|
+| KYUKU Queklain | a white pixel in black | a black brow, the pupil under it |
+| VERI Velius, DEMON, HEBI Serpentarius | under a dark brow, one side of the face readable | two eyes and a frown |
+| HASYU Hashmalum, BIBUROS Byblos, REZE_D (Reis) | one light pixel, profile | a slanted brow, the pupil behind a white cell |
+| ADORA Adramelk | the salmon pixel, low, under the brow's ridge (not the orange horn) | the same, in greys |
+| TETSU Steel Giant | two red pixels in a black hood, off on two steps of the walk | two white cells in black, kept on |
+| ZARUE Zalera, ARUTE, KANZEN Altima | none visible (head down; a face of 3 cells) | no eye; wings -1 (Zalera), +1 (KANZEN) |
+
+- Altima's forms are 60 and 116 source pixels tall: scale 400 and 325 hold every pose in the 40 rows.
+  533 and 440 read better but need a body of about 52 rows (an engine change, not decided).
+- An eye reference on an attack frame (29 and up on MON) reads the attack half of the SPR
+  (`Heads.frame`); before that it matched empty canvases, and backs got eyes.
+- DAMI is a test card (no job, no scene): left closed.
 
 ## Traps
 

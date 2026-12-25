@@ -1,0 +1,49 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "queklain",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "257bb1d344c15336",
+ "poses": {},
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "light": 2,
+   "m_eyes": true
+  },
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-25T08:22:26-06:00",
+  "note": "proposition de Claude acceptée pour avancer (« accepte-les pour avancer »), à améliorer quand on arrivera à ces combats",
+  "body": "FMB1"
+ },
+ "undo": [
+  {
+   "at": "2026-12-25T08:22:26-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": null,
+     "after": {
+      "value": {
+       "light": 2,
+       "m_eyes": true
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-25T08:22:26-06:00",
+      "note": "proposition de Claude acceptée pour avancer (« accepte-les pour avancer »), à améliorer quand on arrivera à ces combats",
+      "body": "FMB1"
+     }
+    }
+   ]
+  }
+ ],
+ "redo": [],
+ "sheets": [
+  "KYUKU"
+ ]
+}

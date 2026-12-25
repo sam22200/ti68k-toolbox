@@ -548,6 +548,24 @@ def test_every_monster_listed():
 
 
 
+def test_bosses():
+    # the demons and the bosses open through the same conversion, every pose the battle would draw
+    # (their ability included) in the bank's frame; Altima's giants take their own scale and anchor
+    from monster_appearance import BOSSES
+    cat = {ss.sheet(c['canonical'])['name']: c for c in ss.catalogue() if c['group'] == 'X'}
+    for name, scale in BOSSES.items():
+        i = cat[name]['canonical']
+        assert cat[name]['opens'] and cat[name]['family'] == 'FMB1' and scale in (None, ss.fmb_of(i)[2]), name
+        nat = ss.native_frames(i)
+        assert len(nat) >= 24 and all(ss.ti_frame(i, str(f))[1] is None for f in nat), name
+        heads = ss.fmb_heads(i)
+        back = {s['frame'] for a in (3, 12) for s in ss.timeline(ss.sheet(i)['seq'], 2 * a + 1)['steps']}
+        eyes = {f for f in nat if heads.at(ss.fmb_canvas(i, str(f)), ss.fmb_of(i)[2])[2]}
+        front = {s['frame'] for a in (3, 12) for s in ss.timeline(ss.sheet(i)['seq'], 2 * a)['steps']}
+        assert not eyes & back and (front <= eyes or not heads.views), name      # an eye on every step, none on a back
+    assert not cat['DAMI']['opens']                 # the disc's test card
+
+
 def test_fmb_monsters():
     # S2: the ordinary monster families open through the game's FMB1 conversion
     # (monster_body_assets), its frames and their bytes as the bank packs them

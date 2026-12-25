@@ -42,6 +42,26 @@ VIEWS = {
               dict(at=[(2, -4, -15, -3, -14)],                                 # its eyes as they are, the border of its heads
                    own=[(-1, -5, '20'), (-2, -4, '200'), (-3, -3, '200'), (-3, -2, '200'), (-4, -1, '200'), (-4, 0, '20'),
                         (-4, 1, '20')])],
+    # the demons and the bosses (monster_appearance.BOSSES); Zalera looks down, no eye shows
+    'KYUKU': [dict(at=[(2, -1, -31, -1, -31), (1, -1, -29, -1, -29), (17, -1, -31, -1, -31), (26, -1, -31, -1, -31),
+                       (33, 3, -30, 3, -30)],
+                  own=[(-1, -1, '330'), (0, 0, '30')])],
+    'VERI': [dict(at=[(2, -5, -27, -2, -26)],
+                 own=[(-2, -1, '31013'), (-2, 0, '13131'), (-2, 1, '11111')])],
+    'DEMON': [dict(at=[(2, -2, -24, -1, -23)],
+                  own=[(-3, -1, '33133'), (-3, 0, '03030'), (-3, 1, '00000')])],
+    'HASYU': [dict(at=[(2, -10, -23, -8, -22)],
+                  own=[(-1, -1, '330'), (-1, 0, '0301'), (-1, 1, '0011')])],
+    'ADORA': [dict(at=[(2, -10, -15, -8, -13)],
+                  own=[(-1, -1, '2331'), (-1, 0, '1031'), (-1, 1, '1111')])],
+    'BIBUROS': [dict(at=[(2, -8, -16, -8, -16), (1, -9, -17, -9, -17), (29, -6, -22, -6, -22), (30, 0, -27, 0, -27)],
+                    own=[(-1, -1, '330'), (-1, 0, '0301'), (-1, 1, '0011')])],
+    'REZE_D': [dict(at=[(2, -15, -24, -13, -22)],
+                   own=[(-1, -1, '331'), (-1, 0, '0301'), (-1, 1, '0000')])],
+    'HEBI': [dict(at=[(2, -1, -26, 1, -24), (1, -1, -24, 1, -22), (25, 1, -26, 3, -24), (26, -3, -26, -1, -24)],
+                 own=[(-3, -1, '33033'), (-3, 0, '03030'), (-3, 1, '10101')])],
+    'TETSU': [dict(at=[(2, -6, -27, -6, -27), (1, -7, -24, -7, -24), (5, -5, -24, -5, -24)], more=[(-3, -25, -3, -25)],
+                  own=[(-1, -1, '3333'), (-1, 0, '30333'), (-1, 1, '33303'), (-1, 2, '3333')])],
 }
 WHITE_RING = ('GOB', 'IKA', 'SUKERU', 'YUREI', 'URI')      # a light face: the ring is white, else light grey
 
@@ -51,6 +71,18 @@ GROUPS = {
     'SUKERU': [('Cape', (8, 9, 10, 11)), ('Bras, jambes', (12, 13, 14, 15)), ('Crâne, côtes', (4, 5, 6, 7))],
     'IKA': [('Robe', (9, 10)), ('Bas de la robe', (11, 12, 13, 15)), ('Peau', (4, 5, 6))],
     'YUREI': [('Cape', (9, 10, 11, 12)), ('Peau', (3, 4, 5, 6, 7))],
+    'KYUKU': [('Peau', (6, 7, 8)), ('Plis', (3, 4, 5)), ('Ombre', (13, 14, 15))],
+    'VERI': [('Robe', (6, 7, 8, 9, 10)), ('Tête, cornes', (11, 12, 13, 14, 15)), ('Ceinture', (3, 4, 5))],
+    'DEMON': [('Fourrure', (7, 8, 9, 10)), ('Peau', (3, 4, 5, 6)), ('Cornes, bras', (11, 12, 13, 14))],
+    'ZARUE': [('Ailes, mains', (3, 4, 5, 6)), ('Peau', (7, 8, 9, 10, 11)), ('Os, sangle', (12, 13, 14, 15))],
+    'HASYU': [('Robe', (3, 4, 5)), ('Peau', (7, 8, 9, 10, 11)), ('Crinière', (12, 13, 14, 15))],
+    'ADORA': [('Écailles', (3, 4, 5, 6, 7)), ('Peau', (8, 9, 10, 11)), ('Cornes', (12, 13, 14, 15))],
+    'BIBUROS': [('Corps', (3, 4, 5, 6, 7, 8)), ('Cornes, griffes', (10, 11, 12, 13)), ('Queue', (9, 14, 15))],
+    'REZE_D': [('Corps', (3, 4, 5, 6, 7, 8, 9)), ('Ventre', (10, 11, 12, 13, 14))],
+    'HEBI': [('Corps', (3, 4, 5, 6)), ('Feuillage', (7, 8, 9)), ('Serpent', (10, 11, 12, 13, 14, 15))],
+    'TETSU': [('Armure claire', (2, 3)), ('Métal', (4, 5, 6, 7, 8)), ('Or', (10, 11, 12))],
+    'ARUTE': [('Aile, cheveux', (3, 4, 5, 6, 7)), ('Tenue', (8, 9, 10, 11)), ('Peau', (12, 13, 14, 15))],
+    'KANZEN': [('Os', (2, 3, 4, 5, 6, 7)), ('Tissu', (8, 9, 10, 11)), ('Ailes', (12, 13, 14, 15))],
 }
 
 
@@ -74,7 +106,11 @@ class Heads:
     def frame(self, f):
         import monster_ko_review as mk
         if f not in self._ref:
-            self._ref[f] = mk.compose(self.spr, mk.shape(self.shp, f))
+            spr = self.spr
+            if f >= int.from_bytes(self.shp[4:6], 'little'):       # the attack half, unpacked as the original does
+                import units
+                spr = spr[:512] + units.attack_pixels(spr) + spr[0x8200:0x9200] + bytes(24 * 128)
+            self._ref[f] = mk.compose(spr, mk.shape(self.shp, f))
         return self._ref[f]
 
     def _find(self, canvas, view):

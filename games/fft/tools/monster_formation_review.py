@@ -24,10 +24,11 @@ import units
 
 
 def thumbnail(canvas, spr, palette, *, scale_milli=None, width=32, height=26,
-              feet=(16, 21), outline=True, look=None, heads=None):
+              feet=(16, 21), outline=True, look=None, heads=None, foot=96):
     """outline=False leaves the white ring out: a body bank's packer adds its own.
     look: the Sprite Studio's knobs a wide body knows (light, contrast, fill, vote, line,
     ffline: units.sprite's own rules); units.LOOK's values are the reviewed conversion.
+    foot: the canvas row of the feet anchor (a giant's is lower).
     heads: the family's monster_eyes.Heads, for the eyes (m_*) and the materials (mat*).
     studio_sprlook.inc's spr_body_render is its C twin."""
     lk = dict(units.LOOK, **(look or {}))
@@ -37,7 +38,7 @@ def thumbnail(canvas, spr, palette, *, scale_milli=None, width=32, height=26,
     scales = range(600, 199, -1) if scale_milli is None else (scale_milli,)
     for scale in scales:
         x = np.floor((xx+.5-64)*scale/1000).astype(int)+feet[0]
-        y = np.floor((yy+.5-96)*scale/1000).astype(int)+feet[1]
+        y = np.floor((yy+.5-foot)*scale/1000).astype(int)+feet[1]
         if np.all(~opaque | ((x >= 1) & (x < width-1) & (y >= 1) & (y < height-1))):
             break
     else:
@@ -45,7 +46,7 @@ def thumbnail(canvas, spr, palette, *, scale_milli=None, width=32, height=26,
     px, py, eyes = heads.at(canvas, scale) if heads and lk['m_eyes'] else (0, 0, ())
     if px or py:
         x = ((2*xx-127)*scale+2*px)//2000+feet[0]
-        y = ((2*yy-191)*scale+2*py)//2000+feet[1]
+        y = ((2*yy-2*foot+1)*scale+2*py)//2000+feet[1]
     valid = (x >= 0) & (x < width) & (y >= 0) & (y < height)
     cell = (y*width+x)[valid]
 

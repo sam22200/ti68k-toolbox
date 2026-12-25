@@ -418,7 +418,8 @@ stays reproducible by `make from-iso` + golden.
   - S14: the console lists every monster on the disc, whatever its chapter, like the jobs:
     sixteen ordinary families (sheets 134-149, DORA2 the Hydra) and the special ones
     (Byblos, the Lucavi, Reis's dragon…), each under its name. Those on their own SHP
-    (MON, CYOKO) open since S2 (below); the special ones stay « bientôt ».
+    (MON, CYOKO) open since S2 (below); the demons and bosses since 2026-12-25
+    (`monster_appearance.BOSSES`, in no bank; Altima's two forms at their own scale); DAMI, a test card, stays « bientôt ».
     The web list shows the console's groups, titles and French names, and every monster's
     PS1 picture (user 2026-12-21: « pourquoi t'as pas listé les monstres »).
   - Scene people (user 2026-12-21: « il manque le père de Ramza »): a person a scene draws
