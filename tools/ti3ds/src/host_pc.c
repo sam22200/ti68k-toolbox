@@ -15,6 +15,7 @@
 #include "link.h"
 #include "state.h"
 #include "session.h"
+#include "audio.h"
 #include "http.h"
 #include "cycles.h"
 
@@ -160,6 +161,8 @@ int main(int argc, char **argv)
             uint8_t *png; size_t n = session_png(&png, 1);
             FILE *f = fopen(v, "wb"); fwrite(png, 1, n, f); fclose(f); free(png);
             i++;
+        } else if (!strcmp(a, "--audio-tables") && v) { if (audio_tables(v)) { fprintf(stderr, "ti3ds: cannot read %s\n", v); return 1; } i++;
+        } else if (!strcmp(a, "--audio")) { static char j[65536]; audio_json(0, j, sizeof j); puts(j);
         } else if (!strcmp(a, "--hash")) {
             uint32_t h = 2166136261u, k;
             for (k = 0; k < emu_ram_size(); k++) h = (h ^ emu_ram()[k]) * 16777619u;

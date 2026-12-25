@@ -20,6 +20,7 @@
 #include "bug.h"
 #include "verify.h"
 #include "fxfilm.h"
+#include "audio.h"
 
 #define TI3DS_VERSION "1.0"
 void (*api_host_info)(char *out, size_t n);   /* host extras for /status: fps, battery... */
@@ -192,13 +193,13 @@ static void do_send(const HttpReq *req, HttpResp *resp)
 static void do_status(HttpResp *resp)
 {
     if (!emu_booted()) {
-        char host[512] = "";
+        char host[900] = "";
         if (api_host_info) api_host_info(host, sizeof host);
         OK("{\"ok\": true, \"version\": \"" TI3DS_VERSION "\", \"calc\": null, \"image\": \"missing\"%s%s}",
            host[0] ? ", " : "", host);
         return;
     }
-    char host[512] = "", err[160];
+    char host[900] = "", err[160];
     int done, total, busy = link_progress(&done, &total), levels;
     static uint8_t lcd[EMU_LCD_W * EMU_LCD_H];
     emu_lcd(lcd, &levels);
@@ -359,6 +360,12 @@ void api_handle(const HttpReq *req, HttpResp *resp)
     if (!strcmp(p, "/events")) {                              /* ?since=SEQ */
         uint64_t since = query_get(req->query, "since", v, sizeof v) ? strtoull(v, NULL, 10) : 0;
         resp->body = malloc(65536); resp->len = monitor_events_json(since, (char *)resp->body, 65536);
+        resp->owned = 1; resp->status = 200;
+        return;
+    }
+    if (!strcmp(p, "/audio")) {                               /* ?since=N: the sound events (audio.c) */
+        uint32_t since = query_get(req->query, "since", v, sizeof v) ? (uint32_t)strtoul(v, NULL, 10) : 0;
+        resp->body = malloc(16384); resp->len = audio_json(since, (char *)resp->body, 16384);
         resp->owned = 1; resp->status = 200;
         return;
     }

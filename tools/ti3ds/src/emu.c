@@ -193,7 +193,7 @@ uint32_t emu_rom_base(void) { return tihw.rom_base; }
 
 int emu_read(uint32_t addr, uint8_t *out, uint32_t len)
 {
-    if (addr + len <= tihw.ram_size) { memcpy(out, tihw.ram + addr, len); return 0; }
+    if (addr < tihw.ram_size && len <= tihw.ram_size - addr) { memcpy(out, tihw.ram + addr, len); return 0; }
     if (addr >= tihw.rom_base && addr - tihw.rom_base + len <= tihw.rom_size) {
         memcpy(out, tihw.rom + (addr - tihw.rom_base), len); return 0;
     }
@@ -202,7 +202,7 @@ int emu_read(uint32_t addr, uint8_t *out, uint32_t len)
 
 int emu_write_ram(uint32_t addr, const uint8_t *in, uint32_t len)
 {
-    if (addr + len <= tihw.ram_size) { memcpy(tihw.ram + addr, in, len); return 0; }
+    if (addr < tihw.ram_size && len <= tihw.ram_size - addr) { memcpy(tihw.ram + addr, in, len); return 0; }
     /* Flash too, straight into its image (no program/erase cycle): an archived variable
        patched in place, e.g. the Studio's preview rewriting a descriptor's effects block */
     if (addr >= tihw.rom_base && addr - tihw.rom_base + len <= tihw.rom_size) {

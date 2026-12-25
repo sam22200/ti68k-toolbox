@@ -17,6 +17,7 @@
 #include "emu.h"
 #include "link.h"
 #include "state.h"
+#include "audio_3ds.h"
 #include "session.h"
 #include "http.h"
 #include "png.h"
@@ -503,13 +504,19 @@ static const Opt opt_bugs[] = {
 static const Opt opt_system[] = {
     { "Reprise au lancement", "resume", 2, NULL, 1 }, { "Protection HW (reboot)", "hw_protect", 2, NULL, 1 },
 };
-static const char *cats[] = { "Affichage", "Appairage", "Bugs", "Système" };
+static const char *vol_names[] = { "Muet", "25 %", "50 %", "75 %", "100 %" };
+static const Opt opt_sound[] = {
+    { "Musique de FFT", "vol_music", 5, vol_names, 4 }, { "Bruitages de FFT", "vol_sfx", 5, vol_names, 4 },
+};
+static const char *cats[] = { "Affichage", "Appairage", "Bugs", "Système", "Son" };
+#define NCATS 5
 static int cat;
 static const Opt *cat_opts(int c, int *n)
 {
     if (c == 0) { *n = 5; return opt_display; }
     if (c == 2) { *n = 3; return opt_bugs; }
     if (c == 3) { *n = 2; return opt_system; }
+    if (c == 4) { *n = 2; return opt_sound; }
     *n = 0; return NULL;
 }
 
@@ -1358,7 +1365,7 @@ static void draw_bottom(void)
             int n, y;
             const Opt *o = cat_opts(cat, &n);
             round_border(4, 31, 92, 186, 8, C_SURF, C_BORDER);
-            for (i = 0; i < 4; i++) {
+            for (i = 0; i < NCATS; i++) {
                 if (i == cat) round_grad(7, 34 + i * 26, 86, 22, 6, C_ACCENT2, C_ACCENT);
                 text(&font_bold, 14, 37 + i * 26, cats[i], i == cat ? C_TXT : C_MUTED);
             }
@@ -1385,6 +1392,7 @@ static void draw_bottom(void)
                         toggle(278, y + 4, v);
                     }
                 }
+            if (cat == 4 && audio_problem()) text_wrap(&font_body, 104, 112, 210, 5, audio_problem(), C_WARN);
         }
     }
     /* status bar */
@@ -1858,7 +1866,7 @@ static void touch(int x, int y, int down_edge)
     } else if (tab == 3) {
         int n;
         const Opt *o = cat_opts(cat, &n);
-        if (x < 98) { i = (y - 34) / 26; if (y >= 34 && i >= 0 && i < 4) cat = i; }
+        if (x < 98) { i = (y - 34) / 26; if (y >= 34 && i >= 0 && i < NCATS) cat = i; }
         else if (cat == 1) {
             if (hit(x, y, 104, 150, 210, 26)) pair_open();
             else if (hit(x, y, 104, 182, 210, 26)) unpair();
@@ -1889,6 +1897,7 @@ static void host_info(char *out, size_t n)
              "\"verify_todo\": %d, \"verdicts_pending\": %d",
              host_fps, speed_pct, emu_ms, cpu_x, emu_core, inet_ntoa(*(struct in_addr *)&ip), bat, pending_count, panel, TI3DS_GIT,
              vtodo, verdict_count);
+    { size_t k = strlen(out); if (k + 4 < n) { strcpy(out + k, ", "); audio_status(out + k + 2, n - k - 2); } }
 }
 
 /* the 68000 runs on its own core (core 2 on the New 3DS), paced on the clock. Between two frames
@@ -1988,6 +1997,7 @@ int main(void)
             else if ((emu_thread = threadCreate(emu_main, NULL, 64 * 1024, prio + 1, -2, false))) emu_core = 0;
         }
         session_log("emulation thread on core %d", emu_core);
+        audio_start(ROOT "/audio", prio - 4);
     }
     /* the API last, just before the loop (after the boot, the SD scan and the emulation thread): a request arriving while the image loads killed
        Azahar about one start in three (no guest exception logged); it still starts without an
@@ -2003,6 +2013,8 @@ int main(void)
         u32 down, held, i;
         touchPosition tp;
         u16 *fb;
+        audio_set(config_get_int("vol_music", 4), config_get_int("vol_sfx", 4),
+                  recording || fl.state == FL_ASKED || fl.state == FL_RUN, !session_speed());
         hidScanInput();
         down = hidKeysDown(); held = hidKeysHeld();
         if (panel == P_STUDIO) {                   /* the Studio owns the buttons, the circle pad too */
@@ -2139,6 +2151,7 @@ int main(void)
                 if (!r) { threadFree(jobs[k].th); jobs[k].kind = JOB_NONE; }
             }
     }
+    audio_stop();
     session_log("exit: API %s", http_stop() ? "stopped" : "thread still running");
     socExit();
     session_log("exit: network closed");

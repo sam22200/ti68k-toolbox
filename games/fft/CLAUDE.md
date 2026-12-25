@@ -16,6 +16,7 @@ and open problems, with a pointer to each subject doc and to the dated reports i
 | Screens: menus, towns, unit sheet, dialogue, story, monsters' bodies | [current/scenes-and-menus.md](current/scenes-and-menus.md) |
 | Combat, surface and weather effects | [current/effects.md](current/effects.md) |
 | Battle-map rendering, camera, turns, reach display | [current/maps.md](current/maps.md) |
+| Original music and sound effects, 3DS emulator only | [current/audio.md](current/audio.md) |
 | Extractor, map Studio, disc-to-TI pipeline | [current/studio.md](current/studio.md) |
 | Bug ledger, checks, playtests | [current/qa.md](current/qa.md) |
 
@@ -67,6 +68,7 @@ first heading is its entry here, so make it say what the file is for.
 
 ## current/
 
+- [audio.md](current/audio.md) -- Audio: the original music and sound effects, on the 3DS emulator only
 - [battle-core.md](current/battle-core.md) -- Battle core: the current state
 - [campaign.md](current/campaign.md) -- Campaign: the current state
 - [effects.md](current/effects.md) -- Effects: the current state

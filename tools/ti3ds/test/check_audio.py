@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""FFT's sound events on ti3ds-pc (make test; no ears needed): a battle state is driven by keys and
+by State fields written in RAM, and the events audio.c gives (GET /audio) must be the ones the
+original plays at those moments (games/fft/current/audio.md). Needs local data, all outside git:
+the Titanium image, the sound tables (read from the disc in 2 s when `make -C games/fft audio` has
+not run) and a battle state of the shipped packages; skipped without one of them.
+    check_audio.py [--state BATTLE.t3s]    default: the newest x/ti3ds-check/battle-*.t3s here"""
+import argparse
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+T3 = Path(__file__).resolve().parents[1]
+FFT = T3.parents[1] / 'games/fft'
+sys.path.insert(0, str(FFT / 'tools'))
+import ti3ds_fft as t3  # noqa: E402
+
+ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+ap.add_argument('--state', type=Path)
+a = ap.parse_args()
+found = sorted((FFT / 'campaign/x/ti3ds-check').glob('battle-*.t3s'), key=lambda p: p.stat().st_mtime)
+state = a.state or (found[-1] if found else None)
+tables, tmp = FFT / 'audio/tables.bin', tempfile.TemporaryDirectory()
+if not tables.exists():
+    tables = Path(tmp.name) / 'tables.bin'
+    subprocess.run([str(T3.parents[0] / 'pyenv/bin/python'), str(FFT / 'tools/audio_rip.py'), tmp.name, '--tables'],
+                   capture_output=True)
+for what, p in (('the Titanium image', t3.IMAGE), ('the sound tables', tables), ('a battle state', state)):
+    if not p or not p.exists():
+        print(f'skip  sound events: {what} is not here ({p})')
+        sys.exit(0)
+
+fails = []
+emu = t3.Emu.start(state, extra=['--audio-tables', str(tables)])
+
+
+class Heard:
+    """The events since the last call, as text: 'music 12', 'sfx 3'..."""
+    at = 0
+
+    def __call__(self):
+        r = emu.get(f'/audio?since={self.at}')
+        self.at = r['next']
+        return [f'{k} {i}' for _, k, i in r['events']]
+
+
+heard = Heard()
+
+
+def check(name, got, want):
+    ok = got == want
+    print(f"{'ok  ' if ok else 'FAIL'} {name}: {', '.join(got) or 'silent'}{'' if ok else '  (expected ' + (', '.join(want) or 'silent') + ')'}")
+    if not ok:
+        fails.append(name)
+
+
+def poke(field, *values):
+    emu.post(f'/mem?addr={emu.addr(field)}', bytes(values))
+
+
+def unit(i, field):
+    return emu.state + emu.L['State__unit'] + i * emu.L['Unit'] + emu.L['Unit__' + field]
+
+
+def back(name='menu', wait=20):
+    """The named state again; what loading it sounded is dropped."""
+    emu.post(f'/state/load?name={name}'); emu.frames(wait); heard()
+
+
+try:
+    emu.find_state(); emu.watch_fft(); emu.frames(20)
+    check('Orbonne: its battle tune', heard(), ['music 12'])
+    emu.until('act', 'eq', 0, max=8000); emu.until('mode', 'eq', t3.mode('MENU'), max=900); emu.frames(60)
+    emu.post('/state/save?name=menu'); heard()
+    emu.post('/state/load?name=menu'); emu.frames(60)
+    check('a state loaded: no phantom sound, the same tune goes on', heard(), [])
+    for keys, want in (('DOWN', ['sfx 3']), ('UP', ['sfx 3']), ('ENTER', ['sfx 1']), ('ESC', ['sfx 2'])):
+        emu.keys(keys, gap=60)
+        check(f'the turn menu, [{keys}]', heard(), want)
+    back()
+    emu.keys('ESC', gap=60); heard()
+    for key, start in (('F1', 11), ('F5', 12)):
+        emu.keys(key, gap=150)
+        check(f'the camera, [{key}]', heard(), [f'sfx {start}', f'off {start}', 'sfx 13'])
+    back()
+    emu.post(f'/mem?addr={unit(0, "hp")}', bytes(2)); emu.frames(1)
+    check('Ramza falls: the man\'s cry', heard(), ['sfx 154'])
+    for end, want in ((1, ['fade 120']), (2, ['fade 90', 'music 50'])):
+        back(); poke('end', end); emu.frames(1)
+        check(['', 'victory at Orbonne: no tune', 'defeat: Game Over\'s tune'][end], heard(), want)
+    # a real blow: the AI plays both sides until a unit attacks, then hit, crit... are written in State
+    back()
+    party = sum(1 << u['i'] for u in emu.snapshot()['units'] if u['team'] == 'P')
+    poke('auto_units', party >> 8, party & 255); poke('ai', t3.ai('THINK')); poke('mode', t3.mode('BROWSE'))
+    for _ in range(40):
+        if not emu.until('mode', 'eq', t3.mode('ACT'), max=6000).get('met') or emu.read('abil', 2) == 0xFFFF:
+            break
+        emu.until('mode', 'ne', t3.mode('ACT'), max=2000)
+    atk, tgt = emu.read('atk'), emu.read('tgt')
+    check('the AI attacks with a weapon', [str(emu.read('abil', 2) == 0xFFFF and emu.read('mode') == t3.mode('ACT'))], ['True'])
+    emu.post('/state/save?name=blow')
+    tab = tables.read_bytes()[4 + 128 * 4:]                  # item types, then swing, hit, guard by type
+    swing, struck = tab[256:288], tab[288:320]
+    for name, hit, crit, lvup in (('hit', 1, 0, 0), ('critical', 1, 1, 0), ('miss', 0, 0, 0), ('hit, level up', 1, 0, 1)):
+        back('blow', 1)
+        poke('hit', hit); poke('crit', crit); poke('lvup', lvup)
+        emu.post(f'/mem?addr={unit(tgt, "hp")}', bytes((0, 200)))
+        emu.frames(130)
+        got = [e for e in heard() if e not in ('sfx 1', 'sfx 2')]
+        kinds = [k for k in range(32) if got and got[0] == f'sfx {swing[k]}']
+        first = got[0] if kinds else 'the swing of a weapon'
+        blow = [] if not hit else ['sfx 114'] if crit else [got[1] if len(got) > 1 and any(got[1] == f'sfx {struck[k]}' for k in kinds)
+                                                           else "the same weapon's hit"]
+        check(f'unit {atk} attacks unit {tgt}, {name}', got, [first] + blow + ['tune 45'] * lvup)
+finally:
+    emu.stop()
+print(f'sound events: {len(fails)} failures')
+sys.exit(bool(fails))

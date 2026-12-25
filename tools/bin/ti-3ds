@@ -9,6 +9,8 @@ Pairing first: the console shows a code (first launch, or Options > Appairage PC
   ti-3ds install IP[:5000] [--image IMG] [--wait]   first setup over the console's FTP (ftpd, ti3ds
                                          closed): the app, the image, ti3ds.cfg paired in advance (no code)
   ti-3ds update                         a new build/3ds/ti3ds.3dsx through the running app (then relaunch it)
+  ti-3ds audio [DIR]                     FFT's original music and effects to the SD (made from the disc by
+                                         make -C games/fft audio, never in git), then relaunch the app
   ti-3ds monitor [--every S] [--fft] [--once]   one status line per period (fps, speed %, bugs, battle)
 Target: TI3DS_HOST / TI3DS_TOKEN override the pairing (default 127.0.0.1:8089 = Azahar here).
 
@@ -356,6 +358,27 @@ def cmd_install(a):
         sys.exit('ti-3ds: no answer after 20 min')
 
 
+def cmd_audio(a):
+    """FFT's original sound on the console's SD card: the files games/fft/tools/audio_rip.py made."""
+    d = a[0] if a and not a[0].startswith('-') else os.path.join(REPO, 'games/fft/audio')
+    if not os.path.exists(os.path.join(d, 'tables.bin')):
+        sys.exit(f'ti-3ds audio: no sound files in {d}: make -C games/fft audio')
+    names = sorted(n for n in os.listdir(d) if n.endswith(('.ffa', '.ffb', '.bin')))
+    try:
+        there = {e['name']: e['size'] for e in req('GET', '/fs/audio')['entries']}
+    except SystemExit:
+        there = {}
+    sent = 0
+    for i, n in enumerate(names):
+        b = open(os.path.join(d, n), 'rb').read()
+        if n.endswith('.ffa') and there.get(n) == len(b):    # a tune's length is its version; the rest is small
+            continue
+        req('PUT', '/fs/audio/' + n, b)
+        sent += len(b)
+        print(f'  {i + 1}/{len(names)} {n} {len(b) / 1e6:.1f} MB', flush=True)
+    print(f'{sent / 1e6:.1f} MB sent; restart the app to hear them')
+
+
 def cmd_monitor(a):
     """One line per period: what runs, its speed, the link, reports waiting; --fft adds the battle."""
     period = float(opt(a, '--every', '2'))
@@ -683,6 +706,7 @@ def main():
     elif c == 'update':                         # the running app replaces its own .3dsx (no ftpd)
         print(req('PUT', '/update', open(os.path.join(T3, 'build/3ds/ti3ds.3dsx'), 'rb').read(), timeout=300))
         print('quit ti3ds and launch it again from the Homebrew Launcher')
+    elif c == 'audio': cmd_audio(a)
     elif c == 'monitor': cmd_monitor(a)
     elif c == 'unpair':
         print(req('POST', '/unpair'))
