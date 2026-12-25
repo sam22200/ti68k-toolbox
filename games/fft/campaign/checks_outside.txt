@@ -19,6 +19,7 @@ campaign-eggs-check untriaged
 campaign-guests-check untriaged
 campaign-monster-body-check untriaged
 campaign-monster-formation-check untriaged
+campaign-human-gestures-check slow (1 min 40, two compilations of the battle; the check itself 1 s): after a change to a human attacker's poses, units.GESTURES or action_anims.gesture_table
 campaign-monster-gestures-check slow (2 min 08 with the 68000 film): after a change to monster_body.inc or ffme
 campaign-monster-ko-check untriaged
 campaign-objectives-check untriaged

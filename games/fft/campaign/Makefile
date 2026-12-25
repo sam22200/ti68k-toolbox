@@ -175,6 +175,9 @@ campaign-monster-ko-check:
 .PHONY: campaign-monster-gestures-check
 campaign-monster-gestures-check: data/ffme.89y
 	$(PY) check_monster_gestures.py --native
+.PHONY: campaign-human-gestures-check
+campaign-human-gestures-check:
+	$(PY) check_human_gestures.py
 .PHONY: campaign-monster-body-check
 campaign-monster-body-check:
 	$(PY) check_monster_body.py
