@@ -110,8 +110,8 @@ appears in eleven encounters elsewhere in the game, none of them Chapter I.
 
 The chapter ships **all sixteen appearances**, not only the ten its own
 encounters place: the player may breed any family and deploy it. They are
-135,566 bytes, past one archive variable, so the extractor splits them in order
-and the loader reads **`ffmb`, `ffmc` then `ffmd`** (63,786 + 60,904 + 10,876).
+134,798 bytes, past one archive variable, so the extractor splits them in order
+and the loader reads **`ffmb`, `ffmc` then `ffmd`** (63,010 + 60,912 + 10,876).
 A job belongs to exactly one bank and `monster_body_of` picks it.
 
 Ahriman and Steel Hawk are flying sheets: their idle is the original hover and
@@ -270,7 +270,7 @@ rendering. Moving the cold validator into the RESOURCES image would return the
 
 | Bank | Bytes | What it holds |
 | --- | ---: | --- |
-| `ffmb` | 63,786 | battle bodies: 8 appearances, 24 jobs, 5 poses |
+| `ffmb` | 63,010 | battle bodies: 8 appearances, 24 jobs, 5 poses |
 | `ffmc` | 60,904 | seven more appearances, 21 jobs |
 | `ffmd` | 10,876 | the sixteenth |
 | `ffma` | 13,082 | formation and Status: 16 appearances and portraits, 48 job aliases |
