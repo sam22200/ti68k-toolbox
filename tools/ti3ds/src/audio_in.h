@@ -4,10 +4,11 @@
 #include "audio.h"
 #include "monitor.h"
 #define RAM 0x40000u
-enum { S_CONFIRM = 1, S_CANCEL = 2, S_CURSOR = 3, S_REFUSED = 5, S_PAGE = 6, S_TEXT_PAGE = 0x2D, S_LETTER = 0x73, S_DONE = 0x85 };
+enum { S_CONFIRM = 1, S_CANCEL = 2, S_CURSOR = 3, S_REFUSED = 5, S_PAGE = 6, S_TEXT_PAGE = 0x2D, S_ERROR = 0x30, S_LETTER = 0x73, S_DONE = 0x85 };
 extern const uint8_t *au_m;                          /* the calculator's RAM */
 extern uint32_t au_now;
 extern int au_ambient;                               /* an ambience was started */
+extern int au_won;                                   /* a battle was won since the world map was last seen */
 void au_put(int kind, int id, int arg);
 void au_play(int tune, int fade);                    /* the music from now on, 0 = none; nothing when it already plays */
 uint32_t au_rd32(uint32_t a);

@@ -12,7 +12,7 @@ static struct { char magic[4]; uint8_t map[128][4], type[256], swing[32], hit[32
 static AuEvent ev[EV_N];
 static volatile uint32_t ev_n;                       /* one producer: the emulation thread */
 uint32_t au_now;
-int au_ambient;
+int au_ambient, au_won;
 
 void au_put(int kind, int id, int arg)
 {
@@ -38,7 +38,7 @@ static const char *env_text(int frames) { static char t[16]; snprintf(t, sizeof 
 
 size_t audio_json(uint32_t since, char *out, size_t n)
 {
-    static const char *const kind[] = { "", "music", "fade", "sfx", "tune", "off", "env", "spell" };
+    static const char *const kind[] = { "", "music", "fade", "sfx", "tune", "off", "env", "spell", "load" };
     AuEvent e;
     size_t at = (size_t)snprintf(out, n, "{\"ok\": true, \"next\": %u, \"events\": [", (unsigned)ev_n);
     int k = 0;
@@ -152,18 +152,18 @@ static int stage(void)
 
 /* how deep each mode is in the player's menus: deeper = confirm, shallower = cancel */
 static const int8_t depth[19] = { 0, 2, 9, 1, 9, 2, 5, 9, 2, 3, 9, 9, 2, 2, 2, 5, 5, -1, 4 };
-enum { M_WALK = 2, M_STATUS = 5, M_ACT = 7, M_PICK = 10, M_CLOCK = 17 };
-enum { S_TURN_L = 0x0B, S_TURN_R = 0x0C, S_TURN_END = 0x0D,
+enum { M_WALK = 2, M_MENU = 3, M_FACE = 4, M_STATUS = 5, M_ACT = 7, M_PICK = 10, M_END = 11, M_CLOCK = 17 };
+enum { S_GIL_ROLL = 4, S_TURN_L = 0x0B, S_TURN_R = 0x0C, S_TURN_END = 0x0D,
        S_UNARMED = 0x18, S_LAND_WATER = 0x23, S_JUMP = 0x27, S_LAND = 0x29, S_CHARGE = 0x1F, S_SUMMON = 0x21, S_WOMAN = 0x45, S_MONSTER = 0x46,
        S_STATUS = 0x71, S_CRITICAL = 0x72, S_BITE = 0x92, S_MAN = 0x9A };
 enum { T_LEVEL = 45, T_DEFEAT = 50, ACT_WIND = 5, ACT_HIT = 16, ACT_CHEER = 45, MONSTER = 0x5E,
-       SUMMONS = 0x3C, SUMMONS_END = 0x4B, BOW_CHARGE = 0x196, BOW_CHARGE_END = 0x19D, CHARGE_TIME = 90, RAIN = 2, THUNDER = 3, THUNDER_FAR = 0xE };
+       SUMMONS = 0x3C, SUMMONS_END = 0x4B, BOW_CHARGE = 0x196, BOW_CHARGE_END = 0x19D, CHARGE_TIME = 90, GIL_TIME = 60, RAIN = 2, THUNDER = 3, THUNDER_FAR = 0xE };
 
 static struct {
-    int on, seen, tick, mode, cx, cz, menu, sub, skill, page, deny, act_t, atk, tgt, abil, again, rain, charge, turn, turner, path_i, air, reveal, offset, beat, stage;
+    int on, seen, tick, mode, cx, cz, menu, sub, skill, page, deny, act_t, atk, tgt, abil, again, rain, charge, turn, turner, path_i, air, reveal, ai, face, reward, loaded;
     unsigned hp[L_UNITS];
     uint8_t pending[L_UNITS];
-    uint32_t charged;
+    uint32_t charged, gil;
 } o;
 static int tune_on;
 
@@ -187,11 +187,24 @@ static void music(void)
     else play(end == 2 ? T_DEFEAT : 0, end == 2 ? 90 : 60);
 }
 
+static void result(void)                             /* the spoils' pages: the original's gil rolls in, then a page */
+{
+    int p = B(reward_page);
+    if (p == o.reward) return;
+    if (o.gil) put(AU_OFF, S_GIL_ROLL);
+    o.gil = 0;
+    if (p == 1 || p == 2) { put(AU_SFX, S_GIL_ROLL); o.gil = au_now; } else put(AU_SFX, S_CONFIRM);
+}
+
 static void menus(int mode)
 {
-    if (B(ai) || !stage()) return;
+    if (!stage()) return;
+    if (mode == M_PICK && o.mode != M_PICK) { put(AU_SFX, S_DONE); return; }     /* a crystal or a chest, whoever takes it */
+    if (o.mode == M_FACE && !o.ai && mode != M_FACE) { put(AU_SFX, mode == M_MENU ? S_CANCEL : S_CONFIRM); return; }
+    if (B(ai)) return;
     if (mode == M_STATUS && o.mode != M_STATUS) put(AU_SFX, S_STATUS);
-    else if (mode == M_PICK && o.mode != M_PICK) put(AU_SFX, S_DONE);
+    else if (mode == M_FACE && o.mode == M_FACE) { if (UB(B(act), face) != o.face) put(AU_SFX, S_CURSOR); }
+    else if (mode == M_END && B(end) == 1 && o.mode == M_END) result();
     else if (mode != o.mode) {
         if (o.mode == M_CLOCK || depth[mode] < 0 || depth[o.mode] >= 9) return;
         if (depth[mode] > depth[o.mode]) put(AU_SFX, S_CONFIRM);
@@ -202,24 +215,56 @@ static void menus(int mode)
              && (B(cx) != o.cx || B(cz) != o.cz || B(menu) != o.menu || B(sub) != o.sub || B(skill) != o.skill)) put(AU_SFX, S_CURSOR);
 }
 
-static void walk(int mode)                           /* flat steps are silent, as in the original */
+/* how much higher the path's next tile is where the two meet, in half units (step_profile.h) */
+static int step_rise(uint32_t from, uint32_t to, int d)
 {
-    uint32_t w = rd32(mod + L_ModCtx__w), at = st + L_State__path;
-    int i = B(path_i);
+    static const uint8_t near_[4][2] = { { 1, 2 }, { 0, 3 }, { 2, 3 }, { 0, 1 } }, far_[4][2] = { { 0, 3 }, { 1, 2 }, { 0, 1 }, { 2, 3 } };
+    int k = d == 1 ? 0 : d == -1 ? 1 : d > 0 ? 2 : 3;
+    return (int)(get(to + far_[k][0], 1) + get(to + far_[k][1], 1)) - (int)(get(from + near_[k][0], 1) + get(from + near_[k][1], 1));
+}
+
+/* battle_move_update_walking_step_at_tile_edge: only a rise of 8 half units or more is a jump, with
+   its sound; lower ones are hops, silent but for a splash. A drop of 7 or more is a fall, heard when
+   it lands. Everything else is walked, in silence. */
+enum { HOP = 1, JUMP_PEAK = 24, FALL = -7 };
+static void walk(int mode)
+{
+    uint32_t w = rd32(mod + L_ModCtx__w), at = st + L_State__path, tiles = rd32(mod + L_ModCtx__map_tiles);
+    int i = B(path_i), from, to, k, wet;
     if (o.air && (mode != M_WALK || i != o.path_i)) {
-        uint32_t tile = rd32(mod + L_ModCtx__map_tiles) + m[at + (uint32_t)o.path_i + 1] * (uint32_t)L_Tile;
-        put(AU_SFX, get(tile + L_Tile__water, 1) ? S_LAND_WATER : S_LAND);
+        put(AU_SFX, o.air);
         o.air = 0;
     }
-    if (mode == M_WALK && !o.air && B(walk_t) && w < RAM - 32768 && m[w + L_Work__path_step + (uint32_t)i] >> 6 == 1) {
-        put(AU_SFX, S_JUMP);
-        o.air = 1;
-    }
+    if (mode != M_WALK || (o.mode == M_WALK && i == o.path_i) || w >= RAM - 32768 || i + 1 >= B(path_n)) return;
+    from = m[at + (uint32_t)i]; to = m[at + (uint32_t)i + 1];
+    k = m[w + L_Work__path_step + (uint32_t)i];
+    wet = get(tiles + (uint32_t)to * L_Tile + L_Tile__water, 1) != 0;
+    if (k >> 6 == HOP && (k & 63) >= JUMP_PEAK) { put(AU_SFX, S_JUMP); o.air = wet ? S_LAND_WATER : S_LAND; }
+    else if (k >> 6 == HOP) o.air = wet ? S_LAND_WATER : 0;
+    else if (!k && from != to && step_rise(tiles + (uint32_t)from * L_Tile, tiles + (uint32_t)to * L_Tile, to - from) <= FALL)
+        o.air = wet ? S_LAND_WATER : S_LAND;
+}
+
+/* battle_sound_select_weapon_hit: a shield or a weapon in the way rings; an accessory's or the
+   class's evasion has the one sound of a failure. The game leaves which it was in push_cell
+   (magic_evasion.inc), a blow that misses pushing nobody. */
+static void missed(int w)
+{
+    int by = B(push_cell);
+    if (by == 1 || by == 2) put(AU_SFX, tab.guard[w]);
+    else if (by == 0 || by == 3) put(AU_SFX, S_ERROR);
+}
+
+static void preload(int abil)                        /* the effect about to play: its file is read before it starts */
+{
+    int e = abil < 512 ? tab.effect[abil] : -1;
+    if (e >= 0 && e != o.loaded - 1) { put(AU_LOAD, e & 511); o.loaded = e + 1; }
 }
 
 static void action(int mode, int t)
 {
     int p = o.mode == M_ACT && o.act_t <= t ? o.act_t : 0, who = B(atk), abil = (int)H(abil), monster, w;
+    if (mode == M_ACT || (o.on && abil != o.abil)) preload(abil);
     if (mode != M_ACT || who >= L_UNITS) return;
     if (B(lvup) && p < ACT_CHEER && t >= ACT_CHEER) put(AU_TUNE, T_LEVEL);
     monster = UB(who, job) >= MONSTER;
@@ -232,9 +277,10 @@ static void action(int mode, int t)
     } else if (abil == 0xFFFF || (abil >= BOW_CHARGE && abil <= BOW_CHARGE_END)) {
         w = weapon_type(who, B(hand) & 1);
         if (p < ACT_WIND && t >= ACT_WIND) put(AU_SFX, monster ? S_BITE : tab.swing[w]);
-        if (p < ACT_HIT && t >= ACT_HIT && B(hit)) put(AU_SFX, B(crit) ? S_CRITICAL : tab.hit[w]);
+        if (p < ACT_HIT && t >= ACT_HIT) { if (B(hit)) put(AU_SFX, B(crit) ? S_CRITICAL : tab.hit[w]); else missed(w); }
     } else if (p < ACT_HIT && t >= ACT_HIT && B(hit) && B(tgt) < L_UNITS && UH(B(tgt), hp) < o.hp[B(tgt)])
         put(AU_SFX, S_UNARMED);
+    else if (p < ACT_HIT && t >= ACT_HIT && !B(hit)) missed(weapon_type(who, 0));
 }
 
 static void charges(void)                            /* a spell starts to charge: the circle's sound, as long as the original's */
@@ -276,7 +322,7 @@ void audio_frame(uint64_t frame)
     au_now = (uint32_t)frame;
     m = emu_ram();
     if (!tab.magic[0] && !au_journal) return;
-    if (reloaded) { journal_reset(); st_slot = 0; memset(&o, 0, sizeof o); screens_leave(); story_reset(1); }
+    if (reloaded) { journal_reset(); st_slot = 0; memset(&o, 0, sizeof o); au_won = 0; screens_leave(); story_reset(1); }
     if (!find_state()) {
         if (o.turner) put(AU_OFF, o.turner);
         if (o.charge) put(AU_OFF, o.charge);
@@ -307,14 +353,11 @@ void audio_frame(uint64_t frame)
             if (o.hp[i] && !UH(i, hp)) put(AU_SFX, UB(i, job) >= MONSTER ? S_MONSTER : UB(i, female) ? S_WOMAN : S_MAN);
         if (B(turn) != o.turn) {
             if (o.turner) { put(AU_OFF, o.turner); put(AU_SFX, S_TURN_END); o.turner = 0; }
-            /* [F1] or [F5] only: the game's own turns go through `want`, Move's starts at turn_t 0xFF */
-            if (B(turn) && !B(ai) && B(want) == 0xFF && B(turn_t) != 0xFF && stage() == 1) put(AU_SFX, o.turner = B(turn) == 1 ? S_TURN_L : S_TURN_R);
+            /* the player's or the game's, as battle_camera_request_rotation */
+            if (B(turn) && stage() == 1) put(AU_SFX, o.turner = B(turn) == 1 ? S_TURN_L : S_TURN_R);
         }
-        if (stage() != 1 && !B(open_fade)) {                   /* a dialogue: its letters, its pages */
-            int reveal = (int)H(open_reveal);
-            if (reveal > o.reveal) put(AU_SFX, S_LETTER);
-            if (o.reveal && ((int)H(open_offset) != o.offset || B(open_beat) != o.beat) && B(open_stage) == o.stage) put(AU_SFX, S_TEXT_PAGE);
-        }
+        if (o.gil && au_now - o.gil >= GIL_TIME) { put(AU_OFF, S_GIL_ROLL); o.gil = 0; }
+        if (stage() != 1 && !B(open_fade) && (int)H(open_reveal) > o.reveal) put(AU_SFX, S_LETTER);  /* its pages turn in silence */
     }
     if (stage() != 1) {
         uint32_t w = rd32(mod + L_ModCtx__w);
@@ -323,6 +366,7 @@ void audio_frame(uint64_t frame)
     journal_battle(st, mod, desc);
     o.on = 1; o.tick = B(tick); o.mode = mode; o.act_t = t; o.atk = B(atk); o.tgt = B(tgt); o.abil = (int)H(abil); o.cx = B(cx); o.cz = B(cz); o.menu = B(menu); o.sub = B(sub); o.skill = B(skill);
     o.page = B(page); o.deny = B(deny); o.turn = B(turn); o.path_i = B(path_i);
-    o.reveal = (int)H(open_reveal); o.offset = (int)H(open_offset); o.beat = B(open_beat); o.stage = B(open_stage);
+    o.reveal = (int)H(open_reveal); o.ai = B(ai); o.reward = B(reward_page); o.face = B(act) < L_UNITS ? UB(B(act), face) : 0;
+    if (B(end) == 1) au_won = 1;                     /* the world map draws the way it opened (audio_screens.c) */
     for (i = 0; i < L_UNITS; i++) o.hp[i] = UH(i, hp);
 }

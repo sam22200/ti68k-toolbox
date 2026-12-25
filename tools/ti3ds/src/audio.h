@@ -10,8 +10,8 @@
    the music, which fades out and comes back. AU_OFF: a sustained effect ends (0xFFFF: every one).
    AU_ENV: an ambience, id = its number | volume << 8 (of 127; 0xFF: all of them, to silence), over
    arg frames. AU_SPELL: an effect file's sounds, id = its number | part << 12 (0 the effect starts,
-   1 it strikes, 2 its next target). */
-enum { AU_MUSIC = 1, AU_FADE, AU_SFX, AU_TUNE, AU_OFF, AU_ENV, AU_SPELL };
+   1 it strikes, 2 its next target). AU_LOAD: effect file id is about to play. */
+enum { AU_MUSIC = 1, AU_FADE, AU_SFX, AU_TUNE, AU_OFF, AU_ENV, AU_SPELL, AU_LOAD };
 typedef struct { uint32_t frame; uint8_t kind; uint16_t id, arg; } AuEvent;
 int audio_tables(const char *path);                  /* tables.bin; 0 = read. Without it: no battle sound */
 void audio_frame(uint64_t frame);                    /* after each emulated frame (session.c) */

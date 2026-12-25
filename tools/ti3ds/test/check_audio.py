@@ -77,12 +77,13 @@ def back(name='menu', wait=20):
 def story():
     """fftstory() played by ti3ds_ram.py's keys, each battle won at once, then the map's screens."""
     import ti3ds_story
-    tunes, dialogue, won = [], 0, False
+    tunes, dialogue, won, noises = [], 0, False, []
 
     def listen():
         nonlocal dialogue
         got = heard()
         dialogue += got.count('sfx 115')
+        noises.extend(got)
         for e in got:
             if e.startswith('music') and [e] != tunes[-1:]:
                 tunes.append(e)
@@ -110,11 +111,13 @@ def story():
     # Orbonne's scene, its battle map's, its battle; the Academy; save, deployment; Gariland, its victory; the map
     check('every tune from the title to the map', tunes, [f'music {n}' for n in (100, 34, 51, 52, 12, 53, 41, 42, 3, 43, 27)])
     check('the dialogues type', [f'{dialogue > 30}'], ['True'])
+    check('no page sound in any of them', [f"{noises.count('sfx 45')}"], ['0'])
     emu.frames(400)
     for _ in range(10):                                         # the finished chapter's panel, once the map has loaded
         emu.keys('SHIFT', gap=60)
-        if heard():
+        if listen():
             break
+    check('a path opens, once', [f"{noises.count('sfx 118')}"], ['1'])
     for name, keys, want in (('a town', 'ENTER', ['sfx 1']), ('its store', 'ENTER', ['sfx 1', 'fade 16', 'music 28']),
                              ('the store left', 'SHIFT', ['sfx 2', 'fade 16', 'music 27']), ('the town left', 'SHIFT', ['sfx 2']),
                              ('the map\'s menu', 'DIAMOND', ['sfx 1']), ('its next entry', 'DOWN', ['sfx 3'])):
@@ -139,7 +142,8 @@ try:
     emu.post('/state/save?name=menu'); heard()
     emu.post('/state/load?name=menu'); emu.frames(60)
     check('a state loaded: no phantom sound, the same tune goes on', heard(), [])
-    for keys, want in (('DOWN', ['sfx 3']), ('UP', ['sfx 3']), ('ENTER', ['sfx 1']), ('ESC', ['sfx 2'])):
+    # (here [Move] also turns the view: the reach reads better from the next one)
+    for keys, want in (('DOWN', ['sfx 3']), ('UP', ['sfx 3']), ('ENTER', ['sfx 1', 'sfx 12', 'off 12', 'sfx 13']), ('ESC', ['sfx 2'])):
         emu.keys(keys, gap=60)
         check(f'the turn menu, [{keys}]', heard(), want)
     back()
@@ -147,6 +151,22 @@ try:
     for key, start in (('F1', 11), ('F5', 12)):
         emu.keys(key, gap=150)
         check(f'the camera, [{key}]', heard(), [f'sfx {start}', f'off {start}', 'sfx 13'])
+    # Wait: the facing asked, turned, validated; and a turn of the view the game asks for (ai_camera.inc) sounds too
+    back()
+    poke('mode', t3.mode('FACE')); emu.frames(20); heard()
+    for key in ('UP', 'DOWN'):
+        emu.keys(key, gap=30)
+    check('the facing turned', sorted(set(heard())), ['sfx 3'])
+    emu.keys('ENTER', gap=6)
+    check('the facing validated', heard()[:1], ['sfx 1'])
+    back()
+    poke('turn_t', 255); poke('turn', 1); emu.frames(1); emu.frames(150)
+    got = [e for e in heard() if e.startswith(('sfx 11', 'sfx 12', 'off', 'sfx 13'))]
+    check('the view turned by the game', got[1:3], ['off' + got[0][3:], 'sfx 13'] if got else ['a turn'])
+    # a crystal or a chest taken, by anyone
+    for ai in (0, 1):
+        back(); poke('ai', ai); poke('mode', t3.mode('PICK')); emu.frames(3)
+        check(f'a crystal taken, ai {ai}', heard()[:1], ['sfx 133'])
     back()
     emu.post(f'/mem?addr={unit(0, "hp")}', bytes(2)); emu.frames(1)
     check('Ramza falls: the man\'s cry', heard(), ['sfx 154'])
@@ -170,16 +190,18 @@ try:
     check('the AI attacks with a weapon', [str(emu.read('abil', 2) == 0xFFFF and emu.read('mode') == t3.mode('ACT'))], ['True'])
     emu.post('/state/save?name=blow')
     tab = tables.read_bytes()[4 + 128 * 4:]                  # item types, then swing, hit, guard by type
-    swing, struck = tab[256:288], tab[288:320]
-    for name, hit, crit, lvup in (('hit', 1, 0, 0), ('critical', 1, 1, 0), ('miss', 0, 0, 0), ('hit, level up', 1, 0, 1)):
+    swing, struck, rings = tab[256:288], tab[288:320], tab[320:352]
+    for name, hit, crit, lvup, by in (('hit', 1, 0, 0, 255), ('critical', 1, 1, 0, 255), ('hit, level up', 1, 0, 1, 255), ('miss, nothing in the way', 0, 0, 0, 255),
+                                      ('miss, its class', 0, 0, 0, 3), ('miss, an accessory', 0, 0, 0, 0), ('guarded, a weapon', 0, 0, 0, 1), ('guarded, a shield', 0, 0, 0, 2)):
         back('blow', 1)
-        poke('hit', hit); poke('crit', crit); poke('lvup', lvup)
+        poke('hit', hit); poke('crit', crit); poke('lvup', lvup); poke('push_cell', by)
         emu.post(f'/mem?addr={unit(tgt, "hp")}', bytes((0, 200)))
         emu.frames(130)
         got = [e for e in heard() if e not in ('sfx 1', 'sfx 2')]
         kinds = [k for k in range(32) if got and got[0] == f'sfx {swing[k]}']
         first = got[0] if kinds else 'the swing of a weapon'
-        blow = [] if not hit else ['sfx 114'] if crit else [got[1] if len(got) > 1 and any(got[1] == f'sfx {struck[k]}' for k in kinds)
+        guard = [f'sfx {rings[k]}' for k in kinds]
+        blow = ([], ['sfx 48'], [got[1] if len(got) > 1 and got[1] in guard else "the same weapon's guard"])[0 if by == 255 else 1 if by in (0, 3) else 2] if not hit else ['sfx 114'] if crit else [got[1] if len(got) > 1 and any(got[1] == f'sfx {struck[k]}' for k in kinds)
                                                            else "the same weapon's hit"]
         check(f'unit {atk} attacks unit {tgt}, {name}', got, [first] + blow + ['tune 45'] * lvup)
     # the same blow as a spell: the sounds of its effect file (the disc's own table), its cast then its strike
@@ -187,8 +209,8 @@ try:
     for name, abil in (('Cure', 1), ('Stasis Sword', 0x9B)):
         back('blow', 1)
         poke('abil', abil >> 8, abil & 255); poke('hit', 1); poke('act_t', 0); poke('lvup', 0); heard(); emu.frames(300)
-        got = [e for e in heard() if e.startswith('spell')]
-        check(f'{name}: its effect file E{cast[abil]:03d}', got[:2], [f'spell {cast[abil]}', f'spell {cast[abil] | 1 << 12}'])
+        got = [e for e in heard() if e.startswith(('spell', 'load'))]
+        check(f'{name}: its effect file E{cast[abil]:03d}', got[:3], [f'load {cast[abil]}', f'spell {cast[abil]}', f'spell {cast[abil] | 1 << 12}'])
     back()
     slot = emu.addr('pending') + 1 * emu.L['Pending']
     for name, abil, want in (('a spell', 16, 31), ('a summon', 0x3C, 33)):

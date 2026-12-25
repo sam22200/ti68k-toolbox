@@ -102,7 +102,10 @@
 #define L_State__page 1807
 #define L_State__path 16
 #define L_State__path_i 14
+#define L_State__path_n 13
 #define L_State__pending 1876
+#define L_State__push_cell 1821
+#define L_State__reward_page 2111
 #define L_State__rot 0
 #define L_State__skill 1837
 #define L_State__sub 1836
@@ -111,8 +114,6 @@
 #define L_State__turn 4
 #define L_State__turn_t 5
 #define L_State__unit 32
-#define L_State__walk_t 15
-#define L_State__want 1
 #define L_State__weather 2129
 #define L_Tile 12
 #define L_Tile__water 11
@@ -127,6 +128,7 @@
 #define L_UNITS 13
 #define L_Unit 116
 #define L_Unit__eq 48
+#define L_Unit__face 4
 #define L_Unit__female 11
 #define L_Unit__hp 54
 #define L_Unit__job 5
