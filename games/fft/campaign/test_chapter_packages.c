@@ -152,12 +152,12 @@ static void trials(void)
         const unsigned char *s=pack+start+i*FP_STEP_BYTES;
         CHECK(s[1]==((s[0]==FP_SCENE&&fp_word(s+2)==1)?FP_SAVE_PROMPT:0));
     }
-    for(i=1;i<=8;i++){
+    for(i=1;i<=9;i++){
         unsigned char before[3202];prepare(0,0);stop_at=i;memcpy(before,saved,sizeof before);
         CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
-        if(i==4){   /* the Save screen: declining it is no quit, the deployment follows */
-            CHECK(programs[2]==FP_SCENE&&arguments[2]==1&&programs[3]==FP_TITLE&&arguments[3]==3);
-            CHECK(programs[4]==FP_DEPLOY);continue;
+        if(i==5){   /* the Save screen: declining it is no quit, the deployment follows */
+            CHECK(programs[3]==FP_SCENE&&arguments[3]==1&&programs[4]==FP_TITLE&&arguments[4]==3);
+            CHECK(programs[5]==FP_DEPLOY);continue;
         }
         CHECK(calls==i);
         CHECK(saved[1000]==before[1000]&&saved[3201]==before[3201]);
@@ -177,7 +177,7 @@ static void trials(void)
     /* The chapter ended during the run, so its map is told on the very first call. */
     CHECK(arguments[4]==map_arg(saved+4,FP_MAP_HANDOFF));
     /* A step marked save_prompt offers the Save screen once it completes. */
-    prepare(1,3);start=fp_word(pack+38)+5*FP_STEP_BYTES;original=pack[start+1];pack[start+1]=FP_SAVE_PROMPT;repair(pack);
+    prepare(1,3);start=fp_word(pack+38)+6*FP_STEP_BYTES;original=pack[start+1];pack[start+1]=FP_SAVE_PROMPT;repair(pack);
     CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(programs[0]==FP_BATTLE&&programs[1]==FP_TITLE&&arguments[1]==3&&programs[2]==FP_MAP);
     pack[start+1]=2;repair(pack);CHECK(!fp_size(pack,pack_n,0));pack[start+1]=original;repair(pack);
