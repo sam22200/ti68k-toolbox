@@ -390,7 +390,7 @@ def main():
                 pass
         k0 = look.kit(22, 0)                  # its underside dropped here: the walls stand in for one
         su = k0['wall'] & ~k0['ledge'] & ~k0['outline']
-        ku = dict(k0, under=su)
+        ku = dict(k0, drawn=dict(k0['drawn'], under=su))
         assert su.sum() > 1000 and all((look.render(ku, dict(under=u, volumes=0))[0][su] == u).all() for u in (3, 1))
         try:
             look.normal(dict(relight_view=4)); raise AssertionError("relight_view 4 accepted")

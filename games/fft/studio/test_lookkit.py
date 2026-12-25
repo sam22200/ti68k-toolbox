@@ -26,6 +26,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 import numpy as np       # noqa: E402
+from scipy import ndimage   # noqa: E402
 import look              # noqa: E402
 import mapstudio as ms   # noqa: E402
 
@@ -63,6 +64,9 @@ LOOKS = [{}, dict(contrast=.35), dict(brightness=-2), dict(brightness=3, contras
          dict(blocks=2, seams=1, style='flat', colour=1), dict(trees=1), dict(trees=1, matter=1, volumes=1),
          dict(unify=1, blocks=1, trees=1, relight_view=0, contrast=1.05, brightness=1, thresholds=1),
          dict(unify=.25, blocks=3, trees=1, relight=.25, relight_view=1, contrast=.75, brightness=.5, volumes=1)]
+# every knob that draws a line or moves a grey near the edge, at once
+EDGE_LOOKS = [{}, dict(style='c2-light', seams=1, volumes=2, fold=1, features=1, under=2, brightness=-2),
+              dict(seams=3, volumes=2, features=2, under=0, contrast=.2, shadow=-2, blocks=3, trees=1)]
 WATER_MODES = ('none', 'still', 'rapid', 'static', 'falls')
 WATERS = [('still', 'dark', 0), ('still', 'texture', 9), ('rapid', 'light', 4), ('static', 'dark', 37),
           ('falls', 'light', 51), ('falls', 'texture', 2), ('none', 'dark', 3), ('still', 'scales-light', 17),
@@ -104,10 +108,18 @@ def main():
             exp = tmp / ('%03d-%d.exp' % (m, rot))
             exp.write_bytes(b''.join(ms.picture(m, 'ti', rot, params=p).tobytes() for p in looks))
             manifest.append('K %s %s %d %d\n' % (kit, exp, len(looks), rot) + ''.join(line(p) for p in looks))
+            # the map's outer edge: a relief line there is solid black in every look (user 2026-12-25),
+            # the decor's own white silhouette aside
+            k = look.kit(m, rot)
+            bg = np.fliplr(look.base(m, rot)['bg'])
+            edge = k['ledge'] & ndimage.binary_dilation(bg) & ~k['outline']
+            for p in EDGE_LOOKS:
+                holes = (look.render(k, p)[0][edge] != 3).sum()
+                assert not holes, 'map %d view %d: %d dots on the edge with %r' % (m, rot, holes, p)
             # the water's frames over the first look's picture (look.water_frame)
             k = look.kit(m, rot)
             top, rows = k['top'], k['rows']
-            bits = (k['water'] * 4 | k['falls'] * 64).astype(np.uint8)
+            bits = (k['drawn']['water'] * 4 | k['falls'] * 64).astype(np.uint8)
             unit = np.zeros(bits.shape, np.uint8)
             unit[top:top + rows] = look.overlay(m, rot)
             grey = np.searchsorted(-np.array(ms.GREYS, int), -ms.picture(m, 'ti', rot, params=looks[0]).astype(int))
