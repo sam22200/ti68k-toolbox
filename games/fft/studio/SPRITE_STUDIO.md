@@ -304,6 +304,9 @@ stays reproducible by `make from-iso` + golden.
       Azahar; it was 3 s through the PC (polled every 2 s). The PC gets the trial after half a
       second of rest and still counts the cut poses. **A rule changed in `units.sprite` is
       changed there too**: `make -C games/fft sprlook-test`.
+    - The animations and pose pages too (user 2026-12-24: ~10 s through the PC after a new look):
+      `src.txt` / `src.spp` hold every pose's source and face, sent once (Ramza, 375 poses: 197 KB);
+      `spr_fresh` draws a pose the first time it is shown under the knobs, tried ones included.
   - A validates the look: `set_look(by='user')`, then the ledger.
   - A cut pose stays listed with its warning. Only a converter error hides one: before
     this, a scale change silently hid the poses it cut, and their animations with them.

@@ -23,6 +23,8 @@
                      line: key, label, index of its value, values (|), help, A if advanced (S10),
                      the raw values (|); the first line ends with looksrc.spp's 'ox,oy' (the feet
                      anchor) then ';lift,bob,dx,dy' a pose
+     KEY/src.txt, KEY/src.spp  every pose's source drawing and face (as looksrc.spp's): ti.spp's
+                     pictures are drawn again here when a knob moves (spr_fresh)
      KEY/tilook.spp  those poses on the TI under the look tried
      KEY/looksrc.spp their source drawings, KEY/psrc.spp the portrait's: the trial drawn here
      KEY/ref.txt, KEY/ref.spp  S5: the characters already in the game (rows, names), the
@@ -81,11 +83,12 @@ static const char *const SPR_GRP_NAME[6] = { "Monstres du chapitre 1", "Métiers
 static char spr_info[24][200];
 static int spr_n, spr_sel, spr_top, spr_page, spr_np, spr_na, spr_ninfo, spr_pose, spr_loaded = -1;
 static int spr_anim = -1, spr_astep, spr_atick, spr_bg, spr_prev_speed = 1, spr_dirty_top = 1, spr_sent;
-#define SPR_NF 16
+#define SPR_NF 18
 static unsigned spr_gen_seen, spr_gen_files[SPR_NF];
 static const char *const SPR_FILES[SPR_NF] = { "poses.txt", "anims.txt", "info.txt", "ps1.spp", "ti.spp",
                                                "animlist.txt", "look.txt", "tilook.spp", "ref.txt", "ref.spp",
-                                               "pps1.spp", "pti.spp", "looksrc.spp", "psrc.spp", "walk.txt", "walk.spp" };
+                                               "pps1.spp", "pti.spp", "looksrc.spp", "psrc.spp", "walk.txt", "walk.spp",
+                                               "src.txt", "src.spp" };
 /* page 3: the animations to rip (animlist.txt) */
 #define SPR_MAXI 200
 #define SPR_ISTEPS 96
@@ -118,6 +121,11 @@ static int spr_ls_milli, spr_ls_bx, spr_ls_by;          /* a monster's: its fami
 static u64 spr_tried_at;
 #include "studio_sprlook.inc"
 static SprFace spr_ls_f[8];
+/* every pose's source (src.txt, src.spp): ti.spp's pictures under the knobs of the moment */
+static SprPics spr_as;
+static SprFace spr_as_f[SPR_MAXP];
+static u8 spr_as_ok[SPR_MAXP], spr_ti_now[SPR_MAXP];     /* its source is there; its picture is up to date */
+static int spr_as_n, spr_as_x, spr_as_y, spr_as_milli, spr_used_old;
 /* the walk of several characters side by side under the knobs (ZR twice; walk.txt, walk.spp) */
 #define SPR_WN 5
 static SprPics spr_wk;                                  /* SPR_WN source drawings a character, pal turned RGB565 */
@@ -433,6 +441,54 @@ static int spr_look_local(void)
     return 1;
 }
 
+static void spr_read_src(const char *key)
+{
+    char path[120], *b, *p, *end;
+    u32 n;
+    spr_as_n = spr_as_milli = 0;
+    snprintf(path, sizeof path, SPR_DIR "/%s/src.txt", key);
+    if (!(b = (char *)slurp(path, &n))) return;
+    if (sscanf(b, "%d,%d,%d", &spr_as_x, &spr_as_y, &spr_as_milli) >= 2)
+        for (p = strchr(b, '\n'), end = b + n; p && ++p < end && spr_as_n < SPR_MAXP; spr_as_n++) {
+            char *line = p;
+            if (!(p = strchr(p, '\n'))) break;
+            *p = 0;
+            spr_as_ok[spr_as_n] = *line != '-' && (spr_as_milli || spr_face_read(line, &spr_as_f[spr_as_n]));
+        }
+    free(b);
+}
+
+/* ti.spp's picture f under the knobs as they stand, drawn here the first time it is shown (user
+   2026-12-24: after a new look the animations waited ~10 s for the PC) */
+static void spr_fresh(int f)
+{
+    static SprLook was;
+    static signed char o[SB_W][SB_W];
+    signed char h[SL_H][SL_W];
+    SprLook k;
+    const u8 *src;
+    u8 *d;
+    int x, y;
+    if (!spr_nk || spr_as_n != spr_ti.n || spr_as.n != spr_ti.n || spr_as.ncol != 16 || f < 0 || f >= spr_ti.n) return;
+    memset(&k, 0, sizeof k);
+    if (!spr_get_look(&k, NULL) && !spr_as_milli) return;
+    if (memcmp(&k, &was, sizeof k)) { was = k; memset(spr_ti_now, 0, sizeof spr_ti_now); }
+    if (spr_ti_now[f] || !spr_as_ok[f]) return;
+    spr_ti_now[f] = 1;
+    src = spr_as.fr + (size_t)f * spr_as.w * spr_as.h;
+    d = spr_ti.fr + (size_t)f * spr_ti.w * spr_ti.h;
+    if (spr_as_milli) {
+        if (spr_ti.w != SB_W || spr_ti.h != SB_W
+            || !spr_body_render(src, spr_as.w, spr_as.h, spr_as_x, spr_as_y, spr_as.pal, spr_as_milli, &k, o)) return;
+        for (y = 0; y < SB_W; y++) for (x = 0; x < SB_W; x++) d[y * SB_W + x] = (u8)(o[y][x] + 1);
+        spr_used_old = 1;
+    } else {
+        if (spr_ti.w != SL_W || spr_ti.h != SL_H
+            || !spr_look_render(src, spr_as.w, spr_as.h, spr_as_x, spr_as_y, spr_as.pal, &spr_as_f[f], &k, h)) return;
+        for (y = 0; y < SL_H; y++) for (x = 0; x < SL_W; x++) d[y * SL_W + x] = (u8)(h[y][x] + 1);
+    }
+}
+
 static void spr_read_walk(const char *key)
 {
     static char t[1600];
@@ -547,9 +603,10 @@ static void spr_load(int i, int all)
         else if (k == 6) spr_read_look(key);
         else if (k == 8) spr_read_ref(key);
         else if (k == 14) spr_read_walk(key);
+        else if (k == 16) spr_read_src(key);
         else {
             SprPics *pc = k == 3 ? &spr_ps : k == 4 ? &spr_ti : k == 7 ? &spr_tl : k == 9 ? &spr_rf :
-                         k == 10 ? &spr_pp : k == 11 ? &spr_pt : k == 12 ? &spr_ls : k == 13 ? &spr_pq : &spr_wk;
+                         k == 10 ? &spr_pp : k == 11 ? &spr_pt : k == 12 ? &spr_ls : k == 13 ? &spr_pq : k == 15 ? &spr_wk : &spr_as;
             u8 *b;
             u32 n;
             snprintf(path, sizeof path, SPR_DIR "/%s/%s", key, SPR_FILES[k]);
@@ -562,6 +619,7 @@ static void spr_load(int i, int all)
                 }
         }
     }
+    memset(spr_ti_now, 0, sizeof spr_ti_now);
     spr_loaded = i;
     if (spr_pose >= spr_np) spr_pose = spr_np ? spr_np - 1 : 0;
     if (spr_anim >= spr_na) spr_anim = -1;
@@ -915,6 +973,7 @@ static void spr_close(void)
     if (spr_loaded >= 0) spr_look_send(1);
     spr_pics_free(&spr_ps); spr_pics_free(&spr_ti); spr_pics_free(&spr_tl); spr_pics_free(&spr_rf);
     spr_pics_free(&spr_pp); spr_pics_free(&spr_pt); spr_pics_free(&spr_ls); spr_pics_free(&spr_pq);
+    spr_pics_free(&spr_as); spr_as_n = 0;
     spr_loaded = -1; spr_np = spr_na = 0; spr_anim = -1;
     spr_set_open("");                                     /* the PC stops preparing it */
     session_set_speed(spr_prev_speed);
@@ -942,6 +1001,7 @@ static void spr_blitr(const SprPics *c, int f, int x0, int y0, int s, int bg, in
     int x, y, i, j;
     const u8 *fr;
     if (f < 0 || f >= c->n) return;
+    if (c == &spr_ti) spr_fresh(f);
     fr = c->fr + (size_t)f * c->w * c->h;
     for (y = 0; y < bh; y++)
         for (x = 0; x < bw; x++) {
@@ -964,7 +1024,8 @@ static void spr_used(const SprPics *c, int *bx, int *by, int *bw, int *bh)
     static const u8 *seen; static int sn, sl = -1, r[4];
     int f, x, y, x0, y0, x1, y1;
     if (c->w <= 32 || !c->n) { *bx = *by = 0; *bw = c->w; *bh = c->h; return; }
-    if (seen != c->fr || sn != c->n || sl != spr_loaded) {
+    if (seen != c->fr || sn != c->n || sl != spr_loaded || spr_used_old) {
+        spr_used_old = 0;
         x0 = c->w; y0 = c->h; x1 = y1 = -1;
         for (f = 0; f < c->n; f++) {
             const u8 *fr = c->fr + (size_t)f * c->w * c->h;
@@ -1212,6 +1273,7 @@ static void spr_top_anims(void)
              !strcmp(it->verdict, "-") ? "à décider" : !strcmp(it->state, "approved") ? "validée" : "proposée");
     text(&font_body, x, y, t, spr_item_c(it)); y += font_body.line + 4;
     if (!spr_look_done()) { y += text_wrap(&font_small, x, y, w, 2, "Look de base à valider d'abord (L)", C_WARN) * font_small.line + 4; }
+    else if (spr_trying) { y += text_wrap(&font_small, x, y, w, 2, "Look essayé, pas encore validé (L)", C_WARN) * font_small.line + 4; }
     y += 2 + text_wrap(&font_small, x, y, w, 4, it->kind[0] == 'C' ? "Combat : poses du jeu de base, les mêmes que "
                        "celles des métiers génériques (décompilation : tables d'actions du combat)."
                        : "Scène : poses des banques d'évènements, jouées seulement en cinématique.", C_ACCENT2) * font_small.line;
@@ -1374,8 +1436,8 @@ static void spr_bot_anims(void)
             fill(x - 2, 28 + bh * ss + 6, bw * ss + 4, 3, spr_pose_c(it->po[i]));
         }
         if (it->npo > nf) { snprintf(t, sizeof t, "+%d", it->npo - nf); text_r(&font_small, BOT_W - 4, 28 + bh * ss + 12, t, C_MUTED); }
-        snprintf(t, sizeof t, "ses poses %dx : vert livrée, orange nouvelle, rouge retirable", ss);
-        text_wrap(&font_small, x0 - 2, 28 + bh * ss + 12, BOT_W - x0 - 20, 2, t, C_MUTED);
+        snprintf(t, sizeof t, "%dx · vert livrée, orange nouvelle, rouge retirable", ss);
+        text_wrap(&font_small, x0 - 2, 28 + bh * ss + 12, BOT_W - x0 - 20, bh * ss > 48 ? 1 : 2, t, C_MUTED);
     } else if (!spr_ready()) text_c(&font_body, 0, 60, BOT_W, "le PC prépare les poses…", C_MUTED);
     for (i = 0; i < SPR_IROWS && spr_itop + i < spr_ni; i++) {
         const SprItem *r = &spr_it[spr_itop + i];
@@ -1394,6 +1456,24 @@ static void spr_bot_anims(void)
     text(&font_small, 4, 228, spr_todo ? "A garder · X écarter · SELECT tout voir · Y poses · L look"
                                        : "A garder · X écarter · SELECT à trier seul · Y poses · L look", C_MUTED);
 }
+
+/* the pose page's TI side: the pose at 6x and two neighbours on each side at 2x (a human's
+   16 x 26 frame); a monster's frame, its margins cut, as large as fits beside the pose before
+   and the one after at 1x (user 2026-12-24: at 6x the chocobo covered the whole screen) */
+typedef struct { int bx, by, bw, bh, s, ss, nn, x0, dx; } SprGeo;
+
+static void spr_geo(SprGeo *g)
+{
+    spr_used(&spr_ti, &g->bx, &g->by, &g->bw, &g->bh);
+    g->s = 6; g->ss = 2; g->nn = 2; g->x0 = 120; g->dx = 38;
+    if (spr_ti.w <= 32) return;
+    g->ss = g->nn = 1; g->dx = g->bw + 8;
+    while (g->s > 1 && (g->bw * g->s + 16 > BOT_W - 24 - 2 * g->dx || g->bh * g->s > 156)) g->s--;
+    g->x0 = 8 + g->bw * g->s + 16 + 10;
+}
+
+/* where the i-th neighbour stands, -nn to nn (a human's keep a gap for the pose itself) */
+static int spr_geo_x(const SprGeo *g, int i) { return g->x0 + (i + g->nn - (g->nn == 1 && i > 0)) * g->dx; }
 
 static void spr_draw_bottom(void)
 {
@@ -1432,22 +1512,26 @@ static void spr_draw_bottom(void)
     text_r(&font_small, BOT_W - 6, 8, "Signaler · START", C_MUTED);
     if (spr_ready()) {
         const u16 BG[2] = { RGB(208, 214, 190), RGB(150, 158, 135) };
-        int p = spr_shown(), s = 6;
-        fill(8, 32, spr_ti.w * s + 16, spr_ti.h * s + 4, BG[spr_bg]);
-        if (p >= 0) spr_blit(&spr_ti, p, 16, 34, s, -1);
-        text_wrap(&font_small, 120, 32, 196, 2, "grande : la pose TI (6x) · petites : ses voisines (2x), barre = verdict", C_MUTED);
-        for (i = -2; i <= 2; i++) {                        /* the neighbours, small */
-            int k = spr_pose + i, x = 120 + (i + 2) * 38;
+        int p = spr_shown(), w, y;
+        SprGeo g;
+        spr_geo(&g);
+        w = BOT_W - g.x0 - 4; y = 56 + g.bh * g.ss;
+        fill(8, 32, g.bw * g.s + 16, g.bh * g.s + 4, BG[spr_bg]);
+        if (p >= 0) spr_blitr(&spr_ti, p, 16, 34, g.s, -1, 0, g.bx, g.by, g.bw, g.bh);
+        if (g.nn > 1) text_wrap(&font_small, g.x0, 32, w, 2, "grande : la pose TI (6x) · petites : ses voisines (2x), barre = verdict", C_MUTED);
+        else { snprintf(t, sizeof t, "la pose TI (%dx), ses voisines (1x)", g.s); text_wrap(&font_small, g.x0, 30, w, 2, t, C_MUTED); }
+        for (i = -g.nn; i <= g.nn; i++) {                  /* the neighbours, small */
+            int k = spr_pose + i, x = spr_geo_x(&g, i);
             if (i == 0 || k < 0 || k >= spr_np) continue;
-            fill(x - 2, 56, spr_ti.w * 2 + 4, spr_ti.h * 2 + 4, BG[spr_bg]);
-            spr_blit(&spr_ti, k, x, 58, 2, -1);
-            fill(x - 2, 56 + spr_ti.h * 2 + 6, spr_ti.w * 2 + 4, 3, spr_verdict_c(&spr_p[k]));
+            fill(x - 2, 56, g.bw * g.ss + 4, g.bh * g.ss + 4, BG[spr_bg]);
+            spr_blitr(&spr_ti, k, x, 58, g.ss, -1, 0, g.bx, g.by, g.bw, g.bh);
+            fill(x - 2, y + 6, g.bw * g.ss + 4, 3, spr_verdict_c(&spr_p[k]));
         }
-        fill(118, 56 + spr_ti.h * 2 + 14, 196, 1, C_BORDER);
+        fill(g.x0 - 2, y + 14, w, 1, C_BORDER);
         if (spr_np) {
             const SprPose *q = &spr_p[spr_pose];
-            text(&font_body, 120, 130, spr_verdict_fr(q), spr_verdict_c(q));
-            if (q->warn[0]) text_wrap(&font_small, 120, 148, 196, 2, q->warn, C_WARN);
+            text(&font_body, g.x0, y + 22, spr_verdict_fr(q), spr_verdict_c(q));
+            if (q->warn[0]) text_wrap(&font_small, g.x0, y + 40, w, 2, q->warn, C_WARN);
         }
     } else {
         text_c(&font_body, 0, 90, BOT_W, "le PC prépare les poses…", C_MUTED);
@@ -1592,9 +1676,14 @@ static void spr_touch(int x, int y, int down_edge)
             else if (x < 191) spr_approve();
             else if (x < 250) spr_report();
             else if (spr_loaded >= 0 && !spr_out("look", NULL, NULL, NULL)) say("Look approuvé tel quel, le PC le relève");
-        } else if (y >= 56 && y < 120 && x >= 118) {       /* a neighbour */
-            i = (x - 118) / 38 - 2;
-            if (i) spr_goto(spr_pose + i);
+        } else if (y >= 56 && y < 194 && spr_ready()) {    /* a neighbour */
+            SprGeo g;
+            spr_geo(&g);
+            for (i = -g.nn; i <= g.nn; i++)
+                if (i && y < 66 + g.bh * g.ss && x >= spr_geo_x(&g, i) - 2 && x < spr_geo_x(&g, i) - 2 + g.dx) {
+                    spr_goto(spr_pose + i);
+                    break;
+                }
         } else if (y >= 227) spr_goto(spr_pose + (x < BOT_W / 2 ? -1 : 1));
         bot_dirty = 1;
         return;
