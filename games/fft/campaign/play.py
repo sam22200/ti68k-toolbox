@@ -7,7 +7,7 @@ import sys
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/'tools'))
 import save_dump
-STEPS=(('fftscn_pc',0),('fftbatflow_pc',100),('fftscn_pc',1),
+STEPS=(('fftscn_pc',9),('fftscn_pc',0),('fftbatflow_pc',100),('fftscn_pc',1),
        ('fftdep_pc',200),('fftscn_pc',2),('fftbatflow_pc',200))
 
 def resume(data):
@@ -19,10 +19,10 @@ def resume(data):
     p=data/(name+'.sav')
     if not p.exists():return 0
     s=save_dump.decode(p.read_bytes())
-    if 1 in s['flags']:return 6
+    if 1 in s['flags']:return 7
     if 0 not in s['flags']:return 0
     phase=s.get('flow',0)
-    return 5 if phase>=3 else 4 if phase>=2 else 3 if phase>=1 else 2
+    return 6 if phase>=3 else 5 if phase>=2 else 4 if phase>=1 else 3
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--new',action='store_true');args=ap.parse_args()
@@ -36,7 +36,7 @@ def main():
         return subprocess.run([str(HERE/program),'--scenario',str(scenario)],cwd=data).returncode
     if run('ffttitle_pc',1 if args.new else 0) not in (1,2):return
     k=resume(data)
-    while k<6:
+    while k<len(STEPS):
         if run(*STEPS[k])!=23:return
         k+=1
     saved=0

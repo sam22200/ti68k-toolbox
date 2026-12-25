@@ -74,7 +74,7 @@ def main():
     settings=OUT/'settings.keys';settings.write_text('20 ENTER\n21\n40 CATALOG\n41\n43 ENTER\n44\n46 ESC\n47\n80 F1\n81\n115 CATALOG\n116\n118 ENTER\n119\n122 CATALOG\n123\n145 APPS\n146\n155 APPS\n156\n180 B\n181\n')
     results=[]
     for name,flags,banks,cases in (
-        ('scene',['-DCHECK_SCENE'],['ffs1','ffflow','ffcp','ffcu','ffca','ffcb'],[('narration',1,30,empty),('chapter',1,120,advance),('academy-complete',1,1000,advance)]),
+        ('scene',['-DCHECK_SCENE'],['ffs1','ffs9','ffflow','ffcp','ffcu','ffca','ffcb'],[('introduction',9,200,advance),('narration',1,30,empty),('chapter',1,120,advance),('academy-complete',1,1000,advance)]),
         ('gariland',['-DCHECK_GAR'],['ffbm','ffbn','ffbo','ffbp','ffbq','ffgv0','ffgv1','ffgv2','ffgv3','ffga','ffgi','ffgd','ffcp','ffcu','ffcw','ffca','ffcb','ffcj','ffid'],
          [('manual',261,90,empty),('rotations',261,100,rotate),('ai',216,9500,fast),('status',261,90,status),('status-equip',261,70,equip),('reach',261,260,reach),('reach-settings',261,200,settings),('reach-contour',261,70,settings),('reach-menu',261,44,settings),('won',216,20000,won),('party',270,90,empty),('wide',270,90,wide)])):
         if '--status-only' in sys.argv:

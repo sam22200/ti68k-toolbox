@@ -58,6 +58,7 @@ address. A state whose size is not the one of `audio_layout.h` is not found: sil
 | Screen | Tune |
 |---|---|
 | title / its save screens | 100 / 41 |
+| Alazlam's introduction (scene set 9) | 34; its letters and pages are silent, as in the original |
 | deployment | 42 |
 | world map, town | 27 |
 | store, shop, fitting / fur shop | 28 / 30 |
@@ -72,11 +73,40 @@ at most 90 frames kept; a noise whose moment is gone is dropped, a tune or an am
 Checked on Orbonne and the Academy: every message found, in order. A scene ripped later needs
 nothing as long as it keeps the original's text.
 
+**"Skip scene?"**, over any scene: it opens 1, No/Yes 3, closed 2, skipped 0x85.
+
 **Menus**: the key last pressed gives the sound once the screen has answered it: arrows 3, [ENTER]
 or [2nd] 1, [SHIFT] or [ESC] 2, F1-F5 and a sheet's tabs 6, help 0x12, refused 5 or 0x30, gil that
 changes hands 0x97, equipped 0x0A, learned 0x98, dismissed 9, saved or deployed 0x85, a journey 0x76
 then 0x43, into a battle 0x6C. An ignored key is silent. The music fades out when no screen is found
 for 4 seconds (the game is left).
+
+**A new screen**: skill `fft-sound`, both sides, every time.
+
+## Checked against a guide
+
+The tunes come from the disc (`EVENT/ATTACK.OUT` bytes 5 and 6 of each scenario, the scripts, the
+programs), so what can be wrong is our reading of them. Cross-check by place, 2026-12-25, with the
+[RPGClassics soundtrack notes](http://shrines.rpgclassics.com/psx/fft/soundtrack.shtml): GameFAQs'
+two music guides (32355, 24181) refuse automatic reading and are **not** checked.
+
+| Tune | Places on the disc | The guide |
+|---|---|---|
+| 3 | Gariland; Grog Hill | "Back Fire": Gariland, Grog Hill |
+| 7 | Dorter, the only battle of Chapter I | "Decisive Battle": only Dorter in Chapter I |
+| 36 | Lenalia Plateau; Bethla Garrison's two walls | "In Pursuit": Lenalia Plateau, Bethla Garrison |
+| 11 | Windmill Shed; about once a chapter | "Antipyretic": once a chapter, the Windmill's Wiegraf |
+| 34 | the title program, New Game | "Backborn Story": the Lion War introduction |
+
+Chapter I's battles, opening tune then battle tune: Orbonne 52, 12; Gariland 3; Mandalia 6 (40
+once it is won); Sweegy 2; Dorter 59, 7; Sand Mouse's cellar 8; Thieves' Fort 10; Lenalia 36;
+Windmill 11; Fort Zeakden 6, 12. The guide gives no battle tune for Mandalia, the cellar, the Fort
+or Zeakden: those four rest on the disc alone.
+
+A map is not a battle. Until 2026-12-25 the first scenario of a map gave its tune, even a mere scene:
+wrong for four battles of Chapters II to IV (maps 12, 55, 57, 114), right for all ten of Chapter I.
+A map's battle now comes first; maps 55 and 114 hold two battles each, the second still plays the
+first one's tune.
 
 ## The journal
 

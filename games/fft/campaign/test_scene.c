@@ -37,10 +37,10 @@ int main(void)
     for(i=0;i<20&&sw_step(0);i++){}
     assert(chapter_completed());   // SHIFT skips the chapel
     // ESC asks "Skip scene?": No (default) or SHIFT/ESC resumes, Yes ends it as played through.
-    sw_init(0);assert(sw_step(K_ESC)&&skip_ask==1);assert(sw_step(0));
-    press(K_ENTER);assert(!skip_ask&&!chapter_completed());
-    assert(sw_step(K_ESC)&&skip_ask);assert(sw_step(0));assert(sw_step(K_ESC)&&!skip_ask);assert(sw_step(0));
-    assert(sw_step(K_ESC));assert(sw_step(0));assert(sw_step(K_DOWN)&&skip_ask==2);assert(sw_step(0));
+    sw_init(0);assert(sw_step(K_ESC)&&st.skip_ask==1);assert(sw_step(0));
+    press(K_ENTER);assert(!st.skip_ask&&!chapter_completed());
+    assert(sw_step(K_ESC)&&st.skip_ask);assert(sw_step(0));assert(sw_step(K_ESC)&&!st.skip_ask);assert(sw_step(0));
+    assert(sw_step(K_ESC));assert(sw_step(0));assert(sw_step(K_DOWN)&&st.skip_ask==2);assert(sw_step(0));
     assert(!sw_step(K_ENTER)&&chapter_completed());
     // ffs1: narration, dark chapter/location titles, then all Academy dialogue.
     assert(!chdir("../../campaign/data"));
@@ -75,6 +75,23 @@ int main(void)
     assert(st.step==3&&st.open_stage==OPEN_CHAPEL);
     for(i=0;i<2000&&sw_step(i%2?0:K_ENTER);i++){}
     assert(i<2000&&chapter_completed());
+    {   // ffs9, Alazlam's introduction (tools/prologue.py): a picture and its lines under it,
+        // letter by letter; [ENTER] completes the page, then turns it; four pictures, faded
+        int pages=0;u8 beat;
+        sw_init(9);assert(set&&CAPTION&&st.set_id==9&&st.open_fade);
+        for(i=0;i<30;i++)assert(sw_step(0));
+        assert(W->dialog_n==2&&st.open_reveal>10&&st.open_reveal<W->dialog_total);
+        press(K_ENTER);assert(st.open_reveal==W->dialog_total&&!st.open_beat);
+        press(K_ENTER);assert(st.open_beat==1&&!st.step);
+        for(i=0;i<4000&&!st.done;i++){
+            beat=(u8)(st.step*16+st.open_beat);assert(W->dialog_n<=4);
+            sw_step(i%2?0:K_ENTER);pages+=beat!=(u8)(st.step*16+st.open_beat);
+        }
+        assert(st.done==1&&st.step==4&&pages==10);          // the 11 kept, one already turned, the end
+        sw_init(9);for(i=0;i<20;i++)assert(sw_step(0));     // skipped whole, asked first
+        press(K_ESC);assert(st.skip_ask==1);press(K_DOWN);assert(st.skip_ask==2);
+        assert(!sw_step(K_ENTER)&&chapter_completed());
+    }
     fail_picture=1;game_scenario(0);assert(!set&&!vbuf&&!picture_bytes&&W&&acache);
     fail_picture=0;game_scenario(0);assert(vbuf&&picture_bytes==6U*28*100);
     game_scenario(1);assert(vbuf&&picture_bytes==6U*20*100); // shrink on same-process reuse

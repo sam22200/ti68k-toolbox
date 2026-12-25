@@ -75,7 +75,7 @@ static void question(void)
 {
     u8 i;game_scenario(3);CHECK(set!=RT_NULL,1);if(!set)return;
     CHECK(st.step,1);CHECK(st.open_stage,OPEN_CHAPEL);
-    press(K_ESC);CHECK(skip_ask,1);press(K_DOWN);CHECK(skip_ask,2);
+    press(K_ESC);CHECK(st.skip_ask,1);press(K_DOWN);CHECK(st.skip_ask,2);
     CHECK(frame(K_ENTER),1);CHECK(st.step,2);CHECK(st.open_stage,OPEN_CHOICE);
     CHECK(frame(K_ENTER),1);CHECK(st.choice_row,0);CHECK(sc_flag(&scene_save,40),0); // held launch confirmation
     CHECK(frame(0),1);for(i=0;i<12;i++)CHECK(frame(0),1);

@@ -26,6 +26,7 @@ F(Title,TitleState,result) F(Title,TitleState,action) F(Title,TitleState,help)
 S(Scene, sizeof st) S(SceneWork, sizeof(Work)) F(SceneWork,Work,dialog) F(SceneWork,Work,dialog_key)
 F(Scene,State,step) F(Scene,State,open_stage) F(Scene,State,open_beat) F(Scene,State,open_reveal) F(Scene,State,open_offset)
 F(Scene,State,open_fade) F(Scene,State,choice_row) F(Scene,State,done)
+F(Scene,State,set_id) F(Scene,State,skip_ask)
 #elif SCREEN == 2
 S(Deploy, sizeof dp)
 F(Deploy,Deployment,row) F(Deploy,Deployment,col) F(Deploy,Deployment,unit) F(Deploy,Deployment,n) F(Deploy,Deployment,confirm)

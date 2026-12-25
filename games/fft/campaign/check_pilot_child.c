@@ -115,8 +115,8 @@ int main(int argc,char **argv)
     assert(!running);result=title_finish();if(result)result=title_verified();title_cleanup();
     assert(result==(!strcmp(action,"new")?1:!strcmp(action,"continue")?2:!strcmp(action,"save")?3:0));
 #elif PILOT_KIND==2
-    assert(set&&W);tap(K_ESC);assert(skip_ask==1);tap(K_ENTER);assert(!skip_ask&&running);
-    tap(K_ESC);tap(K_DOWN);assert(skip_ask==2);tap(K_ENTER);
+    assert(set&&W);tap(K_ESC);assert(st.skip_ask==1);tap(K_ENTER);assert(!st.skip_ask&&running);
+    tap(K_ESC);tap(K_DOWN);assert(st.skip_ask==2);tap(K_ENTER);
     while(running&&frames++<300)step(0);
     assert(!running&&chapter_completed());result=1;release();
 #elif PILOT_KIND==3

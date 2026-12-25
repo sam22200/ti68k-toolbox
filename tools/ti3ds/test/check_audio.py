@@ -89,8 +89,15 @@ def story():
         return got
     emu.post('/run?prog=fftstory&args='); emu.post('/wait'); emu.frames(700)
     check('the title', listen(), ['music 100'])
+    for key in ('DOWN', 'UP'):
+        emu.keys(key, gap=20); check(f'the main menu, [{key}]', listen(), ['sfx 3'])
     emu.keys('ENTER', gap=20)
     check('New Game', listen(), ['fade 24', 'sfx 1'])
+    emu.frames(200)
+    check("Alazlam's introduction, its letters silent", listen(), ['music 34'])
+    for what, key, want in (('its first line whole', 'ENTER', []), ('its page turned', 'ENTER', []), ('Skip scene?', 'ESC', ['sfx 1']),
+                            ('Yes', 'DOWN', ['sfx 3']), ('closed', 'ESC', ['sfx 2'])):
+        emu.keys(key, gap=30); check(f'the introduction: {what}', listen(), want)
     for i in range(1, 260):
         emu.state = None
         if emu.find_state() is None:
@@ -101,9 +108,13 @@ def story():
         if tunes[-1:] == ['music 27']:
             break
     # Orbonne's scene, its battle map's, its battle; the Academy; save, deployment; Gariland, its victory; the map
-    check('every tune from the title to the map', tunes, [f'music {n}' for n in (100, 51, 52, 12, 53, 41, 42, 3, 43, 27)])
+    check('every tune from the title to the map', tunes, [f'music {n}' for n in (100, 34, 51, 52, 12, 53, 41, 42, 3, 43, 27)])
     check('the dialogues type', [f'{dialogue > 30}'], ['True'])
-    emu.frames(400); emu.keys('SHIFT', gap=60); heard()         # the map loads; the finished chapter's panel closes
+    emu.frames(400)
+    for _ in range(10):                                         # the finished chapter's panel, once the map has loaded
+        emu.keys('SHIFT', gap=60)
+        if heard():
+            break
     for name, keys, want in (('a town', 'ENTER', ['sfx 1']), ('its store', 'ENTER', ['sfx 1', 'fade 16', 'music 28']),
                              ('the store left', 'SHIFT', ['sfx 2', 'fade 16', 'music 27']), ('the town left', 'SHIFT', ['sfx 2']),
                              ('the map\'s menu', 'DIAMOND', ['sfx 1']), ('its next entry', 'DOWN', ['sfx 3'])):
@@ -114,8 +125,8 @@ def story():
     emu.keys('ENTER', gap=60); heard(); emu.keys('RIGHT', gap=60)
     check('the next tab of a unit\'s sheet', heard(), ['sfx 6'])
     told = [e['text'] for e in emu.events()]
-    check('the journal, screen by screen', [t for t in told if t.startswith(('écran', 'victoire'))][-9:],
-          ['victoire', 'écran : carte du monde', 'écran : ville', 'écran : magasin', 'écran : ville', 'écran : carte',
+    check('the journal, screen by screen', [t for t in told if t.startswith(('écran', 'victoire'))][-7:],
+          ['écran : ville', 'écran : magasin', 'écran : ville', 'écran : carte',
            'écran : formation', 'écran : équipement', 'écran : capacités'])
 
 

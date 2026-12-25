@@ -46,6 +46,8 @@ typedef struct {
     u8 open_top;                        // the dialogue box at the top (beats.inc DLG_TOP_KEY)
     s16 camx, camy;                     // (beats.inc: map scenes only)
     u8 choice_row,choice_error,choice_armed;
+    // read by the 3DS emulator's sounds (tools/ti3ds/src/audio_screens.c, current/audio.md)
+    u8 set_id, skip_ask;                // the set played; the skip prompt: 0 closed, 1 No / 2 Yes
 } State;
 State st;
 
@@ -66,7 +68,6 @@ typedef struct {
     u16 status[2][RT_H * RT_PBYTES / 2];   // the dialogue's own planes, copied box by box
 } Work;
 static Work *W;
-static u8 skip_ask;            // shared prompt: 0 closed, 1 No / 2 Yes
 static u8 *vbuf;                        // the picture: colour, colour, depth/mask x 2
 static const u8 *set, *amap, *cgfx, *pgfx;   // pgfx: the speakers' portraits (ffcp)
 static const u8 *set_amap;              // the set's own pose table; a PLAY step brings its own
@@ -79,7 +80,6 @@ static const u8 *scene_flow;
 static Save scene_save;
 static u8 scene_save_loaded,scene_save_dirty;
 static const u8 *picture_source;
-static u8 scene_set_id;
 // The water of the next STORY's picture (a WATER step, tools/igros_scene.py; WATERFALL.md): its
 // falls get swaying white ropes in the picture's light plane, its still water the battle's slow
 // glints on the screen, each at the record's own pace (a frame shift: calm or violent water, a
@@ -173,8 +173,8 @@ static u8 scene_choice_store(const Save *s)
 }
 static void scene_progress(void)
 {
-    if(scene_flow&&(scene_set_id==1||scene_set_id==2)&&scene_choice_load(&scene_save)) {
-        u8 phase=scene_set_id==1?1:3;
+    if(scene_flow&&(st.set_id==1||st.set_id==2)&&scene_choice_load(&scene_save)) {
+        u8 phase=st.set_id==1?1:3;
         if(phase==3&&(scene_save.flow<2||!scene_save.deploy_n||qword(scene_save.deploy_battle)!=200))return;
         if(scene_save.flow<phase)scene_save.flow=phase;
         scene_choice_store(&scene_save);
@@ -320,6 +320,21 @@ static void step_start(void)
     }
 }
 
+// A NARRATE step's text under its picture rather than over it, shaded (arg bit 1, tools/prologue.py):
+// its lines are cut by the builder ('\n'), and it fades to the next picture.
+#define CAPTION (step_at(st.step)[0]==STEP_NARRATE&&step_at(st.step)[1]&2)
+#define CAPTION_Y 74
+static void caption_layout(void)
+{
+    const char *s=opening_text();u8 row=0,col=0;
+    memset(W->dialog,0,sizeof W->dialog);W->dialog_total=0;W->dialog_next=0;
+    for(;*s;s++,W->dialog_next++){
+        if(*s=='\n'){row++;col=0;}
+        else if(row<6&&col<47){W->dialog[row][col++]=*s;W->dialog_total++;}
+    }
+    W->dialog_n=(u8)(row+1);W->dialog_drawn=0xFFFF;W->dialog_key=st.open_beat;
+}
+static void text_layout(void){if(CAPTION)caption_layout();else opening_layout();}
 static void next_step(void) { st.step++; step_start(); }
 static void transition(void) { st.open_fade = 1; }
 
@@ -334,7 +349,7 @@ static void advance(void)
             opening_dialog_reset(); st.open_top = opening_beat()[0] >> 7; return;
         }
     }
-    if(step_at(st.step)[0]==STEP_NARRATE)next_step();else transition();
+    if(step_at(st.step)[0]==STEP_NARRATE&&!CAPTION)next_step();else transition();
 }
 
 u8 chapter_completed(void) { return st.done == 1; }
@@ -385,10 +400,9 @@ void game_scenario(u16 n)
 {
     char name[6] = "ffs0";
     u16 size,asset_size,i,required=0,rebuilt=0;
-    memset(&st, 0, sizeof st); skip_ask = 0;
+    memset(&st, 0, sizeof st); st.set_id = (u8)n;
     if(!scene_save_dirty)scene_save_loaded=0;
     picture_source=RT_NULL;scene_water=RT_NULL;
-    scene_set_id=(u8)n;
     name[3] = (char)('0' + n);
     set = resource_file(name, &size);asset_size=size;
     if (!W || !set || size<12 || !pgfx || !cgfx || !contour_gfx || !abank[0] || !abank[1] ||
@@ -539,7 +553,7 @@ u8 game_update(void)
     }
     if (!set) return !input_pressed(K_ESC);
     if(st.open_stage==OPEN_CHOICE)return scene_choice_update();
-    {u8 skip=scene_skip_input(&skip_ask);if(skip){
+    {u8 skip=scene_skip_input(&st.skip_ask);if(skip){
         if(skip==2){tilog("scene skipped at step %u",st.step);return scene_skip_remaining();}
         return 1;
     }}
@@ -578,9 +592,9 @@ u8 game_update(void)
         if (st.open_clock >= opening_beat()[2]) advance();
         return !input_pressed(K_ESC);
     }
-    if (W->dialog_key != st.open_beat) opening_layout();
+    if (W->dialog_key != st.open_beat) text_layout();
     if (st.open_reveal < W->dialog_total) {
-        st.open_reveal += 3;
+        st.open_reveal += CAPTION ? 1 : 3;
         if (st.open_reveal > W->dialog_total) st.open_reveal = W->dialog_total;
         if (input_pressed(K_A | K_ENTER)) st.open_reveal = W->dialog_total;
     } else if (input_pressed(K_A | K_ENTER)) {
@@ -730,14 +744,15 @@ static void water_glints(void)
 }
 static void draw_narration(void)
 {
-    u8 row;u16 reveal=st.open_reveal;
-    if(W->dialog_key!=st.open_beat)opening_layout();
+    u8 row,y;u16 reveal=st.open_reveal;
+    if(W->dialog_key!=st.open_beat)text_layout();
+    y=(u8)((CAPTION?CAPTION_Y+101:100)-W->dialog_n*7)/2;
     for(row=0;row<W->dialog_n;row++) {
         char line[48];u8 n=(u8)strlen(W->dialog[row]),k;u16 width=0;
         for(k=0;k<n;k++)width+=UI_SHARED(ADV)[(u8)W->dialog[row][k]-32];
         if(n>reveal)n=(u8)reveal;
         memcpy(line,W->dialog[row],n);line[n]=0;reveal-=n;
-        ui_text((160-width)/2,(100-W->dialog_n*7)/2+row*7,line,C_WHITE,158);
+        ui_text((160-width)/2,y+row*7,line,C_WHITE,158);
     }
 }
 
@@ -788,7 +803,7 @@ void game_render(void)
         if(!b[2])tilog("box %u %u %u %u",(unsigned)rt_frame,(unsigned)st.open_top,(unsigned)W->dialog_h,(unsigned)W->dialog_w);
 #endif
         ZE(21);
-        if(step_at(st.step)[0]==STEP_NARRATE){qshade();draw_narration();}
+        if(step_at(st.step)[0]==STEP_NARRATE){if(!CAPTION)qshade();draw_narration();}
         else if (!b[2]) {
             if (W->dialog_key != st.open_beat) opening_layout();
             // A box opening cold (frame, name tab, portrait: up to 193k cycles) waits for a
@@ -798,6 +813,6 @@ void game_render(void)
         }
     }
     if (st.open_fade) fade_draw(st.open_fade);
-    if(skip_ask)scene_skip_draw(skip_ask,rt_frame);
+    if(st.skip_ask)scene_skip_draw(st.skip_ask,rt_frame);
     if(st.open_stage==OPEN_CHOICE)scene_choice_draw(choice_record(),st.choice_row,st.choice_error,rt_frame);
 }
