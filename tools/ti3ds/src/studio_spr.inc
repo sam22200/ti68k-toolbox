@@ -1876,8 +1876,8 @@ static void spr_keys(u32 down, u32 held)
         return;
     }
     if (spr_page == 2) {
-        if (down & (KEY_DDOWN | KEY_CPAD_DOWN)) spr_kmove(1);
-        if (down & (KEY_DUP | KEY_CPAD_UP)) spr_kmove(-1);
+        int step = list_step(down, held);                    /* a long press runs through the settings */
+        if (step) spr_kmove(step);
         if ((down & KEY_ZR) && !spr_monster()) { spr_cmp = (spr_cmp + 1) % 3; spr_dirty_top = 1; }
         spr_wk_force = (held & KEY_ZL) != 0;
         if (down & KEY_SELECT) spr_tab(spr_adv + 1);
