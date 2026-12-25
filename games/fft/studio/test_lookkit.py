@@ -119,7 +119,7 @@ def main():
             # the water's frames over the first look's picture (look.water_frame)
             k = look.kit(m, rot)
             top, rows = k['top'], k['rows']
-            bits = (k['water'] * 4 | k['falls'] * 64).astype(np.uint8)
+            bits = (k['drawn']['water'] * 4 | k['falls'] * 64).astype(np.uint8)
             unit = np.zeros(bits.shape, np.uint8)
             unit[top:top + rows] = look.overlay(m, rot)
             grey = np.searchsorted(-np.array(ms.GREYS, int), -ms.picture(m, 'ti', rot, params=looks[0]).astype(int))

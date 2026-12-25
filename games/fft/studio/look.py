@@ -63,7 +63,7 @@ depth byte for byte; the knobs then move away from it on purpose:
     setting of its own (_breaks, _volumes; St. Murond, Mandalia, Gariland: +18 to +170
     archive bytes a view, no depth byte; user 2026-12-10);
   (above every knob, the map's outer edge: a relief line there is solid black, never dotted,
-    _solid_edge, user 2026-12-25);
+    _drawn, user 2026-12-25);
   - fold: how far a fold's line moves from the grey it fused into (1 or 2 greys, 3 full:
     black on light, white on dark, as a silhouette's); a map of many facets (Mandalia's
     rocks) keeps its volume with softer folds (user 2026-12-10);
@@ -1027,7 +1027,7 @@ def kit(m, rot):
         out['bank'] = s['grey']
         out['cover'] = s['cover']
         out['rimb'] = _rim_distance(np.fliplr(b['ground'])[top:top + rows], ~s['cover'])
-    _solid_edge(out)
+    out['drawn'] = _drawn(out)
     for a in out.values():
         if isinstance(a, np.ndarray):
             a.flags.writeable = False
@@ -1036,26 +1036,27 @@ def kit(m, rot):
     return out
 
 
-def _solid_edge(k):
+def _drawn(k):
     """The map's outer edge is one solid black line whatever the knobs (user 2026-12-25,
     Mandalia: « pas de pointillés sur les bords, même si l'option est ON »). A relief line
     on the silhouette falls by turns on the background (black) and on the terrain's own
     border pixel, darkened by the background it is averaged with, hence white: one pixel in
     two. Those border pixels join the background, where every renderer (render(), lookkit.js,
     lookkit.h) draws a relief line black, and lose what could repaint them before it.
-    Without relief lines (flat) they are white: a clean edge too. Coverage and depth do not
-    read the kit's background: they keep their pixels. In place on the kit k."""
+    Without relief lines (flat) they are white: a clean edge too. The masks as drawn, kept
+    apart (k['drawn']): the kit's own water and background, which the effects' masks and
+    costs read, keep their pixels, and so do coverage and depth."""
     from scipy import ndimage
     rim = k['ledge'] & ~k['bg'] & ndimage.binary_dilation(k['bg'])     # beside the background, not across a corner
-    k['bg'] = k['bg'] | rim
-    edge = k['ledge'] & k['bg']
+    out = dict(bg=k['bg'] | rim)
+    edge = k['ledge'] & out['bg']
     for name in ('water', 'under', 'seam', 'elem', 'ring'):
-        k[name] = np.where(edge, 0, k[name]).astype(k[name].dtype)
+        out[name] = np.where(edge, 0, k[name]).astype(k[name].dtype)
     brk = k['brk'].copy()                  # and no volumes line on them (its bridges cross the relief lines)
     for sh, a, c in ((0, np.s_[:, :-1], np.s_[:, 1:]), (3, np.s_[:-1, :], np.s_[1:, :])):
         line = np.where((brk[a] >> sh & 4) > 0, edge[c], edge[a])      # the pair's pixel the line goes on
         brk[a] &= np.where(line, 0xFF & ~(3 << sh), 0xFF).astype(brk.dtype)
-    k['brk'] = brk
+    return dict(out, brk=brk)
 
 
 def _grain(gm, face, off):
@@ -1219,6 +1220,7 @@ def render(k, params, q=None):
     p = normal(params)
     if str(k.get('rot')) in p['views']:      # this view's own lighting (user 2026-12-11)
         p = dict(p, **p['views'][str(k['rot'])])
+    k = dict(k, **k['drawn'])                # the map's outer edge solid (_drawn)
     q = (k['q_top'] if p['thresholds'] else k['q']) if q is None else q
     small, bg = k['small'], k['bg']
     strong = q[1] + (q - q[1]) * p['contrast'] - p['brightness'] * (q[2] - q[0]) / 4
@@ -1572,6 +1574,7 @@ def kit_bytes(m, rot, units=True):
         if mk in _mem:
             return _mem[mk]
     k = kit(m, rot)
+    k = dict(k, **k['drawn'])
     H, W = k['small'].shape
     top, rows = k['top'], k['rows']
     pairs, idx = np.unique(np.stack([k['small'], k['sat'], k['mode']], -1).reshape(-1, 3), axis=0, return_inverse=True)

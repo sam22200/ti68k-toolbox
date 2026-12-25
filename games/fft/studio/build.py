@@ -37,7 +37,7 @@ def painted(m, rot, params):
     """(grey, view): view rot's greys on its window as the bank holds them, the water baked."""
     v = look.view(m, rot, params)
     top, rows = v['top'], v['rows']
-    wet = look.kit(m, rot)['water'][top:top + rows]   # the water's surface baked: the battle only adds glints
+    wet = look.kit(m, rot)['drawn']['water'][top:top + rows]   # the water's surface baked: the battle only adds glints
     g = look.water_surface(v['grey'].copy(), wet, ms.decision(m, 'water_tone'),
                            look.water_scale(top, rows, wet.shape[1]))
     if mirrored(m):                                   # a mirror chosen: the shore baked in the water

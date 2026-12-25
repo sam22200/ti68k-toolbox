@@ -96,9 +96,9 @@ resource ownership rules are `games/fft/campaign/CORE_RESOURCES.md`.
   background (black) and on the terrain's border pixel (white, darkened by the
   background it is averaged with): dots all along the back of the map. No knob
   asks for them (`seams` 3, one pixel in two, is not the cause) and none may bring
-  them back: `look._solid_edge` settles it in the kit, so the game, the web and the
+  them back: `look._drawn` settles it in the kit, so the game, the web and the
   3DS agree; `test_lookkit.py` refuses one dot in any look. A new line or knob
-  leaves the kit's `ledge & bg` pixels alone. Only the decor's white silhouette
+  leaves those pixels (`ledge` on the drawn `bg`) alone. Only the decor's white silhouette
   may cut the line.
 - Isolate protruding props using source mesh/material records. Add a1px external
   white silhouette at final output size, excluding hidden parts and nearer
