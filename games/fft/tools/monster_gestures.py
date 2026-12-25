@@ -6,7 +6,8 @@ Attack and for the techniques that strike "with the weapon" (Choco Attack, Bite,
 Tentacle, Beak, Shake Off, Tail Swing). Every other technique has its own animation in the
 disc's ability table (action_anims.py). This converts them with the same scale, palette and
 approved look. A picture the family's body already ships is a reference into its bank
-(ffmb..ffmd, so build those first); a new one is stored once, as an LZSA1 stream.
+(ffmb..ffmd, so build those first); a new one is stored once, as an LZSA1 stream. Of the new
+ones only those worth their bytes are kept (`thin`): the others show the family's closest picture.
 
 Read from the disc besides the ordinary sheet:
   - frames past the SHP header's second start come from the family's SP2 file
@@ -47,6 +48,7 @@ HEADER, ROW = 118, 10                           # the bank's: before the gesture
 SIZE, FEET = (96, 80), (48, 56)
 TILE, RISE = 28, 36                             # source units; the rise: -0x24000 in 20.12
 AHEAD, HOME = (2, 4, 6, 13), (3, 5, 7)          # the slides to the target, and back (battle_unit_dispatch_distortion_animation)
+WORTH = 10                                      # thin(): the user's pick, 2026-12-25 (53 KB to 35; 0 keeps all)
 SHOWN = 24                                      # source ticks a loop only the effect ends is played before it
 OPERANDS = {0xc0: 1, 0xc1: 2, 0xc4: 2, 0xc6: 1, 0xc7: 2, 0xc8: 2, 0xc9: 2, 0xca: 1, 0xd3: 1, 0xd4: 1,
             0xd6: 1, 0xd7: 1, 0xd8: 1, 0xd9: 2, 0xdb: 1, 0xdd: 1, 0xe2: 1, 0xe3: 1, 0xe4: 1, 0xe5: 2,
@@ -239,7 +241,7 @@ def techniques():
 
 
 def shipped(folder):
-    """{job: {picture bytes without its feet: offset in the job's body bank}}."""
+    """{job: {picture bytes without its feet: (offset in the job's body bank, picture)}}."""
     out = {}
     for name in ('ffmb', 'ffmc', 'ffmd'):
         raw = (folder/(name+'.bin')).read_bytes()
@@ -249,7 +251,82 @@ def shipped(folder):
         at = {o: raw[o:o+4+4*raw[o]*raw[o+1]] for o in struct.unpack_from(f'>{slots}H', raw, base)}
         for k, f in enumerate(raw[8:8+bank.JOBS]):
             if f != 255:
-                out[bank.JOB0+k] = {p[:2]+p[4:]: o for o, p in at.items()}
+                out[bank.JOB0+k] = {p[:2]+p[4:]: (o, p) for o, p in at.items()}
+    return out
+
+
+def pixels(p):
+    """A picture's values around its feet on a common canvas: 0 nothing, 1..4 its greys, 5 outline."""
+    h, w = p[0], p[1]
+    planes = np.frombuffer(p[4:4+4*h*w], np.uint8).reshape(4, w//2, h, 2)
+    a, b, clear, inside = [np.unpackbits(x.transpose(1, 0, 2).reshape(h, w), axis=1) for x in planes]
+    v = np.where(inside, 1+a+2*b, np.where(clear, 0, 5)).astype(np.uint8)
+    out, y, x = np.zeros((100, 130), np.uint8), 70-p[2], 65-p[3]
+    top, left = max(0, y), max(0, x)
+    v = v[top-y:100-y, left-x:130-x]
+    out[top:top+v.shape[0], left:left+v.shape[1]] = v
+    return out
+
+
+def thin(gestures, uses, have):
+    """A family's gestures with the new pictures that are worth it. A picture's gain is the share
+    of the body it corrects, times the ticks it shows (and the root of the techniques that share
+    the gesture), over what the pictures already there show in its place; the best gain a KB is
+    kept until it falls under WORTH. A facing that moves in the original keeps two pictures.
+    gestures: (front, back, strike) as pack() takes them; uses: techniques a gesture."""
+    raws = {('body', o): p for o, p in have.values()}
+    body_keys, weight, size = list(raws), {}, {}
+    def key(slot):
+        return ('body', slot[0]) if slot[0] is not None else ('new', slot[1][:2]+slot[1][4:])
+    sides = [(side, n) for g, n in zip(gestures, uses) for side in g[:2]]
+    for side, n in sides:
+        for slot in side:
+            k = key(slot)
+            if k[0] == 'new':
+                raws.setdefault(k, slot[1])
+                weight[k] = weight.get(k, 0)+slot[2]*n**.5
+                size.setdefault(k, len(extract.lzsa1pack(slot[1]))/1000)
+    view = {k: pixels(p) for k, p in raws.items()}
+    area = {k: max(1, int((v > 0).sum())) for k, v in view.items()}
+    memo = {}
+    def off(p, q):                               # the share of p's body that q shows wrong
+        if (p, q) not in memo:
+            memo[p, q] = int((view[p] != view[q]).sum())/area[p]
+        return memo[p, q]
+    kept = []
+    best = {p: min(off(p, b) for b in body_keys) for p in weight}
+    def frozen():
+        out = set()
+        for side, _ in sides:
+            shown = {key(s) for s in side}
+            if len(shown) > 1 and len({min(body_keys+kept, key=lambda a: off(p, a)) for p in shown}) < 2:
+                out |= {p for p in shown if p in weight and p not in kept}
+        return out
+    while len(kept) < len(weight):
+        gain = {c: sum(weight[p]*max(0, best[p]-off(p, c)) for p in weight)/size[c] for c in weight if c not in kept}
+        if max(gain.values()) < WORTH:
+            gain = {c: v for c, v in gain.items() if c in frozen()}
+            if not gain:
+                break
+        kept.append(max(gain, key=gain.get))
+        best = {p: min(v, off(p, kept[-1])) for p, v in best.items()}
+    def swap(slot):
+        k = key(slot)
+        to = min(body_keys+kept, key=lambda a: (off(k, a), a != k))
+        old, new = raws[k], raws[to]             # the feet stay where they were
+        return [to[1] if to[0] == 'body' else None, new, slot[2], slot[3]-old[2]+new[2], slot[4]-old[3]+new[3]]
+    out = []
+    for g in gestures:
+        both = []
+        for side in g[:2]:
+            row = []
+            for s in map(swap, side):
+                if row and row[-1][:2]+row[-1][3:] == s[:2]+s[3:]:
+                    row[-1][2] += s[2]
+                else:
+                    row.append(s)
+            both.append(row)
+        out.append((*both, g[2]))
     return out
 
 
@@ -323,7 +400,7 @@ def build(args):
         _, hit, strike = timeline(fam.seq, 2*ATTACK)
         lands.append((hit+1)//2)
         strikes.append((strike+1)//2)
-        seen = {}
+        seen, first = {}, len(gestures)
         for ab in (a for k in range(3*f, 3*f+3) for a in sets[action_anims.HUMAN_SET_COUNT+k] if a in own):
             anim = own[ab]
             if anim not in seen:
@@ -335,7 +412,7 @@ def build(args):
                     row = []
                     for name, up, ahead, wait in slots:
                         p = bank.encode(*bank.body(Image.open(args.poses/name), FEET))
-                        row.append((have[job].get(p[:2]+p[4:]), p, wait, p[2]+up, p[3]+ahead))
+                        row.append((have[job].get(p[:2]+p[4:], (None,))[0], p, wait, p[2]+up, p[3]+ahead))
                     sides.append(row)
                 gestures.append((*sides, strike))
                 seen[anim] = len(gestures)
@@ -343,6 +420,8 @@ def build(args):
                                    ticks=[sum(s[2] for s in side) for side in sides]))
             if index.setdefault(ab, seen[anim]) != seen[anim]:
                 raise ValueError('ability %x: two families, two gestures' % ab)
+        count = list(index.values())
+        gestures[first:] = thin(gestures[first:], [count.count(g+1) for g in range(first, len(gestures))], have[job])
     raw, info = pack(index, lands, strikes, gestures)
     args.out.write_bytes(raw)
     (args.poses/'gestures.json').write_text(json.dumps(dict(
