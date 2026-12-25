@@ -76,8 +76,9 @@ int main(void)
     for(i=0;i<2000&&sw_step(i%2?0:K_ENTER);i++){}
     assert(i<2000&&chapter_completed());
     {   // ffs9, Alazlam's introduction (tools/prologue.py): a picture and its lines under it,
-        // letter by letter; [ENTER] completes the page, then turns it; four pictures, faded
-        int pages=0;u8 beat;
+        // letter by letter; [ENTER] completes the page, then turns it; four pictures, each replacing
+        // the one before from the bottom up, never through black
+        int pages=0;u8 beat,turned=0,top[20];
         sw_init(9);assert(set&&CAPTION&&st.set_id==9&&st.open_fade);
         for(i=0;i<30;i++)assert(sw_step(0));
         assert(W->dialog_n==2&&st.open_reveal>10&&st.open_reveal<W->dialog_total);
@@ -85,9 +86,14 @@ int main(void)
         press(K_ENTER);assert(st.open_beat==1&&!st.step);
         for(i=0;i<4000&&!st.done;i++){
             beat=(u8)(st.step*16+st.open_beat);assert(W->dialog_n<=4);
+            memcpy(top,rt_light+30*RT_PBYTES,20);
             sw_step(i%2?0:K_ENTER);pages+=beat!=(u8)(st.step*16+st.open_beat);
+            if(!st.done&&st.step!=beat/16){
+                turned++;assert(st.open_fade==DISSOLVE&&!memcmp(top,rt_light+30*RT_PBYTES,20));
+                while(st.open_fade){assert(st.open_fade>=DISSOLVE);assert(sw_step(0));}
+            }
         }
-        assert(st.done==1&&st.step==4&&pages==10);          // the 11 kept, one already turned, the end
+        assert(st.done==1&&st.step==4&&pages==10&&turned==3);          // the 11 kept, one already turned, the end
         sw_init(9);for(i=0;i<20;i++)assert(sw_step(0));     // skipped whole, asked first
         press(K_ESC);assert(st.skip_ask==1);press(K_DOWN);assert(st.skip_ask==2);
         assert(!sw_step(K_ENTER)&&chapter_completed());
