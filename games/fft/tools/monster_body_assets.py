@@ -29,6 +29,7 @@ import interface
 import management_data
 import monster_body_bank as bank
 from monster_animation_oracle import Timeline
+import monster_eyes
 from monster_appearance import REPRESENTATIVE_JOBS, approved_look
 from monster_combat_review import POSES, SIZE, FEET, attack_pixels
 from monster_formation_review import thumbnail
@@ -73,8 +74,8 @@ def family_poses(bd, disc, files, oracle, job, selection, out, reference):
     attack_start, sp2_start = struct.unpack_from('<HH', shp, 4)
     scale = selection['scale_milli']
     standing = source.compose(spr, source.shape(shp, selection['frame']))
-    look = approved_look(path)
-    original_gray, _, original_scale = thumbnail(standing, spr, palette, look=look)
+    look, heads = approved_look(path), monster_eyes.Heads(path, spr, shp)
+    original_gray, _, original_scale = thumbnail(standing, spr, palette, look=look, heads=heads)
     at = 8+48+255*16+REPRESENTATIVE_JOBS.index(job)*660
     if original_scale != scale or interface.planes(original_gray, 32) != reference[at:at+312]:
         raise ValueError('approved standing planes changed')
@@ -107,7 +108,7 @@ def family_poses(bd, disc, files, oracle, job, selection, out, reference):
                     canvas = flipped
                 gray, _, _ = thumbnail(canvas, spr, palette, scale_milli=scale,
                                        width=SIZE[0], height=SIZE[1], feet=FEET, outline=False,
-                                       look=look)
+                                       look=look, heads=heads)
                 name = f'{job}-{pose}-{facing}-{k}.png'
                 png(gray, out/name)
                 names.append(name)

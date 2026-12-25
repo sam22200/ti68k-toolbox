@@ -187,7 +187,9 @@ LOOK = dict(scale=SCALE, light=0, contrast=0, fill=.5, vote='majority', line=Tru
             hair=0, clothes=0, materials=0, eye_h=EYE_H, eye_gap=2, eye_dy=0, glint=False,
             eye_guard=True,                 # on for every body (user 2026-12-23)
             eye_mid=1,                      # the darkest grey between the two eyes (user, same day)
-            eye_dx=0)                       # a turned face's eyes, columns ahead (-1) or back (1)
+            eye_dx=0,                       # a turned face's eyes, columns ahead (-1) or back (1)
+            # a monster's wide body alone (monster_eyes.py): off until the user approves a family's look
+            m_eyes=False, m_style='own', m_ring=-1, m_dx=0, m_dy=0, mat1=0, mat2=0, mat3=0)
 
 
 def ramps(pal):
