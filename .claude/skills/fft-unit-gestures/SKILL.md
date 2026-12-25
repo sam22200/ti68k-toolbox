@@ -1,9 +1,9 @@
 ---
 name: fft-unit-gestures
-description: Which combat gestures a human FFT character gets on the TI, and which of the original's animations each one stands for - the minimal set the user chose on Ramza (master gestures, static rule, shared pictures, cost, what the original draws in the hand). Use when ripping or costing a human character's combat poses, when wiring the gesture an ability, a reaction, a status or a weapon plays, or when a character "does nothing" while a technique fires. Monsters have their own gestures (campaign/MONSTER_BODY.md).
+description: The combat gestures of FFT's characters and monsters on the TI - the minimal set the user chose for humans on Ramza (master gestures, static rule, shared pictures), how the monsters' 47 technique gestures were cut from 53 KB to 35 by reusing the closest picture, what is built, how to add a body, cost it, film it before and after, and the traps met. Use when ripping or costing combat poses, when wiring the gesture an ability, a reaction, a status or a weapon plays, when a gesture bank is too big, or when a unit "does nothing" or shows the wrong body while a technique fires.
 ---
 
-# FFT human gestures: the minimal set
+# FFT combat gestures: the minimal set, humans and monsters
 
 The original's human sheets hold about 80 combat animations. The TI keeps a few **master
 gestures**; every other animation plays one of them. The user chose them group by group on
@@ -35,6 +35,9 @@ which, from the decompilation). Frames are TYPE1's, front / back.
 3. **Same timing as the original's**, whatever pictures are dropped: the result lands when the
    original's does.
 4. A new gesture, or a shared picture, is shown to the user next to the original before it ships.
+5. **Factor before you cut.** Attacks of one body share whole passages (the user saw it on the
+   Pisco Demon and on the Chocobo's wing beat): look for them across the body's gestures, not
+   inside one.
 
 ## The table
 
@@ -146,3 +149,58 @@ The TI's blades and their anchors: `games/fft/campaign/CORE_WEAPONS.md`.
 4. Cost with `spritestudio.set_cost(sheet, frames)`: a picture that mirrors another is free.
 5. An ability id with no row above is a bug: every animation a human ability, weapon, reaction or
    status selects in the original was checked against the table on 2026-12-25.
+
+## The monsters: 47 gestures in 35 KB
+
+A monster's technique plays its own animation; the plain attack and the techniques struck "with
+the weapon" play the family's. Bank `ffme`, format and clock: `games/fft/campaign/MONSTER_BODY.md`,
+"Each technique's own gesture". Generator: `games/fft/tools/monster_gestures.py`.
+
+The complete bank was 53 KB: 216 new pictures of about 216 bytes (46.6 KB), the rest tables. It
+holds the whole game's monsters once, in the core. What was tried, on the same bank:
+
+| Way to cut | Pictures | Bank | Verdict |
+|---|---|---|---|
+| Merge near-duplicates (up to 25 % of the pixels) | - | under 5 KB saved | too little |
+| At most 4 / 3 / 2 new pictures a facing | 188 / 165 / 132 | 47 / 42 / 35 KB | hurts long gestures, spares useless pictures |
+| **Best gain per KB over the family** (`thin()`), `WORTH` 10 | 137 | **35 KB** | the user's choice, 2026-12-25; 3 % of the pixels off on average |
+| The same, `WORTH` 20 / 30 | 101 / 60 | 27 / 18 KB | 7 % / 14 % off; the panther's Scratch loses its claws |
+
+How `thin()` chooses, for a family:
+
+- a new picture's gain = the share of the body it corrects x the ticks it shows x the root of the
+  number of techniques that use the gesture, over what the kept pictures already show in its place;
+- the best gain per KB is kept, again and again, until it falls under `WORTH`;
+- the body bank's own pictures are candidates for free, and a kept picture serves every gesture of
+  the family;
+- a facing that moves in the original keeps two pictures at least;
+- the replacement is drawn at the same feet, and the waits do not change: the result lands on time.
+
+At 35 KB, 25 gestures of 47 are unchanged and 37 differ by less than 5 %. The furthest: Stab Up
+(22 %), the dragon's Dash (17 %), Wave Around (15 %), Cat Kick, Goblin Punch. The same method
+applies to a human sheet if the generic bodies cost too much.
+
+## Showing a gesture to the user
+
+- Compare variants in ONE GIF, side by side: front and back, game speed first, then three times
+  slower, with the new pictures and the KB of each under its name. Give the choice on the worst
+  gestures, not on the average ones, and include the technique the user asks about.
+- In the game: `check_human_gestures.py --film DIR --case N --dir 0|1 [--before]` and
+  `check_monster_gestures.py --film DIR --ability N [--before]`, one PNG a tick. Both compile the
+  battle at each call (up to a minute): for many films run the built `x/human-gestures/pc CASE DIR`
+  (+100: before) in a folder prepared by `check_flow.data_links`.
+- These films draw the body alone: the blade is a separate sprite, say so.
+
+## Traps
+
+- **The wrong body, frozen, during a blow** (2026-12-25): `unit_frame`'s `k` is `cheer_t`'s 255
+  while an armed pose plays, and a test `k >= P_GEST` took it for a gesture. The clock and pose
+  checks passed; only the film showed it. The check now compares the actor key on screen with the
+  pose's own: keep that assertion for any new gesture.
+- The blade is guarded by `blade_pose`, not `armed_pose`: bare hands and weapons that reach past
+  the next tile play the blow without one.
+- `W->body_t` runs only while an action does; a charging caster sways on `st.tick`.
+- After a change to `units.GESTURES` or `gesture_table()`, `units.h` and `weapons.h` come first,
+  then `opening/data/assets.stamp`, then the banks: `UNIT_BODY_N` must agree in `units.h` and
+  `opening/data/units.h`, or every armed picture is another body's.
+- Resident bytes are heap: a pose choice is a table row in `gesture_pose`, not a new branch.
