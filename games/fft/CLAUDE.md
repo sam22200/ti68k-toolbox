@@ -66,6 +66,7 @@ first heading is its entry here, so make it say what the file is for.
   - [effects.md](../../.claude/skills/fft-studio/references/effects.md) -- Water and weather effects: the Effets tab, their prices, masks, proposals and categories
   - [look-knobs.md](../../.claude/skills/fft-studio/references/look-knobs.md) -- How a TI look is computed: the kit shared by the PC, the web and the 3DS, every look knob, auto lighting, centring and water
   - [trial-and-ship.md](../../.claude/skills/fft-studio/references/trial-and-ship.md) -- Rip + test and Livrer: trying a map in the real game, then shipping it into its chapter
+- [fft-unit-gestures](../../.claude/skills/fft-unit-gestures/SKILL.md) -- FFT human gestures: the minimal set
 
 ## current/
 
