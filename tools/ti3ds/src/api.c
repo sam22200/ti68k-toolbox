@@ -7,6 +7,7 @@
 #include <stdarg.h>
 #include <dirent.h>
 #include <unistd.h>
+#include <time.h>
 #include <sys/stat.h>
 #include "emu.h"
 #include "link.h"
@@ -216,6 +217,7 @@ static void do_status(HttpResp *resp)
 
 /* files the PC wrote into studio/: the Studio's ▼ (studio_3ds.inc st_spinner, user 2026-12-10) */
 volatile unsigned api_studio_rx;
+volatile long long api_efx_t;                                /* time() of the PC's last read or write in studio/efx/ */
 /* each file's writes (PUT, DELETE), by a hash of its path: the Studio reloads only the files
    a push changed (studio_load); a collision only costs a reload */
 static volatile unsigned fs_gen[64];
@@ -235,6 +237,7 @@ static void do_fs(const HttpReq *req, HttpResp *resp)
     const char *rel = req->path + 4;                         /* after "/fs/" */
     struct stat st;
     if (fs_path(rel, path, sizeof path)) { FAIL(400, "bad path"); return; }
+    if (!strncmp(rel, "studio/efx/", 11)) api_efx_t = (long long)time(NULL);
     if (!strcmp(req->method, "GET")) {
         char v[8];
         if (query_get(req->query, "hash", v, sizeof v)) {    /* ?hash=1: size and FNV-1a (a T3SD's base) */

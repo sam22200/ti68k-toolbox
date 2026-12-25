@@ -316,6 +316,8 @@ def main():
         import fxlayers
         print(fxlayers.set_title(a.id, a.inst, a.title, by=a.by, core=a.core))
     elif a.cmd == 'asks':
+        import core
+        core.watch_beat()
         if a.done:
             print('%d closed' % D.ask_done(a.done[0], ident=int(a.done[1])))
         for eid, x in D.asks(not a.all):

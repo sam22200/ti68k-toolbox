@@ -475,6 +475,34 @@ def test_layer_combos():
         F.OUT, F._ti, F.catalogue = keep
 
 
+def test_console_link():
+    """claude.txt on the console: 1 while a Claude session reads the requests, written on a
+    change only, told again to a console that comes back."""
+    import os
+    import tempfile
+    import core
+    import fxtds
+    import tds
+    puts = []
+    keep = tds.req, core.WATCH
+    tds.req = lambda h, t, m, path, body=None, timeout=60: puts.append((path, body)) or (200, b'')
+    with tempfile.TemporaryDirectory() as d:
+        core.WATCH = Path(d) / 'x/claude-watch'
+        try:
+            fxtds._told.clear()
+            fxtds.tell_claude('h'); fxtds.tell_claude('h')
+            core.watch_beat()
+            fxtds.tell_claude('h'); fxtds.tell_claude('h')
+            os.utime(core.WATCH, (1, 1))                       # the session is gone
+            fxtds.tell_claude('h')
+            fxtds._told.clear()
+            fxtds.tell_claude('h')
+        finally:
+            tds.req, core.WATCH = keep
+            fxtds._told.clear()
+    assert puts == [('/fs/studio/efx/claude.txt', v) for v in (b'0', b'1', b'0', b'0')], puts
+
+
 def test_console_api():
     """`fft-effects 3ds ACT`: the names become the console's efx acts (studio_efx.inc efx_api),
     a shot fetches both screens by efxshot."""

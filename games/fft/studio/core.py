@@ -8,6 +8,7 @@ that file's size as its change stamp); the line format is the same everywhere:
 import copy
 import datetime
 import json
+import time
 from pathlib import Path
 
 
@@ -52,6 +53,24 @@ def events(path, tail=50):
 
 
 # ---------------------------------------------------------------- notes and requests to Claude
+
+WATCH = Path(__file__).resolve().parent.parent / 'x/studio/claude-watch'   # local, git-ignored
+
+
+def watch_beat():
+    """A Claude session reads the requests now (`fft-studio asks`, `fft-effects asks`): the
+    clients say « Claude écoute » from this file's age."""
+    WATCH.parent.mkdir(parents=True, exist_ok=True)
+    WATCH.touch()
+
+
+def watching(age=60):
+    """True when a Claude session read the requests in the last `age` seconds."""
+    try:
+        return time.time() - WATCH.stat().st_mtime < age
+    except OSError:
+        return False
+
 
 def author(n):
     """Who wrote a note or a reply. Since S4b every Studio writes `author`; the sprite notes

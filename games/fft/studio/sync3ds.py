@@ -7,8 +7,8 @@ back (tds.push_index, tds.pull_outbox):
   todo     the hub's « À faire »: the user's turn in every Studio (todo.py, S5d)
 A console away or asleep (tds.Unreachable) is waited for, every index read again when it is
 back; any other failure is said once per Studio and that Studio's round is tried again on
-the next turn, the other Studios going on. The combat effects push on demand only (their
-Studio's "3DS" button) until S6 gives them records to pull into.
+the next turn, the other Studios going on. The combat effects have their own loop
+(fxtds.sync), started beside this one by the hub.
 
 `fft-studio serve --3ds` (the hub) runs it whole; `fft-studio sync`, `fft-sprites sync` and
 `fft-scenes sync-3ds` run it for their Studio alone."""
