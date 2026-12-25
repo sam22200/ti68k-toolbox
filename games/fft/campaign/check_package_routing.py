@@ -55,8 +55,8 @@ def main():
                 if step['program']!='scene' and step['argument']==200:step['argument']=300
         if label=='continuation-only':
             spec.update(id=2,requires_flag=1,previous=1,routes=[{'band':3,'prefix':'g'}])
-            spec['steps']=spec['steps'][2:]
-            spec['variables']=[n for n in spec['variables'] if not n.startswith('ffo') and n!='ffs0']
+            spec['steps']=[s for s in spec['steps'] if s.get('skip_flag')!=1]
+            spec['variables']=[n for n in spec['variables'] if not n.startswith('ffo') and n not in ('ffs0','ffs9')]
         with tempfile.TemporaryDirectory(prefix='fft-installed-pack-')as folder:
             data=Path(folder)
             _,shared,packs=packages.build(case_source,core,[spec],data/'delivery',allow_unused=label=='continuation-only')

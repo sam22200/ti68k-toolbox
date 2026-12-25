@@ -62,6 +62,11 @@
   "steps": [
     {
       "program": "scene",
+      "argument": 9,
+      "skip_flag": 1
+    },
+    {
+      "program": "scene",
       "argument": 0,
       "skip_flag": 1
     },
@@ -101,6 +106,7 @@
     "ffs0",
     "ffs1",
     "ffs2",
+    "ffs9",
     "ffflow",
     "ffwm",
     "ffru",

@@ -202,7 +202,7 @@ def main():
         lambda s: s['routes'][1].update(prefix='../g'),
         lambda s: s['routes'][1].update(prefix='c'),
         lambda s: s['steps'][0].update(argument=8),
-        lambda s: s['steps'][1].update(argument=300),
+        lambda s: s['steps'][2].update(argument=300),
         lambda s: s['variables'].remove('ffgd'),
         lambda s: s['variables'].remove('ffca'),
         lambda s: s['variables'].remove('ffost'),
@@ -220,8 +220,8 @@ def main():
     later = deepcopy(chapter)
     later.update(id=2, title='QA continuation fixture, not authored Chapter II', requires_flag=1,
                  previous=1, next=65535, routes=[{'band':3, 'prefix':'g'}], world_map=True)
-    later['variables'] = [n for n in chapter['variables'] if not n.startswith('ffo') and n != 'ffs0']
-    later['steps'] = [{**s,'argument':300 if s['program']!='scene' else s['argument']} for s in chapter['steps'][2:]]
+    later['variables'] = [n for n in chapter['variables'] if not n.startswith('ffo') and n not in ('ffs0', 'ffs9')]
+    later['steps'] = [{**s,'argument':300 if s['program']!='scene' else s['argument']} for s in chapter['steps'] if s.get('skip_flag')!=1]
     second, shared2, packs2 = packages.build(source, core, [later], out/'continuation', allow_unused=True)
     verify(packages.group_bytes(shared) == packages.group_bytes(shared2))
     verify(second['core_key'] == report['core_key'])

@@ -10,8 +10,10 @@ taken from opening/data/ffost.bin (tools/opening_assets.py). Layout, big-endian:
     STORY  arg = first camera pan: a = picture (ZX0, 6 planes of b bytes per row x 100 rows:
            colour, colour, depth/mask, depth/mask), c = its beats (u16 count, u16 offsets
            from there; each beat as in ffost: event, actors, hold, pan, actors, speaker, text)
+    NARRATE a STORY whose text is white over the shaded picture; arg bit 1: under the picture
+           (tools/prologue.py), its lines cut here by '\\n'
     CARD   a = lines (u8 count; per line x, y, colour, text NUL)
-  a step's arg bit 0 on a CARD: it fades in (the end of the previous program's fade out).
+  a step's arg bit 0 on a CARD or a NARRATE: it fades in (the end of the previous program's fade out).
     CHOICE a = FCX1 record; b/c = next step for its first/second answer.
            Previous step is STORY; its final visible beat is the fitted question.
            arg is the forward destination when the record's condition is false

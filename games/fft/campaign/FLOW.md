@@ -142,6 +142,10 @@ camera movements. It does not establish a fix for the separate B06/B07 ghosts.
 - `ffs1`: 4,116 bytes; repeated Academy pictures are deduplicated. `ffs2`:
   35 bytes; black replaces the previous3,107-byte world crop. Serif strips adapt the already
   reviewed typeface; no full runtime font or new source sprite rip.
+- `ffs9`, 4,433 bytes: Alazlam's introduction, before Orbonne (2026-12-25). Four pictures, eleven
+  pages, NARRATE steps with arg bit 1 (the text under the picture, its lines cut by the builder,
+  one letter a frame). `tools/prologue.py` reads it from the title program's own files; its last
+  page, the name and birthday, is left out (the user).
 - `fftdep` has a separate packed core `ffpccore`. Complete new bundle size,
   TTPack margin, combined live heap and changed frame costs are not yet measured.
 
