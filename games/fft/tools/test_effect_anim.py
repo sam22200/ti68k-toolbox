@@ -363,6 +363,40 @@ class Blend(unittest.TestCase):
         self.assertEqual(fb[0, 0, 0], 72.0)
 
 
+class Ink(unittest.TestCase):
+    """An effect that only darkens (Black Ink) is drawn on white, turned over, baked black."""
+
+    @staticmethod
+    def drawn(on_black, on_white):
+        import types
+        from unittest import mock
+        import numpy as np
+        import effect_export as X
+        def render(*args, ground=0, **kw):
+            return [np.full((2, 2, 3), on_white if ground else on_black, np.uint8)]
+        with mock.patch.object(X.A, 'render', render):
+            ims, ink = X.drawn_ims(types.SimpleNamespace(halo=12))
+        return int(ims[0][0, 0, 0]), ink
+
+    def test_only_an_effect_black_on_black_is_turned_over(self):
+        self.assertEqual(self.drawn(0, 55), (200, True))
+        self.assertEqual(self.drawn(90, 255), (90, False))
+        self.assertEqual(self.drawn(0, 255), (0, False))    # draws nothing at all
+
+    def test_the_body_is_black_over_any_map(self):
+        import numpy as np
+        import effect_export as X
+        yes, no = np.ones((1, 8), bool), np.zeros((1, 8), bool)
+        body = yes.copy()
+        body[0, 4:] = False
+        out = X.rows_of(np.zeros((1, 8), np.uint8), yes, no, 0, 0, 8, 1, body)
+        light, mask, rim = out[2:5]
+        for under in (0x00, 0xff):                          # fx_bank_blit's own steps
+            l, d = under & mask | light & ~mask & 0xff, under & mask
+            white, black = rim & d, rim & ~d
+            self.assertEqual((l & ~white | black, d & ~white | black), (0xf0, 0xf0))
+
+
 class Depth(unittest.TestCase):
     """The ordering-table index of a sprite, and the modes that override it."""
 
