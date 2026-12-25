@@ -5,6 +5,7 @@ Pushed under studio/spr/ through the console's HTTP API (tds.req, `PUT /fs/...`)
 changed (an index.txt of shas per folder):
   list.txt        one character a line, TAB-separated: key, name, chapters, body family,
                   kept, dropped, approved verdicts, look state ('-' none), open notes
+  sheet.txt, sheet.spp  the walk of every character whose look is decided (sheet_files)
   KEY/poses.txt   one pose a line (the order of the two films): id, its animations' names,
                   flags (C combat, S scene, N shipped native30), times it appears in scenes,
                   verdict (kept|dropped|-), its state (approved|proposed|-), by whom, the
@@ -164,6 +165,7 @@ _chars = {}          # key -> (record mtime, spritestudio.character)
 TRIAL = {}           # key -> the look the console is trying (not saved until it is validated)
 PTRIAL = {}          # key -> the portrait conversion the console is trying (S11)
 SPR_STEPS = 96                                     # steps of an animation item sent to the console
+SPP_FRAMES = 640                                   # pictures in one file (SPR_MAXP on the console)
 REPS = ('9', '11', '15', '19', '23')                # the base look's poses: standing, walking, hit, lying
 
 
@@ -470,6 +472,62 @@ def walk_files(key):
             key + '/walk.spp': spp([c[y0:y1, x0:x1].astype(np.uint8) for c in cvs], pal)}
 
 
+_sheet = {}          # key -> (what its cells depend on, its poses' frames); 'files' -> the last sheet
+
+
+def sheet_files(chars=None):
+    """The walk sheet (user 2026-12-25: every walk side by side, is one too black or too grey?):
+    the characters whose look is decided, the approved first. sheet.spp: their walk's TI frames
+    under the look in force, bodies and monsters on one box, the feet at one place; sheet.txt:
+    that box's corner on the 64 x 64 canvas 'x,y', then a character a line: key, short name, look
+    state, its poses, the walk's steps 'frame in sheet.spp:wait' (the disc's SEQ, 60 Hz)."""
+    rows = []
+    for c in chars or characters():
+        state = (ss.look_record(c['key']) or {}).get('state')
+        if c['opens'] and state in ('approved', 'proposed'):
+            rows.append((state != 'approved', c, state))
+    rows.sort(key=lambda r: r[0])                           # stable: the list's order in each half
+    what = tuple((c['key'], state, _mtime(c['key'])) for _, c, state in rows)
+    if _sheet.get('files', (None,))[0] == what:
+        return _sheet['files'][1]
+    lines, frames = [], []
+    for (_, c, state), w in zip(rows, what):
+        if _sheet.get(c['key'], (None,))[0] != w:
+            _sheet[c['key']] = (w, _walk_cells(c['canonical']))
+        steps, cells = _sheet[c['key']][1]
+        if not cells or len(frames) + len(cells) > SPP_FRAMES:   # no battle body (a scene's own drawing)
+            continue
+        at = {p: len(frames) + n for n, p in enumerate(cells)}
+        name = _flat(ss.group(ss.person(c['key']))[1]).replace(', homme', ' H').replace(', femme', ' F')
+        lines.append('\t'.join([c['key'], name, state, ','.join(cells), ' '.join('%d:%d' % (at[p], n) for p, n in steps)]))
+        frames += cells.values()
+    files = {}
+    if frames:
+        ys, xs = np.nonzero(np.any([f > 0 for f in frames], axis=0))
+        y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+        files = {'sheet.txt': ('\n'.join(['%d,%d' % (x0, y0)] + lines) + '\n').encode(),
+                 'sheet.spp': spp([f[y0:y1, x0:x1] for f in frames], [0] + [int(v) for v in _565(ss.LCD)])}
+    _sheet['files'] = (what, files)
+    return files
+
+
+def _walk_cells(i):
+    """([(pose, wait)], {pose: its TI frame, 0 transparent, on a monster's 64 x 64 canvas}) of a
+    sheet's walk facing us (a flying family flies), or ([], {}) without one."""
+    fmb = ss.fmb_of(i)
+    steps = ss.timeline(ss.sheet(i)['seq'], 2 * (ss.FMB_FLYING[1] if fmb and fmb[3] else ss.FMB_POSES[0][1]))['steps']
+    steps, cells = [(str(s['frame']), s['wait']) for s in steps], {}
+    for p, _ in steps:
+        f, _err = ss.ti_frame(i, p)
+        if f is None:
+            return [], {}
+        if p not in cells:
+            cells[p] = np.zeros(ss.FMB_SIZE[::-1], np.uint8)
+            y, x = (0, 0) if fmb else (ss.FMB_FEET[1] - ss.units.FOOT, ss.FMB_FEET[0] - ss.units.W // 2)
+            cells[p][y:y + f.shape[0], x:x + f.shape[1]] = np.where(f < 0, 0, f + 1)
+    return steps, cells
+
+
 def fam_head(i, ox, oy, bx=0, by=0):
     """A monster's family as the console's converter reads it (spr_fam_read): 'ox,oy,scale in
     thousandths,left,top of the part shown,ring,its materials' palette entries as three masks', then
@@ -707,7 +765,7 @@ def sync_once(host=None):
     st, body = tds.req(host, token, 'GET', DIR + '/open.txt')
     key = p['want'] or (body.decode(errors='replace').strip() if st == 200 else '')
     chars = characters()
-    files = {'list.txt': list_text(chars), 'faces.spp': faces_spp(chars)}
+    files = {'list.txt': list_text(chars), 'faces.spp': faces_spp(chars), **sheet_files(chars)}
     if key:
         files.update(character_files(key))
         files.update(look_files(key))
