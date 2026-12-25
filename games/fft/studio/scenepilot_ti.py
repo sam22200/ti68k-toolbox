@@ -371,6 +371,25 @@ def frame_windows(beats, pan_y=PAN_Y):
     return min(xs), min(ys), max(xs) - min(xs) + 160, max(ys) - min(ys) + 100
 
 
+def far_pairs(st, beats, slot, ox, oy):
+    """The lines the TI's window cannot frame with both who speak, though the PS1 shows them
+    together: where a face to face (campaign/FACE_TO_FACE.md) is worth proposing. A list for
+    the user, who alone decides; [(line, speaker, the one out of frame)]."""
+    talk = [b for b in beats if b['text']]
+    out, said = {}, [st.speaker_of(dict(speaker=b['speaker'])) for b in talk]
+    for n, b in enumerate(talk):
+        if said[n] is None:
+            continue
+        here = {a[0] >> 4: (a, v) for a, v in zip(b['actors'], b['seen'])}
+        for other in {said[n], *said[max(0, n - 1):n + 2]} - {None}:
+            a, seen = here.get(slot.get(other), (None, False))
+            if a is not None and seen and not (0 <= a[2] + ox - b['win'][0] <= 160
+                                                          and 13 <= a[3] + oy - b['win'][1] <= 105) \
+                    and here.get(slot.get(said[n]), (0, False))[1]:
+                out.setdefault((b['line'], st.who[said[n]]['key'], st.who[other]['key']))
+    return [list(k) for k in out]
+
+
 def folder(sid):
     """A scene's trial (x/studio/scenes/S/ti-real), a part's beside it (003@6: ti-real-6)."""
     whole, ev = sp.part(sid)
@@ -786,6 +805,40 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         while not beats[0]['text']:            # the descent stands for the wait before the first line
             del beats[0]
         beats[:0] = [first, dict(first, hold=dive['rows'] * dive['ticks'], win=(x, y), event=EVENT | 0x80)]
+    # the PS1's camera leaves after the last line (Stage.leaves): the window goes with it, its
+    # rows spread over each hold (a beat's bit 7), then the scene fades
+    out_ = st.leaves()
+    if out_:
+        go, gone, rows = out_
+        # a row a tick at most, and half as long again as the PS1's at most: no long empty sky
+        most = int((gone - go) * TI_HZ * 1.5) // 8 * 8
+        rows = max(-most, min(most, rows))
+        if dive:
+            rows = -dive['rows']               # 001: back up the picture the descent stored
+        while rows < 0 and (oy - (beats[-1]['win'][1] + rows) + ph > ROWS_MAX + SKY_MAX
+                            or beats[-1]['win'][1] + rows < oy and top - beats[-1]['win'][1] - rows > SKY_MAX):
+            rows += 8
+        last = max(k for k, b in enumerate(beats) if b['text'])
+        tail = [b for b in beats[last + 1:] if b['tc'] > go + 1e-6]
+        del beats[len(beats) - len(tail):]
+        at, (x, y0) = go, beats[-1]['win']
+        tail = [b for b in tail if b['tc'] - b['hold'] / TI_HZ < gone] or [dict(beats[-1], text='', speaker='', line=None, tc=gone, event=EVENT)]
+        ticks = max(int((gone - go) * TI_HZ), abs(rows), sum(b['hold'] for b in tail))
+        short = ticks - sum(b['hold'] for b in tail)
+        tail[-1] = dict(tail[-1], hold=tail[-1]['hold'] + short)
+        while tail[-1]['hold'] > 240:
+            h = tail[-1]['hold']
+            tail[-1:] = [dict(tail[-1], hold=240), dict(tail[-1], hold=h - 240)]
+        run = 0
+        for b in tail:
+            run += b['hold']
+            b['win'] = (x, y0 + int(rows * run / ticks) // 8 * 8)
+            b['event'] = EVENT | 0x80
+        beats += tail
+        lo, hi = min(b['win'][1] for b in beats), max(b['win'][1] for b in beats)
+        oy, ph = lo, hi - lo + 100
+        sky = max(0, min(SKY_MAX, (top - oy) // 8 * 8, ph - 100))
+        log('%s: the camera leaves by %d rows in %.1f s (PS1 %.1f s)' % (sid, rows, ticks / TI_HZ, gone - go))
     # a camera that moves just before a line has arrived when its box opens
     for a, b, c in zip(beats, beats[1:], beats[2:]):
         far = max(abs(b['win'][0] - a['win'][0]), abs(b['win'][1] - a['win'][1]))
@@ -799,6 +852,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         b['vstep'] = (b['win'][1] - oy) >> 3
         b['pan'] = (b['win'][0] - ox) | b['vstep'] & 7
         b['actors'] = tuple((g, f, x - ox, y - oy - sky, q) for g, f, x, y, q in b['actors'])
+    splits = far_pairs(st, beats, slot, ox, oy + sky)
     planes = spic.window(p['planes'], fx + ox, fy + oy + sky, pw, ph - sky).tobytes()
     stride = pw // 8 | (ph - sky - 100) // 8 << 8 | (sky // 8 & 7) << 13 | (sky // 8 >> 3) << 6
     # the beats' bank (opening_assets.dialogue's layout), one STORY step
@@ -834,6 +888,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                 unsupported={str(c): dict(key=st.who[c]['key'], sheet=st.who[c]['sheet']) for c in unsupported},
                 wide={str(c): dict(key=st.who[c]['key'], sheet=st.who[c]['sheet'], slots=[slot[c], slot[c] + 1])
                       for c in sorted(halves)},
+                splits=splits,
                 trace=[dict(t=b['t'], line=b['line'], hold=b['hold'], speaker=b['speaker'], dwell=b.get('dwell'),
                             win=[b['win'][0] - ox, b['win'][1] - oy], top=bool(b['event'] & 0x80),
                             actors=[dict(slot=a[0] >> 4, gfx=a[0] & 15, depth=a[1] >> 2, flip=bool(a[1] & 2),

@@ -692,6 +692,37 @@ class Stage:
         k = min(1, (t - moved[0]) * T60 / max(1, ks[-1]['frames']))
         return PS1_VIEW[1] * (ks[-2]['zoom'] / ks[-1]['zoom'] - 1) * k
 
+    def leaves(self):
+        """The PS1 camera's way out after the last line, as (start, end, rows, <0 up): a climb to
+        the sky (035), a zoom out (001: rise), a way down (037). It ends where the picture has
+        lost three quarters of its light, the fade the TI makes on its own after its last beat.
+        None: the camera stays."""
+        if not self.lines or not self.ps1_cam:
+            return None
+        close = self.line_close(len(self.lines) - 1)
+        way = [(c[0], c[2] - self.rise(c[0])) for c in self.ps1_cam if c[0] >= close]
+        go = next((k for k in range(len(way) - 1) if way[k][1] != way[k + 1][1]), None)
+        if go is None:
+            return None
+        to = next((k for k in range(go + 1, len(way) - 1) if way[k][1] == way[k + 1][1]), len(way) - 1)
+        ts, ys = zip(*way[go:to + 1])
+        light = self.light(np.arange(ts[0], ts[-1], .1))
+        dark = next((ts[0] + .1 * k for k, v in enumerate(light) if v < light[0] / 4), ts[-1])
+        rows = round((float(np.interp(dark, ts, ys)) - ys[0]) / 8) * 8
+        # a camera that pulls back tilts down as it widens (001): the TI has no zoom, it climbs
+        # (the user, 2026-12-25)
+        rows = min(rows, -round(self.rise(ts[-1]) / 8) * 8 or rows)
+        return (ts[0], dark, rows) if abs(rows) >= 16 else None
+
+    def light(self, times):
+        """The mean light of the PS1 film's pictures at the stage's times."""
+        from PIL import Image
+        snaps = [(self.clock(s['f'] / T60), s['i']) for s in sc.cast(self.sid)['cast']]
+        ts, pics = zip(*[s for s in snaps if s[0] is not None])
+        ps = sorted((sc.WORK / self.sid / 'ps1' / 'frames').glob('*.jpg'))
+        return [np.asarray(Image.open(ps[min(len(ps) - 1, round(float(i)))]).convert('L')).mean()
+                for i in np.interp(times, ts, pics)]
+
     def ps1_sees(self, t, sx, sy, view=None):
         """Whether feet at (sx, sy) on the canvas are on the PS1's screen at t: the body's
         middle (13 px above the feet) within its view around the camera's centre (PS1_VIEW,
