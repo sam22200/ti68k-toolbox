@@ -16,10 +16,11 @@ Not built: the gestures of reactions and statuses (hidden item, Confusion, the p
 samurai's raised katana, Spin Fist's turn (it plays F1), Dash's slide.
 
 - Pictures: `units.GESTURES`, after DEFEND in each body's block (`GP_SWAY`..`GP_HALF`).
-- Which gesture: `action_anims.gesture_table()`, 4 bits an ability in the blade bank `ffcw`; a
-  weapon's own strike follows its range (`fft.c`, `human_gesture`: 4 and more aim, 3 sways).
+- Which gesture: `gesture_start.inc`, once an action, in `MOD_ACTION`: each ability's kind from
+  `action_anims.gesture_table()` (`gesture_kind` in `weapons.h`, 4 bits each), a weapon's own strike
+  by its range (4 and more aim, 3 sways). It writes the poses and their ticks into `Work`.
 - Clock: `W->body_t`, the monsters' (`monster_body_hold`): the action waits for the theft (20
-  ticks) and for the shot (23), `gesture_pose` picks the pose.
+  ticks) and for the shot (23); the resident `gesture_pose` only reads `Work`.
 - Check: `make -C games/fft/campaign campaign-human-gestures-check`; `check_human_gestures.py
   --film DIR --case N [--before]` writes a gesture's pictures, one a tick.
 
@@ -203,4 +204,8 @@ applies to a human sheet if the generic bodies cost too much.
 - After a change to `units.GESTURES` or `gesture_table()`, `units.h` and `weapons.h` come first,
   then `opening/data/assets.stamp`, then the banks: `UNIT_BODY_N` must agree in `units.h` and
   `opening/data/units.h`, or every armed picture is another body's.
-- Resident bytes are heap: a pose choice is a table row in `gesture_pose`, not a new branch.
+- Resident bytes are heap: the choice first cost 392 of them, 138 once in `MOD_ACTION`. A new
+  gesture is a row of `gesture_start.inc`'s table, not a branch in `fft.c`.
+- A gesture that lengthens an action changes how a whole AI battle unfolds: a check that goes red
+  far from any action (pose-fair, 2026-12-25) may have met a new situation, not a broken gesture.
+  Trace the frame it names first.
