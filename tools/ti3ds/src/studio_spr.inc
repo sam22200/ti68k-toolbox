@@ -121,10 +121,13 @@ static int spr_ls_milli, spr_ls_bx, spr_ls_by;          /* a monster's: its fami
 static u64 spr_tried_at;
 #include "studio_sprlook.inc"
 static SprFace spr_ls_f[8];
+static SprFam spr_ls_fam;                                /* a monster's materials and eyes */
 /* every pose's source (src.txt, src.spp): ti.spp's pictures under the knobs of the moment */
 static SprPics spr_as;
 static SprFace spr_as_f[SPR_MAXP];
 static u8 spr_as_ok[SPR_MAXP], spr_ti_now[SPR_MAXP];     /* its source is there; its picture is up to date */
+static SprFam spr_as_fam;                                /* a monster's (its line is the pose's head) */
+static SprHead spr_as_h[SPR_MAXP];
 static int spr_as_n, spr_as_x, spr_as_y, spr_as_milli, spr_used_old;
 /* the walk of several characters side by side under the knobs (ZR twice; walk.txt, walk.spp) */
 #define SPR_WN 5
@@ -401,6 +404,7 @@ static int spr_get_look(SprLook *k, const double *v)
 #define K(f) k->f = (int)spr_val(#f, v)
     K(light); K(contrast); K(vote); K(line); K(ffline); K(skin); K(eyes); K(eye_guard); K(eye_mid);
     K(hair); K(clothes); K(materials); K(eye_h); K(eye_gap); K(eye_dx); K(eye_dy); K(glint);
+    K(m_eyes); K(m_style); K(m_ring); K(m_dx); K(m_dy); K(mat1); K(mat2); K(mat3);
 #undef K
     return k->scale > 0;
 }
@@ -420,11 +424,11 @@ static int spr_look_local(void)
     }
     if (spr_ls_milli) {                                 /* a monster's wide body */
         static signed char o[SB_W][SB_W];
-        if (!spr_ls.n || spr_ls.ncol != 16 || spr_tl.n != spr_ls.n || spr_ls_bx + spr_tl.w > SB_W || spr_ls_by + spr_tl.h > SB_W) return 0;
+        if (!spr_ls.n || spr_ls.ncol != 16 || spr_tl.n != spr_ls.n || spr_ls_fam.n != spr_ls.n || spr_ls_bx + spr_tl.w > SB_W || spr_ls_by + spr_tl.h > SB_W) return 0;
         spr_get_look(&k, NULL);
         for (i = 0; i < spr_ls.n; i++) {
             if (!spr_body_render(spr_ls.fr + (size_t)i * spr_ls.w * spr_ls.h, spr_ls.w, spr_ls.h, spr_ls_x, spr_ls_y, spr_ls.pal,
-                                 spr_ls_milli, &k, o)) memset(o, -1, sizeof o);
+                                 &spr_ls_fam, &spr_ls_fam.head[i], &k, o)) memset(o, -1, sizeof o);
             for (y = 0; y < spr_tl.h; y++) for (x = 0; x < spr_tl.w; x++)
                 spr_tl.fr[(i * spr_tl.h + y) * spr_tl.w + x] = (u8)(o[spr_ls_by + y][spr_ls_bx + x] + 1);
         }
@@ -448,12 +452,13 @@ static void spr_read_src(const char *key)
     spr_as_n = spr_as_milli = 0;
     snprintf(path, sizeof path, SPR_DIR "/%s/src.txt", key);
     if (!(b = (char *)slurp(path, &n))) return;
-    if (sscanf(b, "%d,%d,%d", &spr_as_x, &spr_as_y, &spr_as_milli) >= 2)
+    if (spr_fam_read(b, &spr_as_fam)) spr_as_milli = spr_as_fam.milli;
+    if (spr_as_milli || sscanf(b, "%d,%d", &spr_as_x, &spr_as_y) == 2)
         for (p = strchr(b, '\n'), end = b + n; p && ++p < end && spr_as_n < SPR_MAXP; spr_as_n++) {
             char *line = p;
             if (!(p = strchr(p, '\n'))) break;
             *p = 0;
-            spr_as_ok[spr_as_n] = *line != '-' && (spr_as_milli || spr_face_read(line, &spr_as_f[spr_as_n]));
+            spr_as_ok[spr_as_n] = *line != '-' && (spr_as_milli ? spr_head_read(line, &spr_as_h[spr_as_n]) : spr_face_read(line, &spr_as_f[spr_as_n]));
         }
     free(b);
 }
@@ -479,7 +484,7 @@ static void spr_fresh(int f)
     d = spr_ti.fr + (size_t)f * spr_ti.w * spr_ti.h;
     if (spr_as_milli) {
         if (spr_ti.w != SB_W || spr_ti.h != SB_W
-            || !spr_body_render(src, spr_as.w, spr_as.h, spr_as_x, spr_as_y, spr_as.pal, spr_as_milli, &k, o)) return;
+            || !spr_body_render(src, spr_as.w, spr_as.h, spr_as_fam.ox, spr_as_fam.oy, spr_as.pal, &spr_as_fam, &spr_as_h[f], &k, o)) return;
         for (y = 0; y < SB_W; y++) for (x = 0; x < SB_W; x++) d[y * SB_W + x] = (u8)(o[y][x] + 1);
         spr_used_old = 1;
     } else {
@@ -548,8 +553,11 @@ static void spr_read_look(const char *key)
             efx_field(&line, spr_pstate, sizeof spr_pstate);
             efx_field(&line, t, sizeof t); if (!own) spr_ptrying = atoi(t);
             efx_field(&line, t, sizeof t);
-            spr_ls_n = 0;
-            if (sscanf(t, "%d,%d,%d,%d,%d", &spr_ls_x, &spr_ls_y, &spr_ls_milli, &spr_ls_bx, &spr_ls_by) != 5) spr_ls_milli = 0;
+            spr_ls_n = spr_ls_milli = 0;
+            if (spr_fam_read(t, &spr_ls_fam)) {
+                spr_ls_x = spr_ls_fam.ox; spr_ls_y = spr_ls_fam.oy; spr_ls_milli = spr_ls_fam.milli;
+                spr_ls_bx = spr_ls_fam.bx; spr_ls_by = spr_ls_fam.by;
+            }
             if (!spr_ls_milli && sscanf(t, "%d,%d", &spr_ls_x, &spr_ls_y) == 2)
                 for (s = t; spr_ls_n < 8 && (s = strchr(s, ';')); spr_ls_n++)
                     if (!spr_face_read(++s, &spr_ls_f[spr_ls_n])) break;
@@ -1356,19 +1364,28 @@ static void spr_draw_top(void)
 static const char *const SPR_TABS[3] = { "Base", "Yeux", "Portrait" };
 #define SPR_TAB_W 58
 
+/* the lists of the character shown: a monster has no portrait, and eyes only where FFT draws one */
+static int spr_tabs(void)
+{
+    int i;
+    for (i = 0; i < spr_nk && spr_kn[i].adv != 1; i++) ;
+    return !spr_monster() ? 3 : i < spr_nk ? 2 : 1;
+}
+
 static void spr_tab(int n)
 {
-    if (spr_monster()) { say("Un monstre n'a que ces réglages"); return; }
+    if (n >= spr_tabs()) n = 0;
+    if (spr_tabs() == 1) { say("FFT ne dessine pas d'oeil à ce monstre"); return; }
     spr_adv = n; spr_kmove(0); spr_dirty_top = 1; bot_dirty = 1;
-    say(n == 1 ? "Yeux : position, couleur entre eux, taille · ZR : la marche" :
+    say(n == 1 ? spr_monster() ? "Yeux : oui pour les redessiner, puis dessin et position" : "Yeux : position, couleur entre eux, taille · ZR : la marche" :
         n == 2 ? "Portrait : sa conversion en quatre gris" : "Réglages de base");
 }
 
 static void spr_bot_look(void)
 {
     int i, s = 2, w, x0;
-    header(spr_monster() ? "Look" : "", C_ACCENT);
-    for (i = 0; i < 3 && !spr_monster(); i++) button(26 + i * (SPR_TAB_W + 3), 3, SPR_TAB_W, 20, SPR_TABS[i], spr_adv == i);
+    header(spr_tabs() == 1 ? "Look" : "", C_ACCENT);
+    for (i = 0; i < spr_tabs() && spr_tabs() > 1; i++) button(26 + i * (SPR_TAB_W + 3), 3, SPR_TAB_W, 20, SPR_TABS[i], spr_adv == i);
     text_r(&font_small, BOT_W - 6, 8, "Signaler · START", C_MUTED);
     if (spr_adv == 2 && spr_pt.n == 2) {               /* S11: the TI portrait tried */
         x0 = (BOT_W - spr_pt.w * s) / 2;
@@ -1403,8 +1420,9 @@ static void spr_bot_look(void)
     button(250, 197, 68, 28, "Anims", 1);
     fill(0, 227, BOT_W, 13, C_SURF);
     text(&font_small, 4, 228, spr_adv == 2 ? "A valider · X annuler · Y livré · SELECT réglages de base"
-                            : spr_adv ? "A valider · X annuler · Y défaut · L Claude · SELECT portrait"
-                            : spr_monster() ? "A valider · X annuler · Y défaut · L Claude · R anims"
+                            : spr_adv ? spr_monster() ? "A valider · X annuler · Y défaut · L Claude · SELECT base"
+                                                      : "A valider · X annuler · Y défaut · L Claude · SELECT portrait"
+                            : spr_tabs() == 1 ? "A valider · X annuler · Y défaut · L Claude · R anims"
                                             : "A valider · X annuler · Y défaut · L Claude · SELECT yeux", C_MUTED);
 }
 
@@ -1610,7 +1628,7 @@ static void spr_keys(u32 down, u32 held)
         if (down & (KEY_DUP | KEY_CPAD_UP)) spr_kmove(-1);
         if ((down & KEY_ZR) && !spr_monster()) { spr_cmp = (spr_cmp + 1) % 3; spr_dirty_top = 1; }
         spr_wk_force = (held & KEY_ZL) != 0;
-        if (down & KEY_SELECT) spr_tab((spr_adv + 1) % 3);
+        if (down & KEY_SELECT) spr_tab(spr_adv + 1);
         if (down & (KEY_DRIGHT | KEY_CPAD_RIGHT)) spr_look_try(1);
         if (down & (KEY_DLEFT | KEY_CPAD_LEFT)) spr_look_try(-1);
         if (down & KEY_A) spr_look_ok();

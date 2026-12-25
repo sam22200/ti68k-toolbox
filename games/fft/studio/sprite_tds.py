@@ -48,7 +48,7 @@ def characters():
 
 def _flat(t):
     """One line, and only glyphs the console's fonts have (gen-font.py)."""
-    t = str(t or '').replace('\t', ' ').replace('≤', '<=').replace('≥', '>=').replace('→', '->')
+    t = str(t or '').replace('\t', ' ').replace('≤', '<=').replace('≥', '>=').replace('→', '->').replace('œ', 'oe')
     return ' '.join(t.split())
 
 
@@ -470,6 +470,24 @@ def walk_files(key):
             key + '/walk.spp': spp([c[y0:y1, x0:x1].astype(np.uint8) for c in cvs], pal)}
 
 
+def fam_head(i, ox, oy, bx=0, by=0):
+    """A monster's family as the console's converter reads it (spr_fam_read): 'ox,oy,scale in
+    thousandths,left,top of the part shown,ring,its materials' palette entries as three masks', then
+    '|' a view of its head: a common drawing's number (monster_eyes.STYLES) or 'x,y,greys' a row, '/' between."""
+    from monster_eyes import STYLES
+    h = ss.fmb_heads(i)
+    masks = [sum(1 << c for c in g) for g in h.groups] + [0] * (3 - len(h.groups))
+    own = ['%d' % (1 + list(STYLES).index(v['own'])) if isinstance(v['own'], str) else '/'.join('%d,%d,%s' % q for q in v['own'])
+           for v in h.views]
+    return '|'.join(['%d,%d,%d,%d,%d,%d,%d,%d,%d' % (ox, oy, ss.fmb_of(i)[2], bx, by, h.ring, *masks)] + own)
+
+
+def fam_pose(i, p):
+    """A pose's 'px,py' and 'x2,y2,push,view' an eye (monster_eyes.Heads.at: the console searches nothing)."""
+    px, py, eyes = ss.fmb_heads(i).at(ss.fmb_canvas(i, p), ss.fmb_of(i)[2])
+    return ','.join('%d' % v for v in (px, py, *(v for e in eyes for v in e)))
+
+
 def look_src(i, pids):
     """What the console needs to render a look itself (tools/ti3ds/src/studio_sprlook.inc, the C
     twin of units.sprite): the poses' source drawings in palette indices on one box, the palette
@@ -483,8 +501,8 @@ def look_src(i, pids):
     pals = {ss.source(i, p)[0][:32] for p in pids}
     if len(pals) != 1 or y1 - y0 > 128 or x1 - x0 > 128:
         return b'', '-'                                     # the PC's picture alone, as before
-    if ss.fmb_of(i):                                        # 'ox,oy,scale in thousandths,left,top of the part shown'
-        text = '%d,%d,%d,%d,%d' % (ss.OX - x0, ss.OY - y0, ss.fmb_of(i)[2], *ss.fmb_box(i, pids)[:2])
+    if ss.fmb_of(i):                                        # a wide body: spr_fam_read's text
+        text = ';'.join([fam_head(i, ss.OX - x0, ss.OY - y0, *ss.fmb_box(i, pids)[:2])] + [fam_pose(i, p) for p in pids])
         return spp([c[y0:y1, x0:x1] for c in cvs], [int(v) for v in np.frombuffer(pals.pop(), '<u2')]), text
     meta = ['%d,%d' % (ss.OX - x0, ss.OY - y0)]
     meta += [_face_meta(i, p) for p in pids]
@@ -570,7 +588,7 @@ _srcs = {}
 def all_src(pre, i, pids):
     """src.spp and src.txt: look_src for every pose, so that the console draws the animations and
     the poses itself the moment a knob moves (ti.spp again took the PC ~10 s, user 2026-12-24).
-    src.txt: 'ox,oy' ('ox,oy,scale' for a monster), then a line a pose, its face; '-': no source in
+    src.txt: 'ox,oy' (fam_head for a monster), then a line a pose, its face (fam_pose); '-': no source in
     the body's own colours, the PC's picture stays. No look in them: sent once."""
     at = (i, tuple(pids), tuple(tuple(ss.shift_of(i, p)) for p in pids))
     if at not in _srcs:
@@ -578,7 +596,7 @@ def all_src(pre, i, pids):
         for p in pids:
             try:
                 cv, pal = ss.compose(i, p), bytes(ss.source(i, p)[0][:32])
-                face = 'm' if ss.fmb_of(i) else _face_meta(i, p)
+                face = fam_pose(i, p) if ss.fmb_of(i) else _face_meta(i, p)
             except (KeyError, AssertionError, IndexError, ValueError):
                 cv, pal, face = None, None, '-'
             cvs.append(cv); pals.append(pal); meta.append(face)
@@ -593,7 +611,7 @@ def all_src(pre, i, pids):
             ys, xs = np.nonzero(np.any(got, axis=0))
             y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
             none = np.zeros((y1 - y0, x1 - x0), np.uint8)
-            head = '%d,%d' % (ss.OX - x0, ss.OY - y0) + (',%d' % ss.fmb_of(i)[2] if ss.fmb_of(i) else '')
+            head = fam_head(i, ss.OX - x0, ss.OY - y0) if ss.fmb_of(i) else '%d,%d' % (ss.OX - x0, ss.OY - y0)
             _srcs[at] = {'src.txt': ('\n'.join([head] + meta) + '\n').encode(),
                          'src.spp': spp([none if c is None else c[y0:y1, x0:x1].astype(np.uint8) for c in cvs],
                                         [int(v) for v in np.frombuffer(body, '<u2')])}

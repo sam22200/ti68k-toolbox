@@ -19,6 +19,7 @@ import extract
 import interface
 import management_data
 from monster_animation_oracle import Timeline
+import monster_eyes
 from monster_appearance import REPRESENTATIVE_JOBS, approved_look
 from monster_formation_review import thumbnail
 import monster_ko_review as source
@@ -104,8 +105,8 @@ def build(args):
         attack_start, sp2_start = struct.unpack_from('<HH', shp, 4)
         scale = selection['scale_milli']
         standing = source.compose(spr, source.shape(shp, selection['frame']))
-        look = approved_look(path)
-        original_gray, _, original_scale = thumbnail(standing, spr, palette, look=look)
+        look, heads = approved_look(path), monster_eyes.Heads(path, spr, shp)
+        original_gray, _, original_scale = thumbnail(standing, spr, palette, look=look, heads=heads)
         at = 8+48+255*16+family*660
         if original_scale != scale or interface.planes(original_gray, 32) != reference[at:at+312]:
             raise ValueError('approved standing planes changed')
@@ -147,7 +148,7 @@ def build(args):
                         flipped[dy, dx] = canvas[yy, xx]
                         canvas = flipped
                     gray, _, _ = thumbnail(canvas, spr, palette, scale_milli=scale,
-                                            width=SIZE[0], height=SIZE[1], feet=FEET, look=look)
+                                            width=SIZE[0], height=SIZE[1], feet=FEET, look=look, heads=heads)
                     if label == 'Idle' and direction == 0 and not frame_images:
                         if not np.array_equal(gray[23:49, 16:48], original_gray):
                             raise ValueError('wide standing raster differs from approved planes')

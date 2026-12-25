@@ -1514,17 +1514,17 @@ data/ffma.bin: ../tools/monster_formation_bank.py ../tools/monster_appearance.py
 # A family's look approved in the Sprite Studio (monster_appearance.approved_look) redraws it;
 # the other characters' records do not.
 MONSTER_LOOKS := $(wildcard $(foreach k,cyoko gob bom hyou ika sukeru yurei arli tori uri ki minota mol behi dora1 dora2,../manifest/sprites/$(k).json))
-x/monster-family-review/ffmr.bin x/monster-family-review/results.json &: ../tools/monster_formation_review.py ../tools/monster_appearance.py $(MONSTER_LOOKS)
+x/monster-family-review/ffmr.bin x/monster-family-review/results.json &: ../tools/monster_formation_review.py ../tools/monster_eyes.py ../tools/monster_appearance.py $(MONSTER_LOOKS)
 	$(PY) ../tools/monster_formation_review.py "$(DISC)" x/monster-family-review
 	@touch x/monster-family-review/ffmr.bin x/monster-family-review/results.json
-x/monster-combat-review/results.json: ../tools/monster_combat_review.py x/monster-family-review/results.json $(MONSTER_LOOKS)
+x/monster-combat-review/results.json: ../tools/monster_combat_review.py ../tools/monster_eyes.py x/monster-family-review/results.json $(MONSTER_LOOKS)
 	$(PY) ../tools/monster_combat_review.py
 	@touch $@
 # The wide battle bodies (MONSTER_BODY.md). All sixteen appearances, not just the ten
 # the chapter's own encounters place: the player may breed any family and deploy it.
 # They pass one archive variable, so the loader reads ffmb, ffmc then ffmd.
 MONSTER_BODY_FAMILIES ?= all
-data/ffmb.bin data/ffmc.bin data/ffmd.bin &: ../tools/monster_body_assets.py ../tools/monster_body_bank.py ../tools/monster_appearance.py x/monster-family-review/ffmr.bin x/monster-combat-review/results.json $(MONSTER_LOOKS)
+data/ffmb.bin data/ffmc.bin data/ffmd.bin &: ../tools/monster_body_assets.py ../tools/monster_eyes.py ../tools/monster_body_bank.py ../tools/monster_appearance.py x/monster-family-review/ffmr.bin x/monster-combat-review/results.json $(MONSTER_LOOKS)
 	$(PY) ../tools/monster_body_assets.py --families $(MONSTER_BODY_FAMILIES) -o data/ffmb.bin --preview x/monster-body/sheet.png
 	@touch data/ffmb.bin data/ffmc.bin data/ffmd.bin
 

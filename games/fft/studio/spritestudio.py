@@ -116,8 +116,8 @@ def disc_hash():
 
 
 def converter_hash():
-    """The TI side's code: units.py's own bytes (a converter change shows as a new hash)."""
-    return hashlib.sha256((FFT / 'tools/units.py').read_bytes()).hexdigest()[:16]
+    """The TI side's code: units.py's and monster_eyes.py's bytes (a converter change shows as a new hash)."""
+    return hashlib.sha256((FFT / 'tools/units.py').read_bytes() + (FFT / 'tools/monster_eyes.py').read_bytes()).hexdigest()[:16]
 
 
 def _cast():
@@ -547,6 +547,20 @@ def native_frames(i):
                    for st in timeline(sheet(i)['seq'], 2 * a + side)['steps']})
 
 
+def fmb_heads(i):
+    """The family's eyes and materials (monster_eyes.Heads), its drawings under the family's palette."""
+    s = sheet(i)
+    if ('heads', s['id']) not in _c:
+        import monster_eyes
+        _c[('heads', s['id'])] = monster_eyes.Heads(s['name'], _spr(s['name']), read('BATTLE/%s.SHP' % s['shp']))
+    return _c[('heads', s['id'])]
+
+
+def fmb_canvas(i, pid):
+    """One pose as monster_ko_review.compose gives it: 128 x 128, the feet anchor at (64, 96)."""
+    return compose(i, pid)[OY - 96:OY + 32, OX - 64:OX + 64]
+
+
 def _fmb_gray(i, pid, look):
     """The FMB1 body of one pose under a look, before its outline: monster_body_assets'
     conversion (the family's scale and palette, the 64 x 64 canvas, feet at (32, 44)), greys
@@ -554,11 +568,11 @@ def _fmb_gray(i, pid, look):
     from monster_formation_review import thumbnail
     _, _, scale, _ = fmb_of(i)
     spr = source(i, pid)[0]
-    cv = compose(i, pid)[OY - 96:OY + 32, OX - 64:OX + 64]       # monster_ko_review's canvas
+    cv = fmb_canvas(i, pid)
     if not cv.any():
         raise KeyError('empty pose')
     g = thumbnail(cv, spr, 0, scale_milli=scale, width=FMB_SIZE[0], height=FMB_SIZE[1],
-                  feet=FMB_FEET, outline=False, look=look)[0]
+                  feet=FMB_FEET, outline=False, look=look, heads=fmb_heads(i))[0]
     if not (g >= 0).any():
         raise KeyError('pose too thin: nothing left at the family scale')
     return g
@@ -689,10 +703,33 @@ LOOK_KNOBS = [
 FMB_KNOBS = [dict(k, values=[.25, .5, .67]) if k['key'] == 'fill' else k
              for k in LOOK_KNOBS if k['key'] in ('light', 'contrast', 'fill', 'vote', 'line', 'ffline')]
 
+# Its materials (user 2026-12-25), a knob each, labelled for the family (monster_eyes.GROUPS)
+FMB_MATS = [dict(key='mat%d' % n, label='Matière %d' % n, values=[-2, -1, 0, 1, 2],
+                 help='cette matière seule, plus claire (-) ou plus foncée (+) de N gris') for n in (1, 2, 3)]
+# Its eyes (user 2026-12-25), found by monster_eyes.py: a family with an eye drawn has them
+FMB_EYES = [
+    dict(key='m_eyes', label='Yeux redessinés', values=[False, True], names=['non', 'oui'], adv=True,
+         help='l\'œil retrouvé dans chaque pose et redessiné ; la tête ne change plus pendant la marche'),
+    dict(key='m_style', label='Dessin de l\'œil', values=['own', 'droit', 'noir', 'gris'], adv=True,
+         names=['celui du monstre', 'droit', 'biais noir', 'biais gris'],
+         help='celui du monstre : dessiné pour sa tête et choisi par toi ; les autres sont communs à tous'),
+    dict(key='m_ring', label='Autour de l\'œil', values=[-1, 0, 1, 3], names=['auto', 'blanc', 'gris clair', 'libre'], adv=True,
+         help='dessins communs seulement : le gris le plus foncé permis autour de l\'œil ; auto : blanc sur un visage clair, gris clair ailleurs'),
+    dict(key='m_dx', label='Position X de l\'œil', values=[-2, -1, 0, 1, 2], adv=True, help='- vers l\'avant, + vers la nuque'),
+    dict(key='m_dy', label='Position Y de l\'œil', values=[-2, -1, 0, 1, 2], adv=True, help='- plus haut, + plus bas'),
+]
+MONSTER_KNOBS = FMB_KNOBS + FMB_MATS + FMB_EYES
+
 
 def knobs(key):
     """The look's knobs of a person."""
-    return FMB_KNOBS if fmb_of(person(key)['canonical']) else LOOK_KNOBS
+    i = person(key)['canonical']
+    if not fmb_of(i):
+        return LOOK_KNOBS
+    import monster_eyes as me
+    name = sheet(i)['name']
+    return FMB_KNOBS + [dict(k, label=g[0]) for k, g in zip(FMB_MATS, me.GROUPS.get(name, ()))] \
+        + (FMB_EYES if name in me.VIEWS else [])
 
 
 def _knob(d, v):
@@ -708,7 +745,7 @@ def _knob(d, v):
 def look_norm(look):
     """A complete look: the shipped one with `look`'s known knobs, each cast to its type."""
     out = dict(units.LOOK)
-    for k in LOOK_KNOBS:
+    for k in LOOK_KNOBS + FMB_MATS + FMB_EYES:
         if look and k['key'] in look:
             out[k['key']] = _knob(units.LOOK[k['key']], look[k['key']])
     return out

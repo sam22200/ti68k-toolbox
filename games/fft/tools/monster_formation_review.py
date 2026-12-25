@@ -16,6 +16,7 @@ import battle
 import extract
 import interface
 import management_data
+import monster_eyes
 from monster_appearance import REPRESENTATIVE_JOBS, appearance_job, approved_look
 import monster_ko_review as source
 from review_files import save_image, write_changed
@@ -23,10 +24,11 @@ import units
 
 
 def thumbnail(canvas, spr, palette, *, scale_milli=None, width=32, height=26,
-              feet=(16, 21), outline=True, look=None):
+              feet=(16, 21), outline=True, look=None, heads=None):
     """outline=False leaves the white ring out: a body bank's packer adds its own.
     look: the Sprite Studio's knobs a wide body knows (light, contrast, fill, vote, line,
     ffline: units.sprite's own rules); units.LOOK's values are the reviewed conversion.
+    heads: the family's monster_eyes.Heads, for the eyes (m_*) and the materials (mat*).
     studio_sprlook.inc's spr_body_render is its C twin."""
     lk = dict(units.LOOK, **(look or {}))
     yy, xx = np.mgrid[:128, :128]
@@ -40,6 +42,10 @@ def thumbnail(canvas, spr, palette, *, scale_milli=None, width=32, height=26,
             break
     else:
         raise ValueError('complete source silhouette does not fit formation')
+    px, py, eyes = heads.at(canvas, scale) if heads and lk['m_eyes'] else (0, 0, ())
+    if px or py:
+        x = ((2*xx-127)*scale+2*px)//2000+feet[0]
+        y = ((2*yy-191)*scale+2*py)//2000+feet[1]
     valid = (x >= 0) & (x < width) & (y >= 0) & (y < height)
     cell = (y*width+x)[valid]
 
@@ -53,6 +59,8 @@ def thumbnail(canvas, spr, palette, *, scale_milli=None, width=32, height=26,
     tones = np.where(lum <= t0, 3, np.where(lum <= t1, 2, np.where(lum <= t2, 1, 0)))
     if lk['ffline']:
         tones[1] = 3
+    for n, group in enumerate(heads.groups if heads else ()):
+        tones[list(group)] = np.clip(tones[list(group)]+lk['mat%d' % (n+1)], 0, 3)
     total, body = count(np.ones_like(opaque)), count(opaque)
     mask = (body >= total*lk['fill']) & (total > 0)
     votes = opaque & (canvas != 1) if lk['ffline'] else opaque
@@ -68,6 +76,8 @@ def thumbnail(canvas, spr, palette, *, scale_milli=None, width=32, height=26,
     ring = ndimage.binary_dilation(mask, structure=cross) & ~mask
     if lk['line']:
         gray[edge] = 3
+    if eyes:
+        monster_eyes.draw(gray, mask, edge, eyes, scale, px, py, feet, lk, heads.ring, heads.views)
     if outline:
         gray[ring] = 0
     color = np.full((height, width, 3), 170, np.uint8)
@@ -107,9 +117,9 @@ def build(cue, out):
             spr, shp, seq = [disc.read(*files[p]) for p in paths]
             hashes.update({p: hashlib.sha256(v).hexdigest() for p, v in zip(paths, (spr, shp, seq))})
             frame, wait = source.first_frame(seq, 6)
-            sheet_cache[sheet] = spr, source.compose(spr, source.shape(shp, frame)), frame, wait, approved_look(path)
-        spr, canvas, frame, wait, look = sheet_cache[sheet]
-        gray, rgb, scale = thumbnail(canvas, spr, palette, look=look)
+            sheet_cache[sheet] = spr, source.compose(spr, source.shape(shp, frame)), frame, wait, approved_look(path), monster_eyes.Heads(path, spr, shp)
+        spr, canvas, frame, wait, look, heads = sheet_cache[sheet]
+        gray, rgb, scale = thumbnail(canvas, spr, palette, look=look, heads=heads)
         # SPR stores portrait palettes in its upper eight CLUT rows.
         portrait_spr = bytearray(spr)
         portrait_spr[8*32:9*32] = spr[(8+palette)*32:(9+palette)*32]

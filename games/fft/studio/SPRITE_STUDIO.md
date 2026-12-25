@@ -451,7 +451,13 @@ stays reproducible by `make from-iso` + golden.
     (`FMB_KNOBS`: light, contrast, fill, vote, line, FFT line), on the web and on the 3DS, whose
     converter `spr_body_render` is checked pixel for pixel (`test_sprlook.py`).
     - Fill is .25/.5/.67: a TI pixel covers 1, 2 or 4 source pixels, so a human's .34 draws .5.
-    - The scale stays the family's (the formation cell); no eyes, portrait, walk or taste ledger.
+    - The scale stays the family's (the formation cell); no portrait, walk view or taste ledger.
+    - Eyes and materials (user 2026-12-25), neutral until a look with them is approved
+      (`tools/monster_eyes.py`; the drawing rules: `faces-and-eyes.md`, « Monsters »):
+      - « Yeux » list (SELECT): `m_eyes` on/off, drawing (the monster's own, or a common one), ring, position. The Bomb
+        (today's drawing preferred), the tree and the Malboro have none.
+      - Base list: `mat1..3`, one knob a material, for the Goblin, Skeleton, Piscodaemon and Ghoul.
+      - The PC finds the eyes and sends them in `look.txt` and `src.txt` (`sprite_tds.fam_head`, `fam_pose`); the console only draws.
     - `look_record` reads only a look marked `body: FMB1`; an older one is ignored.
     - `set_look` refuses a look under which a shipped pose leaves the 48 x 40 frame.
     - The game reads an approved look through `monster_appearance.approved_look`; a proposal

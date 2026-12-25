@@ -60,6 +60,30 @@ A still pose hides an eye that jumps and a head that is frozen. On the 3DS look 
 five characters walk, PS1 over TI, under the knobs tried; hold ZL for the looks in force. Never
 judge a rule on Ramza alone: his cheek slants, most do not.
 
+## Monsters (wide bodies, 2026-12-25)
+
+`games/fft/tools/monster_eyes.py`, off by default (`m_eyes`), checked against the console's twin.
+The user chose each family's drawing on images (2026-12-25): one drawing for all was refused.
+
+- **Subtle and slanted**: two cells in a slant (`.3/30`, or `.2/30` in grey) read as a monster's
+  eye; upright only on the Chocobo and the Pig. A 2x2 black block is a « pâté ».
+- **Common drawings** (`STYLES`) get a ring lightened around them (white on a light face, else light
+  grey) and are pushed inwards: one cell of face between the eye and the outline.
+- **A head's own cells** (`own`, rows of greys from the eye's cell) when that is not enough: they
+  redraw the socket and keep the rest of the shading. Goblin, Piscodaemon (one eye, as the original
+  shows), Skeleton (front and back), Ghoul (two eyes in a V, and the mouth), Pig (its snout),
+  Ahriman (today's face, two black cells; a white eyeball was refused).
+- **Look at the original first**: the Piscodaemon's slit and its white pixel are one eye, not two.
+- **Heads that overlap**: the Hydra keeps its picture; a dark line, cleared on its inner side,
+  parts the upper head from the second and follows the second.
+- **Finding it**: the eye is pointed at once per family (`VIEWS`, source pixels from the feet); in
+  each pose the same pixels are searched, 85 % alike. Nothing found = shut or hidden, nothing drawn.
+  A pose that redraws the head gets its own box, not a lower threshold.
+- **Steady head**: the head is one drawing moved about, but the TI grid cuts it differently at each
+  step (4 to 27 head pixels changed over a walk). The grid slides by under half a TI pixel so the
+  head's move is whole: at most one pixel changes.
+- **Materials**: `GROUPS` names a family's palette entries (cape, robe, skin), one knob each.
+
 ## Traps
 
 - Halving puts two eyes in neighbouring columns; pushing always the right one centred the eyes of

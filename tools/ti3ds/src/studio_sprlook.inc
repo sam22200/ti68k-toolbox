@@ -4,6 +4,7 @@
    games/fft/studio/test_sprlook.py holds the two equal, pixel for pixel: a rule changed in
    units.sprite is changed here too. Included by studio_spr.inc, and alone by that test. */
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -18,6 +19,7 @@ typedef struct {
     double scale, fill;
     int light, contrast, vote /* 0 majority, 1 dark, 2 mean */, line, ffline, skin, eyes, eye_guard;
     int hair, clothes, materials, eye_h, eye_gap, eye_dy, glint, eye_mid, eye_dx;
+    int m_eyes, m_style /* 0 the family's own, 1 upright, 2 slanted in black, 3 in grey */, m_ring, m_dx, m_dy, mat1, mat2, mat3;   /* a monster's */
 } SprLook;
 
 /* a pose's face, found by the PC (units.pose_face): eyes = column, top row, middle row, centre
@@ -304,13 +306,96 @@ static int spr_look_render(const unsigned char *src, int w, int h, int ox, int o
 #define SB_W 64
 #define SB_FX 32
 #define SB_FY 44
+#define SB_POSES 8
+#define SB_EYES 4
+/* its family (sprite_tds.fam_head, fam_pose): the ring around an eye, its materials' palette entries, and a
+   pose's grid slide and eyes, found by the PC (monster_eyes.py) */
+typedef struct { int px, py, n, eye[SB_EYES][4]; } SprHead;            /* 2x, 2y, columns pushed in, view */
+/* a view's own drawing: a common one's number, else rows of greys ('.' nothing) from its first eye */
+#define SB_VIEWS 2
+#define SB_ROWS 8
+typedef struct { int style, n; struct { int x, y; char g[8]; } row[SB_ROWS]; } SprOwn;
+typedef struct { int ox, oy, milli, bx, by, ring, mat[3], n, nown; SprOwn own[SB_VIEWS]; SprHead head[SB_POSES]; } SprFam;
+
+/* a pose's 'px,py' then 'x2,y2,push,view' an eye; 0 when it is not one */
+static int spr_head_read(const char *s, SprHead *h)
+{
+    int w[2 + 4 * SB_EYES], n = 0, i;
+    char *e;
+    do { w[n++] = (int)strtol(s, &e, 10); if (e == s) return 0; s = e + 1; } while (*e == ',' && n < 2 + 4 * SB_EYES);
+    if (n < 2 || (n - 2) % 4) return 0;
+    h->px = w[0]; h->py = w[1]; h->n = (n - 2) / 4;
+    for (i = 0; i < n - 2; i++) h->eye[i / 4][i % 4] = w[2 + i];
+    for (i = 0; i < h->n; i++) if (h->eye[i][3] < 0 || h->eye[i][3] >= SB_VIEWS) return 0;
+    return 1;
+}
+
+/* the family's line, its views' drawings ('|' each), its poses after it (';' each) or none: 0 when it is not one (a human's face has another count) */
+static int spr_fam_read(const char *s, SprFam *f)
+{
+    int v[9 + 1], n = 0, i;
+    char *e;
+    memset(f, 0, sizeof *f);
+    do { v[n++] = (int)strtol(s, &e, 10); if (e == s) return 0; s = e + 1; } while (*e == ',' && n < 10);
+    if (n != 9) return 0;
+    f->ox = v[0]; f->oy = v[1]; f->milli = v[2]; f->bx = v[3]; f->by = v[4]; f->ring = v[5];
+    for (i = 0; i < 3; i++) f->mat[i] = v[6 + i];
+    for (s = e; *s == '|' && f->nown < SB_VIEWS; ) {
+        SprOwn *o = &f->own[f->nown++];
+        s++;
+        if (s[strcspn(s, ",|;\n")] != ',') { o->style = (int)strtol(s, &e, 10); s = e; continue; }   /* a number, or nothing */
+        for (; o->n < SB_ROWS; s++) {
+            if (sscanf(s, "%d,%d,%7[0-3.]", &o->row[o->n].x, &o->row[o->n].y, o->row[o->n].g) != 3) return 0;
+            o->n++;
+            s += strcspn(s, "/|;\n");
+            if (*s != '/') break;
+        }
+    }
+    for (; *s == ';' && f->n < SB_POSES; s += strcspn(s, ";"))
+        if (!spr_head_read(++s, &f->head[f->n++])) return 0;
+    return 1;
+}
+
+static int sb_div(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }     /* the floor */
+
+/* monster_eyes.draw: the common drawings' rings first, then the cells, never on the outline */
+static void sb_eyes(const SprFam *f, const SprHead *hd, const SprLook *k, unsigned char inner[SB_W][SB_W], signed char out[SB_W][SB_W])
+{
+    static const char S[3][2][3] = {{"30", "30"}, {".3", "30"}, {".2", "30"}};      /* monster_eyes.STYLES */
+    static const signed char D[5][2] = {{0, 0}, {-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    int ring = k->m_ring < 0 ? f->ring : k->m_ring, pass, i, r, c, d;
+    for (pass = 0; pass < 2; pass++) for (i = 0; i < hd->n; i++) {
+        const int *e = hd->eye[i];
+        const SprOwn *o = &f->own[e[3]];
+        int style = k->m_style ? k->m_style : o->style;
+        int x = sb_div(e[0] * f->milli + 2 * hd->px, 2000) + SB_FX + k->m_dx;
+        int y = sb_div(e[1] * f->milli - 1000 + 2 * hd->py, 2000) + SB_FY + k->m_dy;
+        if (style < 0 || style > 3 || (!style && (!pass || (i && hd->eye[i - 1][3] == e[3])))) continue;
+        for (r = 0; r < (style ? 2 : o->n); r++) {
+            const char *g = style ? S[style - 1][r] : o->row[r].g;
+            int x0 = x + (style ? e[2] : o->row[r].x), y0 = y + (style ? r : o->row[r].y);
+            for (c = 0; g[c]; c++) {
+                if (g[c] == '.') continue;
+                for (d = 0; d < (pass ? 1 : 5); d++) {
+                    int p = y0 + D[d][0], q = x0 + c + D[d][1];
+                    if (p < 0 || p >= SB_W || q < 0 || q >= SB_W || !inner[p][q]) continue;
+                    if (pass) out[p][q] = (signed char)(g[c] - '0');
+                    else if (out[p][q] > ring) out[p][q] = (signed char)ring;
+                }
+            }
+        }
+    }
+}
+
 static int spr_body_render(const unsigned char *cv, int w, int h, int ox, int oy, const unsigned short *pal,
-                           int milli, const SprLook *k, signed char out[SB_W][SB_W])
+                           const SprFam *f, const SprHead *hd, const SprLook *k, signed char out[SB_W][SB_W])
 {
     static const int T[3] = {7, 16, 22};
     static short n[SB_W][SB_W], body[SB_W][SB_W], hist[SB_W][SB_W][4];
-    static unsigned char m[SB_W + 2][SB_W + 2];
+    static unsigned char m[SB_W + 2][SB_W + 2], inner[SB_W][SB_W];
     int grey[16], tx[128], ty[128], x, y, i;
+    int milli = f->milli, px = k->m_eyes ? hd->px : 0, py = k->m_eyes ? hd->py : 0;
+    const int mat[3] = {k->mat1, k->mat2, k->mat3};
     double kk = 1 - .15 * k->contrast, cut[3];
     for (i = 0; i < 3; i++) cut[i] = 14.5 + (T[i] - 14.5) * kk - k->light;
     for (i = 0; i < 16; i++) {
@@ -318,9 +403,13 @@ static int spr_body_render(const unsigned char *cv, int w, int h, int ox, int oy
         grey[i] = lum <= cut[0] ? 3 : lum <= cut[1] ? 2 : lum <= cut[2] ? 1 : 0;
     }
     if (k->ffline) grey[1] = 3;
+    for (i = 0; i < 48; i++) if (f->mat[i / 16] >> i % 16 & 1) {
+        x = grey[i % 16] + mat[i / 16];
+        grey[i % 16] = x < 0 ? 0 : x > 3 ? 3 : x;
+    }
     for (i = 0; i < 128; i++) {                         /* the source window: 128 x 128, the anchor at (64, 96) */
-        tx[i] = (int)floor((i + .5 - 64) * milli / 1000) + SB_FX;
-        ty[i] = (int)floor((i + .5 - 96) * milli / 1000) + SB_FY;
+        tx[i] = sb_div((2 * i - 127) * milli + 2 * px, 2000) + SB_FX;
+        ty[i] = sb_div((2 * i - 191) * milli + 2 * py, 2000) + SB_FY;
     }
     memset(n, 0, sizeof n); memset(body, 0, sizeof body); memset(hist, 0, sizeof hist); memset(m, 0, sizeof m);
     for (y = 0; y < 128; y++) for (x = 0; x < 128; x++) {
@@ -348,9 +437,11 @@ static int spr_body_render(const unsigned char *cv, int w, int h, int ox, int oy
     for (y = 0; y < SB_W; y++) for (x = 0; x < SB_W; x++) {
         int all = m[y][x + 1] && m[y + 2][x + 1] && m[y + 1][x] && m[y + 1][x + 2];
         int any = m[y][x + 1] || m[y + 2][x + 1] || m[y + 1][x] || m[y + 1][x + 2];
+        inner[y][x] = m[y + 1][x + 1] && all;
         if (m[y + 1][x + 1]) { if (k->line && !all) out[y][x] = 3; }
         else if (any) out[y][x] = 0;
     }
+    if (k->m_eyes) sb_eyes(f, hd, k, inner, out);
     return 1;
 }
 
