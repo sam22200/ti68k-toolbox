@@ -185,7 +185,8 @@ used to be started apart: it now runs with the others.
   The map push keeps its own `sent.json`, which also says which map the console holds.
 - `tds.pull_outbox(folder, apply)`: the console's requests oldest first, each applied then
   deleted; one that fails stays on the SD and is said.
-- The combat effects still push on demand only (their Studio's "3DS" button) until S6.
+- The combat effects have a loop of their own beside it (`fxtds.sync`, started by the hub since
+  2026-12-25; before, a separate `fft-effects sync` nobody restarted: requests stayed on the SD).
 
 `make -C games/fft studio-test` runs `studio/test_sync3ds.py` (a console in a dict).
 

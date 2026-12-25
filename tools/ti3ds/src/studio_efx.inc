@@ -542,6 +542,32 @@ static void efx_scroll_to(void)
    request waits for the effect's ID.txt to change, then shows the new film by itself. */
 typedef struct { char path[120], key[24], type[12], label[64], expect[28], err[120], ask[16]; unsigned long long t; long stamp; int state, nvar; } EfxJob;   /* ask: the request's state on the PC, line 19 */
 static EfxJob efx_job;
+
+/* who listens, before a request is sent (user 2026-12-25: "peut-être le client peut faire un
+   ping avant"). The PC's sync reads studio/efx/out four times a second, a film holding it for
+   some seconds: heard in the last 30 s = there. claude.txt: 1 while a Claude session reads the
+   requests (fxtds.tell_claude). -1: just started, not known yet */
+extern volatile long long api_efx_t;
+static int efx_pc = -1, efx_claude;
+static void efx_link_poll(void)
+{
+    static unsigned long long t0;
+    int pc, cl = 0;
+    FILE *f;
+    if (!t0) t0 = osGetTime();
+    pc = api_efx_t && (long long)time(NULL) - api_efx_t < 30 ? 1 : osGetTime() - t0 < 15000 ? -1 : 0;
+    if (pc == 1 && (f = fopen(EFX_DIR "/claude.txt", "r"))) { cl = getc(f) == '1'; fclose(f); }
+    if (pc != efx_pc || cl != efx_claude) { efx_pc = pc; efx_claude = cl; bot_dirty = 1; }
+}
+/* the decision panel's line while no request is followed */
+static void efx_link_draw(int y)
+{
+    u16 c = efx_pc < 0 ? C_MUTED : !efx_pc ? C_DANGER : efx_claude ? C_OK : C_WARN;
+    circle(10, y + 7, 3, c);
+    text_wrap(&font_small, 18, y, BOT_W - 22, 1,
+              efx_pc < 0 ? "Recherche du PC…" : !efx_pc ? "PC absent : tes choix restent sur la 3DS jusqu'à son retour"
+              : efx_claude ? "PC relié · Claude écoute" : "PC relié · aucune session Claude n'écoute", c);
+}
 static long efx_txt_stamp(const char *key)        /* FNV-1a of ID.txt (1-2 KB): the SD's stat gives
                                                     no mtime, and a new variant can keep the size */
 {
@@ -690,11 +716,14 @@ static const char *efx_job_words(char *t, size_t n)
     unsigned s = (unsigned)((osGetTime() - efx_job.t) / 1000);
     const char *what = efx_job.label[0] ? efx_job.label : efx_job.type;
     switch (efx_job.state) {
-    case 1: if (s < 15) snprintf(t, n, "%s : envoyé au PC… %u s", what, s);
+    case 1: if (!efx_pc) snprintf(t, n, "%s : gardé sur la 3DS, partira au retour du PC", what);
+            else if (s < 15) snprintf(t, n, "%s : envoyé au PC… %u s", what, s);
             else if (!strcmp(efx_job.type, "ask")) snprintf(t, n, "%s : pas encore pris par le PC (%u s)", what, s);
-            else snprintf(t, n, "%s : le PC ne l'a pas pris (%u s) : fft-effects sync tourne-t-il ?", what, s);
+            else snprintf(t, n, "%s : le PC ne l'a pas pris (%u s)", what, s);
             break;
-    case 2: if (!strcmp(efx_job.type, "ask") && !efx_job.t)
+    case 2: if (!strcmp(efx_job.type, "ask") && strcmp(efx_job.ask, "working") && efx_pc == 1 && !efx_claude)
+                snprintf(t, n, "Reçu par le PC : attend qu'une session Claude écoute");
+            else if (!strcmp(efx_job.type, "ask") && !efx_job.t)
                 snprintf(t, n, !strcmp(efx_job.ask, "working") ? "Claude y travaille (3 variantes, export + film)…"
                                                                 : "Demandé à Claude : en attente qu'il le prenne…");
             else if (!strcmp(efx_job.type, "ask"))
@@ -1233,7 +1262,9 @@ static void efx_menu_apply(void)
             efx_var_show(0); efx_lay_page = 1; bot_dirty = 1; efx_dirty_top = 1;
             return;
     case 4: if (efx_asking()) { say("Déjà demandé : les 3 variantes s'afficheront ici"); return; }
-            if (!efx_out("ask", "variants", NULL, NULL)) say("Demandé à Claude : 3 variantes");
+            if (!efx_out("ask", "variants", NULL, NULL))
+                say(!efx_pc ? "PC absent : demande gardée, elle partira à son retour"
+                    : efx_pc == 1 && !efx_claude ? "Demandé : aucune session Claude n'écoute encore" : "Demandé à Claude : 3 variantes");
             bot_dirty = 1;
             return;                              /* the panel stays: its row and its strip follow the request */
     case 3: { char *plus = strstr(r->verdict, " +");
@@ -1696,6 +1727,7 @@ static void efx_draw_bottom(void)
             if (i == efx_msel) round_rect(6, y, BOT_W - 12, EFX_MENU_H - 1, 6, C_SURF2);
             text_wrap(&font_body, 16, y + 1, BOT_W - 24, 1, l, efx_menu_off(i) ? C_MUTED : C_TXT);
         }
+        if (!efx_job.state || strcmp(efx_job.key, efx_rows[efx_sel].id)) efx_link_draw(EFX_JOB_Y);
         efx_job_draw(EFX_JOB_Y);
         fill(0, 227, BOT_W, 13, C_SURF);
         if (efx_nvar) snprintf(t, sizeof t, "▲▼ choisir · A valider · ◀▶ variante %d/%d · B fermer", efx_var, efx_nvar);
@@ -1741,7 +1773,7 @@ static void efx_tick(void)
 {
     static int last_sel = -1;
     static unsigned long long poll_t, spin_t;
-    if (osGetTime() - poll_t > 250) { poll_t = osGetTime(); efx_ask_resume(); if (efx_job.state) efx_job_poll(); }
+    if (osGetTime() - poll_t > 250) { poll_t = osGetTime(); efx_link_poll(); efx_ask_resume(); if (efx_job.state) efx_job_poll(); }
     if ((efx_job.state == 1 || efx_job.state == 2) && osGetTime() - spin_t > 150) { spin_t = osGetTime(); bot_dirty = 1; }
     if (efx_page == 0 && efx_n) {                 /* autoplay: the chosen film, once the cursor rests */
         if (efx_sel != last_sel) { last_sel = efx_sel; efx_sel_t = osGetTime(); }
@@ -2041,7 +2073,7 @@ static int efx_api(const char *act, const char *query, char *out, size_t n)
         } else pick[0] = 0;
         efx_job_poll();                             /* the request's progress, as the strip says it */
         efx_esc(jw, sizeof jw, efx_job.state ? efx_job_words(e, sizeof e) : "");
-        snprintf(job, sizeof job, "\"job\": {\"state\": \"%s\", \"key\": \"%s\", \"type\": \"%s\", \"text\": \"%s\"}, ",
+        snprintf(job, sizeof job, "\"pc\": %d, \"claude\": %d, \"job\": {\"state\": \"%s\", \"key\": \"%s\", \"type\": \"%s\", \"text\": \"%s\"}, ", efx_pc, efx_claude,
                  (const char *[]){ "none", "sent", "computing", "done", "error" }[efx_job.state], efx_job.key, efx_job.type, jw);
         efx_esc(e, sizeof e, err ? err : "");
         snprintf(out, n, "{\"ok\": %s%s%s%s, \"open\": %s, \"page\": \"%s\", \"sub\": \"%s\", \"effects\": %d, \"sel\": %d, "

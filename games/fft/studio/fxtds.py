@@ -8,10 +8,13 @@ the PC is computing during the film):
   verdict {key, value keep|share|drop, share_with?}   approve {key}   note {key, text}
   share {key, with}: picked by hand in the whole game's list (fxcatalog.share_pick decides
   which of the two plays the other's bank)
-`fft-effects sync` loops: pull, then push what changed."""
+The loop (pull, then push what changed) runs in the hub (`fft-studio serve --3ds`), in a thread
+of its own; `fft-effects sync` runs it alone, never beside the hub's. The console reads « PC
+relié » from its requests (api.c api_efx_t) and « Claude écoute » from claude.txt."""
 import json
 import time
 
+import core
 import fxdecide as D
 import fxstudio as F
 import tds
@@ -110,6 +113,17 @@ def measure_later(made, log=print):
         _cycles[0].put(m)
 
 
+_told = {}                                             # host -> claude.txt's last content
+
+
+def tell_claude(host=None):
+    """studio/efx/claude.txt: 1 while a Claude session reads the requests (core.watching)."""
+    host, token = tds.target(host)
+    v = b'1' if core.watching() else b'0'
+    if _told.get(host) != v and tds.req(host, token, 'PUT', DIR + '/claude.txt', v)[0] == 200:
+        _told[host] = v
+
+
 _pushed = [0.0]
 PUSH_EVERY = 5.0                                       # s: push_3ds hashes every film (~250 MB)
 
@@ -119,8 +133,8 @@ def sync_once(host=None, log=print):
     when one was applied (push_3ds(keys): ~0.3 s, not the ~2 s of hashing every film), and
     everything every PUSH_EVERY seconds (the cycles measured in the background, the combos
     filmed)."""
-    import time
     p = pull(host)
+    tell_claude(host)
     if p.get('made'):
         measure_later(p['made'], log)
     sent = 0
@@ -151,6 +165,7 @@ def sync(host=None, interval=POLL, log=print):
             if not down:
                 log('3ds: %s' % e)
             down = True
+            _told.clear()                              # a console back is told again
             time.sleep(max(interval, 5.0))
         time.sleep(interval)
 

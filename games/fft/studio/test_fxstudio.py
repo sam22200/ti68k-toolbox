@@ -349,7 +349,8 @@ def test_console_sync_cycles():
     import fxcycles
     import fxtds
     calls, logs = [], []
-    keep = fxtds.pull, F.push_3ds, fxcycles.measure
+    keep = fxtds.pull, F.push_3ds, fxcycles.measure, fxtds.tell_claude
+    fxtds.tell_claude = lambda host=None: None
     fxtds.pull = lambda host=None: dict(done=['E017 ton : ton-l1c0'], errors=[], made=[('E017', 'ton-l1c0'), ('E019', 'x')],
                                         keys=['E017'])
     F.push_3ds = lambda keys, *a, **k: calls.append(('push', keys)) or 1
@@ -368,7 +369,7 @@ def test_console_sync_cycles():
                 break
             time.sleep(0.02)
     finally:
-        fxtds.pull, F.push_3ds, fxcycles.measure = keep
+        fxtds.pull, F.push_3ds, fxcycles.measure, fxtds.tell_claude = keep
     assert calls == [('push', ['E017']), ('E017', 'ton-l1c0'), ('E019', 'x')], calls
     assert any('E019 x cycles: carrier: boom' in m for m in logs), logs
 
@@ -473,6 +474,34 @@ def test_layer_combos():
         assert len(filmed) == 3 and D.variants('E019')[-1]['bytes'] == 1700, name
     finally:
         F.OUT, F._ti, F.catalogue = keep
+
+
+def test_console_link():
+    """claude.txt on the console: 1 while a Claude session reads the requests, written on a
+    change only, told again to a console that comes back."""
+    import os
+    import tempfile
+    import core
+    import fxtds
+    import tds
+    puts = []
+    keep = tds.req, core.WATCH
+    tds.req = lambda h, t, m, path, body=None, timeout=60: puts.append((path, body)) or (200, b'')
+    with tempfile.TemporaryDirectory() as d:
+        core.WATCH = Path(d) / 'x/claude-watch'
+        try:
+            fxtds._told.clear()
+            fxtds.tell_claude('h'); fxtds.tell_claude('h')
+            core.watch_beat()
+            fxtds.tell_claude('h'); fxtds.tell_claude('h')
+            os.utime(core.WATCH, (1, 1))                       # the session is gone
+            fxtds.tell_claude('h')
+            fxtds._told.clear()
+            fxtds.tell_claude('h')
+        finally:
+            tds.req, core.WATCH = keep
+            fxtds._told.clear()
+    assert puts == [('/fs/studio/efx/claude.txt', v) for v in (b'0', b'1', b'0', b'0')], puts
 
 
 def test_console_api():

@@ -321,6 +321,7 @@ def main():
                     for r in n['replies']:
                         print('       %s: %s' % (r['author'], r['text']))
     elif a.cmd in ('asks', 'ask'):
+        import core
         import scenestudio as sc
         import spritestudio as ss
 
@@ -370,6 +371,7 @@ def main():
             import time
             seen = set()
             while True:
+                core.watch_beat()
                 for _, k, line in every():
                     if k not in seen:
                         seen.add(k)

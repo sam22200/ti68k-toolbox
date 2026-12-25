@@ -239,8 +239,9 @@ indexed by its own rate, the shorter one holds its last picture.
 - **The 3DS**: the list gains the verdict ("garder +" in orange for Claude's proposal) and
   the open-note count; in the player, X opens the decision panel (keep, share with the
   measured group's representative or the nearest effect, drop, validate Claude's proposal,
-  write a note). Each choice is one JSON file in `studio/efx/out/`; `fft-effects sync`
-  (`studio/fxtds.py`) applies them as the user's and pushes back what changed. Checked in
+  write a note). Each choice is one JSON file in `studio/efx/out/`; the hub's effects sync
+  (`fft-studio serve --3ds` runs `studio/fxtds.py` in a thread since 2026-12-25; `fft-effects
+  sync` runs it alone, never beside the hub's) applies them as the user's and pushes back what changed. Checked in
   Azahar 2026-12-20: a validation and a share from the console reached the record and the
   ledger (`via` 3ds).
 
@@ -393,7 +394,7 @@ next to the measured neighbours (`fxai.neighbours`, `cover_score`).
 - **Every console request says where it is** (user 2026-12-21: "il faut absolument un
   spinner ou indicateur clair"): the Decision panel and the Ton, Couches and Images pages
   show a strip for the last request: three turning dots and « envoyé au PC… N s » while the
-  JSON is on the SD (after 15 s: is `fft-effects sync` running?), « le PC calcule (export
+  JSON is on the SD, « le PC calcule (export
   + film)… » once `pull` took a ton, layers or images request (deleted as soon as taken, its
   `.err` read in that state too), then ✓ « prêt » when
   the effect's ID.txt changes (an FNV hash of the file: the SD's stat has no mtime): the
@@ -405,6 +406,14 @@ next to the measured neighbours (`fxai.neighbours`, `cover_score`).
   grey with moving dots, and a request still waiting is followed again after another effect
   or a restart (`efx_ask_resume`, user 2026-12-24); a Claude session keeps `fft-studio asks --watch`
   under Monitor and answers each with `fft-effects claude-variants`.
+- **Who listens, before sending** (user 2026-12-25: "peut-être le client peut faire un ping
+  avant", after a request nobody had read): with no request followed, the Decision panel's
+  strip says « PC absent : tes choix restent sur la 3DS », « PC relié · aucune session Claude
+  n'écoute » or « PC relié · Claude écoute » (red, orange, green), and a request sent meanwhile
+  says it is kept. The console is the HTTP server, so the ping is the PC's own: a read or
+  write in `studio/efx/` in the last 30 s (`api_efx_t`); `claude.txt` is 1 while a session ran
+  `fft-studio asks` or `fft-effects asks` in the last 60 s (`core.watching`,
+  `x/studio/claude-watch`). `efxstate` gives `pc` (-1 not known yet) and `claude`.
   **Time per change** (Fire 2, 2026-12-21): 27.5 s was export 9.1 + the battle carrier's
   build 18.0 + film 0.3. The carrier is data-independent: `fxstudio.carrier` builds it once
   per ability, defines and code state (`x/studio/carriers/`), so a change is now the export
@@ -488,7 +497,7 @@ fft-effects cycles E025            # E4: ti-cycles per frame of the cast on the 
 fft-effects asks [--all]           # « Rendus par Claude » waiting (also in fft-studio asks)
 fft-effects claude-variants E019 "petit=--scale 0.6" ...   # Claude's answer: three renders
 fft-effects ship E025              # E5: what an approved verdict would write (dry run)
-fft-effects sync [--once]          # the console's verdicts and notes in, the list out
+fft-effects sync [--once]          # the hub's effects sync alone (never beside fft-studio serve --3ds)
 ```
 
 Code: `studio/fxstudio.py` (catalogue, films, encodings, push), `studio/fxdecide.py`
