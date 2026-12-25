@@ -34,6 +34,9 @@ static u8 combat_restricted(u8 t)
 u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute)
 {
     u8 returned=execute&2;execute&=1; // bit1: pure already-reflected forecast
+    // What stopped a blow, for the 3DS app's sounds (audio.c): 0 accessory, 1 weapon, 2 shield,
+    // 3 class or a guarding reaction, 255 nothing. A miss pushes nobody: push_cell is free.
+    if(execute)st.push_cell=255;
     const Unit *u=&st.unit[t];const Ability *b=ab<NABIL?&abilities[ab]:RT_NULL;
     const u8 *raw=cj_range(common,ab>=512||ab==NO_ABIL?0:ab);
     u8 ev[4],k,base=100,scale=1,id,tag,guard=0,physical=!b||b->formula==99||b->formula==0x37||b->formula==0x50||b->formula==0x4F||
@@ -72,7 +75,7 @@ u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute)
         if(b&&b->formula==99&&st.reaction[t]==REACTION_CATCH&&st.unit[a].job!=SOURCE_JOB_MIME)guard=2;
         if(guard){
             chance=100-u->brave;
-            if(execute&&((guard==2&&!chance)||reaction_chance(u->brave,rand15())))return guard==2?2:0;
+            if(execute&&((guard==2&&!chance)||reaction_chance(u->brave,rand15()))){st.push_cell=3;return guard==2?2:0;}
         }
     }
     // Ordinary guns bypass the four evade stages, after pre-formula guards.
@@ -94,7 +97,7 @@ u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute)
     if(core_status_no_evade(&u->statuses)||unit_transparent(&st.unit[a]))ev[0]=ev[1]=ev[2]=ev[3]=0;
     if(core_status_current(&u->statuses,0)&2){base>>=1;scale<<=1;}
     for(k=0;k<4;k++){
-        if(execute){u16 r=rand15();if(ev[k]&&(ev[k]>=base||(u16)(muls16((s16)r,base)>>15)<ev[k]))return 0;}
+        if(execute){u16 r=rand15();if(ev[k]&&(ev[k]>=base||(u16)(muls16((s16)r,base)>>15)<ev[k])){st.push_cell=k;return 0;}}
         else {if(ev[k]>=base)return 0;factor[k]=physical?(u16)((base-ev[k])*100)/base:100-ev[k]*scale;}
     }
     if(execute)return physical&&!accurate?1:magic_accuracy(a,t,ab,1,1);
