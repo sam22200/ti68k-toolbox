@@ -687,7 +687,7 @@ typedef struct {
     // a monster attacker's gesture (monster_body.inc): its unit + 1, its own clock from
     // ACT_WIND, the tick the action waits for, its ticks front and back
     u8 body_who,body_t,body_need,body_ticks[2];
-    u8 gest;                            // a human attacker's gesture (GK_*), on the same clock
+    u8 gest[5],gest_wrap,gest_blow;     // a human attacker's gesture on that clock (gesture_start.inc)
 #else
     u8 ab_j,ab_self,ab_walk;
 #endif
@@ -3749,21 +3749,9 @@ static u8 companion_body(u8 op,s16 sx,s16 sy,u8 rot,u8 i,const Cover *c);   // f
 static u8 monster_body_start(u8 i);            // monster_body.inc
 #define MONSTER_BODY_START(i) monster_body_start(i)
 #endif
-// A human attacker's gesture (skill fft-unit-gestures): each ability's is in the blade bank
-// (tools/action_anims.py gesture_table), a weapon's own strike follows its range: a bow, a
-// crossbow and a gun aim, a book and an instrument sway.
-enum { GK_CAST, GK_SWAY, GK_SWAY_ONCE, GK_STEAL, GK_CROUCH, GK_SEAL, GK_HALF, GK_STRIKE, GK_FIST, GK_AIM };
-#define GESTURE_ABILITIES 454
-static u8 human_gesture(void)
-{
-    u8 k=GK_STRIKE,r;
-    if(st.abil!=NO_ABIL){
-        if(st.abil>=GESTURE_ABILITIES)return GK_CAST;
-        k=wgfx[WEAPON_GESTURE+(st.abil>>1)];k=st.abil&1?k&15:k>>4;
-    }
-    if(k==GK_STRIKE){r=WEAPON_REACH(&st.unit[st.atk]);if(r>2)k=r>3?GK_AIM:GK_SWAY;}
-    return k;
-}
+#ifndef FFT_MODULES
+#include "gesture_start.inc"
+#endif
 // A monster's gesture has a clock of its own: it lasts longer than the eleven ticks from
 // ACT_WIND to ACT_HIT. The action waits one tick short of the impact until the gesture lands
 // (Attack) or is done (a technique: the original starts the effect after it), before any wash;
@@ -3772,13 +3760,13 @@ static u8 monster_body_hold(void)
 {
     if(st.act_t<ACT_WIND-1)return 0;
     if(st.act_t==ACT_WIND-1){
-        W->body_who=W->body_t=W->body_need=W->gest=0;
-        if(unit_monster(&st.unit[st.atk]))MONSTER_BODY_START(st.atk);
-        else{                                    // the source's ticks to the theft, to the shot
-            W->gest=human_gesture();
-            if(W->gest==GK_STEAL)W->body_need=20;
-            if(W->gest==GK_AIM)W->body_need=23;
-        }
+        W->body_who=W->body_t=W->body_need=W->gest_blow=0;
+        if(unit_monster(&st.unit[st.atk])){memset(W->gest,0,sizeof W->gest);MONSTER_BODY_START(st.atk);}
+#ifdef FFT_MODULES
+        else mod_call(MOD_ACTION,8,0);
+#else
+        else gesture_start();
+#endif
         return 0;
     }
     if(st.act_t==ACT_HIT-1&&W->body_t>=W->body_need)return 0;
@@ -5223,7 +5211,7 @@ static u8 armed_pose(u8 i)
     // The blow of a weapon, or of bare hands: the plain Attack and every ability that strikes
     // with the weapon in the original (Agrias's sword arts, the Breaks, Charge). It plays while
     // the action's clock is held at ACT_HIT - 1, so 4 is the answer for all of an effect.
-    if (st.mode != M_ACT || i != st.atk || (W->gest != GK_STRIKE && W->gest != GK_FIST)
+    if (st.mode != M_ACT || i != st.atk || !W->gest_blow
 #else
 #ifdef FFT_COMBAT_FX
     // A SWORD ART IS A SWORD BLOW. The blade was reserved for the plain Attack
@@ -5244,11 +5232,10 @@ static u8 armed_pose(u8 i)
 }
 
 #ifdef FFT_CHAPTER
-// The armed pose whose blade shows: none in bare hands, nor beyond the next tile (a spear).
+// The armed pose whose blade shows (gesture_start.inc)
 static u8 blade_pose(u8 i)
 {
-    u8 k = armed_pose(i);
-    return W->gest == GK_FIST || current_weapon(i) == 255 || WEAPON_REACH(&st.unit[i]) > 1 ? 0 : k;
+    return W->gest_blow == 2 ? armed_pose(i) : 0;
 }
 #else
 #define blade_pose(i) armed_pose(i)
@@ -5320,20 +5307,12 @@ static const u8 facing_sprite[4][4] = { { 2, 1, 0, 3 }, { 0, 3, 1, 2 }, { 1, 2, 
 }
 
 #ifdef FFT_CHAPTER
-#define P_GEST 32                       // + a body's block picture (GP_*): a gesture's own
-// The attacker's gesture at its clock: a pose, or 0 (the raised arms, a throw). By GK_*: the
-// tick its second pose starts, the two poses.
+// The attacker's gesture at its clock: a pose, or 0 (the raised arms, a throw).
 static u8 gesture_pose(void)
 {
-    static const u8 step[][3] = { { 0, 0, 0 }, { 8, P_GEST + GP_SWAY, P_GEST + GP_SWAY2 },
-        { 8, P_GEST + GP_SWAY, P_GEST + GP_SWAY2 }, { 14, P_KNEEL, P_GEST + GP_HALF }, { 0, 0, P_KNEEL },
-        { 7, P_GEST + GP_HALF, P_KNEEL }, { 0, 0, P_GEST + GP_HALF }, { 0, 0, 0 }, { 0, 0, 0 },
-        { 5, P_GEST + 1, P_GEST + GP_AIM } };
-    const u8 *g = step[W->gest];
-    u8 t = W->body_t;
-    if (W->gest == GK_SWAY) t &= 15;
-    if (W->gest == GK_STEAL && t >= 17) return P_WIND;           // the arm reaches out
-    return t < g[0] ? g[1] : g[2];
+    const u8 *g = W->gest;
+    u8 t = W->body_t & W->gest_wrap;
+    return t < g[0] ? g[1] : t < g[2] ? g[3] : g[4];
 }
 #endif
 // a unit's pose (units.h: P_*), 0 for the idle or the walk: KO lying, the attacker's swing,

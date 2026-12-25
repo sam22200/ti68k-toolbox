@@ -123,7 +123,7 @@ def main():
     common = split(streams)
     blades = (HERE / 'fftw.bin').read_bytes()[BODY:]
     wh = (HERE / 'weapons.h').read_text()
-    for name in ('WEAPON_INDEX', 'WEAPON_ZOFF', 'WEAPON_OFF', 'WEAPON_GESTURE'):
+    for name in ('WEAPON_INDEX', 'WEAPON_ZOFF', 'WEAPON_OFF'):
         wh = re.sub(r'(#define ' + name + r' )(\d+)UL', lambda m: m[1] + str(int(m[2]) - BODY) + 'UL', wh)
     for chapter in ('opening', 'campaign'):
         folder = HERE / chapter / 'data'

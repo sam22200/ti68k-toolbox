@@ -6,7 +6,7 @@ Writes fftw.bin beside the header (both disc-derived, never committed).
 The level strike is SEQ 130/131: wind-up, then three body frames
 (units.ARMED: TYPE1 87/89/90 and 136/138/139; TYPE2 bodies run TYPE3.SEQ). Its weapon scripts 2/3 supply the three blade frames.
 Each body's block then holds its still DEFEND frames (units.STILL, units.frame_record) and its
-gestures; after the blades, each ability's gesture (action_anims.gesture_table). The
+gestures; weapons.h also holds each ability's gesture (action_anims.gesture_table). The
 SHP rotation is a screen rotation (despite its name in fft_decomp), performed
 here rather than on the calculator. Two-pixel blades and a white outline
 are TI readability adaptations. Wind-up hides the weapon by user choice.
@@ -151,16 +151,17 @@ def build(cue, header, preview=None):
     index_off = body_bytes + len(ids)
     blade_off = index_off + len(directory)
     out = out[:body_bytes] + ids + directory + b''.join(packed)
-    gesture_off = len(out)
-    out += action_anims.gesture_table()
     assert len(out) < 65520
     with open(header, 'w') as f:
         f.write('// Disc-derived armed poses, tools/weapons.py; never committed.\n'
                 '// Blades are LZSA1 streams.\n'    # tools/lzsa1_data.py: older trees hold ZX0 ones
                 '#define WEAPON_SH %d\n#define WEAPON_FOOT %d\n#define WEAPON_FB %d\n'
                 '#define WEAPON_INDEX %dUL\n#define WEAPON_ZOFF %dUL\n#define WEAPON_OFF %dUL\n'
-                '#define WEAPON_GESTURE %dUL\n#define WEAPON_UNIQUE %d\n'
-                % (H - 2, FOOT - 2, frame_bytes, body_bytes, index_off, blade_off, gesture_off, len(unique)))
+                '#define WEAPON_UNIQUE %d\n'
+                % (H - 2, FOOT - 2, frame_bytes, body_bytes, index_off, blade_off, len(unique)))
+        f.write('// Each ability\'s gesture (action_anims.gesture_table), two a byte, the even one high.\n'
+                'static const u8 gesture_kind[%d] __attribute__((unused)) = { %s };\n'
+                % (len(gestures := action_anims.gesture_table()), ', '.join(map(str, gestures))))
         f.write('static const s8 weapon_x[48] = { %s };\n' % ', '.join(map(str, offsets)))
     open(os.path.join(os.path.dirname(header), 'fftw.bin'), 'wb').write(out)
     if preview:

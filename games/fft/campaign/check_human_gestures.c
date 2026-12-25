@@ -37,8 +37,8 @@ static void action(u16 k,u8 dir,u8 shots,u8 before)
     for(;st.act_t<ACT_HIT+8&&tick<120;tick++){
         if(monster_body_hold())held++;else st.act_t++;
         if(!tick){
-            CHECK(W->gest,cases[k].kind);CHECK(W->body_need,cases[k].need);
-            if(before){W->gest=st.abil==NO_ABIL&&cases[k].reach?GK_STRIKE:GK_CAST;W->body_need=0;}
+            CHECK(W->gest_blow,cases[k].kind==GK_FIST?1:cases[k].kind!=GK_STRIKE?0:cases[k].reach==1?2:1);CHECK(W->body_need,cases[k].need);
+            if(before){W->gest_blow=st.abil==NO_ABIL&&cases[k].reach?1+(cases[k].reach==1):0;memset(W->gest,0,sizeof W->gest);W->body_need=0;}
         }
         draw_rect(0,0,160,100,C_LGRAY);draw_unit_covered(80,72,0,me,RT_NULL);
         now=pixels();digest=(digest<<1|digest>>31)^now;changes+=now!=last;last=now;

@@ -225,6 +225,7 @@ extern u16 sc_bytes, sc_plane;
 #include "ui_common.h"                        // ffcu: the interface both chapters share
 #include "chapter.h"
 #undef ACTOR_ARMED
+#define P_GEST 32                               // + a body's block picture (GP_*): a gesture's own pose
 #undef ACTOR_OBJECTS
 #define UNIT_CAPACITY FFT_CORE_UNIT_MAX        // bounded storage; encounter may contain fewer
 #define NUNIT encounter_units                 // FCD3 validated count, shared by core/modules
