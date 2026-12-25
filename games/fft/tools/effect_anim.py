@@ -2106,7 +2106,7 @@ def ti_plan_text(plan):
 
 
 def render(raw, fr, seqs, cs, size, anchor, scale, raw_sections=None, scatter=True, grow=False,
-           effect_id=None, over=None, eye=False, centre=None, keep=None):
+           effect_id=None, over=None, eye=False, centre=None, keep=None, ground=0):
     """One RGB image per displayed 30 fps frame, the whole cast composited.
 
     `keep`, when given, is the set of emitters to draw -- the TI port's trim,
@@ -2217,7 +2217,9 @@ def render(raw, fr, seqs, cs, size, anchor, scale, raw_sections=None, scatter=Tr
         # black. The effect's parts are B+F against it exactly as against
         # anything else, which is the only way to see what the console sees:
         # the file has no scene in it, and its colour tracks only darken one.
-        fb = np.zeros((size[1], size[0], 3), dtype=float)
+        # `ground` is that start without a scene: 255 for an effect that only
+        # darkens (B-F, Black Ink), which leaves no trace on black.
+        fb = np.full((size[1], size[0], 3), ground, dtype=float)
         f30 = t // 2
         ax, ay, sc, bg = anchor[0], anchor[1], scale, under
         if cam:
@@ -2335,6 +2337,8 @@ def render(*args, **kw):                                # noqa: F811
         return _render_drawn(*args, **kw)
     key = [p['raw'], p['size'], p['anchor'], p['scale'], p['scatter'], p['grow'], p['effect_id'],
            p['eye'], p['centre'], sorted(p['keep'], key=str) if p['keep'] is not None else None]
+    if p['ground']:                                     # black's key unchanged: its cache stays good
+        key.append(p['ground'])
     return cached(cache, key, lambda: _render_drawn(*args, **kw))
 
 

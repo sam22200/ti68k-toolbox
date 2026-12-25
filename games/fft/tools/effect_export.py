@@ -55,7 +55,19 @@ def tone(a, l, core):
     return m + (l + 8 * lt - m) * (1 + .15 * ct)
 
 
-def rows_of(level, drawn, rim, x0, y0, w, h):
+def drawn_ims(a, *args, **kw):
+    """(frames, ink): the render the thresholds read. An effect whose every part subtracts
+    (B-F: Black Ink) draws nothing on black, so it is drawn on white and turned over: what
+    it takes from the picture is then its light, and `ink` says to draw it black."""
+    ims = A.render(*args, **kw)
+    if not ims or any((luminance(im) > a.halo).any() for im in ims[::2]):
+        return ims, False
+    ink = [255 - im for im in A.render(*args, ground=255, **kw)]
+    lit = any((luminance(im) > a.halo).any() for im in ink[::2])
+    return (ink, True) if lit else (ims, False)
+
+
+def rows_of(level, drawn, rim, x0, y0, w, h, black=None):
     """One frame as PER-ROW SPANS: (x0 byte, n bytes, light, mask, rim) a row.
 
     A rectangle pays for every byte of its bounding box, and an effect's box is
@@ -66,6 +78,10 @@ def rows_of(level, drawn, rim, x0, y0, w, h):
     THERE IS NO DARK PLANE. The effect only ever uses two of the four levels,
     white for the core and light grey for the halo, and both have their dark bit
     clear. The blit clears the destination's dark bit wherever it draws.
+
+    `black` (an ink): a pixel both opaque and in the rim. The mask clears the
+    destination first, so the rim, the opposite of what it covers, is black there
+    whatever the map (`fx_bank_blit`).
     """
     out = bytearray()
     stride = (w + 7) // 8
@@ -76,6 +92,10 @@ def rows_of(level, drawn, rim, x0, y0, w, h):
         for x in range(w):
             bit = 0x80 >> (x & 7)
             o = x >> 3
+            if black is not None and black[y0 + y, x0 + x]:
+                mask[o] &= (0xff ^ bit)
+                rimp[o] |= bit
+                continue
             if rim[y0 + y, x0 + x]:
                 rimp[o] |= bit
                 continue
@@ -246,8 +266,8 @@ def main():
         Stab's diagonal bolt becomes a smear. Tried and reverted.
         """
         feet = feet0
-        ims = A.render(raw, fr, seqs, cs, (A.TI_W, CANVAS_H), feet, scale, sec, True,
-                       effect_id=a.id, eye=True, centre=centre, keep=A.parse_keep(a.keep))
+        ims, ink = drawn_ims(a, raw, fr, seqs, cs, (A.TI_W, CANVAS_H), feet, scale, sec, True,
+                             effect_id=a.id, eye=True, centre=centre, keep=A.parse_keep(a.keep))
         if not ims:
             return None
         first, last, _ = A.ti_window(ims, a.halo)
@@ -267,6 +287,11 @@ def main():
             level[l > core] = WHITE
             rim = dilate(hm) & ~hm
             drawn = hm | rim
+            body = None
+            if ink:                            # a black body, light edges, a white outline
+                body = l > core
+                level[rim] = WHITE
+                rim = np.zeros_like(hm)
             if not drawn.any():
                 boxes.append((0, 0, 0, 0)); blobs.append(b''); continue
             ys, xs = np.nonzero(drawn)
@@ -276,7 +301,7 @@ def main():
             w, h = x1 - x0, y1 - y0
             widest, tallest = max(widest, w), max(tallest, h)
             boxes.append((x0 - feet[0], y0 - feet[1], w, h))
-            blobs.append(rows_of(level, drawn, rim, x0, y0, w, h))
+            blobs.append(rows_of(level, drawn, rim, x0, y0, w, h, body))
         # A GROUND-ANCHORED effect ends at the tile surface. The decoder's origin
         # is the unit's own screen point, not the ground, so the lowest drawn row
         # sits BELOW it -- 19 px for Stasis Sword, 21 for Night Sword -- and the

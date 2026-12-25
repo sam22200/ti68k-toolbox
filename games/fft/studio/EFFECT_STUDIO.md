@@ -79,6 +79,13 @@ is known, not detected (`effect_review.ti_span`: from the carrier's first frame,
 is filmed off the chapter's own `@N` index entry and `ffpz_*.bin` program
 (`fxstudio.native_entry`, effect_review's prim path), on the same carrier and board.
 
+**An effect that only darkens** (every part B-F: Black Ink, E337) draws nothing on the
+exporter's black ground and came out empty. `effect_export.drawn_ims` then draws it on white
+and turns it over: a black body, light grey edges, a white outline for the dimmed map. Only a
+render with nothing lit takes that path, so every other bank keeps its bytes. The black needs
+no engine change: a pixel both opaque and in the rim plane is black on any map (`rows_of`).
+`--factor 0.5` gives a larger body. « Couches » still draws such an effect empty.
+
 **One clock** (`effect-to-ti.md` §0a "it plays at x1"): PS1 at 59.5 fps, TI at 30, each side
 indexed by its own rate, the shorter one holds its last picture.
 
