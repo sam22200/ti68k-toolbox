@@ -5011,13 +5011,13 @@ static const u8 step_kind_frames[3] = { WALK_FRAMES, CLIMB_FRAMES, FLY_FRAMES };
 #if defined(__m68k__) && defined(FFT_REACH_CONTOUR)
 #define walk_q CONTOUR_REF_walk_q
 #else
-static const u8 walk_q[WALK_FRAMES + CLIMB_FRAMES] = { 0, 9, 18, 27, 37, 46, 55,
-    0, 6, 13, 19, 26, 32, 38, 45, 51, 58 };
+static const u8 walk_q[WALK_FRAMES + CLIMB_FRAMES] = { 0, 13, 26, 38, 51,
+    0, 8, 16, 24, 32, 40, 48, 56 };
 #endif
 #if defined(__m68k__) && defined(FFT_REACH_CONTOUR)
 #define walk_h CONTOUR_REF_walk_h
 #else
-static const u8 walk_h[CLIMB_FRAMES] = { 0, 3, 5, 7, 8, 8, 8, 7, 5, 3 };
+static const u8 walk_h[CLIMB_FRAMES] = { 0, 4, 6, 8, 8, 8, 6, 4 };
 #endif
 
 // A DIRECT step: the unit leaves the ground, crosses, and comes down.
@@ -5869,6 +5869,8 @@ static const u8 *unit_frame(u8 rot, u8 i)
 #endif
     if (k) k += dir & 1;                              // a pose: front, back
     else {
+        // the walk's legs at the source's pace though its tiles go faster (WALK_FRAMES): a
+        // quarter faster, its poses took the decodes the units standing wait for (67 frames)
         k = st.mode == M_WALK && i == st.sel ? walk_seq[t & 15] : idle_seq[t & 31];
         if (dir & 1) k += 5;
     }

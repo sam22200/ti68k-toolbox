@@ -64,7 +64,7 @@ static u8 command_effect(u8 a,u8 t,AbId ab)
 #ifdef FFT_CHAPTER
     if(restore_ability(ab)){restore_prepare(t,ab);return 1;}
     if(b->kind==AB_CLEANSE)st.effect_kind=AB_CLEANSE;
-    if(b->formula==0x26&&equip_break_slot(&st.unit[t],ab)==255){st.hit=0;return 1;}   // nothing to steal: forced failure
+    if(b->formula==0x26&&equip_break_slot(&st.unit[t],ab)==255){st.hit=0;st.push_cell=3;return 1;}   // nothing to steal: forced failure
     if((u8)(b->formula-0x25)<=3||(u8)(b->formula-0x2b)<=1){
         // Steal Exp, breaks: physical evasion, then the percent roll (none at 100), then the effect.
         u16 c;st.hit=magic_hit(a,t,ab,1);if(!st.hit)return 1;

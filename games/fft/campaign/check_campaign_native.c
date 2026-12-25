@@ -68,6 +68,13 @@ static void scene_trials(void)
     press(K_ESC);press(K_DOWN);press(K_A);
     for(i=0;i<30&&(st.open_stage||st.open_fade);i++)frame(0);
     CHECK(!st.open_stage&&!st.open_fade&&!chapter_completed()&&st.end==END_NONE);
+    // read to its end instead: the last box stays its own while it fades (the abduction's first
+    // line, the next event's, opened over the fade until 2026-12-25)
+    game_scenario(200);for(i=0;i<50;i++)frame(0);
+    for(beat=0,tick=0;tick<4000&&!st.open_fade;tick++){beat=st.open_beat;frame(tick&1?K_ENTER:0);}
+    CHECK(st.open_fade&&st.open_stage&&beat);
+    for(i=0;i<7;i++){CHECK(st.open_beat==beat);frame(0);}
+    for(i=0;i<30&&(st.open_stage||st.open_fade);i++)frame(0);
     st.open_stage=st.open_fade=0;st.banner=0;st.ai=AI_OFF;W->hold=W->frz=0;
     end_battle(END_VICTORY);
     st.story_done=0;st.reward_ready=1;st.quit=1;

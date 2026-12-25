@@ -9,6 +9,9 @@
                      group (C Chapter I's monsters, J jobs, M main, B secondary in battle,
                      S secondary in scenes, X other monsters), opens (0: no converter yet)
      faces.spp       one picture a line of list.txt (its face, PS1 frame 9)
+     sheet.txt, sheet.spp  the walk sheet (page 4): the frames' corner on the 64 x 64 canvas
+                     'x,y', then a character whose look is decided a line: key, short name, look
+                     state, its walk's poses, the walk's steps frame:wait
      KEY/poses.txt   one pose a line: id, animations, flags (C combat, S scene, N shipped),
                      scene appearances, verdict (kept|dropped|-), its state, by, note, bytes, warning
      KEY/anims.txt   one animation facing a line: id, name, facing, pose:wait steps (pose = the
@@ -52,7 +55,11 @@
    (large) beside its facts, the TI pose below on the LCD's greys; d-pad left/right the
    previous/next pose, up/down or L/R the previous/next pose with no verdict of the user's,
    A keeps, X drops, Y plays an animation of the pose (L/R then another one), SELECT
-   the background (light LCD / map grey), B back. Touch: Garder, Écarter, Valider (Claude's
+   the background (light LCD / map grey), B back. Walk sheet (4, the list's header button or
+   SELECT; user 2026-12-25: is one too black, too grey beside the others?): every decided look's
+   walk, 21 at a time, 2x on top and 1x below, on the battle's grey, the d-pad, the stick or a
+   drag scrolls; A or a second tap opens the look page, and B comes back to the same place with
+   that walk redrawn here under its knobs. Touch: Garder, Écarter, Valider (Claude's
    proposal as it is), Signaler (the shared reporter, studio_rep.inc; START on pages 1-3, or a
    tap on the header), Look OK. */
 
@@ -144,10 +151,71 @@ static SprPics spr_pp, spr_pt;
 static char spr_pstate[12];
 static int spr_ptrying;
 
-/* ---- reading what the PC pushed ---- */
-
 static void spr_pics_free(SprPics *c);
 static int spr_pics_decode(SprPics *c, const u8 *b, u32 n);
+
+/* page 4: the walk sheet (sheet.txt, sheet.spp) */
+#define SPR_SCOLS 7
+#define SPR_SROWS 3
+#define SPR_SHOWN (SPR_SCOLS * SPR_SROWS)
+#define SPR_SFX 32                                      /* the feet on the 64 x 64 canvas, a monster's */
+#define SPR_SFY 44
+typedef struct { char key[32], name[28], id[8][8]; int ok, tried, nid, first, n, total; short fr[16]; u8 wait[16]; } SprCell;
+static SprCell spr_sh[SPR_MAXC];
+static SprPics spr_shp;
+static int spr_shn, spr_shsel, spr_shtop, spr_shx, spr_shy, spr_shlight, spr_from_sheet;   /* shtop: its first row shown */
+static unsigned spr_shgen, spr_sht, spr_shsig;
+static int spr_shpen, spr_shseen, spr_shdrag, spr_shpx, spr_shpy, spr_shptop;              /* the stylus on it */
+
+/* ---- reading what the PC pushed ---- */
+
+static void spr_sheet_move(int to)                      /* the cursor, its row kept on screen */
+{
+    spr_shsel = to >= spr_shn ? spr_shn - 1 : to;
+    if (spr_shsel < 0) spr_shsel = 0;
+    if (spr_shsel / SPR_SCOLS < spr_shtop) spr_shtop = spr_shsel / SPR_SCOLS;
+    if (spr_shsel / SPR_SCOLS >= spr_shtop + SPR_SROWS) spr_shtop = spr_shsel / SPR_SCOLS - SPR_SROWS + 1;
+}
+
+static void spr_read_sheet(void)
+{
+    unsigned g = api_fs_gen("studio/spr/sheet.txt") + api_fs_gen("studio/spr/sheet.spp");
+    char was[32] = "", t[200], *b, *p, *end, *s;
+    u32 n;
+    int k, at = 0;
+    if (spr_shn && g == spr_shgen) return;
+    spr_shgen = g;
+    if (spr_shn) snprintf(was, sizeof was, "%s", spr_sh[spr_shsel].key);
+    spr_shn = 0;
+    if ((b = (char *)slurp(SPR_DIR "/sheet.spp", &n))) { spr_pics_decode(&spr_shp, (const u8 *)b, n); free(b); }
+    else spr_pics_free(&spr_shp);
+    if (!spr_shp.n || !(b = (char *)slurp(SPR_DIR "/sheet.txt", &n))) return;
+    if (sscanf(b, "%d,%d", &spr_shx, &spr_shy) == 2)
+        for (p = strchr(b, '\n'), end = b + n; p && ++p < end && spr_shn < SPR_MAXC;) {
+            SprCell *c = &spr_sh[spr_shn];
+            char *line = p;
+            if (!(p = strchr(p, '\n'))) break;
+            *p = 0;
+            memset(c, 0, sizeof *c);
+            efx_field(&line, c->key, sizeof c->key); efx_field(&line, c->name, sizeof c->name);
+            efx_field(&line, t, sizeof t); c->ok = !strcmp(t, "approved");
+            efx_field(&line, t, sizeof t);
+            for (s = strtok(t, ","); s && c->nid < 8; s = strtok(NULL, ",")) snprintf(c->id[c->nid++], sizeof c->id[0], "%s", s);
+            c->first = at; at += c->nid;
+            efx_field(&line, t, sizeof t);
+            for (s = t; *s && c->n < 16; c->n++) {
+                c->fr[c->n] = (short)strtol(s, &s, 10);
+                if (*s == ':') c->wait[c->n] = (u8)strtol(s + 1, &s, 10);
+                c->total += c->wait[c->n];
+                while (*s == ' ') s++;
+            }
+            if (c->total) spr_shn++;
+        }
+    free(b);
+    if (at > spr_shp.n) spr_shn = 0;                    /* one of the two files only: the other lands next */
+    for (k = 0; k < spr_shn; k++) if (!strcmp(spr_sh[k].key, was)) spr_shsel = k;
+    spr_sheet_move(spr_shsel);
+}
 
 static int spr_read_list(void)
 {
@@ -185,6 +253,7 @@ static int spr_read_list(void)
         if (!spr_pics_decode(&spr_faces, (const u8 *)b, n) || spr_faces.n != spr_n) spr_pics_free(&spr_faces);
         free(b);
     }
+    spr_read_sheet();
     return spr_n;
 }
 
@@ -982,6 +1051,7 @@ static void spr_close(void)
     spr_pics_free(&spr_ps); spr_pics_free(&spr_ti); spr_pics_free(&spr_tl); spr_pics_free(&spr_rf);
     spr_pics_free(&spr_pp); spr_pics_free(&spr_pt); spr_pics_free(&spr_ls); spr_pics_free(&spr_pq);
     spr_pics_free(&spr_as); spr_as_n = 0;
+    spr_pics_free(&spr_shp); spr_shn = 0;
     spr_loaded = -1; spr_np = spr_na = 0; spr_anim = -1;
     spr_set_open("");                                     /* the PC stops preparing it */
     session_set_speed(spr_prev_speed);
@@ -990,7 +1060,7 @@ static void spr_close(void)
 
 static void spr_open_character(int i)
 {
-    spr_sel = i;
+    spr_sel = i; spr_from_sheet = 0;
     if (!spr_rows[i].opens) { say("Monstre : son convertisseur TI arrive plus tard (corps FMB1)"); return; }
     spr_set_open(spr_rows[i].key);
     if (spr_loaded != i) { if (spr_loaded >= 0) spr_look_send(1); spr_pose = 0; spr_anim = -1; spr_isel = spr_itop = spr_ksel = 0; spr_load(i, 1); }
@@ -1001,7 +1071,74 @@ static void spr_open_character(int i)
     spr_dirty_top = 1; bot_dirty = 1;
 }
 
+/* ---- the walk sheet (page 4) ---- */
+
+static void spr_sheet_open(void)
+{
+    if (!spr_shn) { say("Planche de marche : le PC ne l'a pas encore envoyée"); return; }
+    spr_page = 4; spr_anim = -1; spr_shpen = 0;
+    spr_dirty_top = 1; bot_dirty = 1;
+}
+
+/* back from its look page: the character's walk drawn again under the knobs as they stand */
+static void spr_sheet_back(void)
+{
+    int k, i, p, x, y, ox, oy;
+    for (k = 0; k < spr_shn && strcmp(spr_sh[k].key, spr_rows[spr_loaded].key); k++) ;
+    if (k < spr_shn && spr_ready() && ((spr_ti.w == SL_W && spr_ti.h == SL_H) || (spr_ti.w == SB_W && spr_ti.h == SB_W))) {
+        SprCell *c = &spr_sh[k];
+        ox = (spr_ti.w == SB_W ? 0 : SPR_SFX - SL_W / 2) - spr_shx;
+        oy = (spr_ti.w == SB_W ? 0 : SPR_SFY - SL_FOOT) - spr_shy;
+        for (i = 0; i < c->nid; i++) {
+            u8 *d = spr_shp.fr + (size_t)(c->first + i) * spr_shp.w * spr_shp.h;
+            const u8 *f;
+            for (p = 0; p < spr_np && strcmp(spr_p[p].id, c->id[i]); p++) ;
+            if (p == spr_np) continue;
+            spr_fresh(p);
+            f = spr_ti.fr + (size_t)p * spr_ti.w * spr_ti.h;
+            memset(d, 0, (size_t)spr_shp.w * spr_shp.h);
+            for (y = 0; y < spr_ti.h; y++)
+                for (x = 0; x < spr_ti.w; x++)
+                    if (x + ox >= 0 && x + ox < spr_shp.w && y + oy >= 0 && y + oy < spr_shp.h)
+                        d[(y + oy) * spr_shp.w + x + ox] = f[y * spr_ti.w + x];
+        }
+        c->tried = spr_trying;
+        if (!spr_trying && !strcmp(spr_lstate, "approved")) c->ok = 1;
+    }
+    spr_sheet_open();
+}
+
+static void spr_sheet_pick(void)
+{
+    int i;
+    for (i = 0; i < spr_n && strcmp(spr_rows[i].key, spr_sh[spr_shsel].key); i++) ;
+    if (i == spr_n) { say("Ce personnage n'est pas dans la liste de la console"); return; }
+    spr_open_character(i);
+    spr_open_look();
+    spr_from_sheet = 1;
+}
+
+static int spr_sheet_frame(const SprCell *c)
+{
+    int t = (int)(spr_sht % (unsigned)c->total), k = 0;
+    while (t >= c->wait[k]) t -= c->wait[k++];
+    return c->fr[k];
+}
+
+/* one clock for them all; the screens are drawn again only when a sprite on them steps */
+static void spr_sheet_tick(void)
+{
+    unsigned sig = 0;
+    int k;
+    spr_sht++;
+    for (k = spr_shtop * SPR_SCOLS; k < spr_shn && k < spr_shtop * SPR_SCOLS + SPR_SHOWN; k++)
+        sig = sig * 31 + (unsigned)spr_sheet_frame(&spr_sh[k]);
+    if (sig != spr_shsig) { spr_shsig = sig; spr_dirty_top = 1; bot_dirty = 1; }
+}
+
 /* ---- drawing ---- */
+
+#define SPR_BG(grey) ((grey) ? RGB(150, 158, 135) : RGB(208, 214, 190))        /* the maps' grey, the light LCD */
 
 /* the frames' rectangle bx, by, bw, bh drawn at x0, y0, s times (mirrored inside it) */
 static void spr_blitr(const SprPics *c, int f, int x0, int y0, int s, int bg, int mirror, int bx, int by, int bw, int bh)
@@ -1024,6 +1161,69 @@ static void spr_blitm(const SprPics *c, int f, int x0, int y0, int s, int bg, in
     spr_blitr(c, f, x0, y0, s, bg, mirror, 0, 0, c->w, c->h);
 }
 static void spr_blit(const SprPics *c, int f, int x0, int y0, int s, int bg) { spr_blitm(c, f, x0, y0, s, bg, 0); }
+
+/* the sheet's rows shown: cells of cw x ch from x0, y0, the ground's grey bh high, the feet foot lower */
+static void spr_sheet_draw(int x0, int y0, int cw, int ch, int bh, int foot, int s)
+{
+    int k, j, x, y;
+    for (j = 0; j < SPR_SROWS; j++) fill(x0, y0 + j * ch, cw * SPR_SCOLS, bh, SPR_BG(!spr_shlight));
+    for (k = 0; k < SPR_SHOWN && spr_shtop * SPR_SCOLS + k < spr_shn; k++) {
+        int i = spr_shtop * SPR_SCOLS + k, bx = 0, by = 0, bw = spr_shp.w, b = spr_shp.h;
+        x = x0 + k % SPR_SCOLS * cw; y = y0 + k / SPR_SCOLS * ch;
+        if (i == spr_shsel)
+            for (j = 0; j < 2; j++) {
+                fill(x + j, y + j, cw - 2 * j, 1, C_ACCENT); fill(x + j, y + bh - 1 - j, cw - 2 * j, 1, C_ACCENT);
+                fill(x + j, y + j, 1, bh - 2 * j, C_ACCENT); fill(x + cw - 1 - j, y + j, 1, bh - 2 * j, C_ACCENT);
+            }
+        x += cw / 2 - (SPR_SFX - spr_shx) * s; y += foot - (SPR_SFY - spr_shy) * s;
+        for (; x < 0; x += s) bx++, bw--;                /* a wide or tall one stays on the screen */
+        for (; y < 0; y += s) by++, b--;
+        while (x + bw * s > tgt_w) bw--;
+        while (y + b * s > SCR_H) b--;
+        spr_blitr(&spr_shp, spr_sheet_frame(&spr_sh[i]), x, y, s, -1, 0, bx, by, bw, b);
+    }
+}
+
+static void spr_top_sheet(void)
+{
+    char t[64];
+    int k, l;
+    spr_sheet_draw(4, 22, 56, 73, 60, 48, 2);
+    for (k = 0; k < SPR_SHOWN && spr_shtop * SPR_SCOLS + k < spr_shn; k++) {
+        const SprCell *c = &spr_sh[spr_shtop * SPR_SCOLS + k];
+        snprintf(t, sizeof t, "%s%s", c->name, c->tried ? "*" : c->ok ? "" : "?");
+        l = (int)strlen(t) - (c->tried || !c->ok);
+        if (l > 2 && t[l - 2] == ' ') l -= 2;               /* « H », « F » and the mark stay, the name is cut */
+        while (l > 1 && text_w(&font_small, t) > 55) {
+            int e = l--;
+            while (l > 0 && (t[l] & 0xC0) == 0x80) l--;     /* a whole UTF-8 letter */
+            memmove(t + l, t + e, strlen(t + e) + 1);
+        }
+        text_c(&font_small, 4 + k % SPR_SCOLS * 56, 22 + k / SPR_SCOLS * 73 + 60, 56, t,
+               spr_shtop * SPR_SCOLS + k == spr_shsel ? C_ACCENT2 : c->ok && !c->tried ? C_TXT : C_WARN);
+    }
+    text(&font_title, 4, 1, "Planche de marche", C_TXT);
+    k = spr_shtop * SPR_SCOLS;
+    snprintf(t, sizeof t, "%d à %d sur %d · ? proposé · * essai", k + 1, k + SPR_SHOWN < spr_shn ? k + SPR_SHOWN : spr_shn, spr_shn);
+    text_r(&font_small, TOP_W - 4, 5, t, C_MUTED);
+}
+
+static void spr_bot_sheet(void)
+{
+    const SprCell *c = &spr_sh[spr_shsel];
+    char t[64];
+    snprintf(t, sizeof t, "Marche · %d/%d", spr_shsel + 1, spr_shn);
+    header(t, C_ACCENT);
+    text_r(&font_small, BOT_W - 6, 8, "taille du jeu", C_MUTED);
+    spr_sheet_draw(2, 28, 45, 49, 48, 39, 1);
+    text(&font_title, 6, 178, c->name, C_TXT);
+    text(&font_small, 6, 180 + font_title.line, c->tried ? "essai pas encore validé" : c->ok ? "look validé" : "look proposé",
+         c->ok && !c->tried ? C_OK : C_WARN);
+    button(180, 184, 60, 34, "Fond", 0);
+    button(246, 184, 70, 34, "Régler", 1);
+    fill(0, 227, BOT_W, 13, C_SURF);
+    text(&font_small, 4, 228, "A ou 2e appui régler · glisser, ▲▼, L/R défiler · SELECT fond · B", C_MUTED);
+}
 
 /* a monster's 64 x 64 FMB1 frames have wide empty margins: the rectangle every frame's
    pixels fit in, worked out once per set of frames (a human's 16 x 26 frame stays whole) */
@@ -1298,6 +1498,7 @@ static void spr_draw_top(void)
     int x = 236, y = 8, w = TOP_W - x - 6, k;
     target(studio_top, TOP_W);
     fill(0, 0, TOP_W, SCR_H, C_BG);
+    if (spr_page == 4) { spr_top_sheet(); target(bot_img, BOT_W); return; }
     if (spr_page == 0) {
         const SprRow *r = &spr_rows[spr_sel];
         if (spr_faces.n && spr_n) spr_blit(&spr_faces, spr_sel, (230 - spr_faces.w * 6) / 2, 24, 6, -1);
@@ -1501,6 +1702,7 @@ static void spr_draw_bottom(void)
     if (spr_page == 0) {
         snprintf(t, sizeof t, "Studio sprites · %d", spr_n);
         header(t, C_ACCENT);
+        button(196, 2, 120, 21, "Planche de marche", 1);
         for (i = 0; i < SPR_ROWS && spr_top + i < spr_nvis; i++) {
             int v = spr_vis[spr_top + i], y = SPR_LIST_Y + i * SPR_ROW_H;
             const SprRow *r;
@@ -1520,28 +1722,28 @@ static void spr_draw_bottom(void)
             else if (!strcmp(r->look, "approved")) circle(BOT_W - 16, y + 13, 4, C_OK);
         }
         fill(0, 227, BOT_W, 13, C_SURF);
-        text(&font_small, 4, 228, "▲▼ choisir (maintenu : vite) · A ouvrir · ◀ ▶ page · B quitter", C_MUTED);
+        text(&font_small, 4, 228, "▲▼ choisir · A ouvrir · ◀ ▶ page · SELECT planche · B quitter", C_MUTED);
         return;
     }
     if (spr_page == 2) { spr_bot_look(); return; }
     if (spr_page == 3) { spr_bot_anims(); return; }
+    if (spr_page == 4) { spr_bot_sheet(); return; }
     snprintf(t, sizeof t, "TI · %s", spr_loaded >= 0 ? spr_rows[spr_loaded].name : "");
     header(t, C_OK);
     text_r(&font_small, BOT_W - 6, 8, "Signaler · START", C_MUTED);
     if (spr_ready()) {
-        const u16 BG[2] = { RGB(208, 214, 190), RGB(150, 158, 135) };
         int p = spr_shown(), w, y;
         SprGeo g;
         spr_geo(&g);
         w = BOT_W - g.x0 - 4; y = 56 + g.bh * g.ss;
-        fill(8, 32, g.bw * g.s + 16, g.bh * g.s + 4, BG[spr_bg]);
+        fill(8, 32, g.bw * g.s + 16, g.bh * g.s + 4, SPR_BG(spr_bg));
         if (p >= 0) spr_blitr(&spr_ti, p, 16, 34, g.s, -1, 0, g.bx, g.by, g.bw, g.bh);
         if (g.nn > 1) text_wrap(&font_small, g.x0, 32, w, 2, "grande : la pose TI (6x) · petites : ses voisines (2x), barre = verdict", C_MUTED);
         else { snprintf(t, sizeof t, "la pose TI (%dx), ses voisines (1x)", g.s); text_wrap(&font_small, g.x0, 30, w, 2, t, C_MUTED); }
         for (i = -g.nn; i <= g.nn; i++) {                  /* the neighbours, small */
             int k = spr_pose + i, x = spr_geo_x(&g, i);
             if (i == 0 || k < 0 || k >= spr_np) continue;
-            fill(x - 2, 56, g.bw * g.ss + 4, g.bh * g.ss + 4, BG[spr_bg]);
+            fill(x - 2, 56, g.bw * g.ss + 4, g.bh * g.ss + 4, SPR_BG(spr_bg));
             spr_blitr(&spr_ti, k, x, 58, g.ss, -1, 0, g.bx, g.by, g.bw, g.bh);
             fill(x - 2, y + 6, g.bw * g.ss + 4, 3, spr_verdict_c(&spr_p[k]));
         }
@@ -1565,6 +1767,36 @@ static void spr_draw_bottom(void)
                                             : "A garder · X écarter · Y anim · ▲▼ à décider · B animations", C_MUTED);
 }
 
+/* a tap on the sheet's bottom screen, once the stylus is up (a drag scrolls) */
+static void spr_sheet_tap(void)
+{
+    int i = spr_shtop * SPR_SCOLS + (spr_shpy - 28) / 49 * SPR_SCOLS + (spr_shpx - 2) / 45;
+    if (spr_shpy >= 184 && spr_shpy < 218 && spr_shpx >= 180) {
+        if (spr_shpx >= 246) spr_sheet_pick(); else if (spr_shpx < 240) spr_shlight = !spr_shlight;
+    } else if (spr_shpy >= 28 && spr_shpy < 28 + 49 * SPR_SROWS && spr_shpx >= 2 && spr_shpx < 2 + 45 * SPR_SCOLS && i < spr_shn) {
+        if (i == spr_shsel) spr_sheet_pick(); else spr_shsel = i;
+    }
+    spr_dirty_top = 1; bot_dirty = 1;
+}
+
+static void spr_sheet_touch(int x, int y, int down_edge)
+{
+    int top, last = (spr_shn - 1) / SPR_SCOLS - SPR_SROWS + 1;
+    spr_shseen = 1;
+    if (down_edge) { spr_shpen = 1; spr_shdrag = 0; spr_shpx = x; spr_shpy = y; spr_shptop = spr_shtop; return; }
+    if (!spr_shpen || (!spr_shdrag && abs(y - spr_shpy) < 12)) return;
+    spr_shdrag = 1;
+    top = spr_shptop + (spr_shpy - y) / 24;                 /* a row every 24 pixels of the finger */
+    if (top > last) top = last;
+    if (top < 0) top = 0;
+    if (top == spr_shtop) return;
+    spr_shtop = top;
+    if (spr_shsel / SPR_SCOLS < top) spr_shsel = top * SPR_SCOLS + spr_shsel % SPR_SCOLS;    /* the cursor stays in view */
+    if (spr_shsel / SPR_SCOLS >= top + SPR_SROWS) spr_shsel = (top + SPR_SROWS - 1) * SPR_SCOLS + spr_shsel % SPR_SCOLS;
+    if (spr_shsel >= spr_shn) spr_shsel = spr_shn - 1;
+    spr_dirty_top = 1; bot_dirty = 1;
+}
+
 /* each frame: a push landed (index.txt rewritten), an animation step */
 static void spr_tick(void)
 {
@@ -1577,6 +1809,12 @@ static void spr_tick(void)
         spr_dirty_top = 1; bot_dirty = 1;
     }
     if (spr_frozen) return;                                 /* a report is open: the picture holds */
+    if (spr_page == 4) {
+        if (!spr_shn) { spr_page = 0; return; }              /* the PC sent a sheet with no one */
+        spr_sheet_tick();
+        if (spr_shseen) spr_shseen = 0;
+        else if (spr_shpen) { spr_shpen = 0; if (!spr_shdrag) spr_sheet_tap(); }     /* the stylus left */
+    }
     if (spr_page == 2 && spr_cmp == 2 && spr_adv != 2 && ++spr_wk_tick >= 8) {
         spr_wk_tick = 0; spr_wk_step++; spr_dirty_top = 1;
     }
@@ -1611,16 +1849,30 @@ static void spr_scroll_to(void)
 static void spr_keys(u32 down, u32 held)
 {
     if (rep_active()) { rep_keys(down, held); bot_dirty = 1; return; }
-    if ((down & KEY_START) && spr_page) { spr_report(); return; }
+    if ((down & KEY_START) && spr_page && spr_page != 4) { spr_report(); return; }
     if (held & (KEY_DDOWN | KEY_DUP | KEY_CPAD_DOWN | KEY_CPAD_UP)) spr_rep++; else spr_rep = 0;
-    if (spr_rep > 18 && !(spr_rep & 1) && (spr_page == 0 || spr_page == 3)) {   /* held: a row every other frame */
+    if (spr_rep > 18 && !(spr_rep & 1) && (spr_page == 0 || spr_page >= 3)) {   /* held: a row every other frame */
         if (held & (KEY_DDOWN | KEY_CPAD_DOWN)) down |= KEY_DDOWN;
         else down |= KEY_DUP;
     }
     if (down & KEY_B) {
         if (spr_page == 1) { spr_page = 3; spr_anim = -1; spr_istep = spr_itick = 0; spr_dirty_top = 1; bot_dirty = 1; }
+        else if (spr_from_sheet && spr_page != 4) spr_sheet_back();
         else if (spr_page) { spr_page = 0; spr_anim = -1; spr_scroll_to(); spr_dirty_top = 1; bot_dirty = 1; }
         else spr_close();
+        return;
+    }
+    if (spr_page == 4) {
+        int to = spr_shsel;
+        if (down & (KEY_DDOWN | KEY_CPAD_DOWN)) to += SPR_SCOLS;
+        if (down & (KEY_DUP | KEY_CPAD_UP)) to -= to < SPR_SCOLS ? 0 : SPR_SCOLS;
+        if (down & (KEY_DRIGHT | KEY_CPAD_RIGHT)) to++;
+        if (down & (KEY_DLEFT | KEY_CPAD_LEFT)) to--;
+        if (down & KEY_R) to += SPR_SHOWN;
+        if (down & KEY_L) to -= SPR_SHOWN;
+        if (down & KEY_SELECT) spr_shlight = !spr_shlight;
+        if (to != spr_shsel || (down & KEY_SELECT)) { spr_sheet_move(to); spr_dirty_top = 1; bot_dirty = 1; }
+        if (down & KEY_A) spr_sheet_pick();
         return;
     }
     if (spr_page == 2) {
@@ -1678,6 +1930,7 @@ static void spr_keys(u32 down, u32 held)
     if (down & (KEY_DDOWN | KEY_DUP | KEY_DRIGHT | KEY_DLEFT | KEY_L | KEY_R | KEY_CPAD_DOWN | KEY_CPAD_UP)) {
         spr_scroll_to(); spr_dirty_top = 1; bot_dirty = 1;
     }
+    if (down & KEY_SELECT) { spr_sheet_open(); return; }
     if ((down & KEY_A) && spr_n) spr_open_character(spr_sel);
 }
 
@@ -1685,7 +1938,9 @@ static void spr_touch(int x, int y, int down_edge)
 {
     int i;
     if (rep_active()) { rep_touch(x, y, down_edge); return; }
+    if (spr_page == 4) { spr_sheet_touch(x, y, down_edge); return; }
     if (!down_edge) return;
+    if (!spr_page && y < 26 && x >= 196) { spr_sheet_open(); return; }
     if (spr_page && y < 26 && x >= BOT_W - 90) { spr_report(); return; }
     if (spr_page == 1) {
         if (y >= 194 && y < 224) {
@@ -1901,11 +2156,11 @@ static int spr_api(const char *act, const char *query, char *out, size_t n)
         snprintf(out, n, "{\"ok\": %s%s%s%s, \"panel\": %d, \"open\": %s, \"page\": %d, \"chars\": %d, \"sel\": %d, \"key\": \"%s\", "
                  "\"poses\": %d, \"anims\": %d, \"ready\": %s, \"pose\": %d, \"id\": \"%s\", \"verdict\": \"%s\", \"state\": \"%s\", "
                  "\"anim\": %d, \"step\": %d, \"sent\": %d, \"items\": %d, \"isel\": %d, \"knobs\": %d, \"ksel\": %d, "
-                 "\"look\": \"%s\", \"trying\": %d, \"todo\": %d, \"status\": \"%s\"}",
+                 "\"look\": \"%s\", \"trying\": %d, \"todo\": %d, \"sheet\": %d, \"ssel\": %d, \"stop\": %d, \"status\": \"%s\"}",
                  err ? "false" : "true", err ? ", \"error\": \"" : "", err ? err : "", err ? "\"" : "",
                  panel, panel == P_SPR ? "true" : "false", spr_page, spr_n, spr_sel, spr_loaded >= 0 ? spr_rows[spr_loaded].key : "",
                  spr_np, spr_na, spr_ready() ? "true" : "false", spr_pose, q ? q->id : "", q ? q->verdict : "", q ? q->state : "",
-                 spr_anim, spr_astep, spr_sent, spr_ni, spr_isel, spr_nk, spr_ksel, spr_lstate, spr_trying, spr_todo,
+                 spr_anim, spr_astep, spr_sent, spr_ni, spr_isel, spr_nk, spr_ksel, spr_lstate, spr_trying, spr_todo, spr_shn, spr_shsel, spr_shtop,
                  toast_frames > 0 ? toast : "");
     }
     return err ? 1 : 0;

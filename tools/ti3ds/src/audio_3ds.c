@@ -1,7 +1,7 @@
 /* ti3ds: plays audio.c's events on the 3DS. Music: stereo IMA ADPCM streamed from the SD on ndsp
    channel 0, looped at its own points; the short tunes over it on channel 7. Effects: a bank kept
-   in memory, decoded when they start, on channels 1-6; the spells' come from the SD on the same
-   channels, the ambiences too, looped on channels 8-10 with their own volume ramps. The DSP
+   in memory, decoded when they start, on channels 1-6; the spells' files are read from the SD into
+   memory as their action begins and played on the same channels; the ambiences, looped on channels 8-10 with their own volume ramps. The DSP
    mixes: this thread only reads and decodes (core 0, the one the 68000 does not use). Files: games/fft/tools/audio_rip.py. */
 #include <3ds.h>
 #include <stdio.h>
@@ -163,8 +163,8 @@ static Voice sf[NSFX], ev[NENV];
 static float env_gain[NENV], env_to[NENV], env_step[NENV], env_left[NENV];    /* env_left: frames still to play, 0 = free */
 static int sf_next;
 
-/* n samples decoded from the bank or a file, looped from `loop` on when it has one */
-static int voice_play(Voice *v, int ch, unsigned id, FILE *f, u32 at, u32 n, u32 loop, float vol)
+/* n samples decoded from memory (`b`) or a file, looped from `loop` on when it has one */
+static int voice_play(Voice *v, int ch, unsigned id, const u8 *b, FILE *f, u32 at, u32 n, u32 loop, float vol)
 {
     static u8 raw[BLOCK];
     u32 i, blocks = (n + SPB - 1) / SPB;
@@ -176,7 +176,7 @@ static int voice_play(Voice *v, int ch, unsigned id, FILE *f, u32 at, u32 n, u32
     if (f) fseek(f, (long)at, SEEK_SET);
     for (i = 0; i < blocks; i++) {
         if (f && fread(raw, 1, BLOCK, f) != BLOCK) return 0;
-        decode(f ? raw : bank + at + i * BLOCK, v->pcm + i * SPB * 2);
+        decode(f ? raw : b + at + i * BLOCK, v->pcm + i * SPB * 2);
     }
     DSP_FlushDataCache(v->pcm, n * 4);
     memset(v->w, 0, sizeof v->w);
@@ -203,26 +203,70 @@ static void sfx_play(unsigned id)
     int c;
     if (!bank || vol_sfx <= 0 || id >= SYSTEM_N || !d[1]) return;
     c = voice_free(id);
-    voice_play(&sf[c], 1 + c, id, NULL, d[0], d[1], id == 0x1F || id == 0x21 ? d[2] : 0, vol_sfx);  /* the charges last until AU_OFF */
+    voice_play(&sf[c], 1 + c, id, bank, NULL, d[0], d[1], id == 0x1F || id == 0x21 ? d[2] : 0, vol_sfx);  /* the charges last until AU_OFF */
+}
+
+/* The last effects' files stay in memory, read a slice a turn of the thread from AU_LOAD on: the
+   half second the SD takes passes while the caster winds up, not once the effect has started. */
+#define NSPELL 4
+#define SLICE (32 * 1024)
+typedef struct { int effect; u8 *b; u32 n, got; FILE *f; u32 used; } Spell;     /* effect 0: free (E000 has no sounds) */
+static Spell sp[NSPELL];
+static u32 sp_clock;
+static unsigned load_ms, late_ms, late_max;          /* the last file read; an effect's, asked to playing */
+
+static void spell_slice(Spell *s)                    /* the next slice; a file that cannot be read frees its place */
+{
+    u32 n = s->n - s->got < SLICE ? s->n - s->got : SLICE;
+    if (n && fread(s->b + s->got, 1, n, s->f) == n) { s->got += n; if (s->got < s->n) return; }
+    fclose(s->f); s->f = NULL;
+    if (s->got < s->n) { free(s->b); memset(s, 0, sizeof *s); }
+}
+
+static Spell *spell_load(int effect)
+{
+    Spell *s = sp;
+    char p[100];
+    long n;
+    int i;
+    for (i = 0; i < NSPELL; i++) if (sp[i].effect == effect) { sp[i].used = ++sp_clock; return &sp[i]; }
+    for (i = 1; i < NSPELL; i++) if (sp[i].used < s->used) s = &sp[i];
+    if (s->f) fclose(s->f);
+    free(s->b); memset(s, 0, sizeof *s);
+    snprintf(p, sizeof p, "%s/spell_%03d.ffb", root, effect);
+    if (!(s->f = fopen(p, "rb"))) return NULL;
+    setvbuf(s->f, NULL, _IONBF, 0);
+    fseek(s->f, 0, SEEK_END); n = ftell(s->f); rewind(s->f);
+    if (n < 32 || !(s->b = malloc((size_t)n))) { fclose(s->f); memset(s, 0, sizeof *s); return NULL; }
+    s->effect = effect; s->n = (u32)n; s->used = ++sp_clock;
+    return s;
+}
+
+static void spells_tick(void)
+{
+    int i;
+    for (i = 0; i < NSPELL; i++) if (sp[i].f) { u64 t = svcGetSystemTick(); spell_slice(&sp[i]); load_ms += (unsigned)((svcGetSystemTick() - t) * 1000 / SYSCLOCK_ARM11); return; }
 }
 
 static void spell_play(unsigned effect, int part)
 {
     unsigned id = 0x10000 | effect << 2 | (unsigned)part;
-    char p[100];
-    u32 h[8], *d = h + 2;
-    FILE *f;
+    u64 t = svcGetSystemTick();
+    const u32 *d;
+    Spell *s;
     int c, k = part;
-    if (vol_sfx <= 0) return;
-    snprintf(p, sizeof p, "%s/spell_%03u.ffb", root, effect);
-    if (!(f = fopen(p, "rb"))) return;
-    if (fread(h, 4, 8, f) == 8 && h[0] == 0x31534646) {
-        if (!part && !d[1]) k = 1;                   /* no sound of its own when it starts: the strike's */
-        if (part == 1 && !d[1]) k = 0;               /* the strike's was played then: 0 is empty */
-        if (part == 2 && !d[5]) k = 1;
-        if (d[2 * k + 1]) { c = voice_free(id); voice_play(&sf[c], 1 + c, id, f, d[2 * k], d[2 * k + 1], 0, vol_sfx); }
-    }
-    fclose(f);
+    if (vol_sfx <= 0 || !(s = spell_load((int)effect))) return;
+    while (s->f) spell_slice(s);
+    if (!s->b || *(const u32 *)s->b != 0x31534646) return;
+    d = (const u32 *)s->b + 2;
+    if (!part && !d[1]) k = 1;                       /* no sound of its own when it starts: the strike's */
+    if (part == 1 && !d[1]) k = 0;                   /* the strike's was played then: 0 is empty */
+    if (part == 2 && !d[5]) k = 1;
+    if (!d[2 * k + 1] || d[2 * k] + (d[2 * k + 1] + SPB - 1) / SPB * BLOCK > s->n) return;
+    c = voice_free(id);
+    voice_play(&sf[c], 1 + c, id, s->b, NULL, d[2 * k], d[2 * k + 1], 0, vol_sfx);
+    late_ms = (unsigned)((svcGetSystemTick() - t) * 1000 / SYSCLOCK_ARM11);
+    if (late_ms > late_max) late_max = late_ms;
 }
 
 /* an ambience goes to a volume (of 127, 96 being the one it was rendered at) in so many frames */
@@ -237,7 +281,7 @@ static void env_set(unsigned id, unsigned vol, unsigned frames)
     for (c = 0, k = 0; c < NENV; c++) { if (env_left[c] <= 0) { k = c; break; } if (env_gain[c] < env_gain[k]) k = c; }
     env_gain[k] = frames ? 0 : to; env_to[k] = to; env_step[k] = frames ? to / (float)frames : 0;
     env_left[k] = d[2] == NO_LOOP ? (float)d[1] * 60.0f / RATE : 1e9f;
-    if (!voice_play(&ev[k], 8 + k, id, env_f, d[0], d[1], d[2], env_gain[k] * vol_sfx)) env_left[k] = 0;
+    if (!voice_play(&ev[k], 8 + k, id, NULL, env_f, d[0], d[1], d[2], env_gain[k] * vol_sfx)) env_left[k] = 0;
 }
 
 static void env_tick(float frames)
@@ -268,6 +312,7 @@ static void event(const AuEvent *e)
         if (e->id == 0xFFFF) env_set(0xFF, 0, 1);
         break;
     case AU_ENV: env_set(e->id & 255, e->id >> 8, e->arg); break;
+    case AU_LOAD: if (vol_sfx > 0) { load_ms = 0; spell_load(e->id); } break;
     case AU_SPELL: spell_play(e->id & 0xFFF, e->id >> 12); break;
     }
 }
@@ -294,6 +339,7 @@ static void player(void *arg)
         settings();
         while (audio_next(&cursor, &e)) { played++; event(&e); }
         if (!paused) { float frames = (float)(t - last) * 60.0f / SYSCLOCK_ARM11; tunes_tick(frames); env_tick(frames); }
+        spells_tick();
         last = t;
         busy += svcGetSystemTick() - t;
         svcSleepThread(16666667LL);
@@ -351,6 +397,6 @@ size_t audio_status(char *out, size_t n)
 {
     double wall = t_start ? (double)(svcGetSystemTick() - t_start) : 1;
     return (size_t)snprintf(out, n, "\"audio\": {\"ready\": %d, \"init\": \"%08lx\", \"music\": %d, \"at\": %lu, \"events\": %u, "
-                            "\"underruns\": %u, \"cpu_pct\": %.3f, \"dropped\": %lu}", ready, (unsigned long)init_res, music.id,
-                            (unsigned long)music.at, played, underruns, 100.0 * (double)busy / wall, ready ? (unsigned long)ndspGetDroppedFrames() : 0);
+                            "\"underruns\": %u, \"cpu_pct\": %.3f, \"spell_load_ms\": %u, \"spell_late_ms\": %u, \"spell_late_max\": %u, \"dropped\": %lu}", ready, (unsigned long)init_res, music.id,
+                            (unsigned long)music.at, played, underruns, 100.0 * (double)busy / wall, load_ms, late_ms, late_max, ready ? (unsigned long)ndspGetDroppedFrames() : 0);
 }

@@ -137,7 +137,7 @@ static uint32_t handles(uint32_t a)                  /* the next used slot of th
 #define UP(f) (!O(f) && N(f))                        /* it opens */
 
 enum { T_TITLE = 100, T_SAVE = 41, T_DEPLOY = 42, T_MAP = 27, T_SHOP = 28, T_OFFICE = 29, T_FUR = 30, T_BAR = 33, T_FORM = 31, T_CARD = 3, T_JOB = 49, T_PROLOGUE = 34 };
-enum { S_DISMISS = 9, S_EQUIP = 0x0A, S_SWAP = 0x11, S_HELP = 0x12, S_ERROR = 0x30, S_TAKEN = 0x3C, S_ARRIVE = 0x43, S_LEAVE = 0x6C, S_PATH = 0x76, S_GIL = 0x97, S_LEARNED = 0x98 };
+enum { S_DISMISS = 9, S_EQUIP = 0x0A, S_SWAP = 0x11, S_HELP = 0x12, S_TAKEN = 0x3C, S_ARRIVE = 0x43, S_LEAVE = 0x6C, S_PATH = 0x76, S_GIL = 0x97, S_LEARNED = 0x98 };
 
 static int key;                                      /* the last key pressed, until something answered it */
 static uint32_t key_at, held;
@@ -217,11 +217,12 @@ static int map(void)
     if (!result && sc < 12 && calm >= 6) au_play(sc == SC_SHOP && N(Map__fur) ? T_FUR : tune[sc], 16);
     if (money && old_money != au_rd32(money)) { jot("gils : %u -> %u", (unsigned)old_money, (unsigned)au_rd32(money)); return S_GIL; }
     if (result != was) return result >= 100 ? S_LEAVE : S_CONFIRM;
-    if (UP(Map__moving)) return S_PATH;
+    if (au_won && !result && calm >= 6) { au_won = 0; return S_PATH; }   /* wldcore_menu_step_map_path_level: a way opens, after a won battle */
     if (O(Map__moving) && !N(Map__moving)) return S_ARRIVE;
     if (UP(Map__note)) return N(Map__note) == MAP_NOTE_SAVED ? S_DONE : S_REFUSED;
     if (UP(Map__help) || UP(Map__detail) || UP(Map__who)) return S_HELP;
-    if (N(Map__moving)) return 0;
+    if (N(Map__moving)) return O(Map__moving) ? 0 : answer();
+    if (N(Map__rpage) != O(Map__rpage) && N(Map__screen) == O(Map__screen)) return S_TEXT_PAGE;      /* a rumor's next page */
     return MOVED(L_Map__menu, L_Map__row, L_Map__screen, L_Map__trow, L_Map__buy, L_Map__cat, L_Map__detail, L_Map__ask, L_Map__qty,
                  L_Map__digit, L_Map__no, L_Map__card, L_Map__rpage, L_Map__note, L_Map__handoff, L_Map__help, L_Map__who, L_Map__wrow) ? answer() : 0;
 }
@@ -294,7 +295,7 @@ static int skip_prompt(void)                         /* "Skip scene?": No / Yes 
 static int scene(void)
 {
     int reveal = (int)au_rd16(s + L_Scene__open_reveal), offset = (int)au_rd16(s + L_Scene__open_offset), beat = N(Scene__open_beat);
-    int was = old[L_Scene__open_reveal] << 8 | old[L_Scene__open_reveal + 1], page = old[L_Scene__open_offset] << 8 | old[L_Scene__open_offset + 1];
+    int was = old[L_Scene__open_reveal] << 8 | old[L_Scene__open_reveal + 1];
     uint32_t a, v;
     unsigned k;
     if (N(Scene__set_id) != O(Scene__set_id)) { story_reset(0); story = work = 0; fresh = 1; }   /* the next one, loaded at the same place */
@@ -318,8 +319,7 @@ static int scene(void)
         }
     story_frame(work ? work + L_SceneWork__dialog : 0, work + L_SceneWork__dialog_key, offset, beat);
     if (fresh || N(Scene__step) != O(Scene__step)) return 0;
-    if (reveal > was) return S_LETTER;
-    if (was && (offset != page || beat != O(Scene__open_beat))) return S_TEXT_PAGE;
+    if (reveal > was) return S_LETTER;               /* its pages turn in silence: battle_text_character_handling_thread */
     return N(Scene__choice_row) != O(Scene__choice_row) ? answer() : 0;
 }
 

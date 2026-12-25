@@ -433,6 +433,37 @@ def test_walk_side_by_side():
     assert (n, nc) == (25, 80) and w * 2 <= 79 and max(map(len, rows)) < 1500      # what the console holds
 
 
+def test_walk_sheet():
+    # every decided look's walk in one file: approved first, in the list's order, every step's
+    # picture there, the feet of men and monsters on one row, a second round free
+    import time
+    import sprite_tds as t
+    for key, by in (('delita', 'claude'), ('ramza', 'user'), ('gob', 'user'), ('arli', 'user')):
+        ss.set_look(key, ss.look_of(key), by)
+    chars = t.characters()
+    f = t.sheet_files(chars)
+    head, *rows = [r.split('\t') for r in f['sheet.txt'].decode().splitlines()]
+    x0, y0 = map(int, head[0].split(','))
+    n, nc, w, h = (int.from_bytes(f['sheet.spp'][k:k + 2], 'little') for k in (4, 6, 8, 10))
+    keys = [c['key'] for c in chars]
+    order = [(r[2] != 'approved', keys.index(r[0])) for r in rows]
+    assert order == sorted(order) and {r[2] for r in rows} <= {'approved', 'proposed'}
+    assert {('ramza', 'approved'), ('gob', 'approved'), ('delita', 'proposed')} <= {(r[0], r[2]) for r in rows}
+    assert sum(len(r[3].split(',')) for r in rows) == n <= t.SPP_FRAMES and nc == 5 and max(w, h) <= 64
+    at = 0
+    for r in rows:
+        ids, steps = r[3].split(','), [tuple(map(int, s.split(':'))) for s in r[4].split()]
+        assert len(ids) <= 8 and len(steps) <= 16 and {s[0] for s in steps} == set(range(at, at + len(ids))) and all(s[1] for s in steps), r
+        at += len(ids)
+    steps, cells = t._walk_cells(ss.person('ramza')['canonical'])
+    assert [p for p, _ in steps] == ['10', '9', '10', '11', '12', '13', '12', '11']      # the disc's walk
+    want, _ = ss.ti_frame(ss.person('ramza')['canonical'], '9')
+    fx, fy = ss.FMB_FEET[0] - units.W // 2, ss.FMB_FEET[1] - units.FOOT
+    assert (cells['9'][fy:fy + 26, fx:fx + 16] == want + 1).all()
+    t0 = time.time()
+    assert t.sheet_files(chars) is f and time.time() - t0 < .5
+
+
 def test_scene_only_and_steps():
     # S12: Teta is staged at Zeakden, never fights: no battle item, only her scenes
     import sprite_tds as t

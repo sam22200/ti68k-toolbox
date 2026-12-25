@@ -348,6 +348,7 @@ static void advance(void)
         if (!((opening_beat()[0] ^ event) & 0x7F)) {
             opening_dialog_reset(); st.open_top = opening_beat()[0] >> 7; return;
         }
+        st.open_beat--;                 // another event's: never seen in this one's fade
     }
     if(step_at(st.step)[0]==STEP_NARRATE&&!CAPTION)next_step();else transition();
 }

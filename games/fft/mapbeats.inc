@@ -152,6 +152,7 @@ static void map_advance(void)
     if (st.open_beat + 1 < OPENING_BEATS) {
         st.open_beat++;
         if (opening_beat()[0] == event) { opening_dialog_reset(); return; }
+        st.open_beat--;                         // another event's: never seen in this one's fade
     }
     s = map_seq(st.open_stage);
     if (s && s + 8 < MAP_SCRIPT + 2 + 8 * MAP_SCRIPT[1] && (s[10] & MS_AFTER) == (s[2] & MS_AFTER)) map_enter(s + 8);
