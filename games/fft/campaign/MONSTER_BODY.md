@@ -79,6 +79,35 @@ to its loop field, and that the pictures end exactly at the bank size.
 
 The animation clock is the game tick (about 30 per second).
 
+## Each technique's own gesture (FMG1, `ffme`)
+
+In the original a monster's technique plays its own animation, and its effect starts once
+that gesture is over; a plain attack lands on the sequence's own hit opcode. `ffme` (core,
+optional: without it every action plays the family's attack, cut at the impact) holds the 47
+gestures of the 77 techniques 0x109..0x155 that are not the family's attack.
+
+- `monster_body_start` (when an action starts) reads the gesture's length and the tick it
+  strikes; `monster_body_hold` keeps the action's clock on the tick before `ACT_HIT` until the
+  gesture has struck. The gesture then stands still under the effect and ends over the result.
+  An action therefore lasts as long as its gesture: a Chocobo's peck lands after 13 ticks, a
+  technique strikes after 6 to 70.
+- `draw_monster_gesture` picks the slot of the running tick. A gesture has no family box: its
+  own rows are read against the scenery.
+- A picture `ffmb`..`ffmd` already hold is read there; a new one (216) is unpacked on the
+  stack from its LZSA1 stream, once a draw.
+
+Big-endian: `FMG1`; slots u16; gestures u8, 0; 77 x u8 ability -> gesture + 1 (0: the attack),
+0; 16 x u8 tick the family's attack lands; 16 x u8 tick it strikes as a technique; then per
+gesture 10 bytes: front and back (first slot u16, count u8, ticks u8), strike u8, 0. Then per
+slot a u16 reference (even: offset in the job's body bank; odd: stream at reference & ~1 in
+this bank), its wait, its rows above the feet and its columns left of them (signed: a jump or
+a slide moves them), and the streams.
+
+`tools/monster_gestures.py` writes the bank (`make data/ffme.bin`, after the body banks) and
+checks each sequence it plays against the retail oracle. `check_monster_gestures.py` plays all
+of them through the shipped clock and renderer (`make campaign-monster-gestures-check`;
+`--native` on the 68000; `--film DIR --ability N [--before]` for a review).
+
 ## The art: extracted from the disc, one command
 
 ```sh
