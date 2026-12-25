@@ -452,7 +452,7 @@ stays reproducible by `make from-iso` + golden.
     converter `spr_body_render` is checked pixel for pixel (`test_sprlook.py`).
     - Fill is .25/.5/.67: a TI pixel covers 1, 2 or 4 source pixels, so a human's .34 draws .5.
     - The scale stays the family's (the formation cell); no portrait, walk view or taste ledger.
-    - Eyes and materials (user 2026-12-25), neutral until a look with them is approved
+    - Eyes and materials (user 2026-12-25), in the approved look of 13 families, neutral elsewhere
       (`tools/monster_eyes.py`; the drawing rules: `faces-and-eyes.md`, « Monsters »):
       - « Yeux » list (SELECT): `m_eyes` on/off, drawing (the monster's own, or a common one), ring, position. The Bomb
         (today's drawing preferred), the tree and the Malboro have none.

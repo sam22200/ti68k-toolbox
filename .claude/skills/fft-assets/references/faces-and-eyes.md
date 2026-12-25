@@ -62,8 +62,9 @@ judge a rule on Ramza alone: his cheek slants, most do not.
 
 ## Monsters (wide bodies, 2026-12-25)
 
-`games/fft/tools/monster_eyes.py`, off by default (`m_eyes`), checked against the console's twin.
-The user chose each family's drawing on images (2026-12-25): one drawing for all was refused.
+`games/fft/tools/monster_eyes.py`, checked against the console's twin. The user chose each family's
+drawing on images over five rounds (2026-12-25): one drawing for all was refused. Off by default
+(`m_eyes`), on in the approved look of the 13 families below; the greys may still be tuned.
 
 - **Subtle and slanted**: two cells in a slant (`.3/30`, or `.2/30` in grey) read as a monster's
   eye; upright only on the Chocobo and the Pig. A 2x2 black block is a « pâté ».
@@ -83,6 +84,34 @@ The user chose each family's drawing on images (2026-12-25): one drawing for all
   step (4 to 27 head pixels changed over a walk). The grid slides by under half a TI pixel so the
   head's move is whole: at most one pixel changes.
 - **Materials**: `GROUPS` names a family's palette entries (cape, robe, skin), one knob each.
+
+### The user's choice, family by family (validated 2026-12-25)
+
+| Family | Sheet | Eye | Refused on the way |
+|---|---|---|---|
+| Chocobo | CYOKO | upright, black then white; light -3, contrast +2 | - |
+| Goblin | GOB | its own: black between greys, circled, « parfait » | against the outline: invisible |
+| Bomb | BOM | **as it ships, no knob** | the grey slant |
+| Panther | HYOU | grey slant | black |
+| Piscodaemon | IKA | its own: **one** eye, a slanted brow | two eyes (a false detection) |
+| Skeleton | SUKERU | its own slanted socket, front and back; cape +1, limbs -1 | a 2x2 black block; a flat grey body |
+| Ghoul | YUREI | its own: two eyes in a grey V, a short grey mouth | an L-shaped mouth, « bizarre » |
+| Ahriman | ARLI | its own: today's face, two black cells | a white eyeball, three versions |
+| Raptor | TORI | black slant | (grey was fine too) |
+| Pig | URI | its own: upright, a light snout, « parfait » | slanted |
+| Minotaur | MINOTA | black slant (hesitated with upright) | - |
+| Behemoth | BEHI | black slant | grey |
+| Dragon | DORA1 | black slant | grey |
+| Hydra | DORA2 | eyes as they are; a dark line between its two front heads | redrawn eyes |
+| Tree, Malboro | KI, MOL | none: no eye to draw | - |
+
+**For a new monster**: look at the original large and count the eyes that show; try the black and
+the grey slant first, then its own cells; show today's drawing beside, large, at real size and
+walking. "Today's is better" is an answer (Bomb, Hydra, Ahriman).
+
+**Not done**: the monsters on their own SHP, which no converter opens yet. `MON`: the demons
+(DEMON), Queklain (KYUKU), Velius (VERI), Zalera (ZARUE), Hashmalum (HASYU), Adramelk (ADORA),
+Byblos (BIBUROS), Reis's dragon (REZE_D), DAMI, HEBI, TETSU. `ARUTE` and `KANZEN`: Altima's two forms.
 
 ## Traps
 
