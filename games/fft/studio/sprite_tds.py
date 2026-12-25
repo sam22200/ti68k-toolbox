@@ -362,7 +362,7 @@ def character_files(key):
             pre + 'anims.txt': ('\n'.join(anims) + '\n').encode(),
             pre + 'info.txt': ('\n'.join(info) + '\n').encode(),
             pre + 'ps1.spp': ps1_spp(i, pids, ch['box']),
-            pre + 'ti.spp': ti_spp(i, pids)}
+            pre + 'ti.spp': ti_spp(i, pids), **all_src(pre, i, pids)}
     _files[key] = (mt, out)
     return out
 
@@ -562,6 +562,42 @@ def try_look(key, value):
             lk[k] = vals[max(0, min(len(vals) - 1, int(n)))]
     TRIAL[key] = lk
     return lk
+
+
+_srcs = {}
+
+
+def all_src(pre, i, pids):
+    """src.spp and src.txt: look_src for every pose, so that the console draws the animations and
+    the poses itself the moment a knob moves (ti.spp again took the PC ~10 s, user 2026-12-24).
+    src.txt: 'ox,oy' ('ox,oy,scale' for a monster), then a line a pose, its face; '-': no source in
+    the body's own colours, the PC's picture stays. No look in them: sent once."""
+    at = (i, tuple(pids), tuple(tuple(ss.shift_of(i, p)) for p in pids))
+    if at not in _srcs:
+        cvs, meta, pals = [], [], []
+        for p in pids:
+            try:
+                cv, pal = ss.compose(i, p), bytes(ss.source(i, p)[0][:32])
+                face = 'm' if ss.fmb_of(i) else _face_meta(i, p)
+            except (KeyError, AssertionError, IndexError, ValueError):
+                cv, pal, face = None, None, '-'
+            cvs.append(cv); pals.append(pal); meta.append(face)
+        body = max(set(pals) - {None}, key=pals.count, default=None)
+        for k, pal in enumerate(pals):
+            if pal != body or body is None:
+                cvs[k], meta[k] = None, '-'
+        got = [c > 0 for c in cvs if c is not None]
+        if not got:
+            _srcs[at] = {}
+        else:
+            ys, xs = np.nonzero(np.any(got, axis=0))
+            y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+            none = np.zeros((y1 - y0, x1 - x0), np.uint8)
+            head = '%d,%d' % (ss.OX - x0, ss.OY - y0) + (',%d' % ss.fmb_of(i)[2] if ss.fmb_of(i) else '')
+            _srcs[at] = {'src.txt': ('\n'.join([head] + meta) + '\n').encode(),
+                         'src.spp': spp([none if c is None else c[y0:y1, x0:x1].astype(np.uint8) for c in cvs],
+                                        [int(v) for v in np.frombuffer(body, '<u2')])}
+    return {pre + k: v for k, v in _srcs[at].items()}
 
 
 def push(files, host=None):

@@ -662,6 +662,29 @@ static void efx_job_poll(void)
     }
 }
 
+/* Claude's variants asked for the chosen effect and not there yet: 1 waiting, 2 being made */
+static int efx_asking(void)
+{
+    int mine = !strcmp(efx_job.type, "ask") && !strcmp(efx_job.key, efx_rows[efx_sel].id);
+    const char *a = efx_loaded == efx_sel ? efx_ask : "";
+    if (mine && efx_job.state == 1) return 1;
+    if (mine && efx_job.state == 2) a = efx_job.ask[0] ? efx_job.ask : "pending";
+    return !strcmp(a, "working") ? 2 : !strcmp(a, "pending");
+}
+
+/* such a request is followed again after another one, another effect or a restart */
+static void efx_ask_resume(void)
+{
+    if (efx_page != 1 || efx_loaded != efx_sel || efx_job.state == 1 || efx_job.state == 4) return;
+    if (efx_job.state == 2 && (strcmp(efx_job.type, "ask") || !strcmp(efx_job.key, efx_rows[efx_sel].id))) return;
+    if (strcmp(efx_ask, "pending") && strcmp(efx_ask, "working")) return;
+    memset(&efx_job, 0, sizeof efx_job);                  /* t 0: asked before, its age is not known */
+    snprintf(efx_job.key, sizeof efx_job.key, "%s", efx_rows[efx_sel].id);
+    snprintf(efx_job.type, sizeof efx_job.type, "ask");
+    snprintf(efx_job.ask, sizeof efx_job.ask, "%s", efx_ask);
+    efx_job.stamp = efx_txt_stamp(efx_job.key); efx_job.nvar = efx_nvar; efx_job.state = 2;
+}
+
 static const char *efx_job_words(char *t, size_t n)
 {
     unsigned s = (unsigned)((osGetTime() - efx_job.t) / 1000);
@@ -671,7 +694,10 @@ static const char *efx_job_words(char *t, size_t n)
             else if (!strcmp(efx_job.type, "ask")) snprintf(t, n, "%s : pas encore pris par le PC (%u s)", what, s);
             else snprintf(t, n, "%s : le PC ne l'a pas pris (%u s) : fft-effects sync tourne-t-il ?", what, s);
             break;
-    case 2: if (!strcmp(efx_job.type, "ask"))
+    case 2: if (!strcmp(efx_job.type, "ask") && !efx_job.t)
+                snprintf(t, n, !strcmp(efx_job.ask, "working") ? "Claude y travaille (3 variantes, export + film)…"
+                                                                : "Demandé à Claude : en attente qu'il le prenne…");
+            else if (!strcmp(efx_job.type, "ask"))
                 snprintf(t, n, !strcmp(efx_job.ask, "working") ? "Claude y travaille (3 variantes, export + film)… %u s"
                                                                 : "Demandé à Claude : en attente qu'il le prenne… %u s", s);
             else snprintf(t, n, "%s : le PC calcule (export + film)… %u s", what, s);
@@ -1144,7 +1170,10 @@ static void efx_menu_label(int k, char *t, size_t n)
     case 3: if (plus) snprintf(t, n, "Valider la proposition de Claude : %.*s", (int)(plus - efx_rows[efx_sel].verdict), efx_rows[efx_sel].verdict);
             else snprintf(t, n, "Proposition de Claude : aucune ici");
             break;
-    case 4: snprintf(t, n, efx_nvar ? "Demander 3 autres variantes à Claude" : "Demander 3 variantes à Claude"); break;
+    case 4: if (efx_asking()) snprintf(t, n, "%s%.*s", efx_asking() == 2 ? "Claude prépare 3 variantes" : "3 variantes demandées à Claude",
+                                       (int)(osGetTime() / 400 % 4), "...");
+            else snprintf(t, n, efx_nvar ? "Demander 3 autres variantes à Claude" : "Demander 3 variantes à Claude");
+            break;
     case 5: if (efx_routine()) { snprintf(t, n, "Images : effet en routine, pas d'images"); break; }
             efx_img_load();
             if (efx_img_n) snprintf(t, n, "Images gardées… (%d/%d)", efx_img_kept(), efx_img_n);
@@ -1167,6 +1196,7 @@ static int efx_menu_off(int k)
 {
     switch (k) {
     case 3: return !strstr(efx_rows[efx_sel].verdict, " +");
+    case 4: return efx_asking();
     case 5: if (efx_routine()) return 1; efx_img_load(); return !efx_img_n;
     case 6: if (efx_routine()) return 1; efx_lay_load(); return !efx_lay_n;
     case 8: return efx_ai[0] != 'p';
@@ -1202,8 +1232,10 @@ static void efx_menu_apply(void)
             if (!efx_lay_n) { say("Pas de couches : fft-effects layers sur le PC"); return; }
             efx_var_show(0); efx_lay_page = 1; bot_dirty = 1; efx_dirty_top = 1;
             return;
-    case 4: if (!efx_out("ask", "variants", NULL, NULL)) say("Demandé à Claude : 3 variantes");
-            break;
+    case 4: if (efx_asking()) { say("Déjà demandé : les 3 variantes s'afficheront ici"); return; }
+            if (!efx_out("ask", "variants", NULL, NULL)) say("Demandé à Claude : 3 variantes");
+            bot_dirty = 1;
+            return;                              /* the panel stays: its row and its strip follow the request */
     case 3: { char *plus = strstr(r->verdict, " +");
               if (!plus) { say("Claude n'a rien proposé pour cet effet"); return; }
               if (!efx_out("approve", NULL, NULL, NULL)) { *plus = 0; say("Proposition de Claude validée : envoyée au PC"); } }
@@ -1709,7 +1741,7 @@ static void efx_tick(void)
 {
     static int last_sel = -1;
     static unsigned long long poll_t, spin_t;
-    if (efx_job.state && osGetTime() - poll_t > 250) { poll_t = osGetTime(); efx_job_poll(); }
+    if (osGetTime() - poll_t > 250) { poll_t = osGetTime(); efx_ask_resume(); if (efx_job.state) efx_job_poll(); }
     if ((efx_job.state == 1 || efx_job.state == 2) && osGetTime() - spin_t > 150) { spin_t = osGetTime(); bot_dirty = 1; }
     if (efx_page == 0 && efx_n) {                 /* autoplay: the chosen film, once the cursor rests */
         if (efx_sel != last_sel) { last_sel = efx_sel; efx_sel_t = osGetTime(); }

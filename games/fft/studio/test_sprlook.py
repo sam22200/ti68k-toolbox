@@ -92,6 +92,31 @@ def main():
             lib.port(s.ctypes.data_as(ctypes.c_char_p), (ctypes.c_ushort * 16)(*pp), *v, out.ctypes.data_as(ctypes.c_void_p))
             want = ss.portrait_ti(i, dict(zip((k['key'] for k in ss.PORTRAIT_KNOBS), v)))
             assert (out == want).all(), (p['key'], 'portrait', v)
+        # every pose the animations page shows (src.txt, src.spp), event poses included, under
+        # the look in force: what the console draws there without waiting for the PC
+        for key in ('algus', 'alma', 'cyoko') + (('ramza', 'delita', 'dycedarg', 'dora2') if '--all' in sys.argv else ()):
+            i = ss.person(key)['canonical']
+            pids = [str(f) for f in range(1, 140)] + ['E%d:%d' % (b, f) for b in (3, 6, 14) for f in range(210, 216)]
+            pids = [q for q in pids if ss.ti_frame(i, q)[0] is not None][::1 if '--all' in sys.argv else 5]
+            got = st.all_src('', i, pids)
+            frames, pal = unspp(got['src.spp'])
+            box, *per = got['src.txt'].decode().splitlines()
+            ox, oy, *milli = map(int, box.split(','))
+            assert len(per) == len(frames) == len(pids) > 8 and '-' not in per, (key, per.count('-'))
+            pal = (ctypes.c_ushort * 16)(*pal)
+            look = ss.look_norm(dict(ss.look_of(key) or {}, light=-1, contrast=2))
+            raw = {k: float(st.raw_values(v).split('|')[v['values'].index(look[k])]) for k, v in knobs.items()}
+            kn = Look(raw['scale'], raw['fill'], *(int(raw[k]) for k in INTS))
+            for q, f, m in zip(pids, frames, per):
+                if m == '-':
+                    continue
+                out = np.empty((64, 64) if milli else (26, 16), np.int8)
+                at = f.ctypes.data_as(ctypes.c_char_p), f.shape[1], f.shape[0], ox, oy, pal
+                res = out.ctypes.data_as(ctypes.c_void_p)
+                ok = lib.body(*at, milli[0], ctypes.byref(kn), res) if milli else lib.look(*at, m.encode(), ctypes.byref(kn), res)
+                want = ss.ti_frame(i, q, look)[0]
+                assert want is None or ok > 0 and (out == want).all(), (key, q, 'the animations page')
+                n += 1
         seen = set()                            # the monsters' wide body, every family, its shipped frames
         for p in ss.persons():
             fam = ss.fmb_of(p['canonical'])
