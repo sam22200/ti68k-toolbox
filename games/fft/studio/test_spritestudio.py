@@ -574,11 +574,15 @@ def test_fmb_monsters():
 
 
 def test_monster_look():
-    # the user, 2026-12-24: a monster's look, six knobs; one look per family, nothing ships
+    # the user, 2026-12-24: a monster's look, six knobs, then its eyes and materials (2026-12-25); one look per family, nothing ships
     # before it is approved, and a look tuned on the human converter never reaches a wide body
     import monster_appearance as ma
     import sprite_tds as t
-    assert [k['key'] for k in ss.knobs('bom')] == ['light', 'contrast', 'fill', 'vote', 'line', 'ffline']
+    six = ['light', 'contrast', 'fill', 'vote', 'line', 'ffline']
+    eyes = ['m_eyes', 'm_style', 'm_ring', 'm_dx', 'm_dy']
+    assert [k['key'] for k in ss.knobs('hyou')] == six + eyes and [k['key'] for k in ss.knobs('bom')] == six     # the Bomb: as it ships (user)
+    assert [k['key'] for k in ss.knobs('ki')] == six, 'no eye drawn on the tree'
+    assert [k['label'] for k in ss.knobs('sukeru') if k['key'][:3] == 'mat'] == ['Cape', 'Bras, jambes', 'Crâne, côtes']
     assert ss.knobs('ramza') is ss.LOOK_KNOBS
     i = ss.person('bom')['canonical']
     pid = str(ss.native_frames(i)[0])
@@ -604,13 +608,47 @@ def test_monster_look():
         assert ma.approved_look('BATTLE/SUKERU.SPR') == {}
         f = t.look_files('bom')
         head, *kn = f['bom/look.txt'].decode().splitlines()
-        assert head.split('\t')[0] == 'approved' and len(kn) == 6 and len(head.split('\t')[-1].split(',')) == 5
+        assert head.split('\t')[0] == 'approved' and len(kn) == 6 and len(head.split('\t')[-1].split(';')[0].split('|')[0].split(',')) == 9
         assert not any(k.endswith(('ref.spp', 'walk.spp', 'pti.spp')) for k in f)
         ss.undo('bom'); ss.undo('bom')
     finally:
         ss.RECORDS = old
         ma.os.environ.pop('FFT_SPRITE_RECORDS', None) if folder is None else ma.os.environ.update(FFT_SPRITE_RECORDS=folder)
         ma._looks.cache_clear()
+
+
+def test_monster_eyes():
+    # the user, 2026-12-25: each family its own eye, found in every step; the head never changes in the walk
+    import monster_eyes as me
+    front, back, fly = (9, 10, 11, 12, 13), (14, 15, 16, 17, 18), (1, 2, 5, 8, 9)
+    for key, walks in (('cyoko', (front, back)), ('sukeru', (front, back)), ('gob', (front,)), ('ika', (front,)),
+                       ('yurei', (fly,)), ('arli', (fly,)), ('uri', (fly,)), ('dora2', (fly,))):
+        i = ss.person(key)['canonical']
+        h, scale = ss.fmb_heads(i), ss.fmb_of(i)[2]
+        for v, walk in enumerate(walks):
+            for f in walk:
+                px, py, eyes = h.at(ss.fmb_canvas(i, str(f)), scale)
+                x2, y2, push, n = next(e for e in eyes if e[3] == (1 if key == 'dora2' else v))
+                own, g = me.VIEWS[h.name][n]['own'], ss._fmb_gray(i, str(f), ss.look_norm(dict(m_eyes=True)))
+                (x, y), rows = me.cell(x2, y2, scale, px, py), own
+                if isinstance(own, str):
+                    rows = [(push, r, t) for r, t in enumerate(me.STYLES[own])]
+                m = g >= 0
+                edge = m & ~(np.roll(m, 1, 0) & np.roll(m, -1, 0) & np.roll(m, 1, 1) & np.roll(m, -1, 1))
+                for c, r, t in rows:
+                    for q, grey in enumerate(t):
+                        at = y + 44 + r, x + 32 + c + q
+                        assert grey == '.' or not m[at] or edge[at] or g[at] == int(grey), (key, f, c + q, r)
+    def eye(key, f, **k):
+        i = ss.person(key)['canonical']
+        return ss._fmb_gray(i, f, ss.look_norm(dict(m_eyes=True, **k)))
+    assert (eye('gob', '11') != eye('gob', '11', m_style='gris')).any()
+    assert (eye('hyou', '2') == eye('hyou', '2', m_style='gris')).all()          # the Panther's own is the grey slant
+    i = ss.person('cyoko')['canonical']                 # shut eyes: nothing is drawn, the grid does not slide
+    assert ss.fmb_heads(i).at(ss.fmb_canvas(i, '25'), ss.fmb_of(i)[2]) == (0, 0, [])
+    i = ss.person('sukeru')['canonical']                # a material alone
+    a, b = (ss._fmb_gray(i, '15', ss.look_norm(dict(mat1=v))) for v in (0, 1))
+    assert (b >= a).all() and (b != a).any()
 
 
 def test_compare_with_shipped():
