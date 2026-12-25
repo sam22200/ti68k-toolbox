@@ -349,7 +349,8 @@ def test_console_sync_cycles():
     import fxcycles
     import fxtds
     calls, logs = [], []
-    keep = fxtds.pull, F.push_3ds, fxcycles.measure
+    keep = fxtds.pull, F.push_3ds, fxcycles.measure, fxtds.tell_claude
+    fxtds.tell_claude = lambda host=None: None
     fxtds.pull = lambda host=None: dict(done=['E017 ton : ton-l1c0'], errors=[], made=[('E017', 'ton-l1c0'), ('E019', 'x')],
                                         keys=['E017'])
     F.push_3ds = lambda keys, *a, **k: calls.append(('push', keys)) or 1
@@ -368,7 +369,7 @@ def test_console_sync_cycles():
                 break
             time.sleep(0.02)
     finally:
-        fxtds.pull, F.push_3ds, fxcycles.measure = keep
+        fxtds.pull, F.push_3ds, fxcycles.measure, fxtds.tell_claude = keep
     assert calls == [('push', ['E017']), ('E017', 'ton-l1c0'), ('E019', 'x')], calls
     assert any('E019 x cycles: carrier: boom' in m for m in logs), logs
 
