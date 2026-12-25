@@ -55,15 +55,28 @@ ARMED = {'TYPE1': (86, 87, 89, 90, 135, 136, 138, 139),
 # (8 / 7) is not ripped (the user, 2026-12-20: "pas des poses en plus ... celle toute droite et
 # figée").
 STILL = (25, 26)
-FACING_N = 4 + len(STILL) // 2   # per facing in a body's block: 4 armed, then DEFEND
+# The gestures' own pictures (skill fft-unit-gestures), front then back: K4's sway (two), J2's
+# aim, L1's half crouch. The gestures' other pictures are the poses above (the user, 2026-12-25).
+# A sheet not ripped yet (GESTURE_SHEETS) stands in with pictures it already has: no new record.
+GESTURES = (35, 36, 121, 19, 37, 38, 170, 20)
+GESTURE_SHEETS = ('RAMUZA', 'RAMUZA2')           # TYPE1; Ramza at the Academy, at Orbonne
+STAND_IN = {'TYPE1': (27, 27, 87, 21, 29, 29, 136, 22),
+            'TYPE2': (27, 27, 79, 21, 29, 29, 144, 22)}
+FACING_N = 4 + len(STILL) // 2 + len(GESTURES) // 2   # per facing: 4 armed, DEFEND, 4 gestures
 BODY_N = 4 * FACING_N            # front, back, then both mirrored
 
 
-def body_block(armed, still, mirror):
-    """A body's block in fftw / ACTOR_ARMED order from its 8 armed frames (front 4, back 4)
-    and its still ones (units.STILL order, front then back): per facing the armed, then DEFEND;
-    then all mirrored by `mirror`."""
-    half = list(armed[:4]) + list(still[0::2]) + list(armed[4:]) + list(still[1::2])
+def gesture_frames(name, typ):
+    """The 8 SHP frames of sheet BATTLE/<name>.SPR's gestures, in GESTURES order."""
+    return GESTURES if name in GESTURE_SHEETS else STAND_IN[typ]
+
+
+def body_block(armed, still, gestures, mirror):
+    """A body's block in fftw / ACTOR_ARMED order from its 8 armed frames (front 4, back 4),
+    its still ones (units.STILL order, front then back) and its gestures (front 4, back 4): per
+    facing the armed, DEFEND, the gestures; then all mirrored by `mirror`."""
+    half = list(armed[:4]) + list(still[0::2]) + list(gestures[:4]) \
+        + list(armed[4:]) + list(still[1::2]) + list(gestures[4:])
     return half + [mirror(f) for f in half]
 
 
@@ -734,8 +747,8 @@ def main():
     f.write('#define UNIT_FRAMES %d\n#define UNIT_SH %d\n#define UNIT_FOOT %d\n' % (len(FRAMES), H, FOOT))
     f.write('#define UNIT_FB (8 * UNIT_SH)          // bytes per frame\n')
     f.write('// Per body after fftu (fftw, ACTOR_ARMED), facing the camera then away, then all of\n'
-            '// them mirrored: the 4 armed frames (1-4), then DEFEND (units.STILL).\n'
-            '#define UNIT_BODY_N %d\nenum { STILL_DEFEND = 5 };\n' % BODY_N)
+            '// them mirrored: the 4 armed frames (1-4), DEFEND (units.STILL), the gestures (GESTURES).\n'
+            '#define UNIT_BODY_N %d\nenum { STILL_DEFEND = 5, GP_SWAY, GP_SWAY2, GP_AIM, GP_HALF };\n' % BODY_N)
     f.write('// Objects: crystal phase 0, chest, crystal phases 1..7, chest lifts 1..2.\n'
             'enum { OBJ_CRYSTAL, OBJ_CHEST, OBJ_CHEST_UP1 = 9, OBJ_CHEST_UP2, OBJ_N };\n'
             '#define CRYSTAL_FRAMES 8\n')

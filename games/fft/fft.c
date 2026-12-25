@@ -687,6 +687,7 @@ typedef struct {
     // a monster attacker's gesture (monster_body.inc): its unit + 1, its own clock from
     // ACT_WIND, the tick the action waits for, its ticks front and back
     u8 body_who,body_t,body_need,body_ticks[2];
+    u8 gest;                            // a human attacker's gesture (GK_*), on the same clock
 #else
     u8 ab_j,ab_self,ab_walk;
 #endif
@@ -3748,6 +3749,21 @@ static u8 companion_body(u8 op,s16 sx,s16 sy,u8 rot,u8 i,const Cover *c);   // f
 static u8 monster_body_start(u8 i);            // monster_body.inc
 #define MONSTER_BODY_START(i) monster_body_start(i)
 #endif
+// A human attacker's gesture (skill fft-unit-gestures): each ability's is in the blade bank
+// (tools/action_anims.py gesture_table), a weapon's own strike follows its range: a bow, a
+// crossbow and a gun aim, a book and an instrument sway.
+enum { GK_CAST, GK_SWAY, GK_SWAY_ONCE, GK_STEAL, GK_CROUCH, GK_SEAL, GK_HALF, GK_STRIKE, GK_FIST, GK_AIM };
+#define GESTURE_ABILITIES 454
+static u8 human_gesture(void)
+{
+    u8 k=GK_STRIKE,r;
+    if(st.abil!=NO_ABIL){
+        if(st.abil>=GESTURE_ABILITIES)return GK_CAST;
+        k=wgfx[WEAPON_GESTURE+(st.abil>>1)];k=st.abil&1?k&15:k>>4;
+    }
+    if(k==GK_STRIKE){r=WEAPON_REACH(&st.unit[st.atk]);if(r>2)k=r>3?GK_AIM:GK_SWAY;}
+    return k;
+}
 // A monster's gesture has a clock of its own: it lasts longer than the eleven ticks from
 // ACT_WIND to ACT_HIT. The action waits one tick short of the impact until the gesture lands
 // (Attack) or is done (a technique: the original starts the effect after it), before any wash;
@@ -3756,8 +3772,13 @@ static u8 monster_body_hold(void)
 {
     if(st.act_t<ACT_WIND-1)return 0;
     if(st.act_t==ACT_WIND-1){
-        W->body_who=W->body_t=W->body_need=0;
+        W->body_who=W->body_t=W->body_need=W->gest=0;
         if(unit_monster(&st.unit[st.atk]))MONSTER_BODY_START(st.atk);
+        else{                                    // the source's ticks to the theft, to the shot
+            W->gest=human_gesture();
+            if(W->gest==GK_STEAL)W->body_need=20;
+            if(W->gest==GK_AIM)W->body_need=23;
+        }
         return 0;
     }
     if(st.act_t==ACT_HIT-1&&W->body_t>=W->body_need)return 0;
@@ -5198,6 +5219,12 @@ static const u8 walk_seq[16] = { 2, 1, 1, 0, 0, 0, 1, 1, 2, 3, 3, 4, 4, 4, 3, 3 
 // Armed body and blade phase, 0 outside a weapon Attack. Skills and bare hands use fftu.
 static u8 armed_pose(u8 i)
 {
+#ifdef FFT_CHAPTER
+    // The blow of a weapon, or of bare hands: the plain Attack and every ability that strikes
+    // with the weapon in the original (Agrias's sword arts, the Breaks, Charge). It plays while
+    // the action's clock is held at ACT_HIT - 1, so 4 is the answer for all of an effect.
+    if (st.mode != M_ACT || i != st.atk || (W->gest != GK_STRIKE && W->gest != GK_FIST)
+#else
 #ifdef FFT_COMBAT_FX
     // A SWORD ART IS A SWORD BLOW. The blade was reserved for the plain Attack
     // (`st.abil == NO_ABIL`) because no ability had a picture of its own; one that
@@ -5210,14 +5237,22 @@ static u8 armed_pose(u8 i)
 #else
     if (st.mode != M_ACT || st.abil != NO_ABIL || i != st.atk ||
 #endif
-#ifdef FFT_CHAPTER
-        current_weapon(i)==255
-#else
         st.unit[i].eq[EQ_WEAPON]==255
 #endif
         || st.act_t < ACT_WIND || st.act_t >= BLADE_END) return 0;
     return st.act_t < ACT_BLOW ? 1 : st.act_t == ACT_BLOW ? 2 : st.act_t == ACT_BLOW + 1 ? 3 : 4;
 }
+
+#ifdef FFT_CHAPTER
+// The armed pose whose blade shows: none in bare hands, nor beyond the next tile (a spear).
+static u8 blade_pose(u8 i)
+{
+    u8 k = armed_pose(i);
+    return W->gest == GK_FIST || current_weapon(i) == 255 || WEAPON_REACH(&st.unit[i]) > 1 ? 0 : k;
+}
+#else
+#define blade_pose(i) armed_pose(i)
+#endif
 
 static u8 hit_flash(u8 i)
 {
@@ -5284,12 +5319,33 @@ static const u8 facing_sprite[4][4] = { { 2, 1, 0, 3 }, { 0, 3, 1, 2 }, { 1, 2, 
         ;
 }
 
+#ifdef FFT_CHAPTER
+#define P_GEST 32                       // + a body's block picture (GP_*): a gesture's own
+// The attacker's gesture at its clock: a pose, or 0 (the raised arms, a throw). By GK_*: the
+// tick its second pose starts, the two poses.
+static u8 gesture_pose(void)
+{
+    static const u8 step[][3] = { { 0, 0, 0 }, { 8, P_GEST + GP_SWAY, P_GEST + GP_SWAY2 },
+        { 8, P_GEST + GP_SWAY, P_GEST + GP_SWAY2 }, { 14, P_KNEEL, P_GEST + GP_HALF }, { 0, 0, P_KNEEL },
+        { 7, P_GEST + GP_HALF, P_KNEEL }, { 0, 0, P_GEST + GP_HALF }, { 0, 0, 0 }, { 0, 0, 0 },
+        { 5, P_GEST + 1, P_GEST + GP_AIM } };
+    const u8 *g = step[W->gest];
+    u8 t = W->body_t;
+    if (W->gest == GK_SWAY) t &= 15;
+    if (W->gest == GK_STEAL && t >= 17) return P_WIND;           // the arm reaches out
+    return t < g[0] ? g[1] : g[2];
+}
+#endif
 // a unit's pose (units.h: P_*), 0 for the idle or the walk: KO lying, the attacker's swing,
 // the target hit, kneeling with little HP left (FFT's Critical: HP <= max / 5)
 static u8 unit_pose(u8 i)
 {
     const Unit *un = &st.unit[i];
 #ifdef FFT_CHAPTER
+    if (st.mode == M_ACT && i == st.atk && st.act_t >= ACT_WIND && st.act_t < ACT_HIT) {
+        u8 k = gesture_pose();
+        if (k) return k;
+    }
     if(area_impact_root()){
         if(i==st.atk&&st.act_t>=ACT_WIND&&st.act_t<ACT_HIT)return P_WIND;
         if(W->cast.phase==CAST_BATCH_APPLIED&&(W->cast.mask&((u16)1<<i))&&area_impact_harm(i)&&
@@ -5312,7 +5368,8 @@ static u8 unit_pose(u8 i)
     }
     if (!un->hp) return P_KO;
 #ifdef FFT_CHAPTER
-    if (st.pending[i].state == 1) return P_WIND;
+    if (st.pending[i].state == 1)                    // charging: it sways, still from the back
+        return unit_monster(un) ? P_WIND : P_GEST + (st.tick & 8 && !(unit_direction(st.rot, i) & 1) ? GP_SWAY2 : GP_SWAY);
 #endif
     return (u16)(un->hp * 5) <= un->max_hp ? P_KNEEL : 0;
 }
@@ -5898,6 +5955,9 @@ static const u8 *unit_frame(u8 rot, u8 i)
 #endif
         }
     }
+#ifdef FFT_CHAPTER
+    if (!armed && k >= P_GEST) armed = k - P_GEST;          // (armed: k is cheer_t's 255)
+#endif
 #ifdef FFT_ACTOR_BANK
     if (armed) return actor_frame((u16)(ACTOR_ARMED + un->gfx * UNIT_BODY_N + (dir >> 1) * (UNIT_BODY_N / 2) + (dir & 1) * (UNIT_BODY_N / 4) + armed - 1), i);
 #else
@@ -6243,15 +6303,12 @@ static const u8 *weapon_frame(u8 pose, u8 slot)
 // Its 32-column cover is cached independently of the body's 16-column cover.
 static void draw_weapon(s16 sx, s16 sy, u8 i, u8 depth)
 {
-    u8 phase = armed_pose(i), k, r, rows;
+    u8 phase = blade_pose(i), k, r, rows;
     const u8 *g;
     u32 l[WEAPON_SH], d[WEAPON_SH], m[WEAPON_SH];
     RtSprite sp;
     s16 bx, by, b0, sh;
     if (phase < 2) return;
-#ifdef FFT_CHAPTER
-    if (WEAPON_REACH(&st.unit[i]) > 1) return;      // a bow: no blade
-#endif
     rows = unit_in_water(i) ? WEAPON_FOOT - HU : WEAPON_SH;
     k = weapon_pose(i, phase);
     g = weapon_frame(k, phase - 2);
@@ -9568,7 +9625,7 @@ void game_render(void)
 #endif
             if (unit_flash(i)) n += 7;
             if (st.mode == M_ACT) {
-                if (i == st.atk && armed_pose(i) >= 2) n += 45;
+                if (i == st.atk && blade_pose(i) >= 2) n += 45;
             }
             if (c->x != f[i].x || c->y != f[i].y || c->depth != f[i].depth || c->rot != st.rot) n += COVER_K;
         }
@@ -9844,7 +9901,7 @@ no_cursor:
     ZE(5);
     // Prepare at most one swing phase after ordinary UI work during each wind-up
     // frame. Fast-forward may expose any of the three phases first.
-    if (st.mode == M_ACT && st.act_t < ACT_BLOW && armed_pose(st.atk) == 1 && W->left >= 0) {
+    if (st.mode == M_ACT && st.act_t < ACT_BLOW && blade_pose(st.atk) == 1 && W->left >= 0) {
         u8 slot;
         for (slot = 0; slot < 3; slot++) {
             u8 pose = weapon_pose(st.atk, slot + 2);

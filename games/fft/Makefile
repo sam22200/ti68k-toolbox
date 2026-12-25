@@ -94,7 +94,7 @@ SPRITE_LOOKS := $(wildcard manifest/sprites/*.json)
 units.h: tools/units.py $(SPRITE_LOOKS)
 	@test -f $(DISC) || { echo "missing the local disc roms/ps1/Final Fantasy Tactics (USA) (not in git)"; exit 1; }
 	$(PY) tools/units.py $(DISC) $@
-weapons.h: tools/weapons.py tools/units.py $(SPRITE_LOOKS)
+weapons.h: tools/weapons.py tools/action_anims.py tools/units.py $(SPRITE_LOOKS)
 	$(PY) tools/weapons.py $(DISC) $@
 battle.h: tools/battle.py
 	@test -f $(DISC) || { echo "missing the local disc roms/ps1/Final Fantasy Tactics (USA) (not in git)"; exit 1; }
