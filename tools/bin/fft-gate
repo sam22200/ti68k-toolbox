@@ -781,7 +781,9 @@ def server_tree_update(a):
     8091 listens; the records are set aside (kept in ~/workspace/.fft-gate/aside/DATE), the
     tree checked out (-f: its modified records are in the copy), the records copied back over
     main's (live wins; the ledger as a union; the built map catalogue stays main's: the live
-    one had kept its sizes of 2026-12-09). Holds the snapshot lock meanwhile."""
+    one had kept its sizes of 2026-12-09), and the generated data taken from the gate's tree (its
+    own, never rebuilt, dated from 2026-12-20: the effect films crashed on it, 2026-12-25).
+    Holds the snapshot lock meanwhile."""
     import socket
     with socket.socket() as so:
         so.settimeout(1)
@@ -814,7 +816,16 @@ def server_tree_update(a):
             if not dst.exists() or dst.read_bytes() != data:
                 dst.write_bytes(data)
                 n += 1
+    data = 0
+    for d in ('', 'campaign/data', 'opening/data'):
+        for f in sorted((TREE / 'games/fft' / d).glob('*' if d else '*.bin')):
+            dst = SERVER_TREE / 'games/fft' / d / f.name
+            if f.is_file() and not f.is_symlink() and (not dst.exists() or dst.read_bytes() != f.read_bytes()):
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(f, dst)
+                data += 1
     lk.release()
+    print('fft-gate: %d generated data files taken from the gate\'s tree' % data)
     print('fft-gate: server tree %s -> %s; %d live records copied back over main (%d differed before, %d now); '
           'the copy stays in %s' % (old[:10], git('rev-parse', 'HEAD', cwd=SERVER_TREE)[:10], n, before,
                                      len(st().splitlines()), aside))

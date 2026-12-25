@@ -101,7 +101,8 @@ def sh(cmd, cwd=None):
     p = subprocess.run([str(c) for c in cmd], cwd=cwd and str(cwd),
                        capture_output=True, text=True)
     if p.returncode:
-        sys.exit('%s\n%s%s' % (' '.join(str(c) for c in cmd), p.stdout, p.stderr))
+        sys.exit('%s\n%s%s\nexit %d%s' % (' '.join(str(c) for c in cmd), p.stdout, p.stderr, p.returncode,
+                                      ' (crash: stale generated data?)' if p.returncode < 0 else ''))
     return p.stdout
 
 
