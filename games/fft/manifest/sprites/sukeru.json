@@ -2,7 +2,7 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "sukeru",
  "disc": "7af579c7bcfd46f2",
- "converter": "62fae39464faabfc",
+ "converter": "8ec0825bc00c4e27",
  "poses": {
   "119": {
    "verdict": {
@@ -89,12 +89,15 @@
  "notes": [],
  "look": {
   "value": {
-   "contrast": 2
+   "m_eyes": true,
+   "mat1": 1,
+   "mat2": -1
   },
   "state": "approved",
   "by": "user",
-  "at": "2026-12-20T18:51:32",
-  "note": "3DS : réglage de base validé"
+  "at": "2026-12-25T05:35:05-06:00",
+  "note": "yeux validés sur images avec Claude (« les yeux, pour moi, c'est validé »), les gris peuvent encore changer",
+  "body": "FMB1"
  },
  "sheets": [
   "SUKERU"
@@ -108,5 +111,40 @@
    "note": null,
    "substitute": null
   }
- }
+ },
+ "undo": [
+  {
+   "at": "2026-12-25T05:35:05-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {
+       "contrast": 2
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-20T18:51:32",
+      "note": "3DS : réglage de base validé"
+     },
+     "after": {
+      "value": {
+       "m_eyes": true,
+       "mat1": 1,
+       "mat2": -1
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-25T05:35:05-06:00",
+      "note": "yeux validés sur images avec Claude (« les yeux, pour moi, c'est validé »), les gris peuvent encore changer",
+      "body": "FMB1"
+     }
+    }
+   ]
+  }
+ ],
+ "redo": []
 }

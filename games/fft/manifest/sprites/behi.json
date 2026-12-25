@@ -1,0 +1,47 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "behi",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "8ec0825bc00c4e27",
+ "poses": {},
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "m_eyes": true
+  },
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-25T05:35:07-06:00",
+  "note": "yeux validés sur images avec Claude (« les yeux, pour moi, c'est validé »), les gris peuvent encore changer",
+  "body": "FMB1"
+ },
+ "undo": [
+  {
+   "at": "2026-12-25T05:35:07-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": null,
+     "after": {
+      "value": {
+       "m_eyes": true
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-25T05:35:07-06:00",
+      "note": "yeux validés sur images avec Claude (« les yeux, pour moi, c'est validé »), les gris peuvent encore changer",
+      "body": "FMB1"
+     }
+    }
+   ]
+  }
+ ],
+ "redo": [],
+ "sheets": [
+  "BEHI"
+ ]
+}

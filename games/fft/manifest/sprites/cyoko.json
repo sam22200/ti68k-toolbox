@@ -2,7 +2,7 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "cyoko",
  "disc": "7af579c7bcfd46f2",
- "converter": "ff2d27d575bdcfce",
+ "converter": "8ec0825bc00c4e27",
  "poses": {},
  "costumes": {},
  "notes": [],
@@ -23,13 +23,14 @@
  ],
  "look": {
   "value": {
-   "light": 1,
-   "contrast": 1
+   "light": -3,
+   "contrast": 2,
+   "m_eyes": true
   },
-  "state": "proposed",
-  "by": "claude",
-  "at": "2026-12-24T16:37:08-06:00",
-  "note": null,
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-25T05:35:03-06:00",
+  "note": "yeux validés sur images avec Claude (« les yeux, pour moi, c'est validé »), les gris peuvent encore changer",
   "body": "FMB1"
  },
  "undo": [
@@ -51,6 +52,40 @@
       "by": "claude",
       "at": "2026-12-24T16:37:08-06:00",
       "note": null,
+      "body": "FMB1"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-25T05:35:03-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {
+       "light": 1,
+       "contrast": 1
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-24T16:37:08-06:00",
+      "note": null,
+      "body": "FMB1"
+     },
+     "after": {
+      "value": {
+       "light": -3,
+       "contrast": 2,
+       "m_eyes": true
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-25T05:35:03-06:00",
+      "note": "yeux validés sur images avec Claude (« les yeux, pour moi, c'est validé »), les gris peuvent encore changer",
       "body": "FMB1"
      }
     }
