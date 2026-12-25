@@ -162,7 +162,7 @@ static const u8 *igfx;                  // portraits, names, marker and text (ff
 #if MOD_CORE
 static const u8 *cdesc;                 // the chapter's descriptor (ffod, ffgd: chapter.h)
 static const u8 *ko_gfx;                // optional chapter-owned fixed Dead poses, raw archive rows
-static const u8 *body_gfx[MB_BANKS];    // optional wide monster bodies (monster_body.h)
+static const u8 *body_gfx[MB_FILES];    // optional wide monster bodies, their gestures (monster_body.h)
 static const u8 *flow_bank,*flow_ui;      // optional source-backed sequencing/results; reused ffmg icons
 static const u8 *opening_story,*pgfx;
 static void map_start(u8 after);
@@ -684,6 +684,9 @@ typedef struct {
     // each walking step's profile, made with its path (path_menu.inc, step_profile.h): bits 7-6
     // walk / hop / direct move, bits 5-0 the hop's peak; the walk reads it every frame
     u8 path_step[PATH_MAX];
+    // a monster attacker's gesture (monster_body.inc): its unit + 1, its own clock from
+    // ACT_WIND, the tick the action waits for, its ticks front and back
+    u8 body_who,body_t,body_need,body_ticks[2];
 #else
     u8 ab_j,ab_self,ab_walk;
 #endif
@@ -3737,6 +3740,31 @@ static u8 reaction_step(void)
 #if defined(FFT_CHAPTER) && !defined(FFT_MODULES)
 #include "mime_runtime.inc"
 #endif
+#ifdef FFT_CHAPTER
+#ifdef FFT_MODULES
+static u8 companion_body(u8 op,s16 sx,s16 sy,u8 rot,u8 i,const Cover *c);   // further down
+#define MONSTER_BODY_START(i) companion_body(250,0,0,0,(i),RT_NULL)
+#else
+static u8 monster_body_start(u8 i);            // monster_body.inc
+#define MONSTER_BODY_START(i) monster_body_start(i)
+#endif
+// A monster's gesture has a clock of its own: it lasts longer than the eleven ticks from
+// ACT_WIND to ACT_HIT. The action waits one tick short of the impact until the gesture lands
+// (Attack) or is done (a technique: the original starts the effect after it), before any wash;
+// the gesture stands still under the wash and ends over the result. 1: the action waits.
+static u8 monster_body_hold(void)
+{
+    if(st.act_t<ACT_WIND-1)return 0;
+    if(st.act_t==ACT_WIND-1){
+        W->body_who=W->body_t=W->body_need=0;
+        if(unit_monster(&st.unit[st.atk]))MONSTER_BODY_START(st.atk);
+        return 0;
+    }
+    if(st.act_t==ACT_HIT-1&&W->body_t>=W->body_need)return 0;
+    if(W->body_t!=255)W->body_t++;
+    return st.act_t==ACT_HIT-1;
+}
+#endif
 static void attack_step(void)
 {
 #ifdef FFT_CHAPTER
@@ -3777,6 +3805,9 @@ static void attack_step(void)
 #endif
 #endif
     }
+#ifdef FFT_CHAPTER
+    if(monster_body_hold())return;
+#endif
 #ifdef FFT_COMBAT_FX
     // The batch has just committed: from here an area cast presents its victims
     // one at a time rather than all on the same tick (fx_play.inc).
@@ -3857,6 +3888,7 @@ action_finished:
 #ifdef FFT_CHAPTER
 #ifdef FFT_CHAPTER
 static u8 draw_monster_body(s16 sx,s16 sy,u8 rot,u8 i,const Cover *c);  // monster_body.inc
+static u8 monster_body_start(u8 i);
 #endif
 #include "companion.inc"               // after the resident: its PC build reuses magic_stages.h
 #endif
@@ -4688,7 +4720,11 @@ static u32 cover_bytes(s16 y, s16 b0, u8 depth, u8 n, u8 *tail);
 static const u8 *object_frame(u8 i);
 static u16 morph_bits(u8 r);
 static u8 morph_first(void);
-static const KoCtx ko_ctx={&ko_gfx,&acache,&ac_key,&ac_age,cover_bytes,object_frame,morph_bits,morph_first,&ac_live};
+static const KoCtx ko_ctx={&ko_gfx,&acache,&ac_key,&ac_age,cover_bytes,object_frame,morph_bits,morph_first,&ac_live
+#ifdef __m68k__
+    ,lzsa1_asm
+#endif
+    };
 #endif
 #endif
 #if defined(FFT_CHAPTER) && defined(FFT_FX_BAKED)
@@ -6871,13 +6907,13 @@ static u8 chapter_load(u8 c)
     if(!i){igfx=RT_NULL;return 0;}
     {u16 size;ko_gfx=resource_file("ffko",&size);
      if(ko_gfx&&!monster_ko_valid(ko_gfx,size)){ko_gfx=RT_NULL;igfx=RT_NULL;return 0;}
-     {char name[5];u8 b;                  // ffmb, then ffmc: a chapter past one variable
+     {char name[5];u8 b;                  // ffmb, ffmc, ffmd, then the gestures' ffme
       name[0]=name[1]='f';name[2]='m';name[4]=0;
-      for(b=0;b<MB_BANKS;b++){
+      for(b=0;b<MB_FILES;b++){
           name[3]=(char)('b'+b);
           body_gfx[b]=resource_file(name,&size);
           if(body_gfx[b]){
-              if(monster_body_valid(body_gfx[b],size))continue;
+              if(b<MB_BANKS?monster_body_valid(body_gfx[b],size):monster_gesture_valid(body_gfx[b],size))continue;
               memset(body_gfx,0,sizeof body_gfx);ko_gfx=RT_NULL;igfx=RT_NULL;return 0;}}}}
 #ifdef FFT_ACTOR_BANK
     if(ko_gfx){u16 k;u32 total=0;

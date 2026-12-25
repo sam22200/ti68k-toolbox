@@ -13,6 +13,13 @@
 #define MB_ROWS 40
 #define MB_FRAMES 1024
 #define MB_BANKS 3        // ffmb, ffmc, ffmd: the families past one archive variable
+#define MB_FILES 4        // ...then ffme, the techniques' own gestures (FMG1, below)
+#define MB_ABILITY0 0x109               // the monsters' abilities
+#define MB_ABILITIES 77
+#define MG_LANDS 86                     // per family: the tick its plain attack lands,
+#define MG_STRIKES 102                  // the tick its own attack strikes as a technique
+#define MG_ROWS 118                     // per gesture: front and back (first, n, ticks), strike
+#define MG_ROW 10
 enum { MB_IDLE, MB_WALK, MB_ATTACK, MB_HURT, MB_DEAD };
 // A box (rows, row bytes, rows above the feet, columns left of them) holds another.
 static u8 monster_box_holds(const u8 *e,const u8 *g)
@@ -71,6 +78,33 @@ static u8 monster_body_valid(const u8 *b,u16 size)
         for(k=0;k<p[2];k++)if(!monster_box_holds(e,b+RD16(b+base,start+k)))return 0;
     }
     return top==size&&RD16(b+base,frames)==size;
+}
+// FMG1 (ffme): each slot names a picture of the family's own body bank, or (odd) an LZSA1
+// stream here, with its own wait and feet: the source moves the body during a gesture.
+static u8 monster_gesture_valid(const u8 *b,u16 size)
+{
+    u16 slots,i,k,base,store;u8 n;
+    if(!b||size<MG_ROWS||b[0]!='F'||b[1]!='M'||b[2]!='G'||b[3]!='1')return 0;
+    slots=RD16(b,2);n=b[6];
+    if(!n||n>MB_ABILITIES||!slots||slots>4096)return 0;
+    base=(u16)(MG_ROWS+MG_ROW*n);store=(u16)(base+5*slots+(slots&1));
+    if(store>size)return 0;
+    for(i=0;i<MB_ABILITIES;i++)if(b[8+i]>n)return 0;
+    for(i=0;i<n;i++){
+        const u8 *g=b+MG_ROWS+MG_ROW*i;
+        for(k=0;k<8;k+=4){
+            u16 at=RD16(g+k,0),t=0;u8 j;
+            if(!g[k+2]||at+g[k+2]>slots)return 0;
+            for(j=0;j<g[k+2];j++)t=(u16)(t+b[(u16)(base+2*slots)+at+j]);
+            if(!t||t!=g[k+3])return 0;
+        }
+    }
+    for(i=0;i<slots;i++){
+        u16 at=RD16(b+base,i);
+        if((at&1)&&(at<store||at>=size))return 0;
+        if(!b[(u16)(base+3*slots)+i])return 0;      // rows above the feet
+    }
+    return 1;
 }
 // The family's box, or null: validated cold, so the renderer reads it directly.
 static const u8 *monster_body_box(const u8 *b,u8 job)

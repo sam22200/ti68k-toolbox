@@ -9,7 +9,7 @@
 #include "fx_args.h"                  // what the effect image is handed (FX250)
 #include "fx_keep.h"                  // ...and the kept picture's shared state (FX248/249)
 #include "fx_baked.h"                 // ...and the wash's resolved entry (FX251-253)
-#define MOD_ABI 101U  // 101: AREA_UI and AI_SETUP swap numbers (fft.h); 100: MOD_SURF (32), the
+#define MOD_ABI 102U  // 102: KoCtx hands out the LZSA1 decoder; 101: AREA_UI and AI_SETUP swap numbers (fft.h); 100: MOD_SURF (32), the
               // surface effects; State keeps the DEBUG page's forcing
 #define MOD_SIG ((u16)(sizeof(State) * 3 + sizeof(Work) + sizeof(ModCtx) + sizeof(Save) + sizeof(BattleBag) + 257U*MOD_ABI))
 // Cold bootstrap allocates existing blocks and binds resident archive/cache pointers.
@@ -34,6 +34,9 @@ typedef struct {
     u16 (*morph_bits)(u8 r);
     u8 (*morph_first)(void);
     u8 *ac_live;                        // the pose cache's live entries (surface.inc lends the rest)
+#ifdef __m68k__
+    u8 *(*lzsa1)(const u8 *s asm("%a0"),u8 *d asm("%a1")) __attribute__((__regparm__(2)));  // a gesture's picture
+#endif
 } KoCtx;
 // A BATTLE'S COLD LOAD (MOD_SCENARIO, 2026-12-14): chapter_load and the party/objective binding
 // write the resident's own names, so the image gets their addresses behind one transient
@@ -313,6 +316,7 @@ ModCtx M = { MOD_SIG };                 // in the image (tools/module.py: one se
 #define unit_in_water M.ctx_unit_in_water
 #define unit_pose M.ctx_unit_pose
 #if MOD_PART(MOD_BODY)
+#define lzsa1_asm M.ctx_ko->lzsa1
 #define ko_gfx (*M.ctx_ko->ko_gfx)
 #define acache (*M.ctx_ko->acache)
 #define ac_key (*M.ctx_ko->ac_key)

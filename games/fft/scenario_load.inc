@@ -84,7 +84,7 @@ static u8 scen_chapter(u8 c)
     u16 i;
     const u8 *surface;
     SceneBuffer request;request.slot=&sbuf;request.capacity=&scene_capacity;request.shifts=&scene_shifts;
-    W = RT_NULL; igfx = RT_NULL; chapter_now = 0; encounter_units = 0; contour_gfx = RT_NULL;ko_gfx=RT_NULL;memset(body_gfx,0,MB_BANKS*sizeof *body_gfx);
+    W = RT_NULL; igfx = RT_NULL; chapter_now = 0; encounter_units = 0; contour_gfx = RT_NULL;ko_gfx=RT_NULL;memset(body_gfx,0,MB_FILES*sizeof *body_gfx);
     scene_l=scene_d=RT_NULL;
     if (!vbuf || !acache || !cgfx) return 0;
     // A cold load resets transient inputs; the image adopts the reset names above.
@@ -95,16 +95,16 @@ static u8 scen_chapter(u8 c)
     if(!i){igfx=RT_NULL;return 0;}
     {u16 size;ko_gfx=resource_file("ffko",&size);
      if(ko_gfx&&!monster_ko_valid(ko_gfx,size)){ko_gfx=RT_NULL;igfx=RT_NULL;return 0;}
-     {char name[5];u8 b;                  // ffmb, then ffmc: a chapter past one variable
+     {char name[5];u8 b;                  // ffmb, ffmc, ffmd, then the gestures' ffme
       name[0]=name[1]='f';name[2]='m';name[4]=0;
-      for(b=0;b<MB_BANKS;b++){
+      for(b=0;b<MB_FILES;b++){
           name[3]=(char)('b'+b);
           body_gfx[b]=resource_file(name,&size);
           if(body_gfx[b]){
               ModCtx *ctx;mod_call(MOD_PARTY,255,0);ctx=mod_context(MOD_PARTY);
               ctx->art_bank=body_gfx[b];ctx->art_size=size;
-              if(mod_call(MOD_PARTY,16,0))continue;
-              memset(body_gfx,0,MB_BANKS*sizeof *body_gfx);ko_gfx=RT_NULL;igfx=RT_NULL;return 0;}}}}
+              if(mod_call(MOD_PARTY,16,b==MB_BANKS))continue;
+              memset(body_gfx,0,MB_FILES*sizeof *body_gfx);ko_gfx=RT_NULL;igfx=RT_NULL;return 0;}}}}
 #ifdef FFT_ACTOR_BANK
     if(ko_gfx){u16 k;u32 total=0;
         for(k=0;k<ACTOR_BANKS&&abank[k];k++)total+=RD16(abank[k],0);
