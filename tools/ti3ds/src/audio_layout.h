@@ -112,7 +112,6 @@
 #define L_State__tgt 1823
 #define L_State__tick 12
 #define L_State__turn 4
-#define L_State__turn_t 5
 #define L_State__unit 32
 #define L_State__weather 2129
 #define L_Tile 12
