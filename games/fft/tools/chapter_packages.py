@@ -185,6 +185,9 @@ def core_package(source, spec):
         if name not in source:
             raise ValueError(f'Core specification declares {name}, which is not in the input')
         monster_body_bank.validate(source[name].raw)
+    if 'ffme' in spec['variables']:
+        import monster_gestures
+        monster_gestures.validate(source['ffme'].raw)
     envelope = spec['envelope']
     expected = {}
     for key, name in [('units', 'FFT_CORE_UNIT_MAX'), ('tiles', 'FFT_CORE_TILE_MAX'),

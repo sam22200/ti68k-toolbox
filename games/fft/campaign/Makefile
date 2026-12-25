@@ -22,7 +22,7 @@ BANKS := ffs1 ffs2 ffs9 ffflow fftitle ffbm ffbn ffbo ffbp ffbq ffmg ffwm ffcj f
 # and left ffbp from the run before, and the check then ran against a mixed set -- a TI
 # screen that matched nothing.
 CORE_BANKS := data/ffbm.89y data/ffbn.89y data/ffbo.89y data/ffbp.89y data/ffbq.89y
-BANKS += ffwb ffeg ffma ffmb ffmc ffmd ffsh ffsk ffid ffbr ffru ffpr ffpe ffpt ffsv
+BANKS += ffwb ffeg ffma ffmb ffmc ffmd ffme ffsh ffsk ffid ffbr ffru ffpr ffpe ffpt ffsv
 # The effect layer: its index and one bank an effect. They are CORE resources --
 # an ability's effect does not belong to the chapter the battle is in -- and adding
 # one is a line in `ffex` plus its bank, here and in packages/core.json.
@@ -172,6 +172,9 @@ campaign-objectives-check:
 campaign-monster-ko-check:
 	$(PY) -m unittest discover -s ../tools -p 'test_monster_ko_*.py'
 	$(PY) check_monster_ko.py
+.PHONY: campaign-monster-gestures-check
+campaign-monster-gestures-check: data/ffme.89y
+	$(PY) check_monster_gestures.py --native
 .PHONY: campaign-monster-body-check
 campaign-monster-body-check:
 	$(PY) check_monster_body.py
@@ -1527,6 +1530,9 @@ MONSTER_BODY_FAMILIES ?= all
 data/ffmb.bin data/ffmc.bin data/ffmd.bin &: ../tools/monster_body_assets.py ../tools/monster_eyes.py ../tools/monster_body_bank.py ../tools/monster_appearance.py x/monster-family-review/ffmr.bin x/monster-combat-review/results.json $(MONSTER_LOOKS)
 	$(PY) ../tools/monster_body_assets.py --families $(MONSTER_BODY_FAMILIES) -o data/ffmb.bin --preview x/monster-body/sheet.png
 	@touch data/ffmb.bin data/ffmc.bin data/ffmd.bin
+# The techniques' own gestures: references into the three banks above, and what they lack.
+data/ffme.bin: ../tools/monster_gestures.py ../tools/action_anims.py data/ffmb.bin data/ffmc.bin data/ffmd.bin
+	$(PY) ../tools/monster_gestures.py -o $@
 
 FLOW_STATE := x/mandalia/gariland-deployment.state
 $(FLOW_STATE):

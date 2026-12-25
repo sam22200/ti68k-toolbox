@@ -45,6 +45,8 @@ def synthetic(core, chapter):
             job=94+3*('ffmb','ffmc','ffmd').index(name)
             raw=mbb.pack([{'jobs':[job],
                            'anims':{a:([picture],[8])for a in range(mbb.ANIMS)}}])[0]
+        if name=='ffme':                              # one gesture of one picture kept from ffmb
+            raw=b'FMG1'+bytes((0,1,1,0))+bytes(110)+bytes((0,0,1,8)*2+(4,0))+bytes((0,0,8,7,8,0))
         if name=='ffru':
             # The packager validates the bank's layout (bar_assets.validate) and
             # its gate triples against the chapter's declared rumor events
