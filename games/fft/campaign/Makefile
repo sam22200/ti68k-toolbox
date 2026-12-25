@@ -1435,6 +1435,9 @@ data/ffgd.bin: water_dump.c ../ring_scene.inc   # its glints and Move camera tab
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/scene_staging.py $(wildcard ../manifest/scenes/*.json) ../tools/surface_data.py ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin $(RT)platform-sw/amsfont.h | x/ffgv0-tail
 	$(PY) ../tools/chapter_desc.py campaign
 
+# the poses' numbers (../units.h) and each ability's gesture (data/weapons.h), generated: a tree kept
+# from before a new pose compiled the modules on the old ones (the gate, 2026-12-25)
+data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/ffbq.bin: ../fftu.bin ../fftw.bin ../opening/data/assets.stamp
 data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/ffbq.bin &: data/surface_set.h data/surface_parts.h ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
 	$(PY) ../tools/module.py data/ffbm.bin battle.c 35 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --fifth data/ffbq.bin --companion MOD_COMPANION --companion-peer MOD_SAVE_READER,MOD_BODY --own MOD_SURF,MOD_SCENARIO
 	@touch data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/ffbq.bin data/modules.h

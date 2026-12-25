@@ -30,7 +30,7 @@ assets: data/ffcj.bin $(REF)/story.json $(CHOREO)/scene-02.json $(UNITS) ../camp
 # Orbonne's water-fx/tiles after main changed opening_assets.py (2026-12-18), and the
 # ship-gate's fx_worst key went STALE on unchanged code. Only the Python counts here: the
 # data inputs above (ffac.bin...) are rewritten on every campaign build.
-ASSETS_PY := $(addprefix ../tools/,opening_assets.py extract.py units.py weapons.py interface.py \
+ASSETS_PY := $(addprefix ../tools/,opening_assets.py extract.py units.py weapons.py action_anims.py common_actors.py interface.py \
         battle.py management_research.py management_assets.py art.py isometric_style.py oracle.py \
         record_views.py contour_assets.py band_views.py scene_picture.py) \
         ../studio/scenecrop.py ../studio/scenepilot.py          # the chapel's people: the picture's own projection
