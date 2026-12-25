@@ -5,7 +5,8 @@ usage: weapons.py DISC.cue weapons.h [preview.png]
 Writes fftw.bin beside the header (both disc-derived, never committed).
 The level strike is SEQ 130/131: wind-up, then three body frames
 (units.ARMED: TYPE1 87/89/90 and 136/138/139; TYPE2 bodies run TYPE3.SEQ). Its weapon scripts 2/3 supply the three blade frames.
-Each body's block then holds its still DEFEND frames (units.STILL, units.frame_record). The
+Each body's block then holds its still DEFEND frames (units.STILL, units.frame_record) and its
+gestures; weapons.h also holds each ability's gesture (action_anims.gesture_table). The
 SHP rotation is a screen rotation (despite its name in fft_decomp), performed
 here rather than on the calculator. Two-pixel blades and a white outline
 are TI readability adaptations. Wind-up hides the weapon by user choice.
@@ -16,6 +17,7 @@ import sys
 import numpy as np
 from scipy import ndimage
 from PIL import Image
+import action_anims
 import extract
 import units
 
@@ -114,11 +116,13 @@ def build(cue, header, preview=None):
         poses = [units.sprite(units.page(body, shp, k), shapes[k], look=units.approved_look(name, k)) for k in units.ARMED[typ]]
         still = [units.sprite(units.page(body, shp, k), shapes[k], units.LIFT.get(k, 0), units.approved_look(name, k))
                  for k in units.STILL]
+        gestures = [units.sprite(units.page(body, shp, k), shapes[k], units.LIFT.get(k, 0), units.approved_look(name, k))
+                    for k in units.gesture_frames(name, typ)]
         armed = set(range(4)) | set(range(units.FACING_N, units.FACING_N + 4))
-        for j, s in enumerate(units.body_block(poses, still, lambda s: s[:, ::-1])):
+        for j, s in enumerate(units.body_block(poses, still, gestures, lambda s: s[:, ::-1])):
             if j % (2 * units.FACING_N) in armed:
                 store(s.copy(), inside=True)
-            else:                         # the still frames: units.py's own record
+            else:                         # the still frames and the gestures: units.py's own record
                 out.extend(units.frame_record(s)); frames.append(s.copy())
     body_bytes = len(out)
     # Blade-only sprites: TYPE1/2, knife/sword, mirror, front/back, three blade phases.
@@ -155,6 +159,9 @@ def build(cue, header, preview=None):
                 '#define WEAPON_INDEX %dUL\n#define WEAPON_ZOFF %dUL\n#define WEAPON_OFF %dUL\n'
                 '#define WEAPON_UNIQUE %d\n'
                 % (H - 2, FOOT - 2, frame_bytes, body_bytes, index_off, blade_off, len(unique)))
+        f.write('// Each ability\'s gesture (action_anims.gesture_table), two a byte, the even one high.\n'
+                'static const u8 gesture_kind[%d] __attribute__((unused)) = { %s };\n'
+                % (len(gestures := action_anims.gesture_table()), ', '.join(map(str, gestures))))
         f.write('static const s8 weapon_x[48] = { %s };\n' % ', '.join(map(str, offsets)))
     open(os.path.join(os.path.dirname(header), 'fftw.bin'), 'wb').write(out)
     if preview:

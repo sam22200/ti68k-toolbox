@@ -162,7 +162,7 @@ static const u8 *igfx;                  // portraits, names, marker and text (ff
 #if MOD_CORE
 static const u8 *cdesc;                 // the chapter's descriptor (ffod, ffgd: chapter.h)
 static const u8 *ko_gfx;                // optional chapter-owned fixed Dead poses, raw archive rows
-static const u8 *body_gfx[MB_BANKS];    // optional wide monster bodies (monster_body.h)
+static const u8 *body_gfx[MB_FILES];    // optional wide monster bodies, their gestures (monster_body.h)
 static const u8 *flow_bank,*flow_ui;      // optional source-backed sequencing/results; reused ffmg icons
 static const u8 *opening_story,*pgfx;
 static void map_start(u8 after);
@@ -684,6 +684,10 @@ typedef struct {
     // each walking step's profile, made with its path (path_menu.inc, step_profile.h): bits 7-6
     // walk / hop / direct move, bits 5-0 the hop's peak; the walk reads it every frame
     u8 path_step[PATH_MAX];
+    // a monster attacker's gesture (monster_body.inc): its unit + 1, its own clock from
+    // ACT_WIND, the tick the action waits for, its ticks front and back
+    u8 body_who,body_t,body_need,body_ticks[2];
+    u8 gest[5],gest_wrap,gest_blow;     // a human attacker's gesture on that clock (gesture_start.inc)
 #else
     u8 ab_j,ab_self,ab_walk;
 #endif
@@ -3737,6 +3741,39 @@ static u8 reaction_step(void)
 #if defined(FFT_CHAPTER) && !defined(FFT_MODULES)
 #include "mime_runtime.inc"
 #endif
+#ifdef FFT_CHAPTER
+#ifdef FFT_MODULES
+static u8 companion_body(u8 op,s16 sx,s16 sy,u8 rot,u8 i,const Cover *c);   // further down
+#define MONSTER_BODY_START(i) companion_body(250,0,0,0,(i),RT_NULL)
+#else
+static u8 monster_body_start(u8 i);            // monster_body.inc
+#define MONSTER_BODY_START(i) monster_body_start(i)
+#endif
+#ifndef FFT_MODULES
+#include "gesture_start.inc"
+#endif
+// A monster's gesture has a clock of its own: it lasts longer than the eleven ticks from
+// ACT_WIND to ACT_HIT. The action waits one tick short of the impact until the gesture lands
+// (Attack) or is done (a technique: the original starts the effect after it), before any wash;
+// the gesture stands still under the wash and ends over the result. 1: the action waits.
+static u8 monster_body_hold(void)
+{
+    if(st.act_t<ACT_WIND-1)return 0;
+    if(st.act_t==ACT_WIND-1){
+        W->body_who=W->body_t=W->body_need=W->gest_blow=0;
+        if(unit_monster(&st.unit[st.atk])){memset(W->gest,0,sizeof W->gest);MONSTER_BODY_START(st.atk);}
+#ifdef FFT_MODULES
+        else mod_call(MOD_ACTION,8,0);
+#else
+        else gesture_start();
+#endif
+        return 0;
+    }
+    if(st.act_t==ACT_HIT-1&&W->body_t>=W->body_need)return 0;
+    if(W->body_t!=255)W->body_t++;
+    return st.act_t==ACT_HIT-1;
+}
+#endif
 static void attack_step(void)
 {
 #ifdef FFT_CHAPTER
@@ -3777,6 +3814,9 @@ static void attack_step(void)
 #endif
 #endif
     }
+#ifdef FFT_CHAPTER
+    if(monster_body_hold())return;
+#endif
 #ifdef FFT_COMBAT_FX
     // The batch has just committed: from here an area cast presents its victims
     // one at a time rather than all on the same tick (fx_play.inc).
@@ -3857,6 +3897,7 @@ action_finished:
 #ifdef FFT_CHAPTER
 #ifdef FFT_CHAPTER
 static u8 draw_monster_body(s16 sx,s16 sy,u8 rot,u8 i,const Cover *c);  // monster_body.inc
+static u8 monster_body_start(u8 i);
 #endif
 #include "companion.inc"               // after the resident: its PC build reuses magic_stages.h
 #endif
@@ -4688,7 +4729,11 @@ static u32 cover_bytes(s16 y, s16 b0, u8 depth, u8 n, u8 *tail);
 static const u8 *object_frame(u8 i);
 static u16 morph_bits(u8 r);
 static u8 morph_first(void);
-static const KoCtx ko_ctx={&ko_gfx,&acache,&ac_key,&ac_age,cover_bytes,object_frame,morph_bits,morph_first,&ac_live};
+static const KoCtx ko_ctx={&ko_gfx,&acache,&ac_key,&ac_age,cover_bytes,object_frame,morph_bits,morph_first,&ac_live
+#ifdef __m68k__
+    ,lzsa1_asm
+#endif
+    };
 #endif
 #endif
 #if defined(FFT_CHAPTER) && defined(FFT_FX_BAKED)
@@ -5162,6 +5207,12 @@ static const u8 walk_seq[16] = { 2, 1, 1, 0, 0, 0, 1, 1, 2, 3, 3, 4, 4, 4, 3, 3 
 // Armed body and blade phase, 0 outside a weapon Attack. Skills and bare hands use fftu.
 static u8 armed_pose(u8 i)
 {
+#ifdef FFT_CHAPTER
+    // The blow of a weapon, or of bare hands: the plain Attack and every ability that strikes
+    // with the weapon in the original (Agrias's sword arts, the Breaks, Charge). It plays while
+    // the action's clock is held at ACT_HIT - 1, so 4 is the answer for all of an effect.
+    if (st.mode != M_ACT || i != st.atk || !W->gest_blow
+#else
 #ifdef FFT_COMBAT_FX
     // A SWORD ART IS A SWORD BLOW. The blade was reserved for the plain Attack
     // (`st.abil == NO_ABIL`) because no ability had a picture of its own; one that
@@ -5174,14 +5225,21 @@ static u8 armed_pose(u8 i)
 #else
     if (st.mode != M_ACT || st.abil != NO_ABIL || i != st.atk ||
 #endif
-#ifdef FFT_CHAPTER
-        current_weapon(i)==255
-#else
         st.unit[i].eq[EQ_WEAPON]==255
 #endif
         || st.act_t < ACT_WIND || st.act_t >= BLADE_END) return 0;
     return st.act_t < ACT_BLOW ? 1 : st.act_t == ACT_BLOW ? 2 : st.act_t == ACT_BLOW + 1 ? 3 : 4;
 }
+
+#ifdef FFT_CHAPTER
+// The armed pose whose blade shows (gesture_start.inc)
+static u8 blade_pose(u8 i)
+{
+    return W->gest_blow == 2 ? armed_pose(i) : 0;
+}
+#else
+#define blade_pose(i) armed_pose(i)
+#endif
 
 static u8 hit_flash(u8 i)
 {
@@ -5248,12 +5306,25 @@ static const u8 facing_sprite[4][4] = { { 2, 1, 0, 3 }, { 0, 3, 1, 2 }, { 1, 2, 
         ;
 }
 
+#ifdef FFT_CHAPTER
+// The attacker's gesture at its clock: a pose, or 0 (the raised arms, a throw).
+static u8 gesture_pose(void)
+{
+    const u8 *g = W->gest;
+    u8 t = W->body_t & W->gest_wrap;
+    return t < g[0] ? g[1] : t < g[2] ? g[3] : g[4];
+}
+#endif
 // a unit's pose (units.h: P_*), 0 for the idle or the walk: KO lying, the attacker's swing,
 // the target hit, kneeling with little HP left (FFT's Critical: HP <= max / 5)
 static u8 unit_pose(u8 i)
 {
     const Unit *un = &st.unit[i];
 #ifdef FFT_CHAPTER
+    if (st.mode == M_ACT && i == st.atk && st.act_t >= ACT_WIND && st.act_t < ACT_HIT) {
+        u8 k = gesture_pose();
+        if (k) return k;
+    }
     if(area_impact_root()){
         if(i==st.atk&&st.act_t>=ACT_WIND&&st.act_t<ACT_HIT)return P_WIND;
         if(W->cast.phase==CAST_BATCH_APPLIED&&(W->cast.mask&((u16)1<<i))&&area_impact_harm(i)&&
@@ -5276,7 +5347,8 @@ static u8 unit_pose(u8 i)
     }
     if (!un->hp) return P_KO;
 #ifdef FFT_CHAPTER
-    if (st.pending[i].state == 1) return P_WIND;
+    if (st.pending[i].state == 1)                    // charging: it sways, still from the back
+        return unit_monster(un) ? P_WIND : P_GEST + (st.tick & 8 && !(unit_direction(st.rot, i) & 1) ? GP_SWAY2 : GP_SWAY);
 #endif
     return (u16)(un->hp * 5) <= un->max_hp ? P_KNEEL : 0;
 }
@@ -5862,6 +5934,9 @@ static const u8 *unit_frame(u8 rot, u8 i)
 #endif
         }
     }
+#ifdef FFT_CHAPTER
+    if (!armed && k >= P_GEST) armed = k - P_GEST;          // (armed: k is cheer_t's 255)
+#endif
 #ifdef FFT_ACTOR_BANK
     if (armed) return actor_frame((u16)(ACTOR_ARMED + un->gfx * UNIT_BODY_N + (dir >> 1) * (UNIT_BODY_N / 2) + (dir & 1) * (UNIT_BODY_N / 4) + armed - 1), i);
 #else
@@ -6207,15 +6282,12 @@ static const u8 *weapon_frame(u8 pose, u8 slot)
 // Its 32-column cover is cached independently of the body's 16-column cover.
 static void draw_weapon(s16 sx, s16 sy, u8 i, u8 depth)
 {
-    u8 phase = armed_pose(i), k, r, rows;
+    u8 phase = blade_pose(i), k, r, rows;
     const u8 *g;
     u32 l[WEAPON_SH], d[WEAPON_SH], m[WEAPON_SH];
     RtSprite sp;
     s16 bx, by, b0, sh;
     if (phase < 2) return;
-#ifdef FFT_CHAPTER
-    if (WEAPON_REACH(&st.unit[i]) > 1) return;      // a bow: no blade
-#endif
     rows = unit_in_water(i) ? WEAPON_FOOT - HU : WEAPON_SH;
     k = weapon_pose(i, phase);
     g = weapon_frame(k, phase - 2);
@@ -6871,13 +6943,13 @@ static u8 chapter_load(u8 c)
     if(!i){igfx=RT_NULL;return 0;}
     {u16 size;ko_gfx=resource_file("ffko",&size);
      if(ko_gfx&&!monster_ko_valid(ko_gfx,size)){ko_gfx=RT_NULL;igfx=RT_NULL;return 0;}
-     {char name[5];u8 b;                  // ffmb, then ffmc: a chapter past one variable
+     {char name[5];u8 b;                  // ffmb, ffmc, ffmd, then the gestures' ffme
       name[0]=name[1]='f';name[2]='m';name[4]=0;
-      for(b=0;b<MB_BANKS;b++){
+      for(b=0;b<MB_FILES;b++){
           name[3]=(char)('b'+b);
           body_gfx[b]=resource_file(name,&size);
           if(body_gfx[b]){
-              if(monster_body_valid(body_gfx[b],size))continue;
+              if(b<MB_BANKS?monster_body_valid(body_gfx[b],size):monster_gesture_valid(body_gfx[b],size))continue;
               memset(body_gfx,0,sizeof body_gfx);ko_gfx=RT_NULL;igfx=RT_NULL;return 0;}}}}
 #ifdef FFT_ACTOR_BANK
     if(ko_gfx){u16 k;u32 total=0;
@@ -9532,7 +9604,7 @@ void game_render(void)
 #endif
             if (unit_flash(i)) n += 7;
             if (st.mode == M_ACT) {
-                if (i == st.atk && armed_pose(i) >= 2) n += 45;
+                if (i == st.atk && blade_pose(i) >= 2) n += 45;
             }
             if (c->x != f[i].x || c->y != f[i].y || c->depth != f[i].depth || c->rot != st.rot) n += COVER_K;
         }
@@ -9808,7 +9880,7 @@ no_cursor:
     ZE(5);
     // Prepare at most one swing phase after ordinary UI work during each wind-up
     // frame. Fast-forward may expose any of the three phases first.
-    if (st.mode == M_ACT && st.act_t < ACT_BLOW && armed_pose(st.atk) == 1 && W->left >= 0) {
+    if (st.mode == M_ACT && st.act_t < ACT_BLOW && blade_pose(st.atk) == 1 && W->left >= 0) {
         u8 slot;
         for (slot = 0; slot < 3; slot++) {
             u8 pose = weapon_pose(st.atk, slot + 2);

@@ -160,6 +160,7 @@ FSV2..8 migrate on read; old offsets never move. `SaveUnit` 176 bytes, 16 ordina
 | ffko | FKO1 | chapter | 2,876 | 11 physical KO poses (6 pairs + mirrors) |
 | ffma | FMA1 | core | 13,082 | 16 appearances + portraits, 48 jobs, 255 names |
 | ffmb / ffmc / ffmd | FMB1 | (to move to core) | 63,786 / 60,904 / 10,876 | battle bodies, 16 appearances |
+| ffme | FMG1 | core | 35,214 | the monsters' 47 technique gestures |
 | ffeg / ffwb | FEG2 / FWB1 | core | 640 / 285 | eggs / breeding rules |
 
 Monster total installed: 149,573 bytes. Shared font (2026-10-24): flow bank 13,126 -> 9,736,

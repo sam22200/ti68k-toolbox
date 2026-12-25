@@ -146,6 +146,7 @@ def main():
             (data/'ffmb.bin').write_bytes(body)
             run([ROOT/'tools/gcc4ti-bin/bin/ttbin2oth','-89','dat','ffmb.bin','ffmb'],data)
             files['ffmb']=data/'ffmb.89y'
+            (data/'ffme.bin').unlink(missing_ok=True);files.pop('ffme',None)   # its references are the chapter's banks'
         empty=out/'none.keys';empty.write_text('0\n')
         rotations=out/'rotate.keys';rotations.write_text('12 F1\n13\n50 F5\n51\n')
         pan=out/'pan.keys';pan.write_text('4 A\n5\n12 RIGHT\n45\n50 DOWN\n85\n')   # Move, then the cursor walked: the camera follows

@@ -291,6 +291,24 @@ def frames(seq, anim):
     return [s['frame'] for s in t['steps']], t['end']
 
 
+# The gesture each animation plays on the TI (skill fft-unit-gestures; fft.c GK_*). An animation
+# that is not here keeps the raised arms (C8: the wind-up, then the blow frame).
+GK = dict(CAST=0, SWAY=1, SWAY_ONCE=2, STEAL=3, CROUCH=4, SEAL=5, HALF=6, STRIKE=7, FIST=8)
+GESTURE = {0x28: 'SWAY', 0x56: 'SWAY', 0x57: 'SWAY', 0x6c: 'SWAY', 0x66: 'SWAY_ONCE', 0x69: 'SWAY_ONCE',
+           0x71: 'STEAL', 0x72: 'STEAL', 0x16: 'CROUCH', 0x6d: 'SEAL', 0x22: 'HALF',
+           0x3e: 'FIST', 0x41: 'FIST', 0x4c: 'FIST', 0x67: 'FIST', 0x68: 'FIST'}
+GESTURE_ABILITIES = 454                         # Attack 0 .. the last reaction
+
+
+def gesture_table():
+    """Two abilities a byte, the even one in the high half: each ability's gesture."""
+    kinds = bytearray(GESTURE_ABILITIES)
+    for r in abilities():
+        if r['id'] < GESTURE_ABILITIES and r['action']:
+            kinds[r['id']] = GK['STRIKE' if len(r['action']) > 3 else GESTURE.get(r['action'][0], 'CAST')]
+    return bytes(kinds[i] << 4 | kinds[i + 1] for i in range(0, GESTURE_ABILITIES, 2))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--abilities', action='store_true', help='list abilities with their animations')

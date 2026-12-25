@@ -15,14 +15,44 @@ static u8 monster_body_active(u8 i)
 {
     return (u8)(!DC_OBJ(st.unit[i].dc)&&monster_body_of(st.unit[i].job)!=RT_NULL);
 }
-// The current frame: Dead, hurt, the attacker's blow (held on its last frame), the
-// walker, otherwise the idle loop, staggered per unit like the human idle.
+// The technique unit i is performing has its own gesture: its row in ffme, or null.
+static const u8 *monster_gesture(void)
+{
+    const u8 *b=body_gfx[MB_BANKS];u16 k=(u16)(st.abil-MB_ABILITY0);
+    return b&&st.abil!=NO_ABIL&&k<MB_ABILITIES&&b[8+k]?b+MG_ROWS+MG_ROW*(b[8+k]-1):RT_NULL;
+}
+// The attacker's gesture begins (attack_step, MOD_BODY op 250): its length each way, and the
+// tick the action waits for. Without ffme nothing waits: the old eleven ticks.
+static u8 monster_body_start(u8 i)
+{
+    const u8 *b=body_gfx[MB_BANKS],*bank=monster_body_of(st.unit[i].job),*g;u8 f;
+    if(!b||!bank||st.abil==ABIL_DEFEND)return 0;
+    W->body_who=(u8)(i+1);
+    g=monster_gesture();
+    if(g){W->body_ticks[0]=g[3];W->body_ticks[1]=g[7];W->body_need=g[8];return 1;}
+    f=st.unit[i].job;
+    g=bank+MB_ANIM(RD16(bank,2),MB_ANIMS*bank[8+f-MB_JOB0]+2*MB_ATTACK);
+    W->body_ticks[0]=g[3];W->body_ticks[1]=g[7];
+    for(f=(u8)(f-MB_JOB0),i=0;f>=3;f=(u8)(f-3))i++;     // three jobs a family
+    W->body_need=b[(st.abil==NO_ABIL?MG_LANDS:MG_STRIKES)+i];
+    return 1;
+}
+// The gesture still playing for unit i on this facing: 1, and its picture is the attacker's.
+static u8 monster_body_acts(u8 i,u8 back)
+{
+    return (u8)(st.mode==M_ACT&&i==st.atk&&W->body_who==i+1&&st.act_t>=ACT_WIND&&
+                st.unit[i].hp&&W->body_t<W->body_ticks[back]);
+}
+// The current frame: Dead, hurt, the attacker's blow, the walker, otherwise the idle loop,
+// staggered per unit like the human idle.
 static const u8 *monster_body_pose(const u8 *bank,u8 rot,u8 i)
 {
     u8 dir=unit_direction(rot,i),pose=unit_pose(i),anim=MB_IDLE,hold=0;
     u16 t=(u16)(st.tick+11*i);
     if(pose==P_KO)anim=MB_DEAD;
     else if(pose==P_HIT)anim=MB_HURT;
+    else if(monster_body_acts(i,(u8)(dir&1))){anim=MB_ATTACK;hold=1;t=W->body_t;}
+    else if(st.mode==M_ACT&&W->body_who==i+1){}          // it is over: idle until the action ends
     else if(pose==P_WIND||pose==P_BLOW||pose==P_THROW){
         anim=MB_ATTACK;hold=1;t=st.mode==M_ACT&&i==st.atk?(u16)(st.act_t-ACT_WIND):0;
     }else if(st.mode==M_WALK&&i==st.sel)anim=MB_WALK;
@@ -77,18 +107,17 @@ static BodyShift *body_shift_slot(u8 i)
     }
     return RT_NULL;
 }
+// A picture and where it stands: the bank's own feet, or a gesture's (which may leave the
+// ground, and whose picture may be unpacked: never kept shifted, and no family box, e).
+typedef struct { const u8 *g,*e; s8 ay,ax; } BodyPic;
 // The top row of the drawn body relative to the feet (for the markers above it).
-static u8 draw_monster_body(s16 sx,s16 sy,u8 rot,u8 i,const Cover *c)
+static u8 body_picture(s16 sx,s16 sy,u8 rot,u8 i,const Cover *c,const BodyPic *pic)
 {
-    const u8 *g,*e;u8 h,wb,ay,mirror,strips,c0,sc,r,rows,wet,flash=unit_flash(i),depth;
+    const u8 *g=pic->g,*e=pic->e;u8 h,wb,ay,mirror,strips,c0,sc,r,rows,wet,flash=unit_flash(i),depth;
     u8 r0[3],r1[3],first=0,last=0;u16 n,bh,l[2*MB_ROWS],d[2*MB_ROWS],m[2*MB_ROWS],kw[3*MB_ROWS];u8 cb[10];
     s16 x,y,wy;RtSprite sp;BodyShift *bshift;u8 bkey;
-    {const u8 *bank=DC_OBJ(st.unit[i].dc)?RT_NULL:monster_body_of(st.unit[i].job);
-     if(!bank)return 0;
-     e=monster_body_box(bank,st.unit[i].job);
-     g=monster_body_pose(bank,rot,i);}
-    h=g[0];wb=g[1];ay=g[2];mirror=(u8)(unit_direction(rot,i)>>1);
-    x=sx-(mirror?(s16)(8*wb-g[3]):g[3]);y=sy-ay;
+    h=g[0];wb=g[1];ay=(u8)pic->ay;mirror=(u8)(unit_direction(rot,i)>>1);
+    x=sx-(mirror?(s16)(8*wb-pic->ax):(s16)pic->ax);y=sy-ay;
     g+=4;n=(u16)(h*wb);rows=h;strips=(u8)(wb>>1);bh=(u16)(2*h);
     wet=(u8)(c?c->wet:unit_in_water(i));depth=c?c->depth:255;
     wy=sy-UNIT_FOOT+WATER_ROWS;                // the human crop line, from the same feet
@@ -98,15 +127,17 @@ static u8 draw_monster_body(s16 sx,s16 sy,u8 rot,u8 i,const Cover *c)
     // scenery, the picture or ExtGraph's shift again. A 16-column body is already inside
     // the budget thirteen at a time (248,346 cycles against 458,284), so it stays on the
     // ExtGraph path and spares both a slot and the code.
-    bshift=(strips<=2&&rows<=MB_SHIFT_ROWS&&
+    bshift=(e&&strips<=2&&rows<=MB_SHIFT_ROWS&&
             (u16)x<=(u16)(RT_PBYTES*8-32))?body_shift_slot(i):RT_NULL;
-    bkey=(u8)(flash|(u8)(wet<<2));
+    bkey=(u8)(flash|(u8)(wet<<2)|(u8)(mirror<<3));   // mirrored about its middle, a body keeps its x
     if(bshift&&bshift->g==g&&bshift->x==x&&bshift->y==y&&bshift->d==depth&&
        bshift->rot==rot&&bshift->flags==bkey&&          // the height follows from them
        body_rows_blit(x,y,bshift->row,rows))return ay;
     for(c0=0;c0<3;c0++){r0[c0]=rows;r1[c0]=0;}  // per strip: the rows the scenery really bites
     if(depth!=255){
-        u8 eh=e[0],ewb=e[1],eay=e[2],eax=e[3],enb=(u8)(ewb+1),f0,f1,kept;
+        static const u8 none[4];             // a gesture: no box, its own rows are read instead
+        const u8 *box=e?e:none;
+        u8 eh=box[0],ewb=box[1],eay=box[2],eax=box[3],enb=(u8)(ewb+1),f0,f1,kept;
         s16 ebx=(s16)(sx-(mirror?(s16)(8*ewb-eax):(s16)eax)+st.camx),eby=(s16)(sy-eay+st.camy);
         s16 bx=x+st.camx,by=(s16)(y+st.camy),b0=bx>>3,off,into=(s16)(b0-(ebx>>3));
         u8 shift=(u8)(bx&7),nb=(u8)(wb+1);BodyDepth v;
@@ -114,7 +145,8 @@ static u8 draw_monster_body(s16 sx,s16 sy,u8 rot,u8 i,const Cover *c)
         // The family's box holds every one of its poses, so what stands in front of it is
         // the same whatever the body is doing: read once per place, and keep those rows'
         // bytes, so a new picture of the same animation reads nothing at all.
-        if(c&&c->bvalid&&c->bx==ebx&&c->by==eby&&c->bd==depth&&c->brot==rot){
+        if(!e){f0=1;f1=0;kept=0;first=0;last=rows;}
+        else if(c&&c->bvalid&&c->bx==ebx&&c->by==eby&&c->bd==depth&&c->brot==rot){
             f0=c->b0;f1=c->b1;kept=(u8)(c->bvalid==2);
         }else{
             Cover *keep=(Cover *)c;      // W->cover is the unit's own mutable record
@@ -193,4 +225,30 @@ static u8 draw_monster_body(s16 sx,s16 sy,u8 rot,u8 i,const Cover *c)
         body_rows_blit(x,y,bshift->row,rows);
     }
     return ay;
+}
+// The slot of the gesture's own clock; a stream is unpacked on the stack for this frame only
+// (350 bytes on average: about 12,000 cycles, one unit).
+static u8 __attribute__((noinline)) draw_monster_gesture(s16 sx,s16 sy,u8 rot,u8 i,const Cover *c,const u8 *bank,const u8 *row,u8 back)
+{
+    const u8 *b=body_gfx[MB_BANKS],*seq=row+4*back,*w,*p;u16 raw[2+2*MB_ROWS*6],slots=RD16(b,2),at=RD16(seq,0);
+    u8 n=seq[2],t=W->body_t;BodyPic pic;
+    p=b+MG_ROWS+MG_ROW*b[6];w=p+2*slots;
+    while(--n&&t>=w[at])t=(u8)(t-w[at++]);
+    pic.e=RT_NULL;
+    pic.ay=(s8)w[slots+at];pic.ax=(s8)w[(u16)(2*slots)+at];
+    at=RD16(p,at);
+    if(at&1){lzsa1_asm(b+(at&~1U),(u8 *)raw);pic.g=(const u8 *)raw;}
+    else pic.g=bank+at;
+    return body_picture(sx,sy,rot,i,c,&pic);
+}
+static u8 draw_monster_body(s16 sx,s16 sy,u8 rot,u8 i,const Cover *c)
+{
+    const u8 *bank=DC_OBJ(st.unit[i].dc)?RT_NULL:monster_body_of(st.unit[i].job),*row;
+    u8 back=(u8)(unit_direction(rot,i)&1);BodyPic pic;
+    if(!bank)return 0;
+    if(monster_body_acts(i,back)&&unit_pose(i)!=P_HIT&&(row=monster_gesture())!=RT_NULL)
+        return draw_monster_gesture(sx,sy,rot,i,c,bank,row,back);
+    pic.g=monster_body_pose(bank,rot,i);pic.e=monster_body_box(bank,st.unit[i].job);
+    pic.ay=(s8)pic.g[2];pic.ax=(s8)pic.g[3];
+    return body_picture(sx,sy,rot,i,c,&pic);
 }

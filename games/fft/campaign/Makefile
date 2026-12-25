@@ -22,7 +22,7 @@ BANKS := ffs1 ffs2 ffs9 ffflow fftitle ffbm ffbn ffbo ffbp ffbq ffmg ffwm ffcj f
 # and left ffbp from the run before, and the check then ran against a mixed set -- a TI
 # screen that matched nothing.
 CORE_BANKS := data/ffbm.89y data/ffbn.89y data/ffbo.89y data/ffbp.89y data/ffbq.89y
-BANKS += ffwb ffeg ffma ffmb ffmc ffmd ffsh ffsk ffid ffbr ffru ffpr ffpe ffpt ffsv
+BANKS += ffwb ffeg ffma ffmb ffmc ffmd ffme ffsh ffsk ffid ffbr ffru ffpr ffpe ffpt ffsv
 # The effect layer: its index and one bank an effect. They are CORE resources --
 # an ability's effect does not belong to the chapter the battle is in -- and adding
 # one is a line in `ffex` plus its bank, here and in packages/core.json.
@@ -172,6 +172,12 @@ campaign-objectives-check:
 campaign-monster-ko-check:
 	$(PY) -m unittest discover -s ../tools -p 'test_monster_ko_*.py'
 	$(PY) check_monster_ko.py
+.PHONY: campaign-monster-gestures-check
+campaign-monster-gestures-check: data/ffme.89y
+	$(PY) check_monster_gestures.py --native
+.PHONY: campaign-human-gestures-check
+campaign-human-gestures-check:
+	$(PY) check_human_gestures.py
 .PHONY: campaign-monster-body-check
 campaign-monster-body-check:
 	$(PY) check_monster_body.py
@@ -1429,6 +1435,9 @@ data/ffgd.bin: water_dump.c ../ring_scene.inc   # its glints and Move camera tab
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/scene_staging.py $(wildcard ../manifest/scenes/*.json) ../tools/surface_data.py ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin $(RT)platform-sw/amsfont.h | x/ffgv0-tail
 	$(PY) ../tools/chapter_desc.py campaign
 
+# the poses' numbers (../units.h) and each ability's gesture (data/weapons.h), generated: a tree kept
+# from before a new pose compiled the modules on the old ones (the gate, 2026-12-25)
+data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/ffbq.bin: ../fftu.bin ../fftw.bin ../opening/data/assets.stamp
 data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/ffbq.bin &: data/surface_set.h data/surface_parts.h ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
 	$(PY) ../tools/module.py data/ffbm.bin battle.c 35 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --fifth data/ffbq.bin --companion MOD_COMPANION --companion-peer MOD_SAVE_READER,MOD_BODY --own MOD_SURF,MOD_SCENARIO
 	@touch data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/ffbq.bin data/modules.h
@@ -1527,6 +1536,9 @@ MONSTER_BODY_FAMILIES ?= all
 data/ffmb.bin data/ffmc.bin data/ffmd.bin &: ../tools/monster_body_assets.py ../tools/monster_eyes.py ../tools/monster_body_bank.py ../tools/monster_appearance.py x/monster-family-review/ffmr.bin x/monster-combat-review/results.json $(MONSTER_LOOKS)
 	$(PY) ../tools/monster_body_assets.py --families $(MONSTER_BODY_FAMILIES) -o data/ffmb.bin --preview x/monster-body/sheet.png
 	@touch data/ffmb.bin data/ffmc.bin data/ffmd.bin
+# The techniques' own gestures: references into the three banks above, and what they lack.
+data/ffme.bin: ../tools/monster_gestures.py ../tools/action_anims.py data/ffmb.bin data/ffmc.bin data/ffmd.bin
+	$(PY) ../tools/monster_gestures.py -o $@
 
 FLOW_STATE := x/mandalia/gariland-deployment.state
 $(FLOW_STATE):

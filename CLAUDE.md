@@ -368,6 +368,10 @@ that kind of task.
   `references/column-storage.md` is the storage by columns of scenes and battle views (a quarter
   smaller, same pixels) and how to use it elsewhere. Faces and eyes: `fft-assets`,
   `references/faces-and-eyes.md`.
+- `fft-unit-gestures`: the combat gestures of FFT's humans and monsters: the user's minimal set
+  chosen on Ramza (master gestures, static rule, shared pictures, who gets what), the monsters'
+  bank cut from 53 KB to 35 by reusing the closest picture (`thin()`), how to add, cost, film
+  and check a gesture, the traps met. Read it before ripping or wiring a combat pose.
 - `fft-sound`: **for every new FFT screen, menu, scene or battle**: its original music and sounds on
   the 3DS, wired on both sides (a readable field in the TI state; tune, sounds, journal line, test and
   app rebuild in `tools/ti3ds`), the tune taken from the disc or the decompilation, never guessed.

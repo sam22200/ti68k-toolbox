@@ -151,7 +151,8 @@ static void trials(void)
     // selection is portable logic, so it is checked here and not on the 68000, whose
     // build of this harness holds no campaign save.
     {
-        SaveUnit *s;
+        static Save save;SaveUnit *s;
+        battle_save.view=&save;
         save.n=3;memset(save.unit,0,3*sizeof save.unit[0]);
         save.unit[0].type=2;save.unit[0].job=0x4A;save.unit[0].level=1;
         save.unit[1].type=0;save.unit[1].job=0x4A;save.unit[1].level=1;
