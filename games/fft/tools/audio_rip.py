@@ -349,7 +349,7 @@ def tables():
     import chapter_census
     c = chapter_census.Census(str(CUE))
     maps, chapter = bytearray(128 * 4), set()
-    for g in c.groups():
+    for g in sorted(c.groups(), key=lambda g: not g['battle']):    # a map's battle before the scenes played on it
         row = c.attack[c.rows[g['head']]['offset']:][:24]
         m1, m2 = row[5], row[6]
         ops = [(e, op, a) for e in g['events'] for op, a in c.scripts[e]['ops']]
