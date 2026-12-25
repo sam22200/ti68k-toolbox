@@ -46,6 +46,7 @@ static void fair_play(u16 scenario, const char *bname, unsigned frames)
         for (i = 0; i < NUNIT; i++) {
             u16 bd;
             if (!(dbg_unit_vis & (1UL << i)) || !(dbg_unit_drawn & (1UL << i)) || unit_pose(i) || unit_still(&st.unit[i]) || DC_OBJ(st.unit[i].dc) || POSE_NOW(i) || unit_monster(&st.unit[i])
+                || unit_feet(st.rot, i).y - st.camy - UNIT_FOOT >= RT_H        // only its mark shows, the body is below
                 || dbg_frame_excused) { last[i] = 0xFFFF; wait[i] = 0; continue; }
             bd = dbg_unit_key[i];
             if (bd != last[i]) { last[i] = bd; wait[i] = 0; continue; }
