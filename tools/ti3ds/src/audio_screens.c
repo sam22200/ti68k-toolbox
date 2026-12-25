@@ -136,7 +136,7 @@ static uint32_t handles(uint32_t a)                  /* the next used slot of th
 #define O(f) old[L_##f]
 #define UP(f) (!O(f) && N(f))                        /* it opens */
 
-enum { T_TITLE = 100, T_SAVE = 41, T_DEPLOY = 42, T_MAP = 27, T_SHOP = 28, T_OFFICE = 29, T_FUR = 30, T_BAR = 33, T_FORM = 31, T_CARD = 3, T_JOB = 49 };
+enum { T_TITLE = 100, T_SAVE = 41, T_DEPLOY = 42, T_MAP = 27, T_SHOP = 28, T_OFFICE = 29, T_FUR = 30, T_BAR = 33, T_FORM = 31, T_CARD = 3, T_JOB = 49, T_PROLOGUE = 34 };
 enum { S_DISMISS = 9, S_EQUIP = 0x0A, S_SWAP = 0x11, S_HELP = 0x12, S_ERROR = 0x30, S_TAKEN = 0x3C, S_ARRIVE = 0x43, S_LEAVE = 0x6C, S_PATH = 0x76, S_GIL = 0x97, S_LEARNED = 0x98 };
 
 static int key;                                      /* the last key pressed, until something answered it */
@@ -281,11 +281,30 @@ static int is_card(uint32_t p)                       /* a scene set of titles on
     return n > 0;
 }
 
+/* the scenes that are no event of the original, so whose text names no tune: theirs, by scene set */
+static const struct { uint8_t set, tune; const char *name; } own[] = { { 9, T_PROLOGUE, "introduction d'Alazlam" } };
+
+static int skip_prompt(void)                         /* "Skip scene?": No / Yes */
+{
+    if (UP(Scene__skip_ask)) return S_CONFIRM;
+    if (O(Scene__skip_ask) && !N(Scene__skip_ask)) return N(Scene__done) ? S_DONE : S_CANCEL;
+    return N(Scene__skip_ask) != O(Scene__skip_ask) ? S_CURSOR : 0;
+}
+
 static int scene(void)
 {
     int reveal = (int)au_rd16(s + L_Scene__open_reveal), offset = (int)au_rd16(s + L_Scene__open_offset), beat = N(Scene__open_beat);
     int was = old[L_Scene__open_reveal] << 8 | old[L_Scene__open_reveal + 1], page = old[L_Scene__open_offset] << 8 | old[L_Scene__open_offset + 1];
     uint32_t a, v;
+    unsigned k;
+    if (N(Scene__set_id) != O(Scene__set_id)) { story_reset(0); story = work = 0; fresh = 1; }   /* the next one, loaded at the same place */
+    if (!fresh && N(Scene__skip_ask) != O(Scene__skip_ask)) return skip_prompt();
+    for (k = 0; k < sizeof own / sizeof *own; k++)
+        if (own[k].set == N(Scene__set_id)) {        /* the original's introduction types and turns in silence */
+            if (fresh) jot("écran : %s", own[k].name);
+            au_play(own[k].tune, 30);
+            return 0;
+        }
     if (!work || !au_block(work, L_SceneWork)) {
         work = 0;
         if (!(au_now % 6)) for (a = handles(0); a && !work; a = handles(a)) if (au_block(au_rd32(a) + 2, L_SceneWork)) work = au_rd32(a) + 2;
