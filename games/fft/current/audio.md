@@ -38,16 +38,21 @@ Read from the decompilation, not guessed. Numbers are the original's sound ids.
 |---|---|
 | battle's opening, battle | the map's tunes, a 60-frame fade between them (a map the story never fights on: the random battles' 4, 5, 14, 15) |
 | victory / defeat | fade 60 then tune 43 (Orbonne: fade 120, no tune) / fade 90 then tune 50 |
+| the spoils' pages | the gil roll in with 4, cut after 60 frames or at the next page; another page 1 |
 | menus | cursor 3, confirm 1, cancel 2, refused 5, status 0x71, its pages 6 |
-| [F1] / [F5] | 0x0B / 0x0C while the view turns, 0x0D at its end; the game's own turns are silent |
-| jump, landing | 0x27, then 0x29 (0x23 in water); flat steps are silent, as in the original |
-| a spell, an item, a skill | its effect file's sounds: the first when the effect starts (`ACT_HIT` - 1), its strike when the damage lands, an area's next victims one by one |
+| [F1] / [F5] | 0x0B / 0x0C while the view turns, 0x0D at its end: the player's turns and the game's, on anybody's turn |
+| the facing at the end of a turn | 3 as it turns, 1 once chosen, 2 back to the menu |
+| a crystal or a chest taken, by anyone | 0x85 |
+| walking | silent: a flat step, a small rise (a hop), an AI's turn and its walk have no sound of their own in the original |
+| jump, landing | a rise of 8 half units or more at the tiles' edge: 0x27, then 0x29 (0x23 in water); a drop of 7 or more: the landing alone; a small hop into water: the splash |
+| a spell, an item, a skill | (its file asked for as the action begins: `AU_LOAD`) its effect file's sounds: the first when the effect starts (`ACT_HIT` - 1), its strike when the damage lands, an area's next victims one by one |
 | a spell starts to charge | 0x1F, a summon 0x21, for 90 frames |
 | rain (weather 3 or 4) | ambience 2, looped; at 4 a thunderclap (3 or 0xE) one frame in 480. Drizzle and snow are silent |
-| attack | the weapon type's swing, then its hit; critical 0x72; a miss has no hit sound; monsters 0x92 |
+| attack | the weapon type's swing, then its hit; critical 0x72; monsters 0x92 |
+| a miss | a weapon or a shield in the way: the weapon type's guard; an accessory, the class's evasion, nothing to steal: 0x30; the hit roll itself lost: nothing. The game says which in `State.push_cell` (`magic_evasion.inc`; a blow that misses pushes nobody) |
 | KO | 0x9A man, 0x45 woman, 0x46 monster |
 | level up | tune 45 over the music, which fades out and comes back where it was |
-| dialogue | 0x73 as letters appear, 0x2D at a new page |
+| dialogue | 0x73 as letters appear; its pages turn in silence (0x2D is for the text windows without a portrait: a rumor's pages) |
 
 ## What plays elsewhere
 
@@ -77,8 +82,9 @@ nothing as long as it keeps the original's text.
 
 **Menus**: the key last pressed gives the sound once the screen has answered it: arrows 3, [ENTER]
 or [2nd] 1, [SHIFT] or [ESC] 2, F1-F5 and a sheet's tabs 6, help 0x12, refused 5 or 0x30, gil that
-changes hands 0x97, equipped 0x0A, learned 0x98, dismissed 9, saved or deployed 0x85, a journey 0x76
-then 0x43, into a battle 0x6C. An ignored key is silent. The music fades out when no screen is found
+changes hands 0x97, equipped 0x0A, learned 0x98, dismissed 9, saved or deployed 0x85, a journey 1
+then 0x43 at its end, into a battle 0x6C. A path that opens, 0x76: once, when the map comes back after a won
+battle (the port has no random battle yet: they must not sound it). An ignored key is silent. The music fades out when no screen is found
 for 4 seconds (the game is left).
 
 **A new screen**: skill `fft-sound`, both sides, every time.
@@ -116,6 +122,13 @@ places, screens and dialogue into the emulator's event list, beside the AMS erro
 file, costs nothing in the game, and is off in the PC host unless asked (`--journal`). A place or a
 screen is told once it has held still: the AI tries tiles before it moves, the map's fade draws two
 screens in turn.
+
+## A spell's sound on time
+
+The event is on time; what was late (2-3 s heard on the console, 2026-12-25) was the effect file, up to
+790 KB read from the SD in the audio thread. It is now read into memory, 32 KB a turn of the thread, from the
+action's first frame (or as soon as an ability is picked), the last four files kept. `/status` says how it went:
+`spell_load_ms`, `spell_late_ms`, `spell_late_max` (what the sound still had to wait).
 
 ## Not there yet
 
