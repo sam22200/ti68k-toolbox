@@ -93,8 +93,12 @@ gestures of the 77 techniques 0x109..0x155 that are not the family's attack.
   technique strikes after 6 to 70.
 - `draw_monster_gesture` picks the slot of the running tick. A gesture has no family box: its
   own rows are read against the scenery.
-- A picture `ffmb`..`ffmd` already hold is read there; a new one (216) is unpacked on the
+- A picture `ffmb`..`ffmd` already hold is read there; a new one (137) is unpacked on the
   stack from its LZSA1 stream, once a draw.
+- Of the 216 new pictures the gestures use, 137 ship (53 KB to 35, the user's choice of
+  2026-12-25): `thin()` keeps those that correct the most of the body per KB (`WORTH`), and the
+  others show the family's closest picture at the same feet. 25 gestures of 47 are unchanged;
+  the furthest from the original are Stab Up, the dragon's Dash and Wave Around.
 
 Big-endian: `FMG1`; slots u16; gestures u8, 0; 77 x u8 ability -> gesture + 1 (0: the attack),
 0; 16 x u8 tick the family's attack lands; 16 x u8 tick it strikes as a technique; then per

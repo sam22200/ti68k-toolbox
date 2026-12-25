@@ -9,8 +9,19 @@ The original's human sheets hold about 80 combat animations. The TI keeps a few 
 gestures**; every other animation plays one of them. The user chose them group by group on
 Ramza (2026-12-25) and the same table serves every human character.
 
-**State: decided, not built.** Today the TI has the walk, the blow (F1), the throw, the hurt, the
-kneel, the body down, the guard and the levelling cheer (C8). Nothing plays K4, J2 or L1 yet.
+**State (2026-12-25): built for the attacker and the charging caster**, the pictures ripped for
+Ramza alone (his Orbonne and Academy sheets). Every other body plays the same gestures with
+pictures it already has (`units.STAND_IN`): adding one is its sheet in `units.GESTURE_SHEETS`.
+Not built: the gestures of reactions and statuses (hidden item, Confusion, the parries), the
+samurai's raised katana, Spin Fist's turn (it plays F1), Dash's slide.
+
+- Pictures: `units.GESTURES`, after DEFEND in each body's block (`GP_SWAY`..`GP_HALF`).
+- Which gesture: `action_anims.gesture_table()`, 4 bits an ability in the blade bank `ffcw`; a
+  weapon's own strike follows its range (`fft.c`, `human_gesture`: 4 and more aim, 3 sways).
+- Clock: `W->body_t`, the monsters' (`monster_body_hold`): the action waits for the theft (20
+  ticks) and for the shot (23), `gesture_pose` picks the pose.
+- Check: `make -C games/fft/campaign campaign-human-gestures-check`; `check_human_gestures.py
+  --film DIR --case N [--before]` writes a gesture's pictures, one a tick.
 
 Animation ids are SEQ script index / 2 (`games/fft/tools/action_anims.py` says which action plays
 which, from the decompilation). Frames are TYPE1's, front / back.
@@ -56,9 +67,9 @@ the plain punch's pictures only; Spin Fist alternates its last front and back fr
 ticks. The same trick on F1's (90 / 139) costs no picture.
 **No art of its own:** Dash `0x6a`: existing frames, or the body simply slid.
 
-**Not chosen by the user yet** (what this file proposes):
+**Accepted as proposed** ("go avec tes recommandations", 2026-12-25):
 
-| Original | Proposal |
+| Original | On the TI |
 |---|---|
 | `0x50` `0x51` `0x52` gun | J2 |
 | `0x22` half crouch, `0x20` landing | L1's half-crouch picture (19 / 20) |
@@ -83,7 +94,7 @@ agree within a few tens). A body is about 200 pixels.
 | Set | New pictures a body | Ramza | The 36 generic job bodies |
 |---|---|---|---|
 | Every master complete | 14 | 2.4 KB | 83 KB |
-| **With the shared pictures** (proposed) | 8: 35 36 37 38 121 170 19 20 | 1.4 KB | 48 KB |
+| **With the shared pictures** (accepted) | 8: 35 36 37 38 121 170 19 20 | 1.4 KB | 48 KB |
 
 ## Who gets what
 
