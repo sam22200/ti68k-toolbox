@@ -7837,14 +7837,18 @@ static u8 update(u8 fast)
             st.camx = scene_x(st.rot, u, v) - px; st.camy = scene_y(u, v) - py;
             cam_clamp(&st.camx, &st.camy);
         }
-    } else if (!fast && input_pressed(K_F5 | K_F1)) {   // the player's view from now on: [F1]
-        // (the 3DS's L) +1, [F5] (R) -1, swapped on the user's word (2026-12-17)
-        st.turn = view_turn(view_next(input_pressed(K_F1) ? 1 : -1)); st.turn_t = 0;
-        st.want = st.prot = 0xFF;
-        st.cam_hand = 1;
-    } else if (st.want != 0xFF) {                  // turning to the view an AI unit wants
-        if (st.want == st.rot) st.want = 0xFF;
-        else { st.turn = view_turn(st.want); st.turn_t = 0; }
+    } else {
+        u8 q = st.want;                            // the view an AI unit wants (0xFF: none)
+        if (!fast && input_pressed(K_F5 | K_F1)) { // the player's view from now on: [F1]
+            // (the 3DS's L) +1, [F5] (R) -1, swapped on the user's word (2026-12-17)
+            q = view_next(input_pressed(K_F1) ? 1 : -1);
+            st.want = st.prot = 0xFF;
+            st.cam_hand = 1;
+        }
+        if (q != 0xFF) {
+            if (q == st.rot) st.want = 0xFF;
+            else { st.turn = view_turn(q); st.turn_t = 0; }
+        }
     }
 
 #ifdef FFT_CHAPTER
