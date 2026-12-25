@@ -1,7 +1,8 @@
 /* ti3ds: plays audio.c's events on the 3DS. Music: stereo IMA ADPCM streamed from the SD on ndsp
    channel 0, looped at its own points; the short tunes over it on channel 7. Effects: a bank kept
-   in memory, decoded when they start, on channels 1-6. The DSP mixes: this thread only reads and
-   decodes (core 0, the one the 68000 does not use). Files: games/fft/tools/audio_rip.py. */
+   in memory, decoded when they start, on channels 1-6; the spells' come from the SD on the same
+   channels, the ambiences too, looped on channels 8-10 with their own volume ramps. The DSP
+   mixes: this thread only reads and decodes (core 0, the one the 68000 does not use). Files: games/fft/tools/audio_rip.py. */
 #include <3ds.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +15,9 @@
 #define SPB 2041
 #define NBUF 12                                      /* 12 blocks: 748 ms of music ahead */
 #define NSFX 6
+#define NENV 3
+#define SYSTEM_N 168                                 /* sfx.ffb: the game's own effects, then its ambiences */
+#define TUNE_FADE 30                                 /* 120 ticks of the original's 240 Hz driver */
 static Thread th;
 static volatile int run;
 static int ready, files;
@@ -129,7 +133,7 @@ static int tune_tick(Tune *t)                        /* 0 = it came to its end *
 
 static void music_play(int id) { gain = 1; slope = 0; queued = 0; tune_play(&music, id, vol_music); }
 
-/* a short tune: the music fades out in 120 frames, waits, and fades back in 120
+/* a short tune: the music fades out in 30 frames, waits, and fades back in 30
    (main_sound_play_tune, main_sound_update_tunes) */
 static void tunes_tick(float frames)
 {
@@ -145,33 +149,107 @@ static void tunes_tick(float frames)
     }
     if (jingle.f && !tune_tick(&jingle)) {
         ndspChnSetPaused(0, paused);
-        if (queued) music_play(queued); else slope = 1 / 120.0f;
+        if (queued) music_play(queued); else slope = 1.0f / TUNE_FADE;
     } else if (!jingle.f) tune_tick(&music);
 }
 
-/* ---- effects: audio/sfx.ffb = "FFB1", count, count x { offset, samples }, then the blocks ---- */
-static u8 *bank;
+/* ---- effects: audio/sfx.ffb = "FFB2", count, count x { offset, samples, loop start }, then the blocks;
+   audio/spell_NNN.ffb = "FFS1", 0, 3 x { offset, samples }: effect file NNN's start, strike, next target ---- */
+typedef struct { ndspWaveBuf w[2]; s16 *pcm; unsigned id; } Voice;
+static u8 *bank;                                     /* the directory and the game's own effects */
 static u32 *dir;
-static struct { ndspWaveBuf w; s16 *pcm; unsigned id; } sf[NSFX];
+static FILE *env_f;
+static Voice sf[NSFX], ev[NENV];
+static float env_gain[NENV], env_to[NENV], env_step[NENV], env_left[NENV];    /* env_left: frames still to play, 0 = free */
 static int sf_next;
+
+/* n samples decoded from the bank or a file, looped from `loop` on when it has one */
+static int voice_play(Voice *v, int ch, unsigned id, FILE *f, u32 at, u32 n, u32 loop, float vol)
+{
+    static u8 raw[BLOCK];
+    u32 i, blocks = (n + SPB - 1) / SPB;
+    int k, two = loop && loop < n;
+    ndspChnWaveBufClear(ch);
+    if (v->pcm) linearFree(v->pcm);
+    v->id = ~0u;
+    if (!(v->pcm = linearAlloc(blocks * SPB * 4))) return 0;
+    if (f) fseek(f, (long)at, SEEK_SET);
+    for (i = 0; i < blocks; i++) {
+        if (f && fread(raw, 1, BLOCK, f) != BLOCK) return 0;
+        decode(f ? raw : bank + at + i * BLOCK, v->pcm + i * SPB * 2);
+    }
+    DSP_FlushDataCache(v->pcm, n * 4);
+    memset(v->w, 0, sizeof v->w);
+    v->id = id;
+    ndspChnReset(ch); ndspChnSetFormat(ch, NDSP_FORMAT_STEREO_PCM16); ndspChnSetRate(ch, RATE); mix(ch, vol);
+    ndspChnSetPaused(ch, paused);
+    v->w[0].data_pcm16 = v->pcm; v->w[0].nsamples = two ? loop : n;
+    if (two) { v->w[1].data_pcm16 = v->pcm + 2 * loop; v->w[1].nsamples = n - loop; v->w[1].looping = true; }
+    for (k = 0; k <= two; k++) ndspChnWaveBufAdd(ch, &v->w[k]);
+    return 1;
+}
+
+static int voice_free(unsigned id)                   /* the same sound again restarts it; else the oldest goes */
+{
+    int c;
+    for (c = 0; c < NSFX && !(sf[c].id == id && ndspChnIsPlaying(1 + c)); c++) ;
+    if (c == NSFX) { c = sf_next; sf_next = (sf_next + 1) % NSFX; }
+    return c;
+}
 
 static void sfx_play(unsigned id)
 {
-    u32 n, i, blocks;
+    const u32 *d = bank ? dir + 2 + 3 * id : NULL;
     int c;
-    if (!bank || vol_sfx <= 0 || id >= dir[1] || !(n = dir[2 + 2 * id + 1])) return;
-    for (c = 0; c < NSFX && !(sf[c].id == id && ndspChnIsPlaying(1 + c)); c++) ;     /* again: it restarts */
-    if (c == NSFX) { c = sf_next; sf_next = (sf_next + 1) % NSFX; }
-    ndspChnWaveBufClear(1 + c);
-    if (sf[c].pcm) linearFree(sf[c].pcm);
-    blocks = (n + SPB - 1) / SPB;
-    if (!(sf[c].pcm = linearAlloc(blocks * SPB * 4))) return;
-    for (i = 0; i < blocks; i++) decode(bank + dir[2 + 2 * id] + i * BLOCK, sf[c].pcm + i * SPB * 2);
-    DSP_FlushDataCache(sf[c].pcm, n * 4);
-    memset(&sf[c].w, 0, sizeof sf[c].w);
-    sf[c].id = id; sf[c].w.data_pcm16 = sf[c].pcm; sf[c].w.nsamples = n;
-    ndspChnReset(1 + c); ndspChnSetFormat(1 + c, NDSP_FORMAT_STEREO_PCM16); ndspChnSetRate(1 + c, RATE); mix(1 + c, vol_sfx);
-    ndspChnWaveBufAdd(1 + c, &sf[c].w);
+    if (!bank || vol_sfx <= 0 || id >= SYSTEM_N || !d[1]) return;
+    c = voice_free(id);
+    voice_play(&sf[c], 1 + c, id, NULL, d[0], d[1], id == 0x1F || id == 0x21 ? d[2] : 0, vol_sfx);  /* the charges last until AU_OFF */
+}
+
+static void spell_play(unsigned effect, int part)
+{
+    unsigned id = 0x10000 | effect << 2 | (unsigned)part;
+    char p[100];
+    u32 h[8], *d = h + 2;
+    FILE *f;
+    int c, k = part;
+    if (vol_sfx <= 0) return;
+    snprintf(p, sizeof p, "%s/spell_%03u.ffb", root, effect);
+    if (!(f = fopen(p, "rb"))) return;
+    if (fread(h, 4, 8, f) == 8 && h[0] == 0x31534646) {
+        if (!part && !d[1]) k = 1;                   /* no sound of its own when it starts: the strike's */
+        if (part == 1 && !d[1]) k = 0;               /* the strike's was played then: 0 is empty */
+        if (part == 2 && !d[5]) k = 1;
+        if (d[2 * k + 1]) { c = voice_free(id); voice_play(&sf[c], 1 + c, id, f, d[2 * k], d[2 * k + 1], 0, vol_sfx); }
+    }
+    fclose(f);
+}
+
+/* an ambience goes to a volume (of 127, 96 being the one it was rendered at) in so many frames */
+static void env_set(unsigned id, unsigned vol, unsigned frames)
+{
+    const u32 *d = bank ? dir + 2 + 3 * (SYSTEM_N + id) : NULL;
+    float to = (float)vol / 96.0f;
+    int c, k = -1;
+    for (c = 0; c < NENV; c++)
+        if (env_left[c] > 0 && (id == 0xFF || ev[c].id == id)) { env_to[c] = to; env_step[c] = (to - env_gain[c]) / (float)(frames ? frames : 1); k = c; }
+    if (id == 0xFF || k >= 0 || !vol || !bank || SYSTEM_N + id >= dir[1] || !d[1]) return;
+    for (c = 0, k = 0; c < NENV; c++) { if (env_left[c] <= 0) { k = c; break; } if (env_gain[c] < env_gain[k]) k = c; }
+    env_gain[k] = frames ? 0 : to; env_to[k] = to; env_step[k] = frames ? to / (float)frames : 0;
+    env_left[k] = d[2] == NO_LOOP ? (float)d[1] * 60.0f / RATE : 1e9f;
+    if (!voice_play(&ev[k], 8 + k, id, env_f, d[0], d[1], d[2], env_gain[k] * vol_sfx)) env_left[k] = 0;
+}
+
+static void env_tick(float frames)
+{
+    int c;
+    for (c = 0; c < NENV; c++) {
+        if (env_left[c] > 0) env_left[c] -= frames;
+        if (env_step[c] == 0) continue;
+        env_gain[c] += env_step[c] * frames;
+        if ((env_step[c] > 0) == (env_gain[c] >= env_to[c])) { env_gain[c] = env_to[c]; env_step[c] = 0; if (env_to[c] <= 0) { ndspChnWaveBufClear(8 + c); env_left[c] = 0; } }
+        mix(8 + c, env_gain[c] * vol_sfx);
+    }
 }
 
 static void event(const AuEvent *e)
@@ -183,9 +261,14 @@ static void event(const AuEvent *e)
         if (jingle.f || jingle_asked) { tune_stop(&jingle); jingle_asked = 0; ndspChnSetPaused(0, paused); }
         queued = 0; slope = -1.0f / (float)(e->id ? e->id : 1);
         break;
-    case AU_TUNE: if (!jingle.f && !jingle_asked) { jingle_asked = e->id; slope = -1 / 120.0f; } break;
+    case AU_TUNE: if (!jingle.f && !jingle_asked) { jingle_asked = e->id; slope = -1.0f / TUNE_FADE; } break;
     case AU_SFX: sfx_play(e->id); break;
-    case AU_OFF: for (c = 0; c < NSFX; c++) if (sf[c].id == e->id) ndspChnWaveBufClear(1 + c); break;
+    case AU_OFF:
+        for (c = 0; c < NSFX; c++) if (e->id == 0xFFFF || sf[c].id == e->id) ndspChnWaveBufClear(1 + c);
+        if (e->id == 0xFFFF) env_set(0xFF, 0, 1);
+        break;
+    case AU_ENV: env_set(e->id & 255, e->id >> 8, e->arg); break;
+    case AU_SPELL: spell_play(e->id & 0xFFF, e->id >> 12); break;
     }
 }
 
@@ -193,10 +276,10 @@ static void settings(void)
 {
     int c;
     if (vol_music != want_music) { vol_music = want_music; mix(0, gain * vol_music); mix(7, vol_music); }
-    if (vol_sfx != want_sfx) { vol_sfx = want_sfx; for (c = 1; c <= NSFX; c++) mix(c, vol_sfx); }
+    if (vol_sfx != want_sfx) { vol_sfx = want_sfx; for (c = 1; c <= NSFX; c++) mix(c, vol_sfx); for (c = 0; c < NENV; c++) mix(8 + c, env_gain[c] * vol_sfx); }
     if (paused != want_pause) {
         paused = want_pause;
-        for (c = 0; c < 8; c++) ndspChnSetPaused(c, paused || (!c && jingle.f));
+        for (c = 0; c < 8 + NENV; c++) ndspChnSetPaused(c, paused || (!c && jingle.f));
     }
 }
 
@@ -210,7 +293,7 @@ static void player(void *arg)
         u64 t = svcGetSystemTick();
         settings();
         while (audio_next(&cursor, &e)) { played++; event(&e); }
-        if (!paused) tunes_tick((float)(t - last) * 60.0f / SYSCLOCK_ARM11);
+        if (!paused) { float frames = (float)(t - last) * 60.0f / SYSCLOCK_ARM11; tunes_tick(frames); env_tick(frames); }
         last = t;
         busy += svcGetSystemTick() - t;
         svcSleepThread(16666667LL);
@@ -226,7 +309,6 @@ void audio_set(int music_v, int sfx_v, int hush, int pause)
 void audio_start(const char *d, int priority)
 {
     char p[100];
-    FILE *f;
     snprintf(root, sizeof root, "%s", d);
     snprintf(p, sizeof p, "%s/tables.bin", root);
     if (audio_tables(p)) return;                     /* no sound files: nothing is started */
@@ -238,12 +320,13 @@ void audio_start(const char *d, int priority)
     if (!music.pcm) { ndspExit(); return; }
     jingle.pcm = music.pcm + NBUF * SPB * 2;
     snprintf(p, sizeof p, "%s/sfx.ffb", root);
-    if ((f = fopen(p, "rb"))) {
-        long n;
-        fseek(f, 0, SEEK_END); n = ftell(f); rewind(f);
-        if ((bank = malloc((size_t)n)) && fread(bank, 1, (size_t)n, f) == (size_t)n) dir = (u32 *)bank;
-        else { free(bank); bank = NULL; }
-        fclose(f);
+    if ((env_f = fopen(p, "rb"))) {
+        u32 h[2 + 3 * SYSTEM_N + 1];                 /* up to the first ambience's offset: what stays in memory */
+        if (fread(h, 1, sizeof h, env_f) == sizeof h && h[0] == 0x32424646 && h[1] > SYSTEM_N && (bank = malloc(h[2 + 3 * SYSTEM_N]))) {
+            rewind(env_f);
+            if (fread(bank, 1, h[2 + 3 * SYSTEM_N], env_f) == h[2 + 3 * SYSTEM_N]) dir = (u32 *)bank;
+            else { free(bank); bank = NULL; }
+        }
     }
     run = 1; ready = 1;
     th = threadCreate(player, NULL, 16 * 1024, priority, 0, false);

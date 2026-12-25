@@ -115,9 +115,10 @@ per merge, the gate re-records the files its build moved (`games/fft/campaign/ME
 Random rolls live in `games/fft/manifest/*.json`.
 
 **FFT with the original sound, on the 3DS emulator only:** `make -C games/fft audio` renders the
-music and effects from the disc (~1 min, 96 MB, never in git), `ti-3ds audio` sends them to the
-console. The app reads the battle's `State`; the game holds no sound code. After a change of
-`State`: `tools/ti3ds/audio_layout.py`, then rebuild the app (`games/fft/current/audio.md`).
+music and effects from the disc (~1.5 min, 144 MB, never in git), `ti-3ds audio` sends them to the
+console. The app reads the battle's `State`, the screens' states and the scenes' dialogue in RAM;
+the game holds no sound code, and none of its builds or checks knows about it: rebuilding the app
+is what follows a change of the game (`games/fft/current/audio.md`).
 
 **FFT campaign packaging:** `make -C games/fft/campaign packages` builds separate core and
 chapter groups. `make chapter-package` in that directory reuses an existing core without

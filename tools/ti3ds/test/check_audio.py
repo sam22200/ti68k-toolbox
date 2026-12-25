@@ -4,8 +4,12 @@ by State fields written in RAM, and the events audio.c gives (GET /audio) must b
 original plays at those moments (games/fft/current/audio.md). Needs local data, all outside git:
 the Titanium image, the sound tables (read from the disc in 2 s when `make -C games/fft audio` has
 not run) and a battle state of the shipped packages; skipped without one of them.
-    check_audio.py [--state BATTLE.t3s]    default: the newest x/ti3ds-check/battle-*.t3s here"""
+    check_audio.py [--state BATTLE.t3s]    default: the newest x/ti3ds-check/battle-*.t3s here
+    check_audio.py --story INSTALLED.t3s   the campaign from its title to the world map, its shops and
+                                           its formation instead (~15 s): the tune of each screen"""
 import argparse
+import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -18,21 +22,23 @@ import ti3ds_fft as t3  # noqa: E402
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument('--state', type=Path)
+ap.add_argument('--story', type=Path)
 a = ap.parse_args()
 found = sorted((FFT / 'campaign/x/ti3ds-check').glob('battle-*.t3s'), key=lambda p: p.stat().st_mtime)
-state = a.state or (found[-1] if found else None)
+state = a.story or a.state or (found[-1] if found else None)
 tables, tmp = FFT / 'audio/tables.bin', tempfile.TemporaryDirectory()
 if not tables.exists():
     tables = Path(tmp.name) / 'tables.bin'
     subprocess.run([str(T3.parents[0] / 'pyenv/bin/python'), str(FFT / 'tools/audio_rip.py'), tmp.name, '--tables'],
                    capture_output=True)
-for what, p in (('the Titanium image', t3.IMAGE), ('the sound tables', tables), ('a battle state', state)):
+for what, p in (('the Titanium image', t3.IMAGE), ('the sound tables', tables), ('a saved state', state)):
     if not p or not p.exists():
         print(f'skip  sound events: {what} is not here ({p})')
         sys.exit(0)
 
 fails = []
 emu = t3.Emu.start(state, extra=['--audio-tables', str(tables)])
+emu.L.update({k: int(v) for k, v in re.findall(r'#define L_(\w+) (\d+)', (T3 / 'src/audio_layout.h').read_text())})
 
 
 class Heard:
@@ -42,7 +48,7 @@ class Heard:
     def __call__(self):
         r = emu.get(f'/audio?since={self.at}')
         self.at = r['next']
-        return [f'{k} {i}' for _, k, i in r['events']]
+        return [f'{k} {i}' if not more else f'{k} {i & 255} at {i >> 8} in {more[0]}' for _, k, i, *more in r['events']]
 
 
 heard = Heard()
@@ -68,7 +74,50 @@ def back(name='menu', wait=20):
     emu.post(f'/state/load?name={name}'); emu.frames(wait); heard()
 
 
+def story():
+    """fftstory() played by ti3ds_ram.py's keys, each battle won at once, then the map's screens."""
+    import ti3ds_story
+    tunes, dialogue, won = [], 0, False
+
+    def listen():
+        nonlocal dialogue
+        got = heard()
+        dialogue += got.count('sfx 115')
+        for e in got:
+            if e.startswith('music') and [e] != tunes[-1:]:
+                tunes.append(e)
+        return got
+    emu.post('/run?prog=fftstory&args='); emu.post('/wait'); emu.frames(700)
+    check('the title', listen(), ['music 100'])
+    emu.keys('ENTER', gap=20)
+    check('New Game', listen(), ['fade 24', 'sfx 1'])
+    for i in range(1, 260):
+        emu.state = None
+        if emu.find_state() is None:
+            won = False
+        elif not won and emu.read('open_stage') == 0 and emu.read('banner') and not emu.read('end'):
+            emu.frames(120); poke('end', 1); won = True
+        emu.keys(ti3ds_story.KEYS[i % 4], gap=30); listen()
+        if tunes[-1:] == ['music 27']:
+            break
+    # Orbonne's scene, its battle map's, its battle; the Academy; save, deployment; Gariland, its victory; the map
+    check('every tune from the title to the map', tunes, [f'music {n}' for n in (100, 51, 52, 12, 53, 41, 42, 3, 43, 27)])
+    check('the dialogues type', [f'{dialogue > 30}'], ['True'])
+    emu.frames(400); emu.keys('SHIFT', gap=60); heard()         # the map loads; the finished chapter's panel closes
+    for name, keys, want in (('a town', 'ENTER', ['sfx 1']), ('its store', 'ENTER', ['sfx 1', 'fade 16', 'music 28']),
+                             ('the store left', 'SHIFT', ['sfx 2', 'fade 16', 'music 27']), ('the town left', 'SHIFT', ['sfx 2']),
+                             ('the map\'s menu', 'DIAMOND', ['sfx 1']), ('its next entry', 'DOWN', ['sfx 3'])):
+        emu.keys(keys, gap=60)
+        check(name, heard(), want)
+    emu.keys('ENTER', gap=400)
+    check('Formation', heard(), ['sfx 1', 'fade 16', 'music 31'])
+    emu.keys('ENTER', gap=60); heard(); emu.keys('RIGHT', gap=60)
+    check('the next tab of a unit\'s sheet', heard(), ['sfx 6'])
+
+
 try:
+    if a.story:
+        story(); raise SystemExit
     emu.find_state(); emu.watch_fft(); emu.frames(20)
     check('Orbonne: its battle tune', heard(), ['music 12'])
     emu.until('act', 'eq', 0, max=8000); emu.until('mode', 'eq', t3.mode('MENU'), max=900); emu.frames(60)
@@ -113,7 +162,23 @@ try:
         blow = [] if not hit else ['sfx 114'] if crit else [got[1] if len(got) > 1 and any(got[1] == f'sfx {struck[k]}' for k in kinds)
                                                            else "the same weapon's hit"]
         check(f'unit {atk} attacks unit {tgt}, {name}', got, [first] + blow + ['tune 45'] * lvup)
+    # the same blow as a spell: the sounds of its effect file (the disc's own table), its cast then its strike
+    cast = struct.unpack_from('<512h', tables.read_bytes(), 4 + 128 * 4 + 256 + 96)
+    for name, abil in (('Cure', 1), ('Stasis Sword', 0x9B)):
+        back('blow', 1)
+        poke('abil', abil >> 8, abil & 255); poke('hit', 1); poke('act_t', 0); poke('lvup', 0); heard(); emu.frames(300)
+        got = [e for e in heard() if e.startswith('spell')]
+        check(f'{name}: its effect file E{cast[abil]:03d}', got[:2], [f'spell {cast[abil]}', f'spell {cast[abil] | 1 << 12}'])
+    back()
+    slot = emu.addr('pending') + 1 * emu.L['Pending']
+    for name, abil, want in (('a spell', 16, 31), ('a summon', 0x3C, 33)):
+        emu.post(f'/mem?addr={slot}', bytes((abil >> 8, abil & 255, 1))); emu.frames(100)
+        check(f'{name} charges', heard(), [f'sfx {want}', f'off {want}'])
+        emu.post(f'/mem?addr={slot + 2}', bytes(1)); emu.frames(2); heard()
+    for w, want in ((3, ['env 2 at 96 in 30']), (0, ['env 2 at 0 in 30'])):
+        poke('weather', w); emu.frames(2)
+        check(f'weather {w}', heard(), want)
 finally:
     emu.stop()
-print(f'sound events: {len(fails)} failures')
+    print(f'sound events: {len(fails)} failures')
 sys.exit(bool(fails))

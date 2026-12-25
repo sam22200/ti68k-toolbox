@@ -10,6 +10,7 @@
 #include "m68k.h"
 #include "gscales.h"
 #include "images.h"
+#include "audio.h"
 #include "keydefs.h"
 #include "emu.h"
 #include "link.h"
@@ -143,7 +144,7 @@ uint32_t emu_lcd_hash(void)
 
 void emu_key(int tikey, int down)
 {
-    if (tikey >= 0 && tikey < MAX_TIKEYS) ti68k_kbd_set_key(tikey, down);
+    if (tikey >= 0 && tikey < MAX_TIKEYS) { ti68k_kbd_set_key(tikey, down); audio_key(tikey, down); }
 }
 
 #define K(n) { #n, TIKEY_##n }

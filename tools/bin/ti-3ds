@@ -371,7 +371,7 @@ def cmd_audio(a):
     sent = 0
     for i, n in enumerate(names):
         b = open(os.path.join(d, n), 'rb').read()
-        if n.endswith('.ffa') and there.get(n) == len(b):    # a tune's length is its version; the rest is small
+        if n.startswith(('music_', 'spell_')) and there.get(n) == len(b):    # the length is the version
             continue
         req('PUT', '/fs/audio/' + n, b)
         sent += len(b)

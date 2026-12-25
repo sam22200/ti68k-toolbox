@@ -81,11 +81,6 @@ ship-gate:
 gate-test:
 	$(PY) ../tools/test_fft_gate.py Classify
 test: gate-test
-# Where the 3DS app reads the battle's fields for the original sound (../current/audio.md; 0.1 s).
-.PHONY: audio-layout-check
-audio-layout-check:
-	$(PY) $(ROOT)/tools/ti3ds/audio_layout.py --check
-test: audio-layout-check
 gate-keeper-test:
 	$(PY) ../tools/test_fft_gate.py
 # Every data file linked where the battle checks run (theirs and the opening's).

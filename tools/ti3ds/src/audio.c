@@ -1,18 +1,21 @@
 #include <stdio.h>
 #include <string.h>
 #include "emu.h"
-#include "audio.h"
+#include "audio_in.h"
 #include "audio_layout.h"
 
 #define EV_N 256u
 static AuEvent ev[EV_N];
 static volatile uint32_t ev_n;                       /* one producer: the emulation thread */
-static uint32_t now;
+uint32_t au_now;
+int au_ambient;
 
-static void put(int kind, int id)
+void au_put(int kind, int id, int arg)
 {
     AuEvent *e = &ev[ev_n % EV_N];
-    e->frame = now; e->kind = (uint8_t)kind; e->id = (uint16_t)id;
+    if (kind == AU_ENV && id >> 8) au_ambient = 1;
+    if ((kind == AU_ENV && id == 0xFF) || (kind == AU_OFF && id == 0xFFFF)) au_ambient = 0;
+    e->frame = au_now; e->kind = (uint8_t)kind; e->id = (uint16_t)id; e->arg = (uint16_t)arg;
     __sync_synchronize();
     ev_n++;
 }
@@ -26,38 +29,49 @@ int audio_next(uint32_t *cursor, AuEvent *out)
     return 1;
 }
 
+static const char *env_text(int frames) { static char t[16]; snprintf(t, sizeof t, ", %d", frames); return t; }
+
 size_t audio_json(uint32_t since, char *out, size_t n)
 {
-    static const char *const kind[] = { "", "music", "fade", "sfx", "tune", "off" };
+    static const char *const kind[] = { "", "music", "fade", "sfx", "tune", "off", "env", "spell" };
     AuEvent e;
     size_t at = (size_t)snprintf(out, n, "{\"ok\": true, \"next\": %u, \"events\": [", (unsigned)ev_n);
     int k = 0;
     while (at + 100 < n && audio_next(&since, &e))
-        at += (size_t)snprintf(out + at, n - at, "%s[%u, \"%s\", %u]", k++ ? ", " : "", (unsigned)e.frame, kind[e.kind], e.id);
+        at += (size_t)snprintf(out + at, n - at, "%s[%u, \"%s\", %u%s]", k++ ? ", " : "", (unsigned)e.frame, kind[e.kind], e.id,
+                               e.kind == AU_ENV ? env_text(e.arg) : "");
     return at + (size_t)snprintf(out + at, n - at, "]}");
 }
 
-/* ---- the disc's tables (audio_rip.py): each map's tunes, the items' types, the weapons' sounds ---- */
-static struct { char magic[4]; uint8_t map[128][4], type[256], swing[32], hit[32], guard[32]; } tab;
+/* ---- the disc's tables (audio_rip.py): each map's tunes, the items' types, the weapons' sounds,
+   the abilities' effect files (-1 none), then the story's cues (audio_screens.c) ---- */
+static struct { char magic[4]; uint8_t map[128][4], type[256], swing[32], hit[32], guard[32]; int16_t effect[512]; } tab;
 
 int audio_tables(const char *path)
 {
     FILE *f = fopen(path, "rb");
-    int ok = f && fread(&tab, 1, sizeof tab, f) == sizeof tab && !memcmp(tab.magic, "FAT1", 4);
+    static uint8_t rest[1 << 16];
+    int ok = f && fread(&tab, 1, sizeof tab, f) == sizeof tab && !memcmp(tab.magic, "FAT2", 4)
+             && !story_tables(rest, fread(rest, 1, sizeof rest, f));
     if (f) fclose(f);
     if (!ok) memset(&tab, 0, sizeof tab);
     return ok ? 0 : -1;
 }
 
 /* ---- the battle, read in RAM: no code in the game ---- */
-#define RAM 0x40000u
-static const uint8_t *m;
+const uint8_t *au_m;
+#define m au_m
+#define rd32 au_rd32
+#define rd16 au_rd16
+#define get au_get
+#define play au_play
+#define put(kind, id) au_put(kind, id, 0)
 static uint32_t st, st_slot;                         /* the State and its AMS handle's slot */
 static uint32_t mod, desc;                           /* the module's bindings, the chapter descriptor */
 static volatile int reloaded;                        /* a saved state was loaded: another battle, or none */
-static uint32_t rd32(uint32_t a) { return (uint32_t)m[a] << 24 | (uint32_t)m[a + 1] << 16 | (uint32_t)m[a + 2] << 8 | m[a + 3]; }
-static unsigned rd16(uint32_t a) { return (unsigned)(m[a] << 8 | m[a + 1]); }
-static unsigned get(uint32_t a, unsigned n)          /* RAM or Flash; 0 outside */
+uint32_t au_rd32(uint32_t a) { return (uint32_t)m[a] << 24 | (uint32_t)m[a + 1] << 16 | (uint32_t)m[a + 2] << 8 | m[a + 3]; }
+unsigned au_rd16(uint32_t a) { return (unsigned)(m[a] << 8 | m[a + 1]); }
+unsigned au_get(uint32_t a, unsigned n)
 {
     uint8_t b[2] = { 0, 0 };
     if (emu_read(a, b, n)) return 0;
@@ -69,11 +83,15 @@ static unsigned get(uint32_t a, unsigned n)          /* RAM or Flash; 0 outside 
 #define UB(i, f) m[UNIT(i) + L_Unit__##f]
 #define UH(i, f) rd16(UNIT(i) + L_Unit__##f)
 
+int au_block(uint32_t p, uint32_t size)              /* HeapAllocPtr: the size word, then the handle's, then the data */
+{
+    return p >= 0x102 && p < RAM - size - 4 && ((rd16(p - 4) & 0x7FFF) - 1) * 2 == size + 2;
+}
+
 static int is_state(uint32_t p)                      /* fftmem.py Battle.find */
 {
     int i, live = 0;
-    if (p < 0x100 || p >= RAM - (L_State + L_BattleBag) - 4) return 0;
-    if (((rd16(p - 2) & 0x7FFF) - 1) * 2 != L_State + L_BattleBag + 2) return 0;
+    if (!au_block(p + 2, L_State + L_BattleBag)) return 0;
     st = p + 2;
     if (B(rot) > 3 || B(mode) > 18 || B(end) > 2) return 0;
     for (i = 0; i < L_UNITS; i++) {
@@ -89,7 +107,7 @@ static int find_state(void)
     uint32_t table = rd32(0x7FCE), a;
     if (st_slot && is_state(rd32(st_slot))) return 1;
     st_slot = 0;
-    if ((now % 10 && !reloaded) || table >= RAM - 16004) return 0;
+    if ((au_now % 10 && !reloaded) || table >= RAM - 16004) return 0;
     for (a = table + 4; a < table + 16000; a += 4)
         if (is_state(rd32(a))) { st_slot = a; return 1; }
     return 0;
@@ -134,22 +152,26 @@ static int stage(void)
 /* how deep each mode is in the player's menus: deeper = confirm, shallower = cancel */
 static const int8_t depth[19] = { 0, 2, 9, 1, 9, 2, 5, 9, 2, 3, 9, 9, 2, 2, 2, 5, 5, -1, 4 };
 enum { M_WALK = 2, M_STATUS = 5, M_ACT = 7, M_PICK = 10, M_CLOCK = 17 };
-enum { S_CURSOR = 3, S_CONFIRM = 1, S_CANCEL = 2, S_REFUSED = 5, S_PAGE = 6, S_TURN_L = 0x0B, S_TURN_R = 0x0C, S_TURN_END = 0x0D,
-       S_UNARMED = 0x18, S_LAND_WATER = 0x23, S_JUMP = 0x27, S_LAND = 0x29, S_TEXT_PAGE = 0x2D, S_WOMAN = 0x45, S_MONSTER = 0x46,
-       S_STATUS = 0x71, S_CRITICAL = 0x72, S_LETTER = 0x73, S_DONE = 0x85, S_BITE = 0x92, S_MAN = 0x9A };
-enum { T_LEVEL = 45, T_DEFEAT = 50, ACT_WIND = 5, ACT_HIT = 16, ACT_CHEER = 45, MONSTER = 0x5E };
+enum { S_TURN_L = 0x0B, S_TURN_R = 0x0C, S_TURN_END = 0x0D,
+       S_UNARMED = 0x18, S_LAND_WATER = 0x23, S_JUMP = 0x27, S_LAND = 0x29, S_CHARGE = 0x1F, S_SUMMON = 0x21, S_WOMAN = 0x45, S_MONSTER = 0x46,
+       S_STATUS = 0x71, S_CRITICAL = 0x72, S_BITE = 0x92, S_MAN = 0x9A };
+enum { T_LEVEL = 45, T_DEFEAT = 50, ACT_WIND = 5, ACT_HIT = 16, ACT_CHEER = 45, MONSTER = 0x5E,
+       SUMMONS = 0x3C, SUMMONS_END = 0x4B, BOW_CHARGE = 0x196, BOW_CHARGE_END = 0x19D, CHARGE_TIME = 90, RAIN = 2, THUNDER = 3, THUNDER_FAR = 0xE };
 
 static struct {
-    int on, seen, tick, music, mode, cx, cz, menu, sub, skill, page, deny, act_t, turn, turner, path_i, air, reveal, offset, beat, stage;
+    int on, seen, tick, mode, cx, cz, menu, sub, skill, page, deny, act_t, atk, tgt, abil, again, rain, charge, turn, turner, path_i, air, reveal, offset, beat, stage;
     unsigned hp[L_UNITS];
+    uint8_t pending[L_UNITS];
+    uint32_t charged;
 } o;
+static int tune_on;
 
-static void play(int tune, int fade)
+void au_play(int tune, int fade)
 {
-    if (tune == o.music) return;
-    if (o.music) put(AU_FADE, fade);
+    if (tune == tune_on) return;
+    if (tune_on) put(AU_FADE, fade);
     if (tune) put(AU_MUSIC, tune);
-    o.music = tune;
+    tune_on = tune;
 }
 
 static void music(void)
@@ -195,16 +217,53 @@ static void walk(int mode)                           /* flat steps are silent, a
 
 static void action(int mode, int t)
 {
-    int p = o.mode == M_ACT && o.act_t <= t ? o.act_t : 0, who = B(atk), monster, w;
+    int p = o.mode == M_ACT && o.act_t <= t ? o.act_t : 0, who = B(atk), abil = (int)H(abil), monster, w;
     if (mode != M_ACT || who >= L_UNITS) return;
     if (B(lvup) && p < ACT_CHEER && t >= ACT_CHEER) put(AU_TUNE, T_LEVEL);
     monster = UB(who, job) >= MONSTER;
-    if (H(abil) == 0xFFFF) {
+    if (abil < 512 && tab.effect[abil] >= 0) {       /* its effect file's own sounds */
+        int e = tab.effect[abil] & 511;
+        if (o.mode != M_ACT || o.atk != who || o.abil != abil) o.again = 0;
+        else if (t < o.act_t && B(tgt) != o.tgt) o.again = 1;    /* fx_play.inc: an area's victims one by one */
+        if (p < ACT_HIT - 1 && t >= ACT_HIT - 1) put(AU_SPELL, e | (o.again ? 2 : 0) << 12);
+        if (p < ACT_HIT && t >= ACT_HIT && !o.again) put(AU_SPELL, e | 1 << 12);
+    } else if (abil == 0xFFFF || (abil >= BOW_CHARGE && abil <= BOW_CHARGE_END)) {
         w = weapon_type(who, B(hand) & 1);
         if (p < ACT_WIND && t >= ACT_WIND) put(AU_SFX, monster ? S_BITE : tab.swing[w]);
         if (p < ACT_HIT && t >= ACT_HIT && B(hit)) put(AU_SFX, B(crit) ? S_CRITICAL : tab.hit[w]);
     } else if (p < ACT_HIT && t >= ACT_HIT && B(hit) && B(tgt) < L_UNITS && UH(B(tgt), hp) < o.hp[B(tgt)])
-        put(AU_SFX, S_UNARMED);                      /* an ability's own sound: its effect file, not read yet */
+        put(AU_SFX, S_UNARMED);
+}
+
+static void charges(void)                            /* a spell starts to charge: the circle's sound, as long as the original's */
+{
+    int i;
+    for (i = 0; i < L_UNITS; i++) {
+        uint32_t c = st + L_State__pending + (uint32_t)i * L_Pending;
+        int s = m[c + L_Pending__state], abil = (int)rd16(c);
+        if (s == 1 && !o.pending[i] && o.on && (abil < BOW_CHARGE || abil > BOW_CHARGE_END)) {
+            if (o.charge) put(AU_OFF, o.charge);
+            o.charge = abil >= SUMMONS && abil <= SUMMONS_END ? S_SUMMON : S_CHARGE; o.charged = au_now;
+            put(AU_SFX, o.charge);
+        }
+        o.pending[i] = (uint8_t)s;
+    }
+    if (o.charge && au_now - o.charged >= CHARGE_TIME) { put(AU_OFF, o.charge); o.charge = 0; }
+}
+
+static void weather(void)                            /* battle_map_run_weather_command, battle_map_draw_mesh_and_weather */
+{
+    static uint32_t dice = 1;
+    int w = B(weather), rain = w == 3 || w == 4;     /* weather_rules.h: 2 a drizzle, 5-7 snow, both silent */
+    if (rain != o.rain) au_put(AU_ENV, RAIN | (rain ? 96 : 0) << 8, 30);
+    o.rain = rain;
+    if (w != 4 || !(o.tick != B(tick))) return;
+    dice = dice * 1103515245u + 12345u;
+    if ((dice >> 16) % 480 == 0) {                   /* a clap, dying in 6 s: the original's rolls on until a voice is taken */
+        w = dice >> 28 & 1 ? THUNDER : THUNDER_FAR;
+        au_put(AU_ENV, w | 96 << 8, 0);
+        au_put(AU_ENV, w, 360);
+    }
 }
 
 void audio_reload(void) { reloaded = 1; }
@@ -212,26 +271,31 @@ void audio_reload(void) { reloaded = 1; }
 void audio_frame(uint64_t frame)
 {
     int i, mode, t;
-    now = (uint32_t)frame;
+    au_now = (uint32_t)frame;
     m = emu_ram();
     if (!tab.magic[0]) return;
-    if (reloaded) { st_slot = 0; i = o.music; memset(&o, 0, sizeof o); o.music = i; }
+    if (reloaded) { st_slot = 0; memset(&o, 0, sizeof o); screens_leave(); story_reset(1); }
     if (!find_state()) {
-        if (o.seen || reloaded) { if (o.turner) put(AU_OFF, o.turner); play(0, 30); memset(&o, 0, sizeof o); }
+        if (o.turner) put(AU_OFF, o.turner);
+        if (o.charge) put(AU_OFF, o.charge);
+        memset(&o, 0, sizeof o);
         reloaded = 0; mod = 0;
+        screens_frame();
         return;
     }
     if (!o.on || rd32(mod + L_ModCtx__state) != st) {           /* the bindings come a little after the State */
-        if (!reloaded && now % 10) return;
+        if (!reloaded && au_now % 10) return;
         reloaded = 0;
         if (!find_module()) return;
     }
     if (!o.on) {                                     /* a new State: whole at its first game frame, not before */
-        if (!o.seen) { o.seen = 1; o.tick = B(tick); }
+        if (!o.seen) { o.seen = 1; o.tick = B(tick); screens_leave(); story_reset(1); }
         if (B(tick) == o.tick) return;
     }
     mode = B(mode); t = B(act_t);
     music();
+    weather();
+    charges();
     if (o.on) {
         menus(mode);
         walk(mode);
@@ -249,7 +313,11 @@ void audio_frame(uint64_t frame)
             if (o.reveal && ((int)H(open_offset) != o.offset || B(open_beat) != o.beat) && B(open_stage) == o.stage) put(AU_SFX, S_TEXT_PAGE);
         }
     }
-    o.on = 1; o.mode = mode; o.act_t = t; o.cx = B(cx); o.cz = B(cz); o.menu = B(menu); o.sub = B(sub); o.skill = B(skill);
+    if (stage() != 1) {
+        uint32_t w = rd32(mod + L_ModCtx__w);
+        if (w < RAM - 32768) story_frame(w + L_Work__dialog, w + L_Work__dialog_key, (int)H(open_offset), B(open_beat));
+    }
+    o.on = 1; o.tick = B(tick); o.mode = mode; o.act_t = t; o.atk = B(atk); o.tgt = B(tgt); o.abil = (int)H(abil); o.cx = B(cx); o.cz = B(cz); o.menu = B(menu); o.sub = B(sub); o.skill = B(skill);
     o.page = B(page); o.deny = B(deny); o.turn = B(turn); o.path_i = B(path_i);
     o.reveal = (int)H(open_reveal); o.offset = (int)H(open_offset); o.beat = B(open_beat); o.stage = B(open_stage);
     for (i = 0; i < L_UNITS; i++) o.hp[i] = UH(i, hp);

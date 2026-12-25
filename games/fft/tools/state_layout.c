@@ -12,7 +12,7 @@ F(State,rounds) F(State,banner) F(State,open_handoff) F(State,open_stage) F(Stat
 /* the opening beat and its clock: a scripted run tells a pre-battle dialogue
    from a hung battle without a screenshot (ti89-emulator) */
 F(State,open_beat) F(State,open_clock)
-F(State,camx) F(State,camy) F(State,menu) F(State,dbg) F(State,banner_t) F(State,turn) F(State,turn_t) F(State,want) F(State,ai_o)
+F(State,camx) F(State,camy) F(State,menu) F(State,dbg) F(State,banner_t) F(State,turn) F(State,ai_o)
 /* the hidden DEBUG page and its cast, so a scripted run drives it by RAM, not by eye */
 F(State,config) F(State,config_row) F(State,dbg_act) F(State,dbg_row) F(State,dbg_abil)
 F(Unit,x) F(Unit,z) F(Unit,gfx) F(Unit,team) F(Unit,face) F(Unit,job) F(Unit,level) F(Unit,name)
@@ -43,10 +43,3 @@ F(State,morph_mask) F(State,morph_t)
 F(State,pending) S(Pending, sizeof st.pending[0])
 /* its command-state nibble (Charging 8): the charge star above the head, KCK_04 */
 F(Unit,statuses)
-/* the 3DS emulator's sounds (tools/ti3ds/src/audio.c, offsets in audio_layout.h): what the menus,
-   the walk and the opening's dialogue show, and the module's bindings, found by their State pointer:
-   the chapter descriptor names the map, the items their source ids */
-F(State,sub) F(State,skill) F(State,page) F(State,deny) F(State,path) F(State,path_n) F(State,walk_t)
-F(State,hand) F(State,open_fade) F(State,open_reveal) F(State,open_offset) F(State,pick) F(Unit,eq)
-F(ModCtx,state) F(ModCtx,w) F(ModCtx,map_tiles) F(ModCtx,cdesc) F(ModCtx,items) F(Work,path_step)
-S(Item, sizeof(Item)) F(Item,wp) S(Tile, sizeof(Tile)) F(Tile,water) S(CD_SOURCE_MAP, 2 * CD_SOURCE_MAP)

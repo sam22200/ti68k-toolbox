@@ -19,7 +19,7 @@ Plan and decisions: [ROADMAP.md](ROADMAP.md).
 | `src/session.c` | timed key/text queue, frame stepping, PNG, `ti3ds.cfg`, named states, the journal, the input recorder (pre-roll checkpoints, timelines) |
 | `src/bug.c` | bug reports: capture, annotated picture, the report folder written to the SD |
 | `src/verify.c` | bug-fix verification set: the fixed states the PC pushed, their verdicts (OK / KO) |
-| `src/audio.c`, `src/audio_3ds.c` | FFT's original music and sound effects on the 3DS only: the battle read in the calculator's RAM after every frame, turned into sound events; the ndsp player (streamed music, effects bank, fades, volumes). `audio_layout.h` is written by `audio_layout.py` from the game's `State`. How it works: [`games/fft/current/audio.md`](../../games/fft/current/audio.md) |
+| `src/audio.c`, `src/audio_screens.c`, `src/audio_3ds.c` | FFT's original music and sound effects on the 3DS only: the battle, then every other screen, read in the calculator's RAM after every frame, turned into sound events; the ndsp player (streamed music, effects bank, fades, volumes). `audio_layout.h` is written by `audio_layout.py` from the game's own structures. How it works: [`games/fft/current/audio.md`](../../games/fft/current/audio.md) |
 | `src/http.c`, `src/api.c` | the HTTP server (a network thread on the 3DS) and the control API |
 | `src/host_pc.c` | PC host: headless runs, state preparation, `--serve` |
 | `src/host_3ds.c` | 3DS host: screens, pad, touch, menus, bug and annotation panels |
@@ -50,7 +50,7 @@ load restoring the RAM, pairing, `/cpu`, `/log`, a timeline and a pre-roll recor
 replayed to the same RAM hash (`test/check_replay.sh`), a bug-fix verification set pushed by
 `ti-3ds bugs verify-push` (T3SD loaded on the console, verdict, `verify-pull`), the gateway
 (`test/check_gateway.py`, verdicts included), and FFT's sound events against what the original
-plays (`test/check_audio.py --state BATTLE.t3s`; skipped without a battle state).
+plays (`test/check_audio.py --state BATTLE.t3s`, or `--story INSTALLED.t3s` from the title to the map; skipped without a battle state).
 
 **Azahar** (2127.1 AppImage extracted in `tools/azahar/squashfs-root`, private home
 `tools/azahar/home`, SD card `home/data/azahar-emu/sdmc`) does not emulate the New 3DS clock
@@ -200,7 +200,7 @@ TiEmu's LCD, grey, high contrast), `bug_lang` (auto, fr, en),
 | GET / PUT / DELETE | `/fs/<path>` | the data folder (a directory GET lists it; `?hash=1`: size and FNV-1a, a T3SD's base) |
 | POST | `/pair?code=&gateway=&name=` | while the console shows its code: returns the token |
 | POST | `/unpair` | forget the PC |
-| GET | `/audio?since=N` | the sound events: `[frame, music\|fade\|sfx\|tune\|off, number]` (PC host too, with `--audio-tables FILE`) |
+| GET | `/audio?since=N` | the sound events: `[frame, music\|fade\|sfx\|tune\|off\|env\|spell, number]`, an `env` with its frames (PC host too, with `--audio-tables FILE`) |
 | GET | `/log?n=` | the journal (also `sdmc:/ti89/ti3ds.log`) |
 | GET | `/cpu` | remote debug: D0-D7, A0-A7, PC, SR, USP/ISP, stopped, the words at PC |
 | GET | `/events?since=SEQ` | the event journal: watched values' changes, AMS errors (`AMS error N`), protection faults, heap low |
