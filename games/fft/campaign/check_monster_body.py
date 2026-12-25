@@ -159,6 +159,7 @@ def main():
             data_links(data)
             (data/'ffmb.bin').unlink(missing_ok=True)   # data_links symlinks the chapter's own
             (data/'ffmb.bin').write_bytes(raw)
+            (data/'ffme.bin').unlink(missing_ok=True)   # its references are the chapter's banks'
             result = subprocess.run(['env', 'ASAN_OPTIONS=detect_leaks=0', 'UBSAN_OPTIONS=halt_on_error=1', str(binary)],
                                     cwd=data, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             (out/f'{label}.log').write_text(result.stdout)
@@ -205,6 +206,7 @@ def main():
             run([ROOT/'tools/gcc4ti-bin/bin/ttbin2oth', '-89', 'dat', 'ffmb.bin', 'ffmb'], data)
             files = {p.stem: p for folder in (HERE.parent/'opening/data', HERE/'data') for p in folder.glob('*.89y')}
             files['ffmb'] = data/'ffmb.89y'
+            files.pop('ffme', None)
             command = [ROOT/'tools/bin/ti-cycles', '--arg', 61, '--frames', 0, '--max', 300]
             for p in files.values():
                 command += ['--file', p]
