@@ -65,6 +65,8 @@ $PY games/fft/studio/scenebatch.py 1     # a whole chapter; --scenes 003@6,035 ;
   stands for, and a trim that keeps the walls whole up there. How to tell: lay out the film's pictures before the first
   line; a camera whose zoom or yaw changes there needs it. Rows in multiples of 8.
 - Check above the stage at full height first: a near wall cut low leaves its cornice in mid-air (the trim's `tops`).
+- **The way out is automatic too** (`Stage.leaves`): after the last line the window climbs to the sky, or goes
+  down, as the PS1's camera does. A zoom out becomes a climb: the user's rule.
 - Do not look for never-shown parts to strip: 0.6 % measured (SCENE_STUDIO.md, "Storage").
 
 ### Into the game, once the user has approved the film
@@ -92,6 +94,13 @@ the new pictures to approve.
 | `tools/scene_picture.py`, `tools/scene_pack.py` | the picture's recipe, the shipped layout |
 | `tools/scene_stage.py`, `manifest/scenes/stages/` | a scene of the package from its stage record |
 | `campaign/scene.c`, `beats.inc` | the player on the calculator |
+
+## Face to face: propose, never decide
+
+`scenepilot_ti.py S` lists in `build.json` (`splits`) the lines whose two speakers the PS1 shows together but the
+TI's 160x100 cannot. Show them to the user, who picks normal or face to face per scene (`staging`,
+web or 3DS). Never for a shot and reverse shot the PS1 cuts between. The split runs on map beats;
+the scene player does not have it yet: say so before proposing it on a cinematic scene.
 
 ## Checks
 

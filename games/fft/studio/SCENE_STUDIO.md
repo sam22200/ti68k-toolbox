@@ -386,7 +386,25 @@ without the trace. Written by `scenepilot_ti.py SID record`, once the user has a
   turning; the TI's picture is 80 rows taller, the walls whole, and the window comes down it a
   row every 3 frames. A silent beat's bit 7 (`beats.inc`) spreads the window's rows over the
   beat's hold. The trim's `tops` takes out the near walls' cornice, left hanging in mid-air.
+- Its end climbs back up the same 80 rows ("The way out", below).
 - Measured on the 68000 (`scenepilot_ti.py 001 measure`): 2,422 frames, peak 384,580 cycles, PC = TI.
+
+### The way out: up to the sky after the last line (2026-12-25)
+
+Seven of chapter I's 19 films end on a camera move the TI used to drop: 035, 033, 039, 03b, 04c
+and 003@6 climb to the sky, 037 goes down; 001 zooms out. `Stage.leaves` reads it from the
+trace: from the camera's first move after the last line to the picture losing three quarters of its light.
+The window then glides over the last holds (bit 7), a row a tick at most, half as long again as
+the PS1's at most. **A zoom out is a climb on the TI** (the user, 2026-12-25), 001's by
+the 80 rows its opening came down. The other scenes keep their camera still, as the PS1 does.
+
+- Films checked, PC = TI: 035 peaks at 407,614 cycles, 033 352,172, 003@6 367,518, 001 384,580.
+- Sky costs nothing (not stored); scenery above the stage does: 035's picture 5,587 bytes for 4,632.
+
+`far_pairs` lists the lines whose two speakers the PS1 shows together and the TI's window cannot
+(`build.json`, `splits`): where a face to face is worth proposing. The user decides
+(`staging`, [FACE_TO_FACE.md](../campaign/FACE_TO_FACE.md)). The split exists for map beats only, not in the scene
+player. None among the eight films built that day.
 
 ### The furniture outline, « Détourage » (2026-12-21)
 
