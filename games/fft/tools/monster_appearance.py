@@ -53,6 +53,14 @@ REPRESENTATIVE_JOBS = (
 )
 
 
+# The demons and the bosses (Chapters II-IV), sheets on a monster's SHP that no ordinary job wears:
+# opened in the Sprite Studio only, no bank holds them yet. {sheet: scale in thousandths, None for
+# the families' rule}: Altima's two forms are giants, their tallest pose just holds in the 40 rows.
+# DAMI is left out: a test card, no job and no scene uses it.
+BOSSES = {'KYUKU': None, 'VERI': None, 'ZARUE': None, 'HASYU': None, 'ADORA': None, 'DEMON': None,
+          'BIBUROS': None, 'HEBI': None, 'TETSU': None, 'REZE_D': None, 'ARUTE': 400, 'KANZEN': 325}
+
+
 def appearance_job(job):
     if not 94 <= job < 142:
         raise ValueError('not an ordinary monster job')

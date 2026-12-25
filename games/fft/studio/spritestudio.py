@@ -497,6 +497,7 @@ def shp_starts(name):
 # ---------------------------------------------------------------- S2: monster bodies (FMB1)
 
 FMB_POSES = ((3, 12), 62, 25, 26)                  # idle, walk | attack, hurt, dead (monster_combat_review.POSES)
+FMB_BOSS = 44                                      # RUKA, ARUTE, KANZEN: every ability (battle_unit_animation_e)
 FMB_FLYING = (6, 18)                               # a flying family hovers and flies instead
 FMB_SIZE, FMB_FEET = (64, 64), (32, 44)            # monster_combat_review: the conversion canvas
 
@@ -504,13 +505,17 @@ FMB_SIZE, FMB_FEET = (64, 64), (32, 44)            # monster_combat_review: the 
 def _fmb_jobs():
     """{sheet id: (job, palette)} of the sixteen ordinary monster families, each through its
     representative job (monster_appearance: the user's choice, 2026-11-14), read on the disc's
-    job table as monster_body_assets does."""
+    job table as monster_body_assets does; then the demons and bosses (monster_appearance.BOSSES),
+    job None, their own first palette."""
     if 'fmb_jobs' not in _c:
         import battle
-        from monster_appearance import REPRESENTATIVE_JOBS
+        from monster_appearance import BOSSES, REPRESENTATIVE_JOBS
         d = census().d
         _c['fmb_jobs'] = {d.at(battle.JOBS + 48 * j, 48)[45]: (j, d.at(battle.JOBS + 48 * j, 48)[46])
                           for j in REPRESENTATIVE_JOBS}
+        c = census()
+        _c['fmb_jobs'].update({i: (None, 0) for i in range(1, SHEETS_N)
+                               if c.sheet_file(i).split('/')[-1][:-4] in BOSSES})
     return _c['fmb_jobs']
 
 
@@ -524,13 +529,16 @@ def fmb_of(i):
     key = ('fmb', s['id'])
     if key not in _c:
         import monster_ko_review as mk
+        from monster_appearance import BOSSES
         from monster_formation_review import thumbnail
         job, pal = s['fmb']
-        seq = read('BATTLE/%s.SEQ' % s['seq'])
-        frame, _ = mk.first_frame(seq, 6)
-        spr = _spr(s['name'])
-        canvas = mk.compose(spr, mk.shape(read('BATTLE/%s.SHP' % s['shp']), frame))
-        scale = thumbnail(canvas, spr, pal)[2]
+        scale = BOSSES.get(s['name'])
+        if scale is None:
+            seq = read('BATTLE/%s.SEQ' % s['seq'])
+            frame, _ = mk.first_frame(seq, 6)
+            spr = _spr(s['name'])
+            canvas = mk.compose(spr, mk.shape(read('BATTLE/%s.SHP' % s['shp']), frame))
+            scale = thumbnail(canvas, spr, pal)[2]
         flying = census().bat[SHEET_TABLE + 4 * s["id"] + 2]          # monster_body_assets: hover and fly
         _c[key] = (job, pal, scale, bool(flying))
     return _c[key]
@@ -543,6 +551,7 @@ def native_frames(i):
     if f is None:
         return units.native30(sheet(i)['shp'])
     anims_ = [a for a in FMB_POSES if not isinstance(a, tuple)] + list(FMB_FLYING if f[3] else FMB_POSES[0])
+    anims_ += [FMB_BOSS] if sheet(i)['seq'] in ('RUKA', 'ARUTE', 'KANZEN') else []
     return sorted({st['frame'] for a in anims_ for side in (0, 1)
                    for st in timeline(sheet(i)['seq'], 2 * a + side)['steps']})
 
@@ -557,8 +566,13 @@ def fmb_heads(i):
 
 
 def fmb_canvas(i, pid):
-    """One pose as monster_ko_review.compose gives it: 128 x 128, the feet anchor at (64, 96)."""
-    return compose(i, pid)[OY - 96:OY + 32, OX - 64:OX + 64]
+    """One pose as monster_ko_review.compose gives it: 128 x 128, the feet anchor at (64, fmb_foot)."""
+    return compose(i, pid)[OY - fmb_foot(i):][:128, OX - 64:OX + 64]
+
+
+def fmb_foot(i):
+    """The canvas row of the feet: 96, lower for Altima's second form, 116 source pixels tall."""
+    return 120 if sheet(i)['shp'] == 'KANZEN' else 96
 
 
 def _fmb_gray(i, pid, look):
@@ -572,7 +586,7 @@ def _fmb_gray(i, pid, look):
     if not cv.any():
         raise KeyError('empty pose')
     g = thumbnail(cv, spr, 0, scale_milli=scale, width=FMB_SIZE[0], height=FMB_SIZE[1],
-                  feet=FMB_FEET, outline=False, look=look, heads=fmb_heads(i))[0]
+                  feet=FMB_FEET, outline=False, look=look, heads=fmb_heads(i), foot=fmb_foot(i))[0]
     if not (g >= 0).any():
         raise KeyError('pose too thin: nothing left at the family scale')
     return g
@@ -1699,7 +1713,7 @@ MAIN = ('ramza', 'delita', 'orlandu')                # seen often (user 2026-12-
 # cannot tell them apart: Teta at Zeakden (ENTD 191) is 0x84, always present and immortal, like
 # Delita, who fights. Their battle animations are not listed (sprite_tds.anim_rows).
 STAGED = ('teta',)
-MONSTER_FAMILIES = ('MON', 'CYOKO')
+MONSTER_FAMILIES = ('MON', 'CYOKO', 'ARUTE', 'KANZEN')
 MONSTER_SHEETS = ('GOB', 'IKA', 'SUKERU')            # goblin, piscodaemon, skeleton: monsters on a human SHP
 # S14 (user 2026-12-21): every monster on the disc, whatever its chapter. The sixteen ordinary
 # families are sheets 134-149 in job order (monster_appearance.REPRESENTATIVE_JOBS: DORA2 is the
@@ -1710,7 +1724,8 @@ MONSTER_NAMES = dict(cyoko='Chocobo', bom='Bombo', hyou='Panthère rouge', arli=
                      uri='Uribo', ki='Homme-arbre', behi='Béhémoth', dora2='Hydre',
                      biburos='Byblos', tetsu="Géant d'acier", demon='Démon', reze_d='Dragon (Reis)',
                      queklain='Queklain', velius='Velius', zalera='Zalera', hashmalum='Hashmalum',
-                     adramelk='Adramelk')
+                     adramelk='Adramelk', hebi='Serpentarius', altima_first_form='Altima (1re forme)',
+                     altima_second_form='Altima (2e forme)', dami='Mire de test')
 # C Chapter I's monsters, J jobs, M main, B secondary (battle and scenes), S secondary
 # (scenes only), X the other monsters
 # C first (user 2026-12-21: « groupe d'abord », a titled group at the top): the monsters

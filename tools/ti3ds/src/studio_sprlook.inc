@@ -394,6 +394,7 @@ static int spr_body_render(const unsigned char *cv, int w, int h, int ox, int oy
     static short n[SB_W][SB_W], body[SB_W][SB_W], hist[SB_W][SB_W][4];
     static unsigned char m[SB_W + 2][SB_W + 2], inner[SB_W][SB_W];
     int grey[16], tx[128], ty[128], x, y, i;
+    int foot = oy > 96 ? 120 : 96;                      /* a giant (spritestudio.fmb_foot) */
     int milli = f->milli, px = k->m_eyes ? hd->px : 0, py = k->m_eyes ? hd->py : 0;
     const int mat[3] = {k->mat1, k->mat2, k->mat3};
     double kk = 1 - .15 * k->contrast, cut[3];
@@ -407,13 +408,13 @@ static int spr_body_render(const unsigned char *cv, int w, int h, int ox, int oy
         x = grey[i % 16] + mat[i / 16];
         grey[i % 16] = x < 0 ? 0 : x > 3 ? 3 : x;
     }
-    for (i = 0; i < 128; i++) {                         /* the source window: 128 x 128, the anchor at (64, 96) */
+    for (i = 0; i < 128; i++) {                         /* the source window: 128 x 128, the anchor at (64, foot) */
         tx[i] = sb_div((2 * i - 127) * milli + 2 * px, 2000) + SB_FX;
-        ty[i] = sb_div((2 * i - 191) * milli + 2 * py, 2000) + SB_FY;
+        ty[i] = sb_div((2 * i - 2 * foot + 1) * milli + 2 * py, 2000) + SB_FY;
     }
     memset(n, 0, sizeof n); memset(body, 0, sizeof body); memset(hist, 0, sizeof hist); memset(m, 0, sizeof m);
     for (y = 0; y < 128; y++) for (x = 0; x < 128; x++) {
-        int sy = y - 96 + oy, sx = x - 64 + ox, v;
+        int sy = y - foot + oy, sx = x - 64 + ox, v;
         if (ty[y] < 0 || ty[y] >= SB_W || tx[x] < 0 || tx[x] >= SB_W) continue;
         n[ty[y]][tx[x]]++;
         if (sy < 0 || sy >= h || sx < 0 || sx >= w || !(v = cv[sy * w + sx])) continue;
