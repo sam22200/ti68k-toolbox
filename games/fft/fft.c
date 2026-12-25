@@ -1668,6 +1668,13 @@ static void bn_start(u8 kind);
 static void ai_next(void);
 #ifdef FFT_CHAPTER
 static u8 cam_want(u8 a);
+// The Move camera (ai_camera.inc move_step): MOVE_CAM_ASK, reach_open's, its turn is asked;
+// MOVE_CAM_HAND, the player turned the view by hand this turn: theirs until the next one
+// (3DS report 3a0d79f3: a view just picked, Move turned it back)
+static u8 move_cam;
+#define MOVE_CAM_ASK 1
+#define MOVE_CAM_HAND 2
+#define MOVE_CAM
 #endif
 
 // the next turn: the cursor and the camera go to its unit (its Defending ends); enemies and the
@@ -1711,6 +1718,7 @@ static void turn_start(void)
         ;
     st.ai = me ? AI_OFF : AI_THINK; st.ai_t = 0;
 #ifdef FFT_CHAPTER
+    move_cam = 0;
     cam_want(st.act);                    // the player's view back, or the dynamic camera's turn
 #else
     if (me && st.prot != 0xFF) { st.want = st.prot; st.prot = 0xFF; }   // the player's view back
@@ -2963,8 +2971,6 @@ static u8 compute_reach_step(u8 who,u8 n){ModCtx *ctx;mod_call(MOD_MOVEMENT,255,
 // markers, counted from the map's table of the markers each view shows (MOD_AI_SETUP's op 7,
 // ai_camera.inc move_step). The resident keeps a flag and the call, in game_render before the
 // scene: the heap is the battle's tightest budget.
-static u8 move_cam;                    // reach_open: the player's own Move, its camera asked
-#define MOVE_CAM
 #endif
 
 // The player's Move reach is spread over frames: the spread alone costs ~90k, which the
@@ -2978,7 +2984,7 @@ static void reach_open(u8 who)
 {
     W->reach_wait = (u8)(who + 1); W->reach_go = 0;
 #ifdef MOVE_CAM
-    move_cam = 1;                       // the player's own Move: its camera once its reach stands
+    if (!move_cam) move_cam = MOVE_CAM_ASK;   // the player's own Move: its camera once its reach stands
 #endif
 }
 static void reach_force(void)
@@ -7841,6 +7847,9 @@ static u8 update(u8 fast)
         // (the 3DS's L) +1, [F5] (R) -1, swapped on the user's word (2026-12-17)
         st.turn = view_turn(view_next(input_pressed(K_F1) ? 1 : -1)); st.turn_t = 0;
         st.want = st.prot = 0xFF;
+#ifdef MOVE_CAM
+        move_cam = MOVE_CAM_HAND;
+#endif
     } else if (st.want != 0xFF) {                  // turning to the view an AI unit wants
         if (st.want == st.rot) st.want = 0xFF;
         else { st.turn = view_turn(st.want); st.turn_t = 0; }
@@ -9664,7 +9673,7 @@ void game_render(void)
         else reach_force();
     } else if (st.mode == M_MENU) reach_prepare();
 #ifdef MOVE_CAM
-    else if (move_cam) move_cam = move_step();   // the Move camera, once its reach stands
+    else if (move_cam == MOVE_CAM_ASK) move_cam = move_step();   // the Move camera, once its reach stands
 #endif
     if (st.mode != M_MENU && st.mode != M_TARGET) W->reach_pre = W->pre_idle = 0;
     ZB(6);

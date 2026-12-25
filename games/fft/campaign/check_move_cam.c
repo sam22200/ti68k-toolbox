@@ -143,7 +143,7 @@ static u8 open_move(u16 door, u16 cell, u8 from, u8 v, const char *shot)
     st.menu = MN_MOVE; step(K_ENTER); step(0);
     if (shot) { sprintf(f, "%s-before.png", shot); sw_write_png(f, 2); }
     turn_max = 0; turn_frames = 0;
-    for (g = 0; g < 120 && (move_cam || st.turn || st.want != 0xFF || W->ring_i < MAP_N || g < 2); g++) {
+    for (g = 0; g < 120 && (move_cam == MOVE_CAM_ASK || st.turn || st.want != 0xFF || W->ring_i < MAP_N || g < 2); g++) {
         step(0);
         if (st.turn) { turn_frames++; if (st.turn > turn_max || -st.turn > turn_max) turn_max = st.turn < 0 ? (s8)-st.turn : st.turn; }
     }
@@ -182,6 +182,24 @@ int main(void)
                 printf("move-cam game: arrow %u: cursor %u -> %u, mode %u turn %u want %u\n", k, c0, st.cursor_cell, st.mode, st.turn, st.want);
             }
             check("...where the arrows move the cursor", moved);
+        }
+        {   // the player's own rotation wins (3DS report 3a0d79f3): the view turned by hand to
+            // tc_from, Move opened at once keeps it, and so does a Move reopened; the next
+            // turn's Move has its camera again
+            u8 g, back;
+            sw_init(261); unit_place(&st.unit[st.act], (u8)tc_cell); cursor_place((u8)tc_cell);
+            st.rot = (u8)((tc_from + 3) & 3); hl_seq++; st.want = st.prot = 0xFF;
+            for (g = 0; g < 4; g++) step(0);
+            step(K_F1); for (g = 0; g < 12; g++) step(0);
+            check("by hand: [F1] turned the view", st.rot == tc_from && !st.turn);
+            for (back = 0; back < 2; back++) {
+                st.menu = MN_MOVE; step(K_ENTER);
+                for (g = 0; g < 60; g++) step(0);
+                check("by hand: Move keeps the player's view", st.mode == M_TARGET && st.rot == tc_from);
+                step(K_ESC); for (g = 0; g < 4; g++) step(0);
+            }
+            turn_start();
+            check("by hand: the next turn's Move has its camera again", move_cam == 0);
         }
         check("actions only: Move keeps the view", open_move(261, tc_cell, tc_from, 1, RT_NULL) == tc_from);
         check("still: Move keeps the view", open_move(261, tc_cell, tc_from, 2, RT_NULL) == tc_from);
