@@ -116,7 +116,7 @@ and are historical controls: they never supply assets or defaults to the campaig
   own Move, once its reach stands, turns to the view showing the most of its markers, when
   that view shows at least `MOVE_GAIN` (2) more than the current one; ties keep a quarter
   turn before a half one, and the view stays turned; a view the player turned by hand
-  ([F1] / [F5]) is theirs until the next turn, Move leaves it (`move_cam`, 3DS report
+  ([F1] / [F5]) is theirs until the next turn, Move leaves it (`st.cam_hand`, 3DS report
   3a0d79f3) (`ai_camera.inc` `move_step`,
   MOD_AI_SETUP's op 7; the resident keeps a flag and the call). Counted from the map
   descriptor's `MOVE_SEEN` table: a nibble a tile, bit q set when view q shows the tile's Move

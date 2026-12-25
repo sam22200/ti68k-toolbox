@@ -580,7 +580,8 @@ typedef struct {
                                        // tile to act from, the target's tile, to act before moving
     u8 ai_view;                        // the view it acts in (0xFF: the current one)
     u8 ai_all;                         // the AI plays the player's units too (a test scenario)
-    u8 auto_pad;                       // padding before auto_units (auto_ask until 2026-12-21)
+    u8 cam_hand;                       // the player turned the view by hand this turn: the Move camera
+                                       // leaves it (ai_camera.inc, 3DS report 3a0d79f3)
     u16 auto_units;                    // player-unit bits delegated to the ordinary AI
     u8 ai_nosup;                       // FFT's sticky flag: the enemies have lost their support
                                        // (fewer than two, or all Critical): no more retreats

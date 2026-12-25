@@ -143,7 +143,7 @@ static u8 open_move(u16 door, u16 cell, u8 from, u8 v, const char *shot)
     st.menu = MN_MOVE; step(K_ENTER); step(0);
     if (shot) { sprintf(f, "%s-before.png", shot); sw_write_png(f, 2); }
     turn_max = 0; turn_frames = 0;
-    for (g = 0; g < 120 && (move_cam == MOVE_CAM_ASK || st.turn || st.want != 0xFF || W->ring_i < MAP_N || g < 2); g++) {
+    for (g = 0; g < 120 && (move_cam || st.turn || st.want != 0xFF || W->ring_i < MAP_N || g < 2); g++) {
         step(0);
         if (st.turn) { turn_frames++; if (st.turn > turn_max || -st.turn > turn_max) turn_max = st.turn < 0 ? (s8)-st.turn : st.turn; }
     }
@@ -199,7 +199,7 @@ int main(void)
                 step(K_ESC); for (g = 0; g < 4; g++) step(0);
             }
             turn_start();
-            check("by hand: the next turn's Move has its camera again", move_cam == 0);
+            check("by hand: the next turn's Move has its camera again", !st.cam_hand);
         }
         check("actions only: Move keeps the view", open_move(261, tc_cell, tc_from, 1, RT_NULL) == tc_from);
         check("still: Move keeps the view", open_move(261, tc_cell, tc_from, 2, RT_NULL) == tc_from);
