@@ -401,7 +401,9 @@ next to the measured neighbours (`fxai.neighbours`, `cover_score`).
   `out/NAME.json.err` (fxtds.pull writes it, deletes the request): ✕ and the PC's reason.
   « Demander 3 variantes à Claude » goes « Demandé à Claude : en attente qu'il le prenne »,
   « Claude y travaille » (`claude_variants` marks the request `working`), « prêt » (`done`):
-  ID.txt's line 19, `fxdecide.ask_state`; a Claude session keeps `fft-studio asks --watch`
+  ID.txt's line 19, `fxdecide.ask_state`. The decision panel stays open meanwhile, that row
+  grey with moving dots, and a request still waiting is followed again after another effect
+  or a restart (`efx_ask_resume`, user 2026-12-24); a Claude session keeps `fft-studio asks --watch`
   under Monitor and answers each with `fft-effects claude-variants`.
   **Time per change** (Fire 2, 2026-12-21): 27.5 s was export 9.1 + the battle carrier's
   build 18.0 + film 0.3. The carrier is data-independent: `fxstudio.carrier` builds it once
