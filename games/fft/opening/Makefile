@@ -125,7 +125,7 @@ lzsa1-data:                    # ZX0 actor/blade banks of an older tree to LZSA1
 	$(PY) ../tools/lzsa1_data.py "$(DISC)"
 $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z: ../config.inc ../contour.h ../contour_art.inc
 
-../contour.h ../contour_art.inc: ../tools/contour_assets.py ../art.h ../setup_glyphs.inc ../fft.c ../config.inc ../creature_art.h
+../contour.h ../contour_art.inc: ../tools/contour_assets.py ../art.h ../setup_glyphs.inc ../fft.c ../fft.h ../config.inc ../creature_art.h
 	$(PY) ../tools/contour_assets.py
 
 $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z fftopen_regression_test fftopen_visual_test: | contour-assets

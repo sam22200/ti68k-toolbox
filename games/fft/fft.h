@@ -355,8 +355,9 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #else
 #define TURN_FRAMES 3                  // existing portable / TI turn path
 #endif
-#define WALK_FRAMES 7                  // frames per tile when a unit walks (FFT: 14 at 60 Hz)
-#define CLIMB_FRAMES 10                // a step up, down or over a tile (FFT: ~21)
+#define WALK_FRAMES 5                  // frames per tile when a unit walks (FFT: 7 of ours; faster on
+                                       // the user's word, 2026-12-25: « 30 % plus rapide »)
+#define CLIMB_FRAMES 8                 // a step up, down or over a tile (FFT: ~10 of ours)
 #define FLY_FRAMES 18                  // a DIRECT step: Fly and Teleport cross any
                                        // distance in one, so it arcs and takes longer
 #define WATER_ROWS (UNIT_FOOT - HU)    // depth 1: crop at the projected surface, clear edge above it
@@ -515,7 +516,7 @@ typedef struct {
 #define RECRUIT_FOR 0x80               // ...or a recruit's, with the slot of the member dismissed for
                                        // it (recruit.h), until the victory's save (party_update)
 #ifdef FFT_CHAPTER
-    u8 war_trophy,money_modifier;       // live source result fields; removed units contribute none
+    u8 war_trophy,money_modifier;       // live source result fields (reward_prepare.inc)
 #endif
 } Unit;
 

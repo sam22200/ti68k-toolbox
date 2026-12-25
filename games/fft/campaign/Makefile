@@ -1135,7 +1135,7 @@ fftgar_pc fftintro_pc fftbatflow_pc: ../creature_art.h ../status_art.h
 pc test cycles ti packed regression-check visual-check: | lzsa1-data contour-assets ../creature_art.h
 fftgar_pc: ../config.inc ../contour.h ../contour_art.inc
 
-../contour.h ../contour_art.inc &: ../tools/contour_assets.py ../art.h ../setup_glyphs.inc ../fft.c ../config.inc ../creature_art.h
+../contour.h ../contour_art.inc &: ../tools/contour_assets.py ../art.h ../setup_glyphs.inc ../fft.c ../fft.h ../config.inc ../creature_art.h
 	$(PY) ../tools/contour_assets.py
 	@touch ../contour.h ../contour_art.inc
 
