@@ -518,7 +518,7 @@ if __name__=='__main__':
     # The archive sizes once every bank above exists, over the shipped set (opening/Makefile
     # BANKS) in a fixed order: a directory listing taken in main() depended on what an
     # earlier build had left in data/ (two empty clones disagreed, 2026-12-04).
-    SHIPPED=('ffov0','ffov1','ffov2','ffov3','ffoa','ffoi','ffost','ffod','ffs0','ffcp','ffcu','ffcw','ffca','ffcb','ffcj')
+    SHIPPED=('ffov0','ffov1','ffov2','ffov3','ffoa','ffoi','ffost','ffod','ffs0','ffsq','ffcp','ffcu','ffcw','ffca','ffcb','ffcj')
     report=json.loads((OUT/'storage.json').read_text())
     report['archive']={n+'.bin':(OUT/(n+'.bin')).stat().st_size for n in SHIPPED}
     (OUT/'storage.json').write_text(json.dumps(report,indent=2)+'\n')

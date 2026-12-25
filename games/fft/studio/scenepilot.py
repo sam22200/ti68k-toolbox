@@ -512,6 +512,13 @@ def box(ln):
     return 6 + 7 * n, w, FACE_X + (160 - FACE_X - w) // 2, min(156, len(ln.get('speaker') or '') * 4 + 8)
 
 
+# A scene the PS1 opens with its camera coming down from the vault, zoomed and turning (001:
+# film pictures 440-690, 8 s): the TI has no zoom, so its picture is taller, walls whole up to
+# the vault, and the window comes down it, a row every `ticks` TI frames, before the first
+# line (beats.inc's glide). trim: over the record's, `tops` takes out the near walls' cornice.
+OPENING = {'001': dict(rows=80, ticks=3, still=16, ps1=(440, 690), trim=dict(hmax=40, tops=8.5))}
+
+
 class Stage:
     def __init__(self, sid, rot=None):
         import extract
@@ -525,6 +532,7 @@ class Stage:
         self.trim, self.frame = self.crop['trim'], self.crop['frame']
         cut = sc.value(sid, 'trim')                 # the record's own (001), over the measured one
         if cut and cut['view'] == self.rot:
+            cut = dict(cut, **OPENING.get(sid, {}).get('trim', {}))
             self.trim, self.frame = cut, scenecrop.frame_on(sid, cut, self.rot)
         self.nx, self.nz, _ = scenecrop._geometry(self.s['map'])
         self.outline = sc.value(sid, 'outline')     # the objects ringed or taken out (035's cypress)

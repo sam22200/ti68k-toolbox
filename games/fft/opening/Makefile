@@ -4,7 +4,7 @@ TESTS := test_opening.c
 include ../../../runtime/rt.mk
 PY := ../../../tools/pyenv/bin/python
 DISC := $(ROOT)/roms/ps1/Final Fantasy Tactics (USA)/Final Fantasy Tactics (USA).cue
-BANKS := ffov0 ffov1 ffov2 ffov3 ffoa ffoi ffost ffod ffs0 ffcp ffcu ffcw ffca ffcb ffcj
+BANKS := ffov0 ffov1 ffov2 ffov3 ffoa ffoi ffost ffod ffs0 ffsq ffcp ffcu ffcw ffca ffcb ffcj
 TI_FLAGS := ../../../lib/unpack68k.s
 TI_FILES := $(addprefix data/,$(BANKS:=.89y))
 
@@ -52,7 +52,7 @@ data/battle.h data/units.h data/interface.h data/map.h data/story.h data/story.j
 # for it. Without it `banks` converted ffov0 first, then reached ffoa, whose assets rerun
 # rewrote ffov0.bin behind it: the old ffov0.89y loaded no view (core-banks-check: W null,
 # 2026-12-19). ffca/ffcb/ffcw are shared with the campaign (campaign/Makefile says why).
-$(addprefix data/,$(addsuffix .89y,ffov0 ffov1 ffov2 ffov3 ffoa ffoi ffost ffod ffs0 ffcu ffcw ffca ffcb)): data/assets.stamp
+$(addprefix data/,$(addsuffix .89y,ffov0 ffov1 ffov2 ffov3 ffoa ffoi ffost ffod ffs0 ffsq ffcu ffcw ffca ffcb)): data/assets.stamp
 ../campaign/data/ffac.bin:
 	$(MAKE) -C ../campaign data/ffac.bin
 ../creature_art.h:
@@ -135,7 +135,9 @@ data/ffod.bin: ../tools/chapter_desc.py ../tools/scene_staging.py $(wildcard ../
 data/ffcp.bin: ../tools/common_portraits.py ../tools/identity_assets.py ../tools/management_data.py $(wildcard ../manifest/sprites/*.json)
 	$(MAKE) -C ../campaign ../opening/data/ffcp.bin
 
-data/ffs0.bin: ../tools/scenes.py ../tools/scene_pack.py data/ffost.bin data/story.h
+# the title and the chapel, the chapel's own poses beside it: its stage record, the looks of its
+# people and of its map (tools/scene_stage.py)
+data/ffs0.bin data/ffsq.bin &: ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../manifest/scenes/stages/001.json $(wildcard ../manifest/sprites/*.json ../manifest/maps/062.json) data/ffost.bin data/story.h data/ffca.bin data/ffcb.bin
 	$(PY) ../tools/scenes.py
 
 data/ffcj.bin: ../tools/common_tables.py ../tools/battle.py ../tools/management_data.py

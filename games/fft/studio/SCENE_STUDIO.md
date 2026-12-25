@@ -82,7 +82,7 @@ Studio's preview and measure. A shipped file that changes moves `manifest/golden
 
 | Scene | Shipped file | Reproduced from the ISO by | Reads the record? |
 |---|---|---|---|
-| 001 chapel | `opening/data/ffoch.bin` | `tools/opening_assets.py` (in `from-iso`), through `scene_picture.py` | yes: `manifest/scenes/001.json` (committed); view 1 for the whole scene since 2026-12-23 (the user), its people placed by `scenecrop.screen` and `scenepilot.seen_from`; a change of 001's view, trim or frame rebuilds the opening's assets |
+| 001 chapel | `opening/data/ffs0.bin`, `ffsq.bin` | `tools/scene_stage.py` from `manifest/scenes/stages/001.json` (in `from-iso`) | yes: `manifest/scenes/001.json` (committed); view 1 for the whole scene since 2026-12-23 (the user), its people placed by `scenecrop.screen` and `scenepilot.seen_from`; a change of 001's view, trim or frame rebuilds the opening's assets |
 | 01c Igros | none (M2b) | M2b's scene generator, from a committed 01c.json | M2b ships nothing that the generator does not build |
 
 ## How each side is played
@@ -367,7 +367,26 @@ bytes:
 - Not done: the scenes on battle maps (018, 03b, 033, 059) reading their colours from the map's own
   bank on the TI. They now show the same pixels (maps 85 and 91 are ripped), but still carry their
   own picture, about 4 KB each.
+- The parts of a scene map never on screen are not stored: the picture is the rectangle its
+  window travels. Blanking what a pan leaves out inside it gains 0.6 % on the 12 films of
+  scene-only maps, 4.9 % on the best one (035) (2026-12-25; the user's bar for making it a pass: 10 %).
 - The battle views took the same idea the same day (campaign/CORE_REACH_ARCHIVE.md).
+
+### A scene in the package: its stage record (2026-12-25)
+
+`manifest/scenes/stages/SID.json` holds what the pilot worked out from the PS1's own run, in
+numbers only: the picture's window and trim, the poses by sheet, each beat's hold, window and
+actors, each line as a message number and its first and last characters. No picture, pose or
+text: `tools/scene_stage.py` takes them from the disc, so `make from-iso` rebuilds the scene
+without the trace. Written by `scenepilot_ti.py SID record`, once the user has approved the film.
+
+- 001, the first: `ffs0` (title, then the chapel) and `ffsq` (17 poses the common banks lack),
+  7,272 and 1,526 bytes against 5,681 for the fixed shots before it.
+- Its opening (`scenepilot.OPENING`): the PS1 comes down from the vault in 8 s, zoomed and
+  turning; the TI's picture is 80 rows taller, the walls whole, and the window comes down it a
+  row every 3 frames. A silent beat's bit 7 (`beats.inc`) spreads the window's rows over the
+  beat's hold. The trim's `tops` takes out the near walls' cornice, left hanging in mid-air.
+- Measured on the 68000 (`scenepilot_ti.py 001 measure`): 2,422 frames, peak 384,580 cycles, PC = TI.
 
 ### The furniture outline, « Détourage » (2026-12-21)
 

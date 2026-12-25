@@ -1,0 +1,87 @@
+"""A story scene of the package from its stage record (manifest/scenes/stages/SID.json): what the
+scene pilot worked out from the PS1's own run (studio/scenepilot_ti.py SID record), numbers only.
+The record holds no asset and no text: the picture, the poses and the lines come from the disc.
+
+  view, trim, outline, window {x, y, w, h}: the picture (studio/scenestudio.scene_picture)
+  poses: [sheet, pose, mirrored], a beat's actors name them by their index
+  beats: [hold, bit 7, window x, 8-row step down, [[slot and group, face, x, y, pose]...], line]
+         line: null, or [message, first character, last]: a page of the disc's line
+
+ffs0 (Orbonne's chapel, tools/scenes.py) is made here, with ffsq, the poses the common banks
+(ffca, ffcb) do not hold."""
+import json
+import struct
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[1]
+STAGES = HERE / 'manifest/scenes/stages'
+ASCII = {'…': '...', '’': "'", '‘': "'", '“': '"', '”': '"', '—': '-'}
+
+
+def ascii_text(s):
+    for a, b in ASCII.items():
+        s = s.replace(a, b)
+    return ''.join(c if 32 <= ord(c) < 127 else '?' for c in s)
+
+
+def bank_frames(name):
+    """The 208-byte records of a bank (u16 count, u16 offsets from the end of the table)."""
+    import extract
+    raw = (HERE / 'campaign/data' / (name + '.bin')).read_bytes()
+    n = struct.unpack_from('>H', raw)[0]
+    offs = list(struct.unpack_from('>%dH' % n, raw, 2)) + [len(raw) - 2 - 2 * n]
+    base = 2 + 2 * n
+    return [extract.unlzsa1(raw[base + offs[k]:base + offs[k + 1]])[:208] for k in range(n)]
+
+
+def beat(event, hold, pan, vstep, actors, speaker='', text=''):
+    """A beat's bytes (tools/opening_assets.py's layout; the window as scene.c's beat_vpan)."""
+    assert len(actors) <= 13 and vstep < 128
+    r = bytearray((event, len(actors) | vstep >> 3 << 4, hold, pan | vstep & 7))
+    for g, face, x, y, pose in actors:
+        r += struct.pack('>BBhhH', g, face, x, y, pose)
+    return bytes(r + speaker.encode('ascii') + b'\0' + text.encode('ascii') + b'\0')
+
+
+def compiled(sid, event, lines, bank):
+    """The record's PLAY step over the pose bank `bank`, alone in it: (the first beat's pan, its
+    fields, the bank's bytes). lines: {message: (speaker, text)} from the disc."""
+    sys.path[:0] = [str(HERE / 'studio'), str(HERE / 'tools')]
+    import scene_pack
+    import scene_picture
+    import scenes
+    import scenestudio
+    import spritestudio
+    import units
+    rec = json.loads((STAGES / (sid + '.json')).read_text())
+    w = rec['window']
+    p = scenestudio.scene_picture(sid, rec['view'], trim=rec['trim'], outline=rec['outline'])
+    planes = scene_picture.window(p['planes'], w['x'], w['y'], w['w'], w['h']).tobytes()
+
+    old = bank_frames('ffca') + bank_frames('ffcb')
+    known, new, table = {}, [], []
+    for k, r in enumerate(old):
+        known.setdefault(r, k)
+    for sheet, pose, flip in rec['poses']:
+        s, err = spritestudio.ti_frame(sheet, pose)
+        assert s is not None, (sid, sheet, pose, err)
+        r, mirrored = units.frame_record(s), units.frame_record(s[:, ::-1])
+        if r not in known and mirrored in known:
+            r, flip = mirrored, not flip
+        if r not in known:
+            known[r] = len(old) + len(new)
+            new.append(r)
+        table.append((known[r], flip))
+    pool = scene_pack.PoseBank({sid: new})
+    chunks, number = pool.pick(new) if new else ([], {})
+    keys = [(0x8000 if flip else 0) | (k if k < len(old) else scene_pack.OWN | number[new[k - len(old)]]) for k, flip in table]
+
+    blob = []
+    for hold, top, x, vstep, actors, line in rec['beats']:
+        speaker, text = lines[line[0]] if line else ('', '')
+        blob.append(beat(event | (0x80 if top else 0), hold, x, vstep, actors, ascii_text(speaker),
+                         ascii_text(text)[line[1]:line[2]] if line else ''))
+    script = scene_pack.script(scenes.beat_block(blob), keys, bank if new else '', chunks, len(planes))
+    stride = w['w'] // 8 | (w['h'] - 100) // 8 << 8 | (w['sky'] // 8 & 7) << 13 | (w['sky'] // 8 >> 3) << 6
+    return rec['beats'][0][2] | rec['beats'][0][3] & 7, [scene_pack.picture(planes, w['w'] // 8, w['h']), stride, script], pool.pack() if new else b''

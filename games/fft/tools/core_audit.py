@@ -174,7 +174,7 @@ def package(path):
             category = 'battle_views_and_occlusion'
         elif label in ('ffca', 'ffcb', 'ffga', 'ffoa'):
             category = 'actors_and_pose_indices'
-        elif label in ('ffflow', 'ffs0', 'ffs1', 'ffs2'):
+        elif label in ('ffflow', 'ffs0', 'ffsq', 'ffs1', 'ffs2'):
             category = 'scenes_flow_and_shared_font'
         elif label == 'ffwm':
             category = 'world_map'

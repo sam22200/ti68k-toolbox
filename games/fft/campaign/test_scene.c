@@ -18,19 +18,26 @@ int main(void)
     // ffs0, Orbonne's title and chapel (opening/data)
     assert(!chdir("../opening/data"));
     sw_init(0);assert(st.open_stage==OPEN_TITLE);
-    assert(vbuf&&picture_bytes==6U*28*100); // widest picture in this set, not the engine maximum
+    assert(vbuf&&picture_bytes==6U*20*180); // the chapel, up to its vault; widest picture in this set, not the engine maximum
     press(K_ENTER);assert(st.open_stage==OPEN_TITLE);   // the launch key cannot hide the title
     for(i=0;i<110;i++)assert(sw_step(0));
     press(K_ENTER);assert(st.open_stage==OPEN_TITLE&&st.open_clock>120);  // ENTER starts the wipe
     for(i=0;i<40&&st.open_stage==OPEN_TITLE;i++)assert(sw_step(0));
     assert(st.open_stage==OPEN_CHAPEL);                // ...and the title leaves once wiped
+    {   // the window comes down from the vault a row at a time, then the first line opens
+        s16 v=st.open_vpan,top=v,n;
+        for(i=0;i<400&&!W->dialog_n;i++){
+            assert(sw_step(0));n=st.open_vpan;assert(n==v||n==v+1);v=n;
+        }
+        assert(!top&&v==80&&i>200&&i<300);
+    }
     for(i=0;i<30;i++)assert(sw_step(0));
     assert(st.open_reveal>30);press(K_CATALOG);assert(st.open_white);
     press(K_CATALOG);assert(!st.open_white);
     for(i=0;i<10;i++)assert(sw_step(0));
     prior=st.open_beat;press(K_ENTER);press(K_ENTER);assert(st.open_beat>prior);
-    for(i=0;i<1000&&sw_step(i%2?0:K_ENTER);i++){}  // every chapel message, then the fade
-    assert(i<1000&&chapter_completed());
+    for(i=0;i<4000&&sw_step(i%2?0:K_ENTER);i++){}  // every chapel message, then the fade
+    assert(i<4000&&chapter_completed());
     sw_init(0);for(i=0;i<110;i++)assert(sw_step(0));press(K_ENTER);
     for(i=0;i<40&&st.open_stage==OPEN_TITLE;i++)assert(sw_step(0));   // the wipe
     press(K_B);
@@ -99,7 +106,7 @@ int main(void)
         assert(!sw_step(K_ENTER)&&chapter_completed());
     }
     fail_picture=1;game_scenario(0);assert(!set&&!vbuf&&!picture_bytes&&W&&acache);
-    fail_picture=0;game_scenario(0);assert(vbuf&&picture_bytes==6U*28*100);
+    fail_picture=0;game_scenario(0);assert(vbuf&&picture_bytes==6U*20*180);
     game_scenario(1);assert(vbuf&&picture_bytes==6U*20*100); // shrink on same-process reuse
     {   // A title card goes out as it came in (skill ti-art-refs): the text is there in the
         // hold, then wiped left to right to its background before the card leaves -- read from
