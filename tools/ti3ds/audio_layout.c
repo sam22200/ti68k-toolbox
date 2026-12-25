@@ -42,7 +42,7 @@ F(Manage,Mg,screen) F(Manage,Mg,unit) F(Manage,Mg,row) F(Manage,Mg,top) F(Manage
 F(Manage,Mg,help) F(Manage,Mg,job_pos) F(Manage,Mg,job_anim) F(Manage,Mg,remove) F(Manage,Mg,remove_row) F(Manage,Mg,lcat)
 F(Manage,Mg,inv_all)
 #else                                                 // the battle: what state_layout.c does not list
-F(State,State,turn_t) F(State,State,want) F(State,State,sub) F(State,State,skill) F(State,State,page) F(State,State,deny) F(State,State,path)
+F(State,State,want) F(State,State,sub) F(State,State,skill) F(State,State,page) F(State,State,deny) F(State,State,path)
 F(State,State,path_n) F(State,State,push_cell) F(State,State,reward_page) F(State,State,walk_t) F(State,State,hand) F(State,State,open_fade) F(State,State,open_reveal)
 F(State,State,open_offset) F(State,State,pick) F(State,State,weather) F(Unit,Unit,eq) F(Item,Item,wp) F(Tile,Tile,water)
 F(ModCtx,ModCtx,state) F(ModCtx,ModCtx,w) F(ModCtx,ModCtx,map_tiles) F(ModCtx,ModCtx,cdesc) F(ModCtx,ModCtx,items) F(ModCtx,ModCtx,common)

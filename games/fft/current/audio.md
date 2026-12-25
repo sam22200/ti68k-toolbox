@@ -59,6 +59,8 @@ Read from the decompilation, not guessed. Numbers are the original's sound ids.
 Each program's state is found through the instruction that names it (`rt_state = &x`, a scene's
 `memset`) in the blocks AMS has loaded, so nothing is added to the game and a new build needs no
 address. A state whose size is not the one of `audio_layout.h` is not found: silence, not noise.
+A block may still hold the last scene's code past the program's own: a scene found after another
+program's code is a leftover (the formation kept the map's tune, 2026-12-25).
 
 | Screen | Tune |
 |---|---|

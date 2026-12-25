@@ -420,7 +420,10 @@ next to the measured neighbours (`fxai.neighbours`, `cover_score`).
   says it is kept. The console is the HTTP server, so the ping is the PC's own: a read or
   write in `studio/efx/` in the last 30 s (`api_efx_t`); `claude.txt` is 1 while a session ran
   `fft-studio asks` or `fft-effects asks` in the last 60 s (`core.watching`,
-  `x/studio/claude-watch`). `efxstate` gives `pc` (-1 not known yet) and `claude`.
+  `x/studio/claude-watch`). The console opens it, like a followed request's `ID.txt`, only once
+  the PC has written it (`api_fs_gen`): an open in `studio/efx/`, hundreds of files, takes the SD
+  about 0.35 s, and four a second left the page at 2.7 fps (2026-12-25). For the same reason never
+  list that folder on the real console (`ti-3ds ls studio/efx`: ten minutes, the API waits). `efxstate` gives `pc` (-1 not known yet) and `claude`.
   **Time per change** (Fire 2, 2026-12-21): 27.5 s was export 9.1 + the battle carrier's
   build 18.0 + film 0.3. The carrier is data-independent: `fxstudio.carrier` builds it once
   per ability, defines and code state (`x/studio/carriers/`), so a change is now the export
