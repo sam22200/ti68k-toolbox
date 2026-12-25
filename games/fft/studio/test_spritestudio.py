@@ -93,6 +93,17 @@ def test_lying_eyes():
             assert (a == units.sprite(spr, tiles, units.LIFT[int(f)], dict(units.LOOK, eyes=False))).all()
 
 
+def test_low_step_eyes():
+    # Dycedarg's step 9: its front eye touches the outline and was not found; both eyes there now,
+    # a pixel between them, on the columns of the steps around it
+    look = dict(light=-1, contrast=2)
+    def eyes(p):
+        f = ss.ti_frame(9, p, look)[0]
+        return next([x for x in range(5, 10) if f[y, x] == f[y + 1, x] == 3] for y in range(8, 10)
+                    if f[y, 6] == f[y, 8] == 3 and f[y, 7] < 2)
+    assert eyes('9') == eyes('13') == [6, 8], (eyes('9'), eyes('13'))
+
+
 def test_armed_frames():
     # units.ARMED re-derived from the disc: the strike's first body frame, then the body frame
     # on screen when each of the three blade frames starts (weapons.strike_frames' ticks),
