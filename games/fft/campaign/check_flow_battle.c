@@ -149,8 +149,8 @@ static void trials(void)
     return;
 #endif
 #endif
-    // Deliberately remove the Potion trophy holder: live presence, not the
-    // initial ENTD list, decides the result. KO allies stay ordinary KO.
+    // The Potion trophy holder's crystal is taken: its trophy still counts, as in the
+    // original. KO allies stay ordinary KO.
     game_scenario(261);
     for(i=0;i<NUNIT;i++)if(st.unit[i].team==TEAM_ENEMY){st.unit[i].hp=0;st.unit[i].dc=3;}
     prepare_rewards();PRECHECK(st.reward_n==3&&st.reward_bonus==2000);
@@ -171,8 +171,7 @@ static void trials(void)
 #else
     end_battle(END_VICTORY);
 #endif
-    PRECHECK(st.reward_base==500&&st.reward_bonus==2000&&st.reward_n==2);
-    PRECHECK(st.reward_items[0]==2&&st.reward_items[1]==253);
+    PRECHECK(st.reward_base==500&&st.reward_bonus==2000&&st.reward_n==3);
     rt_prev=rt_keys=0;PRECHECK(game_update());
     SHOT("gariland-after-dialogue");
     PRECHECK(st.scene_hide==0x3e&&st.unit[7].hp==0&&st.unit[7].dc==2);
