@@ -469,6 +469,16 @@ stays reproducible by `make from-iso` + golden.
   - ZR again: the walk of the character and four others side by side, the PS1 drawing over the TI
     one, drawn by the console under the knobs tried; ZL held shows each one's look in force
     (`walk.txt`, `walk.spp`; user 2026-12-23: « cette vue est parfaite pour se rendre compte »).
+  - **The walk sheet** (« Planche de marche », the list's header button or SELECT; user
+    2026-12-25: is one too black or too grey beside the others?): the walk of every character and
+    monster whose look is decided, the approved first, then the proposed marked « ? »; 21 at a
+    time, 2x on top and at the game's size below, on the battle's grey (SELECT: the light LCD).
+    - The d-pad, the stick, L/R or a drag scrolls; A or a second tap opens the look page.
+    - B comes back to the same place, that walk redrawn on the console under its knobs, « * »
+      while the trial is not validated.
+    - The PC sends the frames ready made (`sheet.txt`, `sheet.spp`, `sprite_tds.sheet_files`:
+      one box, the feet on one row, each sheet's own SEQ walk), 90 KB for 54, only when a look
+      moves; the characters drawn from a scene bank only (Balbanes, Golagros…) have no walk.
   - S11: the portrait is SELECT's third list on the look page. Its knobs are clarté,
     contraste and visage éclairci (`ss.PORTRAIT_KNOBS`), tried, validated or reset like the
     look's.
