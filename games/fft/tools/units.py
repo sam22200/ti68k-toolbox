@@ -404,7 +404,13 @@ def pose_face(spr, tiles, cv):
             return 'back', 0, 0, 0, [], None
         return 'front' if not attack and FRONT in at else 'own', 0, 0, 0, sorted(find_eyes(cv)), None
     eyes = sorted(find_eyes(cv))
-    turn = next((1 if fx else -1 for p, fx in at.items() if p in TURNED), 0) if ref and len(eyes) == 2 else 0
+    turn = next((1 if fx else -1 for p, fx in at.items() if p in TURNED), 0) if ref else 0
+    if turn and bob < 0 and len(ref[0]) == 2 and len(eyes) == 1:
+        # the front eye on the outline (Dycedarg's step 9, user 2026-12-24): the walk's own two.
+        # Low steps only: higher, an attack's arm may hide the eye
+        eyes = sorted((2 * AX - 1 - x if turn > 0 else x, y - bob, mid - bob, c - bob) for x, y, mid, c in ref[0])
+    if len(eyes) != 2:
+        turn = 0
     return 'walk', turn, -bob, 0, eyes, edge if turn else None
 
 

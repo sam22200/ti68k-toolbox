@@ -69,6 +69,8 @@ judge a rule on Ramza alone: his cheek slants, most do not.
   is worked out on the real cut of the walk's middle frame (`front_column`), once a body.
 - Where the cheek slants (Ramza), the front eye's lower pixel is on the outline: black already.
 - Refused by the user: the eye on the outline, a skin pixel ahead of the eye, a wider face.
+- An eye touching the outline is not found (Dycedarg's step 9, one body of 85): a low step of the
+  walk with one eye takes the two of the walk's middle frame. Not the attack poses: an arm may hide it.
 - The two largest black groups are not the eyes: a lock of hair is larger (the knight).
 - Shadows and hair pass for eyes on the back poses of 12 to 54 bodies.
 - `studio_sprlook.inc` is the C twin that draws on the console: every rule goes in both, and
