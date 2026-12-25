@@ -101,10 +101,13 @@ static u8 scen_chapter(u8 c)
           name[3]=(char)('b'+b);
           body_gfx[b]=resource_file(name,&size);
           if(body_gfx[b]){
-              ModCtx *ctx;mod_call(MOD_PARTY,255,0);ctx=mod_context(MOD_PARTY);
+              ModCtx *ctx;
+              // checked here, not in PARTY: a bigger PARTY would grow every battle's zone
+              if(b==MB_BANKS){if(monster_gesture_valid(body_gfx[b],size))continue;goto bad;}
+              mod_call(MOD_PARTY,255,0);ctx=mod_context(MOD_PARTY);
               ctx->art_bank=body_gfx[b];ctx->art_size=size;
-              if(mod_call(MOD_PARTY,16,b==MB_BANKS))continue;
-              memset(body_gfx,0,MB_FILES*sizeof *body_gfx);ko_gfx=RT_NULL;igfx=RT_NULL;return 0;}}}}
+              if(mod_call(MOD_PARTY,16,0))continue;
+          bad:memset(body_gfx,0,MB_FILES*sizeof *body_gfx);ko_gfx=RT_NULL;igfx=RT_NULL;return 0;}}}}
 #ifdef FFT_ACTOR_BANK
     if(ko_gfx){u16 k;u32 total=0;
         for(k=0;k<ACTOR_BANKS&&abank[k];k++)total+=RD16(abank[k],0);
