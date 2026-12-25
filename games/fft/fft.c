@@ -6006,7 +6006,7 @@ static void draw_unit_markers(s16 sx, s16 sy, u8 i)
 #ifdef FFT_COMBAT_FX
         // The counter WAITS. It came up on the frame the unit died, which is the
         // frame the damage number comes up, and the two numbers sat on top of each
-        // other over the same head. NUM_T is 24, so twenty ticks lets the damage be
+        // other over the same head. NUM_T is 28, so DC_WAIT ticks lets the damage be
         // read and the body fall before the count starts.
         && !(st.mode == M_ACT && i == st.tgt && st.act_t >= ACT_HIT && st.act_t < ACT_HIT + DC_WAIT)
 #endif

@@ -1281,6 +1281,21 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   at ~31 (the HP lowered in RAM at +10, ahead of the picture); the target's hit pose ~48
   frames; the number rises ~12 frames and stays to ~+84; "10 EXP." +92-+128, "10 JP" +134-+164;
   the menu back at ~+188 (3.1 s).
+- OBSERVED (fft_decomp, `battle_gfx_animate_post_action_text`; its six curves of 21 values at
+  0x80067bac in BATTLE.BIN, read from the disc): an amount's digits do not rise together. The
+  units grow from zoom 1/2 to 1 in three game frames, dip once to 7/8 and stay; the tens start
+  three game frames after them, the hundreds three after those (whole on the 11th). The zoom's
+  centre is 48 pixels over the feet for a loss and 16 for a gain
+  (`battle_gfx_build_next_action_result_display`: the digits 16 below it or 32 above), so a
+  loss comes down into place and a gain comes up. HP, MP and the stat changes do this (a stat's
+  label with the third digit); a critical has its own curves, overshooting to 1.5. Miss, Guarded
+  and the first EXP or JP grow whole on the tens' curve; Caught, the statuses, Stolen, Broken
+  and Quick, and any result queued behind the first, appear at once. It is hidden 25 game
+  frames after the hit (progress 50, two a frame).
+- TARGET (2026-12-25, `number_land.h`): the same steps for HP and MP amounts, scalar and area,
+  the travel of a digit's centre without its zoom (four-pixel digits), the third digit bringing
+  the sign along; one critical curve for the three digits. Shown 28 frames instead of 24, inside
+  the same action. Words and EXP / JP keep the port's rise. `numbers-test`, `number-asm-test`.
 - OBSERVED (the first AI turns after Ramza waits, a Chemist's Attack): the turn's unit at 0,
   the camera pans to it (~30 frames), its panel ~36, the move range then the walk; after the
   walk the camera turned (~16 frames) where the actor was behind a house; its panel again

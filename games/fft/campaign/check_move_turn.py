@@ -25,6 +25,7 @@ import ti3ds_check
 
 TOLERANCE = 1.10
 BUDGET = 360000
+TURN_FRAMES = 3                         # fft.h, the TI turn path
 
 
 def turn(battle, case):
@@ -60,6 +61,9 @@ def turn(battle, case):
         # A new tick: the frame before it is measured (its busy cycles), and the frame it
         # starts has already run its update -- so the turn read now belongs to the NEXT
         # measurement: a frame is an animation frame when its own update left st.turn set.
+        # A read can fall INSIDE the turn's last update, after ++turn_t and before turn = 0:
+        # turn_t is then TURN_FRAMES, which no finished update leaves, and the turn is over
+        # (one start phase in 76 counted the frame after a half turn as its fourth, 2026-12-25).
         anim, prev_sum, prev_n, seen, quiet, state = [], 0, 0, False, 0, None
         for _ in range(120):
             t = emu.read('tick')
@@ -69,7 +73,7 @@ def turn(battle, case):
             ld = emu.load()
             s = round(ld['busy_mean'] * ld['frames'])
             busy, prev_sum, n, prev_n = s - prev_sum, s, ld['frames'] - prev_n, ld['frames']
-            if state and state[0] and state[1] != 0xFF and n:
+            if state and state[0] and state[1] < TURN_FRAMES and n:
                 anim.append(busy); seen = True
             state = (emu.read('turn'), emu.read('turn', 2) & 0xFF)   # (turn_t follows turn)
             quiet = quiet + 1 if seen and not state[0] else 0

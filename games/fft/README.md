@@ -528,8 +528,8 @@ and never committed: without the disc the game does not build. `art.h` is ours a
   HP (the turn order made again). The number uses AMS small glyphs written once into the HUD's spare
   rows and drawn as a 32-pixel outlined sprite. The timeline is the original's at 30 fps
   (`ACT_*`, `RE_NOTES.md` § Pace): standing 5 frames, the wind-up, the blow at 13, the hit at
-  16 (hit pose 24 frames, the number 24), the EXP at +29, the JP at +51, the menu at +78 after
-  the hit (+28 without a gain). The battle's draws come from our own 32-bit
+  16 (hit pose 24 frames, the number 28, its digits landing one by one: `number_land.h`), the
+  EXP at +29, the JP at +51, the menu at +78 after the hit (+28 without a gain). The battle's draws come from our own 32-bit
   xorshift (the runtime's 16-bit wyhash tied two draws in a row: every critical added at
   least 1).
 - **Abilities.** (`known`, `can_use`, `skill_range`, `skill_hit`, `skill_amount`, `skill`;

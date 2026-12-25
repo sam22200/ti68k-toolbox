@@ -143,6 +143,19 @@ management-review management-check management-pc management-ti: units.h interfac
 	$(MAKE) -C management $(patsubst management-%,%,$@)
 test: auto-battle-test
 test: rings-test
+test: numbers-test
+.PHONY: numbers-test
+numbers-test: map.h units.h weapons.h interface.h battle.h art.h
+	@mkdir -p x/numbers
+	$(CC) $(PC_CFLAGS) -o x/numbers/test test_numbers.c $(RT_CORE) $(RT_SW)
+	./x/numbers/test
+# number_land.h's 68000 against its C version, under ti-cycles: 0 long words may differ
+.PHONY: number-asm-test
+number-asm-test:
+	@mkdir -p x/numbers
+	cd x/numbers && $(abspath $(TI))/tools/bin/ti-cc -o numasm ../../test_number_asm.c
+	$(TI)/tools/bin/ti-cycles --max 6000 x/numbers/numasm.89z | tee x/numbers/numasm.txt
+	@awk '/^value/ {n++; if (n == 2 && $$2 != 0) bad = 1} END {exit bad || n != 2}' x/numbers/numasm.txt
 .PHONY: rings-test rings-variant-test
 rings-test:
 	@mkdir -p x/rings

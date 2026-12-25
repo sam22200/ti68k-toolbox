@@ -621,7 +621,7 @@ fxpick-test:
 # and the 68000 rows against their C versions. A campaign target fft-NAME runs games/fft's
 # NAME, one check each so the parallel run spreads them (run alone they went stale for three
 # days, 2026-12-03..06: a field moved under FFT_CHAPTER and nothing compiled them).
-FFT_SUITES := fft-test auto-battle-test rings-test ring-asm-test dots-asm-test forecast-asm-test rain-test scene-asm-test f2f-test studio-test sprite-studio-test
+FFT_SUITES := fft-test auto-battle-test rings-test numbers-test number-asm-test ring-asm-test dots-asm-test forecast-asm-test rain-test scene-asm-test f2f-test studio-test sprite-studio-test
 .PHONY: $(addprefix fft-,$(FFT_SUITES))
 fft-fft-test:
 	$(MAKE) -C .. fft_test

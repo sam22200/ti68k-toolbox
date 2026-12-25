@@ -19,7 +19,9 @@ dead (3DS bug 4e10bc4e, 2026-12-17). `batch_prepare` records it once in `AreaImp
 (414 bytes now); the resident only reads it, and `batch_commit` leaves `st.tgt` on the last
 victim shown.
 The number renderer waits for APPLIED; reaching ACT_HIT with a READY packet can
-no longer cache a speculative scalar Miss.
+no longer cache a speculative scalar Miss. Amounts land digit by digit as a single
+target's do (`number_land.h`, RE_NOTES.md "Pace"); the rim is 68000 code, so a settled
+victim's number costs 4.6k cycles (4.8k before) and a landing one 6.5k to 10.9k, ten frames.
 
 The root effect is suppressed during secondary reactions. Auto-Potion/Counter
 use the unchanged scalar presentation. EXP/JP and terminal checks retain the
