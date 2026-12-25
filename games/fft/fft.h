@@ -392,7 +392,8 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #define MORPH_FRAMES 32                // visible KO-to-loot dissolve; tactics pause meanwhile
 // an attack's frames, FFT's at 30 fps (RE_NOTES.md § Pace): the attacker standing, its wind-up
 // from ACT_WIND, the blow from ACT_BLOW, the target hit (its HP lost, the number shown) at
-// ACT_HIT, its hit pose for HIT_FRAMES, the number rising NUM_RISE pixels and shown NUM_T frames,
+// ACT_HIT, its hit pose for HIT_FRAMES, the number landing NUM_RISE pixels up digit by digit
+// (number_land.h; a word rises there) and shown NUM_T frames,
 // the EXP the user gained from ACT_HIT + GAIN_T, its JP from ACT_HIT + JP_T (GAIN_N frames
 // each), the menu back at ACT_END (ACT_GAIN_END after a gain). Reward display runs
 // at twice the original pace; reward amounts and the hit animation are unchanged.
@@ -406,8 +407,8 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #define FX_PAIN_FLASH 10                // the same flash on the wash's clock (fx_play.inc)
 #define BLADE_END (ACT_HIT + 3)         // blade stays through the impact, then put away
 #define NUM_RISE 8
-#define NUM_T 24
-#define DC_WAIT 20                      // ticks the death counter waits behind the damage number
+#define NUM_T 28                        // 24 in the original: four more, still under ACT_END
+#define DC_WAIT 24                      // ticks the death counter waits behind the damage number
 #define GAIN_T 29
 #define JP_T 40
 #define GAIN_N 9

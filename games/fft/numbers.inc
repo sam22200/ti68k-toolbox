@@ -28,8 +28,8 @@
     (k)==AB_HP_MP_HEAL||(k)==AB_HP_DAMAGE_MP_HEAL||(k)==AB_RAISE)
 static void make_number(u8 k, const char *s)
 {
-    u32 g[7], o = 0;
-    u8 r;
+    u32 *g = W->num[k][0], o = 0;
+    u8 r, w = 32;
     for (r = 8; r < HUD_ROWS; r++) memset(HUD_L + r * RT_PBYTES, 0, 4);
     text_into((u16 *)HUD_L, (u16 *)HUD_D, 1, 8, s, C_BLACK);
     for (r = 0; r < 7; r++) {
@@ -37,46 +37,58 @@ static void make_number(u8 k, const char *s)
         g[r] = r && r < 6 ? (u32)b[0] << 24 | (u32)b[1] << 16 | (u32)b[2] << 8 | b[3] : 0;
         o |= g[r];
     }
-    for (W->num_w[k] = 32; W->num_w[k] && !(o & (1UL << (32 - W->num_w[k]))); W->num_w[k]--) ;
-    for (r = 0; r < 7; r++) {
-        u32 m = g[r] | (r ? g[r - 1] : 0) | (r < 6 ? g[r + 1] : 0);
-        W->num[k][0][r] = g[r];
-        W->num[k][1][r] = ~(m | m << 1 | m >> 1);
-    }
+    for (; w && !(o & 1); w--) o >>= 1;
+    W->num_w[k] = w;
 }
 
 #if MOD_CORE || MOD_PART(MOD_AREA_UI)
-// slot k's glyph centred on x; `inv` draws it as a word (white in a black rim)
-static void number_blit(u8 k, u8 inv, s16 x, s16 y)
+#include "number_land.h"
+// How a number is drawn: NUM_INV as a word (the digits go white and the halo that was white
+// goes black: what tells an MP number from an HP one at a glance, a drain shows both at once),
+// NUM_DIGITS an amount of HP or MP landing digit by digit (number_land.h; anything else rises
+// whole), NUM_MP with its "MP", as wide as (NUM_MP >> 4), NUM_CRIT a critical's.
+#define NUM_INV 1
+#define NUM_CRIT 2
+#define NUM_DIGITS 0x40
+#define NUM_MP 0xA0
+// glyph `g`, `t` frames old, centred on x over the height y. The opaque area is the glyph
+// grown by a pixel either way, so a word costs what an amount does.
+static void number_show(const u32 *g, u8 width, u8 how, u8 t, s16 x, s16 y)
 {
-    RtSprite sp;
-    u32 body[7];
-    sp.w = 32; sp.h = 7; sp.mask = W->num[k][1];
-    // `num[k][1]` is the negated dilated glyph, so `~mask & ~g` is the halo alone --
-    // white digits inside a black rim, and the same blit.
-    if (inv) {
-        u8 r;
-        for (r = 0; r < 7; r++) body[r] = ~W->num[k][1][r] & ~W->num[k][0][r];
-        sp.light = sp.dark = body;
-    } else sp.light = sp.dark = W->num[k][0];
-    draw_sprite(x - ((W->num_w[k] + 2) >> 1), y, &sp);
+    u32 rows[NUM_TALL], mask[NUM_TALL], halo[NUM_TALL];
+    RtSprite s;
+    s.w = 32; s.h = NUM_ROWS;
+    if (!(how & NUM_DIGITS)) y -= t < NUM_RISE ? t : NUM_RISE;
+    else {
+        y -= NUM_RISE;
+        if (t < NUM_LANDED) {
+            s16 top;
+            s.h = number_land(rows, g, NUM_CELLS(width, (how & NUM_MP) >> 4), t, how & NUM_CRIT, &top);
+            g = rows + NUM_FAR + top; y += top;
+        }
+    }
+    number_rim(g, mask, halo, s.h);
+    s.light = s.dark = how & NUM_INV ? halo : g; s.mask = mask;
+    draw_sprite(x - ((width + 2) >> 1), y, &s);
 }
 
 // the target's from ACT_HIT (HP lost or healed, the status removed, Miss), then the EXP its
 // user earned from ACT_HIT + GAIN_T ("LvUp" for a level up) and its JP from ACT_HIT + JP_T
-// above the user
+// above the user. num_ok's high bits keep NUM_DIGITS and NUM_MP with the target's glyph
+// (cleared with its bit 0).
 static void number_single(void)
 {
     u8 t = (u8)(st.act_t - ACT_HIT), k = 0, ready = W->num_ok;
     Feet f;
     char s[8];
     s16 x, y;
+    u8 kind = act_kind(), how = 0;
     if (st.gain && t >= JP_T) { k = 2; t -= JP_T; }
     else if (st.gain && t >= GAIN_T) { k = 1; t -= GAIN_T; }
     if (t >= (k ? GAIN_N : NUM_T)) return;
     f = unit_feet(st.rot, k ? st.atk : st.tgt);
     if (!(W->num_ok & (1 << k))) {                 // one a frame (AMS text)
-        u8 kind = act_kind(), n = 0;
+        u8 n = 0, move = 0;
         if (k == 2) { n = put_s(s, 0, "JP+"); n = put_n(s, n, st.jpg); }
         else if (k) {
             if (st.lvup) n = put_s(s, 0, "LvUp");
@@ -95,7 +107,7 @@ static void number_single(void)
         else if (kind == AB_CLEANSE) n=put_s(s,0,"Cured");
         else if (kind == AB_HP_MP_HEAL) n=put_s(s,0,"+HP/MP");
         else if (kind == AB_HP_DAMAGE_MP_HEAL) n=put_s(s,0,"-HP+MP");
-        else if (kind == AB_MP_DAMAGE||kind==AB_MP_HEAL||(kind==AB_BREAK&&st.abil==0x8e)){s[n++]=kind==AB_MP_HEAL?'+':'-';n=put_n(s,n,st.dmg);n=put_s(s,n,"MP");}
+        else if (kind == AB_MP_DAMAGE||kind==AB_MP_HEAL||(kind==AB_BREAK&&st.abil==0x8e)){move=NUM_DIGITS|NUM_MP;s[n++]=kind==AB_MP_HEAL?'+':'-';n=put_n(s,n,st.dmg);n=put_s(s,n,"MP");}
         else if (kind == AB_BRAVE||kind==AB_FAITH||kind==AB_SPEED)n=stat_text(s,kind,st.abil,st.dmg,0);
 #endif
         else if (kind == AB_DEFEND) n = put_s(s, 0, st_names[0]);
@@ -109,52 +121,35 @@ static void number_single(void)
                 healing=!healing;amount=(u16)(0U-amount);
             }
 #endif
+            move = NUM_DIGITS;
             if (healing) s[n++] = '+';
             n = put_n(s, n, amount);
         }
         s[n] = 0;
         make_number(k, s);
-        W->num_ok |= (u8)(1 << k);
+        W->num_ok |= (u8)(1 << k | move);
     }
     if (k) t <<= 1;                         // reward rise follows the doubled display pace
-    x = f.x - st.camx; y = f.y - st.camy - UNIT_FOOT - 6 - (t < NUM_RISE ? t : NUM_RISE);
-    // The target's own number reads inverted when it is about MP (the EXP and JP
-    // slots never are).
-    {
-        u8 kd = k ? (u8)0xff : act_kind();
-        /* k is the reward slot: EXP and JP are amounts and never invert. A miss
-           prints "Miss" whatever the kind says, so it is tested on its own. */
-        number_blit(k, (u8)(!k && (!st.hit || NUM_IS_WORD(kd))), x, y);
+    x = f.x - st.camx; y = f.y - st.camy - UNIT_FOOT - 6;
+    /* k is the reward slot: EXP and JP are amounts and never invert. A miss
+       prints "Miss" whatever the kind says, so it is tested on its own. */
+    if (!k) {
+        how = W->num_ok & (NUM_DIGITS | NUM_MP);
+        if (!st.hit || NUM_IS_WORD(kind)) how |= NUM_INV;
+        if (st.crit) how |= NUM_CRIT;
     }
+    number_show(W->num[k][0], W->num_w[k], how, t, x, y);
     // A critical (3DS 4bc6af57) says so on a second line, a word. Its glyph borrows the
     // EXP slot, free until GAIN_T (after NUM_T), rastered the frame after the number
     // (one AMS text a frame); bit 3 marks it, and the EXP finds its own bit 1 clear.
     if (!k && st.crit && st.hit) {
-        if (W->num_ok & 8) number_blit(1, 1, x, y + 8);
+        if (W->num_ok & 8) number_show(W->num[1][0], W->num_w[1], NUM_INV, t, x, y + 8);
         else if (ready & 1) { make_number(1, "Critical"); W->num_ok |= 8; }
     }
 }
 
 #ifdef FFT_CHAPTER
 static u8 area_number_prepare(void);
-// `inv` swaps the two levels the glyph is built from: the digits go white and
-// the halo that was white goes black. It is what tells an MP number from an HP
-// one at a glance -- a drain shows both at once, and until now they were the
-// same black on the same white. The opaque area does not change (the mask is
-// the dilated glyph either way), so neither does the blit's price: only which
-// of the two levels lands inside it. `~mask` IS the dilated glyph, so the
-// inverted body is the halo alone.
-static void area_number_glyph(const u32 *g,u8 width,s16 x,s16 y,u8 inv)
-{
-    u32 mask[7],body[7];u8 r;RtSprite s;
-    for(r=0;r<7;r++){
-        u32 m=g[r]|(r?g[r-1]:0)|(r<6?g[r+1]:0);
-        mask[r]=~(m|m<<1|m>>1);
-        body[r]=inv?(u32)(~mask[r]&~g[r]):g[r];
-    }
-    s.w=32;s.h=7;s.light=s.dark=body;s.mask=mask;
-    draw_sprite(x-((width+2)>>1),y,&s);
-}
 #endif
 static void numbers_draw(void)
 {
@@ -170,12 +165,14 @@ static void numbers_draw(void)
             // parade, and then every number rises together as it always did.
             if(q->parade&&i!=(u8)(q->parade-1))continue;
             Feet f=unit_feet(st.rot,i);s16 x=f.x-st.camx;
-            s16 y=f.y-st.camy-UNIT_FOOT-6-(t<NUM_RISE?t:NUM_RISE);
+            s16 y=f.y-st.camy-UNIT_FOOT-6;
             {
                 const CastVictim *cv=&W->cast.victim[i];
-                u8 ck=cv->effect&EFFECT_KIND_MASK;
-                area_number_glyph(q->glyph[i],q->width[i],x,y,
-                                  (u8)(!cv->hit||NUM_IS_WORD(ck)));
+                u8 ck=cv->effect&EFFECT_KIND_MASK,how=NUM_DIGITS;
+                if(!cv->hit)how=NUM_INV;
+                else if(ck==AB_MP_DAMAGE||ck==AB_MP_HEAL)how=NUM_INV|NUM_DIGITS|NUM_MP;
+                else if(NUM_IS_WORD(ck))how=NUM_INV;
+                number_show(q->glyph[i],q->width[i],how,t,x,y);
             }
             // the second line: Oil, or the added status once it holds (none on the KO'd or
             // the immune: the commit set nothing)
@@ -183,7 +180,7 @@ static void numbers_draw(void)
                 ?(W->cast.victim[i].effect&EFFECT_STATUS)&&(W->cast.victim[i].effect&EFFECT_KIND_MASK)!=AB_STATUS
                  &&(core_status_current(&st.unit[i].statuses,(u8)(q->oil_status>>8))&(u8)q->oil_status)
                 :(W->cast.victim[i].effect&EFFECT_OIL)))
-                area_number_glyph(q->oil,q->oil_width,x,y+8,0);
+                number_show(q->oil,q->oil_width,0,t,x,y+8);
         }
         return;
     }
