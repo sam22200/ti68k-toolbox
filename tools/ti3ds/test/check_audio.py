@@ -177,7 +177,8 @@ try:
     check('a bug report ends with it', [kept[-1].split('s  ', 1)[1]], [hurt])
     for end, want in ((1, ['fade 120']), (2, ['fade 90', 'music 50'])):
         back(); poke('end', end); emu.frames(1)
-        check(['', 'victory at Orbonne: no tune', 'defeat: Game Over\'s tune'][end], heard(), want)
+        got = [e for e in heard() if not e.startswith('env')]   # the opening lines' ambience may still be fading
+        check(['', 'victory at Orbonne: no tune', 'defeat: Game Over\'s tune'][end], got, want)
     # a real blow: the AI plays both sides until a unit attacks, then hit, crit... are written in State
     back()
     party = sum(1 << u['i'] for u in emu.snapshot()['units'] if u['team'] == 'P')
