@@ -106,14 +106,21 @@ static uint32_t slot, block, end, code, s, state_ptr, work, money, story, lost;
 static uint8_t old[L_Manage];
 static uint32_t old_money;
 
+static int begins(uint32_t a)                        /* rt_state = &x; rt_state_size = sizeof x: whose code, run yet or not */
+{
+    int k;
+    if (au_rd16(a) == 0x23FC && au_rd16(a + 10) == 0x33FC)
+        for (k = P_TITLE; k < P_N; k++) if (k != P_SCENE && size[k] == au_rd16(a + 12)) return k;
+    return P_NONE;
+}
+
 static int here(uint32_t a)                          /* the code at `a` names a program's state: which one */
 {
     uint32_t v;
-    int k;
-    if (au_rd16(a) == 0x23FC && au_rd16(a + 10) == 0x33FC) {     /* rt_state = &x; rt_state_size = sizeof x */
+    int k = begins(a);
+    if (k) {
         s = au_rd32(a + 2); state_ptr = au_rd32(a + 6);
-        if (s >= RAM - L_Manage || state_ptr >= RAM - 4 || au_rd32(state_ptr) != s) return P_NONE;
-        for (k = P_TITLE; k < P_N; k++) if (k != P_SCENE && size[k] == au_rd16(a + 12)) return k;
+        return s < RAM - L_Manage && state_ptr < RAM - 4 && au_rd32(state_ptr) == s ? k : P_NONE;
     } else if (au_rd16(a) == 0x4878 && au_rd32(a + 2) == (L_Scene << 16 | 0x4267u) && au_rd16(a + 6) == 0x487A) {
         v = a + 8 + (uint32_t)(int16_t)au_rd16(a + 8);           /* memset(&st, 0, sizeof st) */
         if (v >= RAM - L_Manage || !au_m[v + L_Scene__open_stage]) return P_NONE;
@@ -160,11 +167,21 @@ static int answer(void)                              /* the sound of the key tha
     return key == TIKEY_VOID ? 0 : S_CONFIRM;
 }
 
+/* A program's block may still hold the last scene's code and state past its own (the formation's,
+   2026-12-25: taken for a scene, it kept the map's tune): the program at the block's start is the one that runs. */
+static int leftover(void)
+{
+    uint32_t a;
+    if (prog == P_SCENE && !(au_now % 12)) for (a = block; a < code; a += 2) if (begins(a)) return 1;
+    return 0;
+}
+
 static void find_program(void)
 {
     uint32_t a, h, p;
+    int starts;
     if (prog) {
-        if (au_rd32(slot) == block && (state_ptr ? here(code) == prog : au_rd32(code) == (0x48780000u | L_Scene))) return;
+        if (!leftover() && au_rd32(slot) == block && (state_ptr ? here(code) == prog : au_rd32(code) == (0x48780000u | L_Scene))) return;
         if (prog != P_SCENE && !held && (h = (uint32_t)answer()))                /* the key that left it */
             au_put(AU_SFX, prog == P_MAP && h == S_CONFIRM && !O(Map__menu) && !O(Map__screen) ? S_LEAVE : (int)h, 0);
         key = TIKEY_VOID; prog = P_NONE; lost = au_now;
@@ -173,8 +190,11 @@ static void find_program(void)
     for (h = handles(0); h; h = handles(h)) {
         p = au_rd32(h); end = p + ((au_rd16(p - 2) & 0x7FFFu) - 1) * 2;
         if (end < p + 4096 || end > RAM) continue;
-        for (a = p; a + 16 < end; a += 2)
-            if ((prog = here(a))) { slot = h; block = p; code = a; fresh = 1; story = work = money = 0; return; }
+        for (a = p, starts = 0; a + 16 < end; a += 2) {
+            starts |= begins(a);                     /* a program not started yet: a scene past it is a leftover */
+            if ((prog = here(a)) && (prog != P_SCENE || !starts)) { slot = h; block = p; code = a; fresh = 1; story = work = money = 0; return; }
+            prog = P_NONE;
+        }
     }
 }
 
