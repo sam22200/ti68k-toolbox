@@ -9,6 +9,8 @@ Pairing first: the console shows a code (first launch, or Options > Appairage PC
   ti-3ds install IP[:5000] [--image IMG] [--wait]   first setup over the console's FTP (ftpd, ti3ds
                                          closed): the app, the image, ti3ds.cfg paired in advance (no code)
   ti-3ds update                         a new build/3ds/ti3ds.3dsx through the running app (then relaunch it)
+  ti-3ds audio [DIR]                     FFT's original music and effects to the SD (made from the disc by
+                                         make -C games/fft audio, never in git), then relaunch the app
   ti-3ds monitor [--every S] [--fft] [--once]   one status line per period (fps, speed %, bugs, battle)
 Target: TI3DS_HOST / TI3DS_TOKEN override the pairing (default 127.0.0.1:8089 = Azahar here).
 
@@ -38,6 +40,8 @@ Target: TI3DS_HOST / TI3DS_TOKEN override the pairing (default 127.0.0.1:8089 = 
   ti-3ds send FILE... [--archive yes|no] through the console's link, as they are
   ti-3ds erase VAR...                    unarchive + delete calculator variables
   ti-3ds hw3patch                        send HW3Patch and run it (tools/patches/hw3patch)
+  ti-3ds events [-f]                     FFT as it is played, in words: turns, actions, HP, screens,
+                                         AMS errors (-f: follow); every bug report has the last 60
   ti-3ds log [-n N] [-f]                 the emulator's journal (-f: follow)
   ti-3ds cpu                             68000 registers, SR, the words at PC (remote debug)
   ti-3ds gateway [--start-whisper]       the PC bug-report gateway (tools/ti3ds/gateway.py, :8790)
@@ -356,6 +360,27 @@ def cmd_install(a):
         sys.exit('ti-3ds: no answer after 20 min')
 
 
+def cmd_audio(a):
+    """FFT's original sound on the console's SD card: the files games/fft/tools/audio_rip.py made."""
+    d = a[0] if a and not a[0].startswith('-') else os.path.join(REPO, 'games/fft/audio')
+    if not os.path.exists(os.path.join(d, 'tables.bin')):
+        sys.exit(f'ti-3ds audio: no sound files in {d}: make -C games/fft audio')
+    names = sorted(n for n in os.listdir(d) if n.endswith(('.ffa', '.ffb', '.bin')))
+    try:
+        there = {e['name']: e['size'] for e in req('GET', '/fs/audio')['entries']}
+    except SystemExit:
+        there = {}
+    sent = 0
+    for i, n in enumerate(names):
+        b = open(os.path.join(d, n), 'rb').read()
+        if n.startswith(('music_', 'spell_')) and there.get(n) == len(b):    # the length is the version
+            continue
+        req('PUT', '/fs/audio/' + n, b)
+        sent += len(b)
+        print(f'  {i + 1}/{len(names)} {n} {len(b) / 1e6:.1f} MB', flush=True)
+    print(f'{sent / 1e6:.1f} MB sent; restart the app to hear them')
+
+
 def cmd_monitor(a):
     """One line per period: what runs, its speed, the link, reports waiting; --fft adds the battle."""
     period = float(opt(a, '--every', '2'))
@@ -395,6 +420,18 @@ def cmd_log(a):
             new = t
         sys.stdout.write(new); sys.stdout.flush()
         seen = t
+        if '-f' not in a:
+            return
+        time.sleep(1)
+
+
+def cmd_events(a):
+    since = 0
+    while True:
+        r = req('GET', f'/events?since={since}')
+        for e in r['events']:
+            print(f"{int(e['frame'] / 3600):3d}:{e['frame'] / 60 % 60:04.1f}  {e['text']}", flush=True)
+        since = r['next'] if r['next'] >= since else 0       # the app was restarted: its list begins again
         if '-f' not in a:
             return
         time.sleep(1)
@@ -683,11 +720,13 @@ def main():
     elif c == 'update':                         # the running app replaces its own .3dsx (no ftpd)
         print(req('PUT', '/update', open(os.path.join(T3, 'build/3ds/ti3ds.3dsx'), 'rb').read(), timeout=300))
         print('quit ti3ds and launch it again from the Homebrew Launcher')
+    elif c == 'audio': cmd_audio(a)
     elif c == 'monitor': cmd_monitor(a)
     elif c == 'unpair':
         print(req('POST', '/unpair'))
         if os.path.exists(PAIRING): os.remove(PAIRING)
     elif c == 'log': cmd_log(a)
+    elif c == 'events': cmd_events(a)
     elif c == 'cpu': print(json.dumps(req('GET', '/cpu'), indent=1))
     elif c == 'erase':
         for v in a: print(req('POST', f'/erase?var={q(v)}')); req('POST', '/wait')

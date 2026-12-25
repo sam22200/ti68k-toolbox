@@ -45,7 +45,12 @@ void monitor_event(const char *fmt, ...)
     ev[i].seq = ev_seq++;
     ev[i].frame = cur_frame;
     va_start(ap, fmt);
-    vsnprintf(ev[i].text, sizeof ev[i].text, fmt, ap);
+    if (vsnprintf(ev[i].text, sizeof ev[i].text, fmt, ap) >= (int)sizeof ev[i].text) {    /* cut: no half letter */
+        char *e = ev[i].text + sizeof ev[i].text - 1;
+        while (e > ev[i].text && (e[-1] & 0xC0) == 0x80) e--;
+        if (e > ev[i].text && (e[-1] & 0xC0) == 0xC0) e--;
+        *e = 0;
+    }
     va_end(ap);
 }
 
@@ -53,7 +58,7 @@ static void json_str(char *out, size_t n, size_t *at, const char *s)
 {
     for (; *s && *at + 2 < n; s++) {
         if (*s == '"' || *s == '\\') out[(*at)++] = '\\';
-        out[(*at)++] = (*s >= 32) ? *s : ' ';
+        out[(*at)++] = ((unsigned char)*s >= 32) ? *s : ' ';
     }
 }
 
@@ -72,6 +77,25 @@ size_t monitor_events_json(uint64_t since, char *out, size_t n)
     }
     if (at < n) at += (size_t)snprintf(out + at, n - at, "]}");
     return at;
+}
+
+/* the last events as a JSON array of "-12.3 s  text", for a bug report; malloc */
+char *monitor_journal(int max)
+{
+    size_t n = (size_t)max * 220 + 8, at = 1;
+    char *out = malloc(n);
+    uint64_t s = ev_seq > EV_N ? ev_seq - EV_N : 0;
+    if (!out) return NULL;
+    if (ev_seq - s > (uint64_t)max) s = ev_seq - (uint64_t)max;
+    out[0] = '[';
+    for (; s < ev_seq; s++) {
+        int i = (int)(s % EV_N);
+        at += (size_t)snprintf(out + at, n - at, "%s\"-%.1f s  ", at > 1 ? ", " : "", (double)(cur_frame - ev[i].frame) / EMU_FPS);
+        json_str(out, n, &at, ev[i].text);
+        out[at++] = '"';
+    }
+    out[at++] = ']'; out[at] = 0;
+    return out;
 }
 
 /* ---- breakpoints: AMS errors, the frame byte ---- */

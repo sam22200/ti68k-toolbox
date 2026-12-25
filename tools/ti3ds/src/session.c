@@ -9,6 +9,7 @@
 #include "emu.h"
 #include "link.h"
 #include "monitor.h"
+#include "audio.h"
 #include "cycles.h"
 #include "png.h"
 #include "state.h"
@@ -89,6 +90,7 @@ static void cp_take(Cp *c)
 /* a state load, a link transfer or a reset: the inputs alone no longer explain what follows */
 void session_note_jump(const char *why)
 {
+    audio_reload();
     free(cp_old.st); cp_old.st = NULL;
     free(cp_new.st); cp_new.st = NULL;
     pre_len = 0; if (pre_log) pre_log[0] = 0;
@@ -283,7 +285,7 @@ void session_frame(void)
     if (!emu_booted()) return;
     run_queue();
     if (!monitor_armed()) monitor_arm();
-    for (i = 0; i < speed || (link_busy() && i < 1); i++) { emu_frame(); frames++; monitor_frame(frames); rec_limit(); }
+    for (i = 0; i < speed || (link_busy() && i < 1); i++) { emu_frame(); frames++; monitor_frame(frames); audio_frame(frames); rec_limit(); }
     cp_tick();
 }
 

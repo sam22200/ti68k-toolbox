@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""FFT's sound events on ti3ds-pc (make test; no ears needed): a battle state is driven by keys and
+by State fields written in RAM, and the events audio.c gives (GET /audio) must be the ones the
+original plays at those moments (games/fft/current/audio.md). Needs local data, all outside git:
+the Titanium image, the sound tables (read from the disc in 2 s when `make -C games/fft audio` has
+not run) and a battle state of the shipped packages; skipped without one of them.
+    check_audio.py [--state BATTLE.t3s]    default: the newest x/ti3ds-check/battle-*.t3s here
+    check_audio.py --story INSTALLED.t3s   the campaign from its title to the world map, its shops and
+                                           its formation instead (~15 s): the tune of each screen"""
+import argparse
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+T3 = Path(__file__).resolve().parents[1]
+FFT = T3.parents[1] / 'games/fft'
+sys.path.insert(0, str(FFT / 'tools'))
+import ti3ds_fft as t3  # noqa: E402
+
+ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+ap.add_argument('--state', type=Path)
+ap.add_argument('--story', type=Path)
+a = ap.parse_args()
+found = sorted((FFT / 'campaign/x/ti3ds-check').glob('battle-*.t3s'), key=lambda p: p.stat().st_mtime)
+state = a.story or a.state or (found[-1] if found else None)
+tables, tmp = FFT / 'audio/tables.bin', tempfile.TemporaryDirectory()
+if not tables.exists():
+    tables = Path(tmp.name) / 'tables.bin'
+    subprocess.run([str(T3.parents[0] / 'pyenv/bin/python'), str(FFT / 'tools/audio_rip.py'), tmp.name, '--tables'],
+                   capture_output=True)
+for what, p in (('the Titanium image', t3.IMAGE), ('the sound tables', tables), ('a saved state', state)):
+    if not p or not p.exists():
+        print(f'skip  sound events: {what} is not here ({p})')
+        sys.exit(0)
+
+fails = []
+emu = t3.Emu.start(state, extra=['--audio-tables', str(tables), '--journal'])
+emu.L.update({k: int(v) for k, v in re.findall(r'#define L_(\w+) (\d+)', (T3 / 'src/audio_layout.h').read_text())})
+
+
+class Heard:
+    """The events since the last call, as text: 'music 12', 'sfx 3'..."""
+    at = 0
+
+    def __call__(self):
+        r = emu.get(f'/audio?since={self.at}')
+        self.at = r['next']
+        return [f'{k} {i}' if not more else f'{k} {i & 255} at {i >> 8} in {more[0]}' for _, k, i, *more in r['events']]
+
+
+heard = Heard()
+
+
+def check(name, got, want):
+    ok = got == want
+    print(f"{'ok  ' if ok else 'FAIL'} {name}: {', '.join(got) or 'silent'}{'' if ok else '  (expected ' + (', '.join(want) or 'silent') + ')'}")
+    if not ok:
+        fails.append(name)
+
+
+def poke(field, *values):
+    emu.post(f'/mem?addr={emu.addr(field)}', bytes(values))
+
+
+def unit(i, field):
+    return emu.state + emu.L['State__unit'] + i * emu.L['Unit'] + emu.L['Unit__' + field]
+
+
+def back(name='menu', wait=20):
+    """The named state again; what loading it sounded is dropped."""
+    emu.post(f'/state/load?name={name}'); emu.frames(wait); heard()
+
+
+def story():
+    """fftstory() played by ti3ds_ram.py's keys, each battle won at once, then the map's screens."""
+    import ti3ds_story
+    tunes, dialogue, won = [], 0, False
+
+    def listen():
+        nonlocal dialogue
+        got = heard()
+        dialogue += got.count('sfx 115')
+        for e in got:
+            if e.startswith('music') and [e] != tunes[-1:]:
+                tunes.append(e)
+        return got
+    emu.post('/run?prog=fftstory&args='); emu.post('/wait'); emu.frames(700)
+    check('the title', listen(), ['music 100'])
+    emu.keys('ENTER', gap=20)
+    check('New Game', listen(), ['fade 24', 'sfx 1'])
+    for i in range(1, 260):
+        emu.state = None
+        if emu.find_state() is None:
+            won = False
+        elif not won and emu.read('open_stage') == 0 and emu.read('banner') and not emu.read('end'):
+            emu.frames(120); poke('end', 1); won = True
+        emu.keys(ti3ds_story.KEYS[i % 4], gap=30); listen()
+        if tunes[-1:] == ['music 27']:
+            break
+    # Orbonne's scene, its battle map's, its battle; the Academy; save, deployment; Gariland, its victory; the map
+    check('every tune from the title to the map', tunes, [f'music {n}' for n in (100, 51, 52, 12, 53, 41, 42, 3, 43, 27)])
+    check('the dialogues type', [f'{dialogue > 30}'], ['True'])
+    emu.frames(400); emu.keys('SHIFT', gap=60); heard()         # the map loads; the finished chapter's panel closes
+    for name, keys, want in (('a town', 'ENTER', ['sfx 1']), ('its store', 'ENTER', ['sfx 1', 'fade 16', 'music 28']),
+                             ('the store left', 'SHIFT', ['sfx 2', 'fade 16', 'music 27']), ('the town left', 'SHIFT', ['sfx 2']),
+                             ('the map\'s menu', 'DIAMOND', ['sfx 1']), ('its next entry', 'DOWN', ['sfx 3'])):
+        emu.keys(keys, gap=60)
+        check(name, heard(), want)
+    emu.keys('ENTER', gap=400)
+    check('Formation', heard(), ['sfx 1', 'fade 16', 'music 31'])
+    emu.keys('ENTER', gap=60); heard(); emu.keys('RIGHT', gap=60)
+    check('the next tab of a unit\'s sheet', heard(), ['sfx 6'])
+    told = [e['text'] for e in emu.events()]
+    check('the journal, screen by screen', [t for t in told if t.startswith(('écran', 'victoire'))][-9:],
+          ['victoire', 'écran : carte du monde', 'écran : ville', 'écran : magasin', 'écran : ville', 'écran : carte',
+           'écran : formation', 'écran : équipement', 'écran : capacités'])
+
+
+try:
+    if a.story:
+        story(); raise SystemExit
+    emu.find_state(); emu.watch_fft(); emu.frames(20)
+    check('Orbonne: its battle tune', heard(), ['music 12'])
+    emu.until('act', 'eq', 0, max=8000); emu.until('mode', 'eq', t3.mode('MENU'), max=900); emu.frames(60)
+    emu.post('/state/save?name=menu'); heard()
+    emu.post('/state/load?name=menu'); emu.frames(60)
+    check('a state loaded: no phantom sound, the same tune goes on', heard(), [])
+    for keys, want in (('DOWN', ['sfx 3']), ('UP', ['sfx 3']), ('ENTER', ['sfx 1']), ('ESC', ['sfx 2'])):
+        emu.keys(keys, gap=60)
+        check(f'the turn menu, [{keys}]', heard(), want)
+    back()
+    emu.keys('ESC', gap=60); heard()
+    for key, start in (('F1', 11), ('F5', 12)):
+        emu.keys(key, gap=150)
+        check(f'the camera, [{key}]', heard(), [f'sfx {start}', f'off {start}', 'sfx 13'])
+    back()
+    emu.post(f'/mem?addr={unit(0, "hp")}', bytes(2)); emu.frames(1)
+    check('Ramza falls: the man\'s cry', heard(), ['sfx 154'])
+    hurt = emu.events()[-1]['text']
+    check('the journal tells it', [hurt[:15], hurt[-9:]], ['  Ramza : PV 15', '-154), KO'])
+    r = emu.post('/bug?title=journal&desc=')
+    kept = emu.get(f"/fs/bug-reports/{r['report_id']}/report.json")['journal']
+    check('a bug report ends with it', [kept[-1].split('s  ', 1)[1]], [hurt])
+    for end, want in ((1, ['fade 120']), (2, ['fade 90', 'music 50'])):
+        back(); poke('end', end); emu.frames(1)
+        check(['', 'victory at Orbonne: no tune', 'defeat: Game Over\'s tune'][end], heard(), want)
+    # a real blow: the AI plays both sides until a unit attacks, then hit, crit... are written in State
+    back()
+    party = sum(1 << u['i'] for u in emu.snapshot()['units'] if u['team'] == 'P')
+    poke('auto_units', party >> 8, party & 255); poke('ai', t3.ai('THINK')); poke('mode', t3.mode('BROWSE'))
+    for _ in range(40):
+        if not emu.until('mode', 'eq', t3.mode('ACT'), max=6000).get('met') or emu.read('abil', 2) == 0xFFFF:
+            break
+        emu.until('mode', 'ne', t3.mode('ACT'), max=2000)
+    atk, tgt = emu.read('atk'), emu.read('tgt')
+    check('the AI attacks with a weapon', [str(emu.read('abil', 2) == 0xFFFF and emu.read('mode') == t3.mode('ACT'))], ['True'])
+    emu.post('/state/save?name=blow')
+    tab = tables.read_bytes()[4 + 128 * 4:]                  # item types, then swing, hit, guard by type
+    swing, struck = tab[256:288], tab[288:320]
+    for name, hit, crit, lvup in (('hit', 1, 0, 0), ('critical', 1, 1, 0), ('miss', 0, 0, 0), ('hit, level up', 1, 0, 1)):
+        back('blow', 1)
+        poke('hit', hit); poke('crit', crit); poke('lvup', lvup)
+        emu.post(f'/mem?addr={unit(tgt, "hp")}', bytes((0, 200)))
+        emu.frames(130)
+        got = [e for e in heard() if e not in ('sfx 1', 'sfx 2')]
+        kinds = [k for k in range(32) if got and got[0] == f'sfx {swing[k]}']
+        first = got[0] if kinds else 'the swing of a weapon'
+        blow = [] if not hit else ['sfx 114'] if crit else [got[1] if len(got) > 1 and any(got[1] == f'sfx {struck[k]}' for k in kinds)
+                                                           else "the same weapon's hit"]
+        check(f'unit {atk} attacks unit {tgt}, {name}', got, [first] + blow + ['tune 45'] * lvup)
+    # the same blow as a spell: the sounds of its effect file (the disc's own table), its cast then its strike
+    cast = struct.unpack_from('<512h', tables.read_bytes(), 4 + 128 * 4 + 256 + 96)
+    for name, abil in (('Cure', 1), ('Stasis Sword', 0x9B)):
+        back('blow', 1)
+        poke('abil', abil >> 8, abil & 255); poke('hit', 1); poke('act_t', 0); poke('lvup', 0); heard(); emu.frames(300)
+        got = [e for e in heard() if e.startswith('spell')]
+        check(f'{name}: its effect file E{cast[abil]:03d}', got[:2], [f'spell {cast[abil]}', f'spell {cast[abil] | 1 << 12}'])
+    back()
+    slot = emu.addr('pending') + 1 * emu.L['Pending']
+    for name, abil, want in (('a spell', 16, 31), ('a summon', 0x3C, 33)):
+        emu.post(f'/mem?addr={slot}', bytes((abil >> 8, abil & 255, 1))); emu.frames(100)
+        check(f'{name} charges', heard(), [f'sfx {want}', f'off {want}'])
+        emu.post(f'/mem?addr={slot + 2}', bytes(1)); emu.frames(2); heard()
+    for w, want in ((3, ['env 2 at 96 in 30']), (0, ['env 2 at 0 in 30'])):
+        poke('weather', w); emu.frames(2)
+        check(f'weather {w}', heard(), want)
+finally:
+    emu.stop()
+    print(f'sound events: {len(fails)} failures')
+sys.exit(bool(fails))

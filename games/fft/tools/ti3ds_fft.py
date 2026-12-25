@@ -108,9 +108,9 @@ class Emu:
         self.state = None
 
     @classmethod
-    def start(cls, state_file=None, port=None):
+    def start(cls, state_file=None, port=None, extra=()):
         port = port or free_port()
-        args = [str(T3DS), str(IMAGE)] + (['--load', str(state_file)] if state_file else []) + ['--serve', str(port)]
+        args = [str(T3DS), str(IMAGE), *extra] + (['--load', str(state_file)] if state_file else []) + ['--serve', str(port)]
         # its own data folder: named states of two servers never overwrite each other
         root = tempfile.mkdtemp(prefix=f'ti3ds-{port}-')
         proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

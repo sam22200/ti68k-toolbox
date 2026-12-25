@@ -36,6 +36,11 @@ from-iso:
 # from-iso on the committed HEAD in an empty worktree, golden.json re-recorded here (~11 min)
 golden-refresh:
 	sh tools/golden_refresh.sh
+# The original music and sound effects, for the 3DS emulator only (tools/ti3ds, `ti-3ds audio`):
+# audio/ is made from the disc by the original driver, never in git (current/audio.md; ~1 min)
+.PHONY: audio
+audio:
+	$(PY) tools/audio_rip.py audio
 # fft-studio (STUDIO_PLAN.md P2, studio/): its record and verdict rules on scratch records
 # (0.4 s, no render), and its pictures against the shipped banks: coverage = handedness and
 # window, banks = golden, records = extract.py's decisions (~20 s cold, then cached).

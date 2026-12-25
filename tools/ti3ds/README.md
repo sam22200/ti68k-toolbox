@@ -19,6 +19,8 @@ Plan and decisions: [ROADMAP.md](ROADMAP.md).
 | `src/session.c` | timed key/text queue, frame stepping, PNG, `ti3ds.cfg`, named states, the journal, the input recorder (pre-roll checkpoints, timelines) |
 | `src/bug.c` | bug reports: capture, annotated picture, the report folder written to the SD |
 | `src/verify.c` | bug-fix verification set: the fixed states the PC pushed, their verdicts (OK / KO) |
+| `src/audio.c`, `src/audio_screens.c`, `src/audio_3ds.c` | FFT's original music and sound effects on the 3DS only: the battle, then every other screen, read in the calculator's RAM after every frame, turned into sound events; the ndsp player (streamed music, effects bank, fades, volumes). `audio_layout.h` is written by `audio_layout.py` from the game's own structures. How it works: [`games/fft/current/audio.md`](../../games/fft/current/audio.md) |
+| `src/journal.c` | FFT as it is played, in words, read the same way and written in `monitor.c`'s event list: turns, actions, HP, places, screens, dialogue. On in the app (`journal=0` in `ti3ds.cfg` turns it off), sound files or not; off in the PC host unless `--journal`, so the game's checks never see it |
 | `src/http.c`, `src/api.c` | the HTTP server (a network thread on the 3DS) and the control API |
 | `src/host_pc.c` | PC host: headless runs, state preparation, `--serve` |
 | `src/host_3ds.c` | 3DS host: screens, pad, touch, menus, bug and annotation panels |
@@ -48,7 +50,8 @@ make && make test        # PC host build/ti3ds-pc and its checks (needs the loca
 load restoring the RAM, pairing, `/cpu`, `/log`, a timeline and a pre-roll recorded with keys then
 replayed to the same RAM hash (`test/check_replay.sh`), a bug-fix verification set pushed by
 `ti-3ds bugs verify-push` (T3SD loaded on the console, verdict, `verify-pull`), the gateway
-(`test/check_gateway.py`, verdicts included).
+(`test/check_gateway.py`, verdicts included), and FFT's sound events against what the original
+plays (`test/check_audio.py --state BATTLE.t3s`, or `--story INSTALLED.t3s` from the title to the map; skipped without a battle state).
 
 **Azahar** (2127.1 AppImage extracted in `tools/azahar/squashfs-root`, private home
 `tools/azahar/home`, SD card `home/data/azahar-emu/sdmc`) does not emulate the New 3DS clock
@@ -104,6 +107,8 @@ Two modes, one report format (`src/bug.h`):
   `pre-inputs.log` (a checkpoint every 10 s, the inputs since); the gateway replays them to the
   bug and writes `state.t3s` (load it to stand there). Only a pre-roll broken by a state load,
   reset or link send makes the console send `state.t3s` itself.
+- Both carry `journal` in `report.json`: the last 60 events, each with its time before the bug
+  (`REPORT.md` shows the last 12).
 - States leave the console as T3SD deltas (`src/state.h`) against the pushed build it runs
   (`base_state` in `ti3ds.cfg`, set when a `builds/.../state.t3s` is loaded): ~260 KB instead
   of ~2.9 MB (the archived core + chapter is ~2.5 MB of Flash). The gateway rebuilds the T3S1
@@ -198,9 +203,10 @@ TiEmu's LCD, grey, high contrast), `bug_lang` (auto, fr, en),
 | GET / PUT / DELETE | `/fs/<path>` | the data folder (a directory GET lists it; `?hash=1`: size and FNV-1a, a T3SD's base) |
 | POST | `/pair?code=&gateway=&name=` | while the console shows its code: returns the token |
 | POST | `/unpair` | forget the PC |
+| GET | `/audio?since=N` | the sound events: `[frame, music\|fade\|sfx\|tune\|off\|env\|spell, number]`, an `env` with its frames (PC host too, with `--audio-tables FILE`) |
 | GET | `/log?n=` | the journal (also `sdmc:/ti89/ti3ds.log`) |
 | GET | `/cpu` | remote debug: D0-D7, A0-A7, PC, SR, USP/ISP, stopped, the words at PC |
-| GET | `/events?since=SEQ` | the event journal: watched values' changes, AMS errors (`AMS error N`), protection faults, heap low |
+| GET | `/events?since=SEQ` | the event journal: watched values' changes, AMS errors (`AMS error N`), protection faults, heap low, FFT's own events (`journal.c`; `ti-3ds events -f` follows them) |
 | POST | `/watch?name=&addr=HEX&len=1\|2\|4`, `?clear=1` | a named RAM value checked after every frame; a change is an event |
 | POST | `/until?name=\|addr=&len=&op=eq\|ne\|lt\|le\|gt\|ge\|change&value=&max=FRAMES[&event=PREFIX]` | run until the condition holds (or an event starting with PREFIX appears): one request instead of one per frame |
 | GET / POST | `/load`, `?addr=HEX` | load per game frame: POST names the byte the program writes once a frame (FFT: State.tick); GET: frames, fps, mean and max busy and period cycles, frames over 1/30 s, dropped (> 1.5 periods), a 25k histogram, each frame's length in 256 Hz ticks (`period_ticks`) |
@@ -245,8 +251,7 @@ checked in Azahar only (HLE mic fed by PulseAudio); the console's latency and me
 measured. TiEmu `.sav` import is PC
 only; states are portable between the PC host and the 3DS when made from the same image, and a
 replay started from one runs the same cycles on both (checked: 300 frames stepped side by side,
-then 3DS timelines and pre-rolls replayed on the PC to the same RAM and LCD hashes). The
-audio mailbox of the "Mode Enhanced" note is not started.
+then 3DS timelines and pre-rolls replayed on the PC to the same RAM and LCD hashes).
 
 ## Licence
 

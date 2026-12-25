@@ -39,6 +39,9 @@ TI_TARGET=3ds python3 games/fft/tools/fftmem.py battle
 ti-3ds shot                                     # tools/ti3ds/shots/ (ti-view shows it)
 ti-3ds gif out.gif 10 15
 ti-3ds config scale=1 filter=2 palette=0        # display; map_a=2ND ... for the pad
+ti-3ds audio                                    # FFT's original sound to the SD (after make -C games/fft audio)
+ti-3ds config vol_music=2 vol_sfx=4             # 0-4 (Options > Son); 0 = mute
+ti-3ds events -f                                # FFT as it is played, in words (turns, actions, HP, screens, AMS errors)
 ti-3ds log -f                                   # the emulator's journal
 ti-3ds cpu                                      # registers + words at PC (remote debug)
 ti-3ds erase ffpack; ti-3ds hw3patch; ti-3ds send x.89z; ti-3ds image TI89Titanium_OS.img
