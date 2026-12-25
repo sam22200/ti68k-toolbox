@@ -540,24 +540,32 @@ static void efx_scroll_to(void)
    once applied, a slow one as soon as taken; a failure comes back as NAME.err); 2 taken, a
    variant is being filmed and pushed (Ton ~3 s on a kept render, Couches ~5-10 s); 3 done; 4 the PC's error. A tone, layers, images or variants
    request waits for the effect's ID.txt to change, then shows the new film by itself. */
-typedef struct { char path[120], key[24], type[12], label[64], expect[28], err[120], ask[16]; unsigned long long t; long stamp; int state, nvar; } EfxJob;   /* ask: the request's state on the PC, line 19 */
+typedef struct { char path[120], key[24], type[12], label[64], expect[28], err[120], ask[16]; unsigned long long t; long stamp; unsigned gen; int state, nvar; } EfxJob;   /* ask: the request's state on the PC, line 19; gen: ID.txt's write read last, + 1 */
 static EfxJob efx_job;
 
 /* who listens, before a request is sent (user 2026-12-25: "peut-être le client peut faire un
    ping avant"). The PC's sync reads studio/efx/out four times a second, a film holding it for
    some seconds: heard in the last 30 s = there. claude.txt: 1 while a Claude session reads the
-   requests (fxtds.tell_claude). -1: just started, not known yet */
+   requests (fxtds.tell_claude). -1: just started, not known yet. The file is opened again only once
+   the PC has written it: an open in this folder of hundreds of files takes the SD a third of a
+   second, and four a second left the page at 2.7 frames a second (2026-12-25) */
 extern volatile long long api_efx_t;
 static int efx_pc = -1, efx_claude;
 static void efx_link_poll(void)
 {
     static unsigned long long t0;
-    int pc, cl = 0;
+    static unsigned gen;                         /* the write read last, + 1 */
+    static int told;
+    unsigned g;
+    int pc;
     FILE *f;
     if (!t0) t0 = osGetTime();
     pc = api_efx_t && (long long)time(NULL) - api_efx_t < 30 ? 1 : osGetTime() - t0 < 15000 ? -1 : 0;
-    if (pc == 1 && (f = fopen(EFX_DIR "/claude.txt", "r"))) { cl = getc(f) == '1'; fclose(f); }
-    if (pc != efx_pc || cl != efx_claude) { efx_pc = pc; efx_claude = cl; bot_dirty = 1; }
+    if (pc == 1 && (g = api_fs_gen("studio/efx/claude.txt") + 1) != gen) {
+        gen = g; told = 0;
+        if ((f = fopen(EFX_DIR "/claude.txt", "r"))) { told = getc(f) == '1'; fclose(f); }
+    }
+    if (pc != efx_pc || (pc == 1 && told) != efx_claude) { efx_pc = pc; efx_claude = pc == 1 && told; bot_dirty = 1; }
 }
 /* the decision panel's line while no request is followed */
 static void efx_link_draw(int y)
@@ -637,6 +645,17 @@ static u16 efx_light_c(char l) { return l == 'g' ? C_OK : l == 'o' ? C_WARN : l 
 static const char *efx_light_w(char l) { return l == 'g' ? "vert" : l == 'o' ? "orange" : l == 'r' ? "rouge" : ""; }
 
 static void efx_var_show(int k);
+static int efx_job_written(void)                 /* ID.txt written since it was last read (efx_link_poll: why) */
+{
+    char rel[60];
+    unsigned g;
+    snprintf(rel, sizeof rel, "studio/efx/%s.txt", efx_job.key);
+    g = api_fs_gen(rel) + 1;
+    if (g == efx_job.gen) return 0;
+    efx_job.gen = g;
+    return 1;
+}
+
 /* four times a second: has the PC taken the request, failed, or pushed the new film? */
 static void efx_job_poll(void)
 {
@@ -659,7 +678,7 @@ static void efx_job_poll(void)
             efx_job.state = efx_job_slow() ? 2 : 3; bot_dirty = 1;
             if (efx_job.state == 3) say("Appliqué par le PC");
         }
-    } else if (efx_job.state == 2 && (!strcmp(efx_job.type, "ask") || efx_txt_stamp(efx_job.key) != efx_job.stamp)) {
+    } else if (efx_job.state == 2 && efx_job_written() && (!strcmp(efx_job.type, "ask") || efx_txt_stamp(efx_job.key) != efx_job.stamp)) {
         int k;
         if (!strcmp(efx_job.type, "ask")) {          /* Claude's: pending, working, then done; read each
                                                         poll, "pending" and "working" weigh the same */
