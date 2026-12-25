@@ -368,6 +368,9 @@ def test_list_groups():
     assert [r['group'] for r in rows] == [r['group'] for r in sorted(rows, key=ss.group_order)]
     assert g['ramza'] == g['delita'] == g['orlandu'] == 'M' and g['mina_m'] == 'J'
     assert sum(1 for r in rows if r['group'] == 'J') == 2 * len(ss.JOBS) - 2       # no male dancer / female bard
+    dance = {k: [a['id'] for a in ss.character(k)['anims'] if a['id'] in ss.DANCE]
+             for k in ('fixed_male_thief', 'sukeru', 'ika', 'fixed_female_thief')}
+    assert dance == dict(fixed_male_thief=[], sukeru=[], ika=[0x29], fixed_female_thief=[0x29, 0x6f])
     assert any(v == 'X' for v in g.values()) and g['cyoko'] == 'C'      # Chapter I's monsters first
     line = t.list_text(rows).decode().splitlines()[0].split('\t')
     assert len(line) == 11 and line[9] == 'C' and line[10] in '01'

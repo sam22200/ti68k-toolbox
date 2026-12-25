@@ -1625,6 +1625,11 @@ def character(key):
         e['key'] = str(a['id'])
         e['actions'] = (acts.get(a['id']) or {}).get('uses', [])
         e['scenes'] = by_anim.get(a['id'], [])
+        if a['id'] in DANCE and not (p['key'] in DANCERS or sheet(i)['name'].endswith('_W')):
+            e['actions'] = [u for u in e['actions'] if not u.startswith('Dance')]
+            own = not sheet(i)['seq'].startswith('TYPE') or (p['key'], a['id']) == ('ika', 0x29)
+            if not own and not e['actions'] and not e['scenes']:
+                continue                            # own: a monster's gesture of the same number
         e['kind'] = ('combat' if e['actions'] else '') + ('+' if e['actions'] and e['scenes'] else '') + ('scene' if e['scenes'] else '')
         e['verdict'] = rec.get('anims', {}).get(e['key'])
         out_anims.append(e)
@@ -1714,6 +1719,11 @@ MAIN = ('ramza', 'delita', 'orlandu')                # seen often (user 2026-12-
 # Delita, who fights. Their battle animations are not listed (sprite_tds.anim_rows).
 STAGED = ('teta',)
 MONSTER_FAMILIES = ('MON', 'CYOKO', 'ARUTE', 'KANZEN')
+# The Dance's two animations (the full turn one way then the other), listed for the women who can
+# be a Dancer only: the original refuses the job to a man (main_unit_calculate_abilities.c) and a
+# monster has no job (user 2026-12-25). A generic woman's sheet ends in _W; these are the named ones.
+DANCE = (0x29, 0x6f)
+DANCERS = ('agrias', 'rafa', 'meliadoul', 'reze')
 MONSTER_SHEETS = ('GOB', 'IKA', 'SUKERU')            # goblin, piscodaemon, skeleton: monsters on a human SHP
 # S14 (user 2026-12-21): every monster on the disc, whatever its chapter. The sixteen ordinary
 # families are sheets 134-149 in job order (monster_appearance.REPRESENTATIVE_JOBS: DORA2 is the
