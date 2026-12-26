@@ -1,0 +1,71 @@
+---
+name: fft-visual-design
+description: The visual design rules every FFT picture on the TI must follow - edges on every map and scene view, outlines on the main objects of a room, white outline around characters, contrast and greys, no shadows, portraits, menus, transitions, water. Read it BEFORE drawing, ripping, reviewing or showing any FFT map, story scene, sprite, menu or effect, and check the picture against its list before the user sees it.
+---
+
+# FFT visual design: the rules of every picture
+
+The user's rules (« un visual design à respecter tout le temps », 2026-12-26). They come before any
+taste of ours. A picture that breaks a **mandatory** line is not shown as finished, nor shipped.
+
+## Story scenes and battle maps
+
+| Rule | Where | Status |
+|---|---|---|
+| **Edges**: the one-pixel lines of the battle maps (heights, folds, silhouettes) | every view of every map **and every story scene** | **mandatory** |
+| **Main objects outlined** (table, bed, altar, statue, column) | every scene | **mandatory** |
+| **Secondary objects outlined** (chair, crate, stool) | scenes | proposed scene by scene; the user decides |
+| Windows, doors, carpets, wall panels | scenes | proposed only when it helps |
+| **White outline around every character** | everywhere | **mandatory** |
+
+- A scene on a battle map takes that map's rip, edges included. A scene on its own map gets the
+  same edges: a raw extraction (« mal rippée », 11C, 2026-12-22) is never a finished scene.
+- **An outline must contrast with what is behind it**: white on dark, black on light (`inverse`), softer for a
+  secondary object (`soft`). White around a bed on a white floor cannot be seen.
+- Trees and other thin props already have the maps' white outline: do not draw a second one over it.
+- **The greys are cut on what the scene shows** (its trimmed view), not on the whole map: with the whole map's
+  thresholds, a small room turns white (00D, 035, 044).
+- The map's outer edge is one solid black line, above every option.
+- Every scene is refined **with the user**, one by one: show today's picture beside the proposal.
+
+How: edges are `studio/look.py` (style `c2`, `outline`, `volumes`); objects are `tools/scene_picture.py`
+(`objects`, names P main, S secondary, C columns, V windows, D doors, T carpets) and the scene's `outline`
+decision. A decision by the user is recorded in the Studio; ours are proposals.
+
+## Greys
+
+- Four greys, **strong contrast**, a little black, mostly dark grey, light grey and white. Our first tries were too pale.
+- One material, one tone in the four views. A tree is one tone. Ground in blocks, not in speckle.
+- Keep what says what a thing is: slabs, roof tiles, half-timbering, banners.
+- Never darken a scenery for the night or an effect.
+- **No shadow under anyone**: it costs storage and blurs the feet.
+
+## People, screens, motion
+
+- Characters: eyes and faces as in [faces-and-eyes](../fft-assets/references/faces-and-eyes.md);
+  gestures as in [fft-unit-gestures](../fft-unit-gestures/SKILL.md): few frames, first and last kept.
+- A known speaker has their **portrait and name** beside the box.
+- Menus: the eleven rules of `games/fft/campaign/CHOICE_MENU.md`; a full-screen view replaces the one it opens from.
+- Transitions: down to black and up from it, in greys; "Now Loading" pulses, never beside a place's name.
+  The fades into the town's shops stay as they are.
+- A story point on the world map pulses slowly through the four greys.
+- A new screen also gets its sound: [fft-sound](../fft-sound/SKILL.md).
+
+## Water
+
+- Still water is light and slow: Lenalia's light scales (`scales-light`). Falls: white ropes that wave.
+- Igros's citadel (01C), decided 2026-12-26: scenery with edges, light scales, rope falls on the columns
+  (`games/fft/WATERFALL.md`).
+
+## Before showing a picture
+
+1. Edges on? Main objects outlined, and does each outline stand out from its background?
+2. People outlined in white, no shadow, faces readable at 1x?
+3. Some black and some white, and no half of the screen in one flat grey or burnt white?
+4. The picture shown is what the calculator draws (160x100, enlarged by whole pixels), beside today's.
+5. Secondary objects: said as a proposal, with and without.
+
+## State (2026-12-26)
+
+018, 033 and 03b have their edges, from their battle maps. The other chapter I scenes do not, **001 and 00D, already in
+the game, included**: they are owed, with the user, as each scene is refined.

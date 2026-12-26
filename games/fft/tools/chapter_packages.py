@@ -318,7 +318,12 @@ def chapter_package(source, spec, core_spec, key):
         if op == 3 and 'ffflow' not in spec['variables']:
             raise ValueError('Deployment requires chapter flow data')
         arg = number(step['argument'], 0, 25499, 'step argument')
-        if (op == 1 and (arg > 9 or 'ffs'+str(arg) not in spec['variables'])) or (op != 1 and arg//100 not in bands):
+        if op == 1 and arg > 15:              # a story among others in ffsa, ffsb... (scenes.py CHAPTER)
+            bank = 'ffs' + chr(96 + (arg >> 4))
+            raw = resources.resolve(source, bank) if arg < 256 and bank in spec['variables'] else b''
+            if raw[:4] != b'FSCN' or arg % 16 >= resources.word(raw, 4):
+                raise ValueError('Step refers to an unavailable scene')
+        elif (op == 1 and (arg > 9 or 'ffs'+str(arg) not in spec['variables'])) or (op != 1 and arg//100 not in bands):
             raise ValueError('Step refers to an unavailable scene/encounter')
         # byte 1: bit 0 offers the Save screen after the step completes (FFT's occasional
         # prompt between battles); the player's slots are written nowhere else.

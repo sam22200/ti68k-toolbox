@@ -48,26 +48,17 @@ def record(sid):
     return json.loads((STAGES / (sid + '.json')).read_text())
 
 
-def compiled(sid, event, lines, bank):
-    """The record's PLAY step over the pose bank `bank`, alone in it: (the first beat's pan, its
-    fields, the bank's bytes). lines: {message: (speaker, text)} from the disc."""
+def poses(sid):
+    """The record's poses: (those the common banks do not hold, the pose table as (picture,
+    mirrored), how many pictures the common banks hold)."""
     sys.path[:0] = [str(HERE / 'studio'), str(HERE / 'tools')]
-    import scene_pack
-    import scene_picture
-    import scenes
-    import scenestudio
     import spritestudio
     import units
-    rec = record(sid)
-    w = rec['window']
-    p = scenestudio.scene_picture(sid, rec['view'], trim=rec['trim'], outline=rec['outline'])
-    planes = scene_picture.window(p['planes'], w['x'], w['y'], w['w'], w['h']).tobytes()
-
     old = bank_frames('ffca') + bank_frames('ffcb')
     known, new, table = {}, [], []
     for k, r in enumerate(old):
         known.setdefault(r, k)
-    for sheet, pose, flip in rec['poses']:
+    for sheet, pose, flip in record(sid)['poses']:
         s, err = spritestudio.ti_frame(sheet, pose)
         assert s is not None, (sid, sheet, pose, err)
         r, mirrored = units.frame_record(s), units.frame_record(s[:, ::-1])
@@ -77,9 +68,25 @@ def compiled(sid, event, lines, bank):
             known[r] = len(old) + len(new)
             new.append(r)
         table.append((known[r], flip))
-    pool = scene_pack.PoseBank({sid: new})
+    return new, table, len(old)
+
+
+def compiled(sid, event, lines, bank, pool=None):
+    """The record's PLAY step over the pose bank `bank`: (the first beat's pan, its fields, the
+    bank's bytes). lines: {message: (speaker, text)} from the disc. pool: the scene_pack.PoseBank
+    of all the scenes that share the bank; none: this scene is alone in it."""
+    new, table, old = poses(sid)
+    import scene_pack
+    import scene_picture
+    import scenes
+    import scenestudio
+    rec = record(sid)
+    w = rec['window']
+    p = scenestudio.scene_picture(sid, rec['view'], trim=rec['trim'], outline=rec['outline'])
+    planes = scene_picture.window(p['planes'], w['x'], w['y'], w['w'], w['h']).tobytes()
+    pool = pool or scene_pack.PoseBank({sid: new})
     chunks, number = pool.pick(new) if new else ([], {})
-    keys = [(0x8000 if flip else 0) | (k if k < len(old) else scene_pack.OWN | number[new[k - len(old)]]) for k, flip in table]
+    keys = [(0x8000 if flip else 0) | (k if k < old else scene_pack.OWN | number[new[k - old]]) for k, flip in table]
 
     blob = []
     for hold, top, x, vstep, actors, line in rec['beats']:

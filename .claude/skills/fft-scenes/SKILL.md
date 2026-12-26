@@ -24,6 +24,8 @@ A picture is the last check, never the source.
 
 ## The user's rules
 
+- **The look follows [fft-visual-design](../fft-visual-design/SKILL.md)**: edges on every view, the main objects outlined, both
+  mandatory; the secondary ones are proposed. Read it before drawing a scene.
 - **One view per scene**, the PS1's: the one held the longest. 001 keeps view 1.
 - **Fixed shots**: « il faut que ce soit fixe ». The window does not move around a dialogue; a box
   hiding someone at the top is an acceptable price, a small move is not. Chapter I went from 525
@@ -80,7 +82,7 @@ $PY games/fft/studio/scenepilot_ti.py S record    # manifest/scenes/stages/S.jso
 Then its set in `tools/scenes.py` (001's `opening()` is the model: `scene_stage.compiled`), its rule in the
 Makefile, its variables and step in `campaign/packages/chapter-NN.json`, `test_scene.c`. No picture
 or text goes in git: they come from the disc at build time. Several scenes share one pose bank
-(`scenepilot_ti.pooled`; `scene_stage.compiled` makes a bank for one scene only, so extend it with the second).
+(`ffsr`) and one variable (`ffsa`): add the scene to `scenes.py` `CHAPTER`, its record to the Makefile rule; its step is 16 + its rank.
 A film nobody has put in the package is not in the game: say so when showing it.
 
 `003@6` is event 6 of scene 003, played as a scene of its own. Output goes to `x/studio/scenes/`:

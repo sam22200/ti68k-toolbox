@@ -14,6 +14,8 @@ the A..E style choice. Its palette IDs and numeric thresholds are map-specific.
 The banks are stored **by columns** (RC / RD, a quarter smaller, same pixels): how and why, in
 [fft-scenes' column storage page](../fft-scenes/references/column-storage.md).
 
+The rules common to maps, scenes and people: [fft-visual-design](../fft-visual-design/SKILL.md).
+
 Read [the C2 recipe and integration gates](references/c2-pipeline.md) when
 extracting or adapting a map. Its depth-budget section decides whether a map fits
 `FFT_CORE_DEPTH_MAX` at all, sorts an overrunning map into cosmetic or structural,

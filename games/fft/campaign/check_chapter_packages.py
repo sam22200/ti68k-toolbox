@@ -98,6 +98,10 @@ def synthetic(core, chapter):
         if name=='ffgo':                          # its rows name the chapter's own routes
             import objective_bank
             raw=objective_bank.build(json.loads((HERE.parent/'manifest/objectives.json').read_text()))
+        if name=='ffsa':                                    # the chapter's stories (tools/scenes.py CHAPTER)
+            import struct as _s
+            n=sum(s['program']=='scene' and s['argument']>15 for s in chapter['steps'])
+            raw=b'FSCN'+_s.pack('>H',n)+b''.join(_s.pack('>H',8+2*n) for _ in range(n+1))
         if name=='ffsv':
             # The packager validates this one against the spec it was given
             # (chapter_packages.py: "Service event bindings mismatch"), so the
@@ -230,9 +234,9 @@ def main():
     later.update(id=2, title='QA continuation fixture, not authored Chapter II', requires_flag=1,
                  previous=1, next=65535, routes=[{'band':3, 'prefix':'g'}], world_map=True)
     later['persistent_guests'] = [g for g in chapter['persistent_guests'] if g['route']=='g']
-    later['variables'] = [n for n in chapter['variables'] if not n.startswith('ffo') and n not in ('ffs0', 'ffsq', 'ffs4', 'ffsr', 'ffs9', 'ffgo')]
+    later['variables'] = [n for n in chapter['variables'] if not n.startswith('ffo') and n not in ('ffs0', 'ffsq', 'ffsa', 'ffsr', 'ffs9', 'ffgo')]
     later['steps'] = [{**s,'argument':300 if s['program']!='scene' else s['argument']} for s in chapter['steps']
-                      if s.get('skip_flag')!=1 and s['argument'] not in (4, 1000)]
+                      if s.get('skip_flag')!=1 and s['argument'] not in (16, 17, 1000)]
     second, shared2, packs2 = packages.build(source, core, [later], out/'continuation', allow_unused=True)
     verify(packages.group_bytes(shared) == packages.group_bytes(shared2))
     verify(second['core_key'] == report['core_key'])

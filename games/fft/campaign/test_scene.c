@@ -80,6 +80,12 @@ int main(void)
     assert(st.step==3&&st.open_stage==OPEN_CHAPEL);
     for(i=0;i<2000&&sw_step(i%2?0:K_ENTER);i++){}
     assert(i<2000&&chapter_completed());
+    {   // ffsa, the chapter's stories in one variable: fftscn(16), (17)...; none past the last
+        u8 k,n=0;
+        for(k=0;k<16;k++){game_scenario((u16)(16+k));if(!set)break;assert(step_at(0)[0]==STEP_PLAY&&step_at(1)[0]==STEP_FLAG);n++;}
+        assert(n>1);for(;k<16;k++){game_scenario((u16)(16+k));assert(!set);}
+        game_scenario(32);assert(!set);            // no ffsb
+    }
     {   // ffs9, Alazlam's introduction (tools/prologue.py): a picture and its lines under it,
         // letter by letter; [ENTER] completes the page, then turns it; four pictures, each replacing
         // the one before from the bottom up, never through black

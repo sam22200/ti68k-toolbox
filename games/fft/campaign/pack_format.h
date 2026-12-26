@@ -67,7 +67,7 @@ static unsigned short fp_size(const unsigned char *p,unsigned short n,unsigned c
         const unsigned char *s=p+at+i*FP_STEP_BYTES;
         unsigned short arg=fp_word(s+2);
         if(s[0]<FP_SCENE||s[0]>FP_DEPLOY||s[1]>(FP_SAVE_PROMPT|FP_FROM_MAP)||(s[1]&FP_FROM_MAP&&!fp_word(p+42))||s[7]||fp_word(s+4)>256)return 0;
-        if(s[0]==FP_SCENE){if(arg>9)return 0;}
+        if(s[0]==FP_SCENE){if(arg>255)return 0;}
         else{
             for(j=0;j<routes;j++)if(p[FP_HEADER+j*FP_ROUTE_BYTES]==arg/100)break;
             if(j==routes)return 0;

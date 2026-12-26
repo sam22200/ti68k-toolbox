@@ -3,7 +3,7 @@
   "id": 2,
   "title": "Chapter II skeleton: the other end of the handover",
   "complete": false,
-  "requires_flag": 3,
+  "requires_flag": 5,
   "completion_flag": 99,
   "previous": 1,
   "next": 65535,

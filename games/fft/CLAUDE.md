@@ -68,6 +68,7 @@ first heading is its entry here, so make it say what the file is for.
   - [look-knobs.md](../../.claude/skills/fft-studio/references/look-knobs.md) -- How a TI look is computed: the kit shared by the PC, the web and the 3DS, every look knob, auto lighting, centring and water
   - [trial-and-ship.md](../../.claude/skills/fft-studio/references/trial-and-ship.md) -- Rip + test and Livrer: trying a map in the real game, then shipping it into its chapter
 - [fft-unit-gestures](../../.claude/skills/fft-unit-gestures/SKILL.md) -- FFT combat gestures: the minimal set, humans and monsters
+- [fft-visual-design](../../.claude/skills/fft-visual-design/SKILL.md) -- FFT visual design: the rules of every picture
 
 ## current/
 
