@@ -148,6 +148,8 @@ The TI's blades and their anchors: `games/fft/campaign/CORE_WEAPONS.md`.
    `spritestudio.ti_frame(sheet, frame)[0]` of both, count the pixels that differ. More than a
    handful for 21 / 72 means that sheet needs its own.
 4. Cost with `spritestudio.set_cost(sheet, frames)`: a picture that mirrors another is free.
+   A whole body stays about 5 KB, no shadow, no picture stored twice (skill `fft-assets`, "The
+   budget of a human body").
 5. An ability id with no row above is a bug: every animation a human ability, weapon, reaction or
    status selects in the original was checked against the table on 2026-12-25.
 
