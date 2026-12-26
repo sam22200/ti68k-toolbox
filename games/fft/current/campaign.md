@@ -13,6 +13,12 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   `campaign/packages/core.json`) and `chapter-01.89g`, the **Chapter I pilot**: Orbonne,
   the Academy bridge and Gariland, then the world map. It is not the whole chapter
   (`"complete": false` in `packages/chapter-01.json`).
+- **Between two programs: a black screen and FFT's "Now loading"** (2026-12-26), bottom right,
+  after half a second, half a second out of two halves (the original: after 64 frames, one
+  second out of two, `main_gfx_draw_now_loading_message.c`). `launcher.c` draws it on auto-int 1
+  from the launch to the program's first frame (`RT_LOADING`, `runtime/README.md`), over AMS's
+  BUSY; the words come from the disc (`tools/now_loading.py`, `data/now_loading.h`). Before:
+  2 s of flat gray with BUSY, white flashes. A direct `fftbat(N)` loads over HOME.
 - Pilot chain (`chapter-01.json` steps, `launcher.c`): `fftscn(0)` Orbonne title/chapel,
   `fftbat(100)`, `fftscn(1)` Academy then the **Save screen** (`save_prompt`, source event
   0x008), `fftdep(200)` deployment (Gariland only, 8 legal cells, up to 5 units, Ramza
