@@ -1220,6 +1220,8 @@ static void map_background(s16 cx,s16 cy,u8 decor)
     }
 }
 
+#include "encounter_fx.inc"
+
 // ------------------------------------------------- the town's screens
 // The source's own arrangement: its room behind everything (ffsk, tools/shop_scene.py: the
 // disc's MENU/BK_SHOP.TIM and BK_HONE.TIM, people included), the shared dialogue box at the
