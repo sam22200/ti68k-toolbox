@@ -24,6 +24,7 @@ import chapter_census as cc  # noqa: E402
 
 OUT = HERE.parents[1] / '.claude/skills/fft-scenes/references/story-triggers.md'
 LOCATION, HAS_UNIT = 0x31, 4
+RUMORS = range(0x2d1, 0x311)                    # the bar's (rumor_rules.py)
 # What the TI plays today, by hand: update it when a scene or a battle enters a package.
 TI = {'001': 'in the game', '003': 'in the game', '007': 'in the game (fixed picture)', '009': 'in the game',
       '00F': 'in the game', '00D': 'in the game: on leaving Gariland',
@@ -92,12 +93,15 @@ def main():
         else:
             how = 'right after the previous one'
         count[how.split()[0]] += 1
+        opens = []                                  # what the towns get once it is over
         for ev in (int(x, 16) for x in r.get('events', [])):
-            at = c.scripts[ev]['writes'].get(LOCATION, at)
-        text['side' if r['side'] else r['chapter']].append('| %s | %s | %s | %s | %s | %s |' % (
+            w = c.scripts[ev]['writes']
+            at = w.get(LOCATION, at)
+            opens += ['shops: tier %d' % w[v] for v in w if v == cc.SHOP] + ['bar: rumours'] * any(v in RUMORS for v in w)
+        text['side' if r['side'] else r['chapter']].append('| %s | %s | %s | %s | %s | %s | %s |' % (
             r['scenario'], 'battle' if r['battle'] else 'scene', r['map_name'], r.get('progress', ''),
-            how, TI.get(r['scenario'], '')))
-    head = '| Event | What | Map | 0x6e | What starts it | TI |\n|---|---|---|---|---|---|\n'
+            how, ', '.join(opens), TI.get(r['scenario'], '')))
+    head = '| Event | What | Map | 0x6e | What starts it | Opens in the towns | TI |\n|---|---|---|---|---|---|---|\n'
     out = ['# When every scene and story battle starts, chapters I to IV', '',
            'Written by `games/fft/tools/story_triggers.py DISC.cue` from the disc; do not edit by hand (the TI column is',
            'its `TI` table). Numbers are hexadecimal event ids; 0x6e is the story counter the step waits for.', '',
@@ -106,7 +110,9 @@ def main():
            'first, its scene plays instead of the journey and the map comes back where it was. **Arriving**: the party',
            'reaches a place, a stop on the way included. A menu line is the only other way in.', '',
            'So a scene waiting where the party already stands is easy to miss: nothing on the map says it is there.',
-           'On the TI both are one `from_map` step of the chapter package (`worldmap.c` `story_door`).', '']
+           'On the TI both are one `from_map` step of the chapter package (`worldmap.c` `story_door`).', '',
+           '**Opens in the towns**: what the event writes for the shops (0x6f, the stock tier) and the bar. The step that',
+           'ships the event ships it too: `TIER_FLAG` in `tools/shop_assets.py`, `rumor_events` in the chapter file.', '']
     for k, title in ((1, 'Chapter I'), (2, 'Chapter II'), (3, 'Chapter III'), (4, 'Chapter IV'), ('side', 'Side content (no story step waits for it)')):
         out += ['## ' + title, '', head + '\n'.join(text[k]), '']
     body = '\n'.join(out)

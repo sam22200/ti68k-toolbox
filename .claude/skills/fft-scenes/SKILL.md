@@ -102,6 +102,7 @@ the new pictures to approve.
 
 ## When a scene starts: look it up, never guess
 
+**A new step also ships what its event opens in the towns** (column "Opens in the towns": shop tier, rumours).
 [references/story-triggers.md](references/story-triggers.md) lists the 145 scenes and story battles of the
 four chapters in order, with what starts each one and what the TI plays today. **Read its row before wiring a
 scene, and the row before and after it**: the scenes between two battles are the ones that get forgotten
