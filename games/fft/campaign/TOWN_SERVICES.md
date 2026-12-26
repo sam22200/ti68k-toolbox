@@ -124,6 +124,26 @@ durable world stream that drives breeding. Those doors are authored, like
 The roll, the table and the door return are in place; what is missing is the
 battles themselves in the chapter package.
 
+**What the source does there** (`wldcore_map_roll_random_encounter`, `wldcore_map_step_route_travel`; read
+2026-12-26, for the build of Mandalia's). At each end of a road, after the place's events: 19 places x 3 roads
+(WLDCORE.BIN 0x2fa40, 24 bytes a row: road, squad, four tiers of threshold / chance / mask, 8 ENTD, map, variable).
+The tier is the first whose threshold reaches variable 0x6f (the shops' stock level); then `chance >= rand 0..99`,
+then one formation drawn among the mask's bits, the high bit being the first ENTD. Mandalia is map 85, 30 % on
+every road; **while the stock level is 1 to 3, one formation a road**:
+
+| Road | ENTD | Enemies (always there + one chance in two each) |
+|---|---|---|
+| from Gariland's side (road 1) | 0x9D | Goblin, Red Panther + 3 Goblins, 3 Red Panthers, 2 Chocobos |
+| road 2 | 0xA1 | Goblin + 2 Goblins, 5 Chocobos, 3 Red Panthers (one of the Chocobos on the other flag, 0x40) |
+| road 3 | 0xA5 | Goblin + 2 Goblins, 3 Chocobos, 3 Red Panthers |
+
+A presence flag of 0x40 alone is left out half the time, 0x80 is always there (`battle_unit_load_entd_units`), and
+the source stops at the party's squad + 7 enemies. Level 254: the party's.
+
+**The encounter's effect on the map** (`wldcore_menu_step_event_transition_level`, mode 0, sound 0x6C): the music fades,
+the whole picture turns by 2 degrees, shrinks and drifts by a pixel a frame towards a random corner, over its own trail, an
+update every 3 frames (16 updates); it comes back turning the other way at twice the pace, flashes to half white, then goes white.
+
 ## Cost
 
 Superseded for the Shop: the steady shop frame is 77,682 cycles since the screen is
