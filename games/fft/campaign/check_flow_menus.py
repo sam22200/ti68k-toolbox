@@ -15,7 +15,8 @@ def main():
     target=OUT/'menus';target.mkdir(exist_ok=True);check.OUT=target
     inputs=target/'input';inputs.mkdir(exist_ok=True)
     empty=target/'none.keys';empty.write_text('0\n')
-    events=[];frame=2
+    first=22                             # deploy.c SLIDE_FRAMES: no key while the screen comes in
+    events=[];frame=first
     for key in ('F5','F5','LEFT','ENTER','F5','UP','RIGHT','RIGHT','RIGHT','RIGHT','ENTER',
                 'F5','LEFT','ENTER','F5','F5','LEFT','ENTER'):
         events.append((frame,key));frame+=2
@@ -25,7 +26,7 @@ def main():
     return_selected=keys('return-selected.keys',[(frame,'D'),(frame+2,'DOWN')])
     return_back=keys('return.keys',[(frame,'D'),(frame+2,'DOWN'),(frame+4,'ENTER')])
     escape=keys('cancel.keys',[(frame,'D'),(frame+2,'ESC')])
-    invalid=check.keys(target/'invalid.keys',[(2,'RIGHT'),(4,'ENTER')])
+    invalid=check.keys(target/'invalid.keys',[(first,'RIGHT'),(first+2,'ENTER')])
     initial=bytearray(fixture());initial[3114:3138]=bytes(24);initial[3114]=1
     prep=inputs/'before.sav';prep.write_bytes(initial)
     run([ROOT/'tools/gcc4ti-bin/bin/ttbin2oth','-89','sav','before.sav','ffsave'],inputs)
@@ -38,7 +39,7 @@ def main():
         def committed(s):
             assert len(s['party'])==7 and s['money']==2000 and s['flow']==2 and len(s['deployment'])==5,s
             assert [p['slot'] for p in s['deployment']]==[0,2,3,4,6]
-        cases=[('initial',200,4,empty),('invalid',200,8,invalid),('picked',200,frame,picked),
+        cases=[('initial',200,first+2,empty),('invalid',200,first+6,invalid),('picked',200,frame,picked),
              ('confirm',200,frame+2,confirm),('return-selected',200,frame+4,return_selected),
              ('return',200,frame+6,return_back),('cancel',200,frame+4,escape)]
         cases += [(f'glove-pose-{i}',200,frame+2+4*i,confirm) for i in range(1,8)]
@@ -61,7 +62,7 @@ def main():
             unit=s['party'][6]
             assert unit['job']==94 and unit['type']==3 and unit['gfx']==255,unit
         results+=check.program('flowmon','check_deploy.c',banks,0x44504c31,
-                               [('monster-roster',200,4,empty),('monster-picked',200,frame,picked),
+                               [('monster-roster',200,first+2,empty),('monster-picked',200,frame,picked),
                                 ('monster-commit',200,frame+6,commit)],
                                mon_prep,mon_inputs/'ffsave.89y',committed_monster,workdir=data)
         if args.deployment_only:
