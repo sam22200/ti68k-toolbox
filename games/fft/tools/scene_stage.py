@@ -3,7 +3,8 @@ scene pilot worked out from the PS1's own run (studio/scenepilot_ti.py SID recor
 The record holds no asset and no text: the picture, the poses and the lines come from the disc.
 
   view, trim, outline, window {x, y, w, h}: the picture (studio/scenestudio.scene_picture)
-  poses: [sheet, pose, mirrored], a beat's actors name them by their index
+  poses: [sheet, pose, mirrored], a beat's actors name them by their index; a fourth field, 1: the
+         body alone, a piece cut off from it dropped (a seated man's foot, under his chair on the PS1)
   beats: [hold, bit 7, window x, 8-row step down, [[slot and group, face, x, y, pose]...], line]
          line: null, or [message, first character, last]: a page of the disc's line
 
@@ -13,6 +14,9 @@ import json
 import struct
 import sys
 from pathlib import Path
+
+import numpy as np
+from scipy import ndimage
 
 HERE = Path(__file__).resolve().parents[1]
 STAGES = HERE / 'manifest/scenes/stages'
@@ -58,9 +62,12 @@ def poses(sid):
     known, new, table = {}, [], []
     for k, r in enumerate(old):
         known.setdefault(r, k)
-    for sheet, pose, flip in record(sid)['poses']:
+    for sheet, pose, flip, *body in record(sid)['poses']:
         s, err = spritestudio.ti_frame(sheet, pose)
         assert s is not None, (sid, sheet, pose, err)
+        if body and body[0]:
+            lab, _ = ndimage.label(s >= 0)
+            s = np.where(lab == np.bincount(lab[lab > 0]).argmax(), s, -1).astype(s.dtype)
         r, mirrored = units.frame_record(s), units.frame_record(s[:, ::-1])
         if r not in known and mirrored in known:
             r, flip = mirrored, not flip

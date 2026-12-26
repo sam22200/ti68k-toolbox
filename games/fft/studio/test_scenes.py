@@ -171,6 +171,8 @@ assert sc._valid('outline', dict(objects={'2.2': 'white', '5.0': None, '1.1': 'd
     objects={'1.1': 'dotted', '2.2': 'white'}), 'none dropped, sorted'
 assert sc._valid('outline', dict(edges=1, objects={})) == dict(edges=1, objects={})
 assert sc._valid('outline', dict(edges=1, own=True, objects={})) == dict(edges=1, own=True, objects={})
+assert sc._valid('outline', dict(objects={}, shade={'2.2': 2})) == dict(objects={}, shade={'2.2': 2})
+assert (sp_.outline(np.zeros((6, 6), np.uint8), lab, objs, dict(objects={}, shade={'2.2': 2}))[lab == 0] == 2).all()
 assert sc._valid('outline', dict(objects={'2.2': None})) is None and sc._valid('outline', None) is None
 try:
     sc._valid('outline', dict(objects={'2.2': 'bold'}))
