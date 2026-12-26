@@ -6,6 +6,9 @@ The record holds no asset and no text: the picture, the poses and the lines come
   water {tone}: the map's reviewed greys and moving water instead (tools/igros_scene.py): a WATER step
   poses: [sheet, pose, mirrored], a beat's actors name them by their index; a fourth field, 1: the
          body alone, a piece cut off from it dropped (a seated man's foot, under his chair on the PS1)
+         or ["together", [sheet, pose, mirrored, x, y]...]: people holding each other as one picture, one
+         outline (studio/scenegroups.py), back to front, x, y each one's offset from the first in source
+         pixels; an actor in a slot of its own, its feet at the first one's + the picture's strip
   beats: [hold, bit 7, window x, 8-row step down, [[slot and group, face, x, y, pose]...], line]
          line: null, or [message, first character, last]: a page of the disc's line
 
@@ -64,6 +67,16 @@ def poses(sid):
     for k, r in enumerate(old):
         known.setdefault(r, k)
     for sheet, pose, flip, *body in record(sid)['poses']:
+        if sheet == 'together':
+            import scenegroups
+            strip, = scenegroups.strips(scenegroups.picture([
+                dict(cid=k, body=tuple(b[:3]), at=b[3:], ot=-k, slot=0, mount=0, mate=None, arms=[])
+                for k, b in enumerate([pose, flip, *body])], 0))
+            if strip[2] not in known:
+                known[strip[2]] = len(old) + len(new)
+                new.append(strip[2])
+            table.append((known[strip[2]], False))
+            continue
         s, err = spritestudio.ti_frame(sheet, pose)
         assert s is not None, (sid, sheet, pose, err)
         if body and body[0]:
