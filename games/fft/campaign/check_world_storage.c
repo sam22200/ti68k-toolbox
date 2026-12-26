@@ -39,7 +39,7 @@ static void decor_trial(void)
                 for(k=0;k+1<rt[3];k++,pt+=4)
                     line(s16v(pt)-cx,s16v(pt+2)-cy,s16v(pt+4)-cx,s16v(pt+6)-cy,!pass);
             }
-            for(i=0;i<LOC_N;i++)if(shown(i)&&!place_rolls(i))marker(loc_x(i)-cx,loc_y(i)-cy,place_big(i));
+            for(i=0;i<LOC_N;i++)if(place_kind(i)&&place_kind(i)!=PLACE_FIELD)marker(loc_x(i)-cx,loc_y(i)-cy,place_big(i),place_kind(i));
             for(p=0;p<2;p++)for(row=0;row<100;row++)
                 memcpy(expected+(u16)p*2000+row*20,(p?rt_dark:rt_light)+row*RT_PBYTES,20);
             for(warm=0;warm<2;warm++) {

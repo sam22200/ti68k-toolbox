@@ -1143,7 +1143,6 @@ static const DotSpan dot_big[] = {
     {-5,2,C_WHITE},{-4,3,C_WHITE},{-3,4,C_WHITE},{-2,4,C_WHITE},{-1,4,C_WHITE},{0,4,C_WHITE},{1,4,C_WHITE},
     {2,3,C_WHITE},{3,3,C_WHITE},{4,3,C_WHITE},{3,1,C_DGRAY},
     {-4,1,C_BLACK},{-3,2,C_BLACK},{-2,3,C_BLACK},{-1,3,C_BLACK},{0,3,C_BLACK},{1,2,C_BLACK},{2,1,C_BLACK},
-#define DOT_FILL 18                                // its inside from here: the story's colour
     {-3,1,C_LGRAY},{-2,2,C_LGRAY},{-1,2,C_LGRAY},{0,2,C_LGRAY},{1,1,C_LGRAY} };
 static const DotSpan dot_small[] = {
     {-3,0,C_WHITE},{-2,2,C_WHITE},{-1,2,C_WHITE},{0,3,C_WHITE},{1,2,C_WHITE},{2,2,C_WHITE},{3,0,C_WHITE},
@@ -1152,15 +1151,25 @@ static const DotSpan dot_small[] = {
 static const DotSpan dot_story[] = {               // the small kind where the story waits: room for its colour
     {-3,2,C_WHITE},{-2,3,C_WHITE},{-1,3,C_WHITE},{0,3,C_WHITE},{1,3,C_WHITE},{2,3,C_WHITE},{3,2,C_WHITE},
     {-2,1,C_BLACK},{-1,2,C_BLACK},{0,2,C_BLACK},{1,2,C_BLACK},{2,1,C_BLACK},
-#define DOT_STORY_FILL 12
     {-1,1,C_LGRAY},{0,1,C_LGRAY},{1,1,C_LGRAY} };
 enum { DOT_STORY_N = sizeof dot_story / sizeof *dot_story, DOT_BIG_N = sizeof dot_big / sizeof *dot_big, DOT_SMALL_N = sizeof dot_small / sizeof *dot_small };
 
-#ifdef WM_REFERENCE
-static void marker(s16 x,s16 y,u8 big)
+// What a place shows: nothing, its ball, a ball whose inside moves, a sword (place_marks).
+enum { PLACE_STILL = 1, PLACE_STORY, PLACE_FIELD };
+static u8 place_kind(u8 i)
 {
-    const DotSpan *p=big?dot_big:dot_small;
-    u8 n=big?DOT_BIG_N:DOT_SMALL_N;
+    const u8 *s;
+    if (!shown(i)) return 0;
+    s = story(i);
+    if (s && b16(s + 2) && !story_over(s)) return PLACE_STORY;
+    return place_rolls(i) ? PLACE_FIELD : PLACE_STILL;
+}
+
+#ifdef WM_REFERENCE
+static void marker(s16 x,s16 y,u8 big,u8 kind)
+{
+    const DotSpan *p=big?dot_big:kind==PLACE_STORY?dot_story:dot_small;
+    u8 n=big?DOT_BIG_N:kind==PLACE_STORY?DOT_STORY_N:DOT_SMALL_N;
     for(;n;n--,p++)draw_rect(x-p->half,y+p->dy,2*p->half+1,1,p->color);
     if(big)pset(x+1,y-2,C_WHITE);
 }
@@ -1176,10 +1185,10 @@ static void decorate_strip(u8 *dst,u16 top)
         for(k=0;k+1<rt[3];k++,p+=4)
             strip_line(dst,(s16)top,s16v(p),s16v(p+2),s16v(p+4),s16v(p+6),!pass);
     }
-    for(i=0;i<LOC_N;i++)if(visible[i]&&!place_rolls(i)) {     // (a field's own mark moves: place_marks)
+    for(i=0;i<LOC_N;i++)if(visible[i]&&visible[i]!=PLACE_FIELD) {
         s16 x=loc_x(i),y=(s16)(loc_y(i)-top);
-        u8 big=place_big(i),n=big?DOT_BIG_N:DOT_SMALL_N;
-        const DotSpan *p=big?dot_big:dot_small;
+        u8 big=place_big(i),wait=visible[i]==PLACE_STORY,n=big?DOT_BIG_N:wait?DOT_STORY_N:DOT_SMALL_N;
+        const DotSpan *p=big?dot_big:wait?dot_story:dot_small;
         if(y<-4||y>12)continue;
         for(;n;n--,p++)strip_span(dst,y+p->dy,x-p->half,x+p->half,p->color);
         if(big)strip_span(dst,y-2,x+1,x+1,C_WHITE);
@@ -1206,19 +1215,15 @@ static void place_marks(s16 cx, s16 cy)
     u8 i, c = tone[((rt_frame / 10U) & 0xFFU) % 6U], frame = (u8)((rt_frame / 6U) & 3U);
     if (frame == 3) frame = 1;
     for (i = 0; i < LOC_N; i++) {
-        const u8 *s;
         s16 x, y;
-        if (!visible[i]) continue;
+        if (visible[i] < PLACE_STORY) continue;
         x = (s16)(loc_x(i) - cx); y = (s16)(loc_y(i) - cy);
         if (x < -4 || x > 163 || y < -5 || y > 105) continue;
-        s = story(i);
-        if (s && b16(s + 2) && !story_over(s)) {
-            u8 k, big = place_big(i), n = big ? DOT_BIG_N : DOT_STORY_N, fill = big ? DOT_FILL : DOT_STORY_FILL;
-            const DotSpan *p = big ? dot_big : dot_story;
-            for (k = 0; k < n; k++, p++)
-                draw_rect(x - p->half, y + p->dy, 2 * p->half + 1, 1, k < fill ? p->color : c);
-            if (big && c != C_WHITE) draw_rect(x + 1, y - 2, 1, 1, C_WHITE);
-        } else if (place_rolls(i)) {
+        if (visible[i] == PLACE_STORY) {
+            if (!place_big(i)) { draw_rect(x - 1, y - 1, 3, 3, c); continue; }
+            draw_rect(x - 1, y - 3, 3, 5, c); draw_rect(x - 2, y - 2, 5, 3, c);
+            if (c != C_WHITE) draw_rect(x + 1, y - 2, 1, 1, C_WHITE);
+        } else {
             const u16 (*m)[11] = field_icon[frame];
             RtSprite sp = { 16, 11, m[0], m[1], m[2] };
             draw_sprite(x - 4, y - 5, &sp);
@@ -1250,7 +1255,7 @@ static void map_background(s16 cx,s16 cy,u8 decor)
     if(decor&&(!decor_ready||decor_at!=wm.at)) {
         u8 i,changed=(u8)!decor_ready;
         for(i=0;i<LOC_N;i++) {
-            u8 v=shown(i);
+            u8 v=place_kind(i);
             if(v!=visible[i])changed=1;
             visible[i]=v;
         }
