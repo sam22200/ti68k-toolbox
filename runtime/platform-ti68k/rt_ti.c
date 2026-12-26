@@ -32,12 +32,27 @@ static u16 bench_upd, bench_rnd;
 #endif
 DEFINE_INT_HANDLER(tick_handler) { ticks++; }
 #ifdef RT_LOADING
-// While the program loads, auto-int 1 counts the ticks and goes on to the caller's handler, which
-// draws the loading picture in LCD_MEM (FFT's launcher.c). The gray driver waits for the first
-// frame: started on an empty screen it showed AMS's black as dark gray, with BUSY on it.
-static INT_HANDLER load_next;
+// A caller may keep a loading picture up on auto-int 1 (FFT: games/fft/campaign/loading.c, copied
+// by its launcher.c): its handler then follows the long word 'FFLD' and is the first of four-byte
+// entries. While the program loads and while it leaves, the gray driver calls it after the ticks.
+#ifndef RT_LEAVE
+#define RT_LEAVE() 1                               // 0: the picture stays, 1: cut to black, 2: fade
+#endif
+static INT_HANDLER load_next;                      // the caller's handler, 0: no picture
+static u8 load_up;                                 // it is still up: no frame shown yet
 void load_handler(void);
 asm("load_handler:\n\taddq.w #1,ticks\n\tmove.l load_next,-(%sp)\n\trts");
+#ifdef RT_GRAY_COPY_PRESENT
+#define LOAD_PLANE GrayGetPlane
+#else
+#define LOAD_PLANE GrayDBufGetActivePlane
+#endif
+static __attribute__((__noinline__)) void load_call(u16 entry, const void *a, const void *b)
+{
+    typedef void (*Entry)(void *, void *, const void *, const void *) __attribute__((__stkparm__));
+    GraySetInt1Handler((INT_HANDLER)load_handler);
+    ((Entry)((u8 *)load_next + entry))(LOAD_PLANE(LIGHT_PLANE), LOAD_PLANE(DARK_PLANE), a, b);
+}
 #endif
 u16 rt_ticks(void)
 {
@@ -417,9 +432,6 @@ static void present_rows(const void *src, void *dst)
 void _main(void)
 {
     INT_HANDLER old_int1 = GetIntVec(AUTO_INT_1);
-#ifdef RT_LOADING
-    INT_HANDLER gray_int;                          // the gray driver's, until the first frame
-#endif
     short old_font = FontGetSys();
     u16 scenario = 0;
 #ifndef RT_BENCH
@@ -462,12 +474,16 @@ void _main(void)
     if (!dbuf) return;
     SetIntVec(AUTO_INT_1, DUMMY_HANDLER);          // before GrayOn (KB rule)
     if (!GrayOn()) goto out;
-    GraySetInt1Handler(tick_handler);
 #ifdef RT_LOADING
-    gray_int = GetIntVec(AUTO_INT_1);
-    load_next = old_int1;
-    SetIntVec(AUTO_INT_1, (INT_HANDLER)load_handler);
+    load_next = 0; load_up = 0;
+    if (((const u32 *)old_int1)[-1] == 0x46464C44) {
+        short sr = OSSetSR(0x700);
+        load_next = old_int1; load_up = 1;
+        load_call(4, 0, 0);
+        OSSetSR(sr);
+    } else
 #endif
+    GraySetInt1Handler(tick_handler);
 #if RT_DRAW_ROWS < RT_PH
     rt_dark=dbuf;rt_light=(u8 *)dbuf+RT_DRAW_BYTES;
 #else
@@ -510,14 +526,18 @@ void _main(void)
             if (!game_update()) break;
         }
         game_render();
+#ifdef RT_LOADING
+        if (load_up) {                             // the first picture: the loading one ends
+            load_up = 0;
+            load_call(8, rt_light, rt_dark);
+            GraySetInt1Handler(tick_handler);
+        }
+#endif
 #ifdef RT_MONO
         FastCopyScreen_R(scr, LCD_MEM);
 #else
 #ifdef RT_GRAY_COPY_PRESENT
         // Opt-in native review control: fixed source addresses for TiEmu grayscale inference.
-#ifdef RT_LOADING
-        if (!gray_int)                             // the driver is stopped before the first frame
-#endif
         GrayWaitNSwitches(1);
 #if RT_DRAW_ROWS < RT_PH
         // the 160 pixels the LCD shows of each 240-pixel row: 20 of its 30 bytes, five long
@@ -530,13 +550,7 @@ void _main(void)
         FastCopyScreen_R(rt_dark,GrayGetPlane(DARK_PLANE));
 #endif
 #else
-#ifdef RT_LOADING
-        if (gray_int) GrayDBufToggle(); else
-#endif
         GrayDBufToggleSync();                      // swap at a plane switch: no tearing
-#endif
-#ifdef RT_LOADING
-        if (gray_int) { SetIntVec(AUTO_INT_1, gray_int); gray_int = 0; }
 #endif
 #if RT_DRAW_ROWS == RT_PH
         rt_light = GrayDBufGetHiddenPlane(LIGHT_PLANE);
@@ -551,6 +565,9 @@ void _main(void)
             if ((u16)(ticks - last) > 2 * len) last = ticks;   // too slow: no catch-up
         }
     }
+#ifdef RT_LOADING
+    if (load_next) load_call(12, (const void *)(u32)(RT_LEAVE()), 0);
+#endif
     while (_rowread(0)) ;                          // do not leak keys to AMS
 #endif
 
