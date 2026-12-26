@@ -782,7 +782,7 @@ static ModCtx *mod_context(u8 id);
 #include "resource_file.h"
 #include "campaign/flow.h"
 #define STAGED (flow_bank&&CD(PARTY)&4)   // the player deploys, beats around the battle (flow.h Q_STAGED)
-#define ROAD_BATTLE (CD(PARTY)&8)               // a random battle of the world map (unit_setup.inc field_defs)
+#define ROAD_BATTLE (CD(PARTY)&8)               // a random battle of the world map (field_battle.inc field_draw)
 enum { FIELD_SLOTS = 6, FIELD_RECORD = 30 };
 #include "funds.inc"
 #endif

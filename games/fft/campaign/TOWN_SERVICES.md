@@ -143,8 +143,8 @@ the source stops at the party's squad + 7 enemies. Level 254: the party's.
 its roads; `story_encounter.py` reads the formations from the disc into one route (band 11, prefix `e`, on the shipped
 map's banks), `shop_assets.py` puts the rolls after the stock (`FSH_ROLL`: place, road, chance, door).
 `worldmap.c road_encounter` rolls at each road's end, after the story's own door; the session is saved, the effect
-plays, then `fftdep` and `fftbat` run the door. `unit_setup.inc field_defs` draws who is there and `save.inc
-field_levels` the levels: the party's highest, less an eighth, plus 0 to an eighth. What follows from the source:
+plays, then `fftdep` and `fftbat` run the door. `field_battle.inc field_draw` (MOD_SCENARIO, the
+cold load: in PARTY it cost every battle ~500 bytes of zone) draws who is there and the levels: the party's highest, less an eighth, plus 0 to an eighth. What follows from the source:
 
 - **the number of enemies does not depend on how many units the player deploys**, only on the draws (1 or 2 always
   there; at most 5, 6 and 6 by road: the formation's size and the core's units);

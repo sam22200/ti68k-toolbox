@@ -51,26 +51,6 @@ static void fixed_units(void)
     unit_reward_fields();monster_refresh();
 }
 #endif
-#ifdef FFT_CHAPTER
-// A field's random battle (descriptor PARTY bit 8, tools/story_encounter.py field()): one of its
-// formations, by the road that led there (field_row, save.inc). Behind the NUNIT records, the
-// count and 0, per formation FIELD_SLOTS pairs of bytes, a pair a tile: the first that is present
-// stands on it (0 nobody, else its record + 1; bit 7: present one time in two); then the records,
-// each with its trophy and money. A tile left empty is a unit gone before the battle, as an unused
-// party slot, and its level pays nothing (lv0, reward_prepare.inc).
-static const u8 *field_row(void);
-static void field_defs(const UnitDef **defs)    // the FIELD_SLOTS first (RT_NULL: nobody)
-{
-    const u8 *pairs=(const u8 *)&unit_defs[NUNIT],*row=field_row(),*pool=pairs+2+pairs[0]*(2*FIELD_SLOTS);
-    u8 form=row?(u8)(QS_DOOR(row)%100-1):0,i,k;
-    pairs+=2+(form<pairs[0]?form:0)*(2*FIELD_SLOTS);
-    for(i=0;i<FIELD_SLOTS;i++,pairs+=2) {
-        defs[i]=RT_NULL;
-        for(k=0;k<2&&!defs[i];k++)if(pairs[k]&&!(pairs[k]&0x80&&rand15()>>14))
-            defs[i]=(const UnitDef *)(pool+((pairs[k]&0x7F)-1)*FIELD_RECORD);
-    }
-}
-#endif
 void battle_units(void)
 {
 #ifdef FFT_CHAPTER
@@ -79,20 +59,8 @@ void battle_units(void)
     if (CD(UNIT_RAW)) { fixed_units(); return; }
 #endif
     u8 i, k;
-#ifdef FFT_CHAPTER
-    const UnitDef *defs[UNIT_CAPACITY];
-    u16 absent = 0;
-    for (i = 0; i < NUNIT; i++) defs[i] = &unit_defs[i];
-    if (ROAD_BATTLE) {
-        field_defs(defs);
-        for (i = 0; i < FIELD_SLOTS; i++) if (!defs[i]) { defs[i] = &unit_defs[i]; absent |= (u16)(1U << i); }
-    }
-#define DEF(i) defs[i]
-#else
-#define DEF(i) (&unit_defs[i])
-#endif
     for (i = 0; i < NUNIT; i++) {
-        const UnitDef *d = DEF(i);
+        const UnitDef *d = &unit_defs[i];
         Unit *u = &st.unit[i];
         u16 day = d->day;
 #ifdef FFT_CHAPTER                     // the descriptor's big-endian records
@@ -118,7 +86,7 @@ void battle_units(void)
         unit_stats(u);
     }
     for (i = 0; i < NUNIT; i++) {                  // drawn after the stats (theirs kept per seed)
-        const UnitDef *d = DEF(i);
+        const UnitDef *d = &unit_defs[i];
         Unit *u = &st.unit[i];
         u->set = d->set; unit_status_seed(u,0); u->learned = DEF_LEARN(d);
 #ifdef FFT_BATTLE
@@ -138,7 +106,7 @@ void battle_units(void)
         }
     }
     for (i = 0; i < NUNIT; i++) {                  // then the JP of those whose abilities are
-        const UnitDef *d = DEF(i);                 // fixed (Ramza), the EXP (ENTD: 0..99; a new
+        const UnitDef *d = &unit_defs[i];          // fixed (Ramza), the EXP (ENTD: 0..99; a new
         Unit *u = &st.unit[i];                     // game's Ramza 0)
         if (DEF_LEARN(d) != DRAW_LEARNED) u->jp = u->tjp = (u16)(100 + ((100UL * rand15()) >> 15));
         u->exp = d->type == 2 ? 0 : (u8)((100UL * rand15()) >> 15);
@@ -151,9 +119,9 @@ void battle_units(void)
         u->sq_jp = u->sq_tjp = 0;                  // kept for the campaign save)
         u->sq_learned = u->rsm = 0;
 #ifdef FFT_CHAPTER
-        st.reaction[i] = unit_reaction(u, DEF(i)->reaction, 0);
+        st.reaction[i] = unit_reaction(u, unit_defs[i].reaction, 0);
 #endif
-        if (DEF(i)->type == 2) continue;
+        if (unit_defs[i].type == 2) continue;
         if (jobs[u->job].row) {                    // another job: the Squire's JP and abilities
             LearnBits mask = DRAW_BASIC;
             jp = u->sq_tjp = (u16)(100 + ((100UL * rand15()) >> 15));
@@ -172,7 +140,7 @@ void battle_units(void)
             u->rsm |= 0x80; u->defend = !(rand15() >> 14);
         }
 #ifdef FFT_CHAPTER                             // the one learned reaction FFT equips (its pick
-        st.reaction[i] = unit_reaction(u, DEF(i)->reaction, u->rsm & 1);   // of one: no draw)
+        st.reaction[i] = unit_reaction(u, unit_defs[i].reaction, u->rsm & 1);   // of one: no draw)
 #endif
         if (jobs[u->job].row) u->sq_jp = jp;
     }
@@ -194,12 +162,5 @@ void battle_units(void)
 
 #ifdef FFT_CHAPTER
     unit_reward_fields();
-    if (ROAD_BATTLE) for (i = 0; i < FIELD_SLOTS; i++) {
-        Unit *u = &st.unit[i];
-        const u8 *reward = (const u8 *)&DEF(i)[1];
-        if (absent >> i & 1) { u->hp = u->lv0 = 0; u->dc = DC_GONE; u->x = u->slot = 0xFF; memset(st.affinity[i], 0, 5); }
-        else { u->war_trophy = reward[0]; u->money_modifier = reward[1]; }
-    }
 #endif
-#undef DEF
 }

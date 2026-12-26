@@ -14,6 +14,7 @@
 // block lives until the program exits (final_release), never in Work, scene or cache memory.
 
 #if MOD_PART(MOD_PARTY)
+#include "field_battle.inc"
 #define save (*battle_save.view)
 // The save the battle reads, again (party_load too, as save_load did): in place, else a copy;
 // and the bag it changes, from it.
@@ -336,35 +337,6 @@ static void guests_restore(void)
     }
 }
 
-// The staged battle's row (flow.h Q_STAGED): a story's, by its place and flag; a field's, by the
-// door its party was deployed for, else its first.
-static const u8 *stage_row(void)
-{
-    const u8 *row=RT_NULL;
-    if(!STAGED)return row;
-    if(ROAD_BATTLE&&battle_save.view)row=qstaged(flow_bank,qword(save.deploy_battle),0,0);
-    return row&&row[2]==(u8)CD(LOCATION)&&!row[3]?row:qstaged(flow_bank,0,(u8)CD(LOCATION),(u8)CD(WON));
-}
-static const u8 *field_row(void){return stage_row();}
-// Its enemies are at the party's level (ENTD level 254, battle_unit_calculate_level): the highest
-// of the roster's, guests included, less an eighth of it, up to that highest itself.
-static void field_levels(void)
-{
-    u8 i,top=1,part;
-    for(i=0;i<PARTY_MAX+GUEST_MAX;i++) {
-        const SaveUnit *s=i<PARTY_MAX?&save.unit[i]:&save.guest[i-PARTY_MAX];
-        if((i<PARTY_MAX?i<save.n&&!save_egg(&save,i):s->job)&&s->level>top)top=s->level;
-    }
-    part=(u8)(top>>3);
-    for(i=0;i<FIELD_SLOTS;i++) {
-        Unit *u=&st.unit[i];
-        if(u->dc==DC_GONE)continue;
-        u->level=(u8)(top-part+(((u32)(part+1)*rand15())>>15));
-        if(u->level>99)u->level=99;
-        u->lv0=u->level;unit_stats(u);
-    }
-}
-
 static void party_load(void)
 {
     u8 i, k, r, o;
@@ -372,7 +344,6 @@ static void party_load(void)
     save_view_load();
     if (!battle_save.view || !save.n) return;
     const u8 *stage=stage_row();
-    if(ROAD_BATTLE)field_levels();
     if(stage&&qword(save.deploy_battle)==QS_DOOR(stage)&&save.deploy_n&&save.deploy_n<=5) {
         u16 mask=0;u8 valid=1,has_ramza=0;
         for(i=0;i<save.deploy_n;i++) {
@@ -430,8 +401,15 @@ static u8 scenario_prepare(u8 n)
 #endif
     st.want=st.prot=st.ai_view=255;
 #endif
-    if(ROAD_BATTLE)save_view_load();           // the road the party came by is the save's (field_row)
-    battle_units();for(i=0;i<NBAG;i++)st.bag[BAG_SLOT(i)]=bag_init[i];
+#ifndef FFT_MODULE                             // (modules: scenario_load.inc scen_party)
+    const UnitDef *source=unit_defs;UnitDef defs[UNIT_CAPACITY];const u8 *who[FIELD_SLOTS];
+    if(ROAD_BATTLE){save_view_load();field_draw(defs,who);unit_defs=defs;}
+#endif
+    battle_units();
+#ifndef FFT_MODULE
+    if(ROAD_BATTLE){unit_defs=source;field_done(who);}
+#endif
+    for(i=0;i<NBAG;i++)st.bag[BAG_SLOT(i)]=bag_init[i];
     funds_load();
     if(CD(PARTY)&2||n==70||STAGED)party_load();
     if(STAGED){opening_story=QS_BEATS(flow_bank,stage_row());pgfx=rt_file("ffcp",RT_NULL);}

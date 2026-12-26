@@ -142,9 +142,15 @@ static u8 scen_objective(void)
 }
 
 // the door's party (PARTY 13: 1 when the player places the units), its monsters, its objective
+#include "campaign/save.h"
+#include "field_battle.inc"
 static u8 scen_party(u8 n)
 {
-    u8 manual=(u8)mod_call(MOD_PARTY,13,n);
+    const UnitDef *source=unit_defs;UnitDef defs[UNIT_CAPACITY];const u8 *who[FIELD_SLOTS];
+    u8 manual,road=ROAD_BATTLE!=0;
+    if(road){mod_call(MOD_PARTY,11,0);field_draw(defs,who);unit_defs=defs;mod_id=0;}   // (11: the save read)
+    manual=(u8)mod_call(MOD_PARTY,13,n);
+    if(road){unit_defs=source;mod_id=0;field_done(who);}
     if(W->nature_units)mod_call(MOD_NATURE,1,0);
     return scen_objective()?manual:0xFF;
 }

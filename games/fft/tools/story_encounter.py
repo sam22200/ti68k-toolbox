@@ -174,7 +174,7 @@ def field_tiles(d, entd):
 
 
 def field(f, d, names):
-    """What follows UNIT_DEFS in a field's descriptor (unit_setup.inc field_defs), and the units
+    """What follows UNIT_DEFS in a field's descriptor (field_battle.inc field_draw), and the units
     of UNIT_DEFS itself: the count and 0, per formation FIELD_SLOTS pairs (record + 1, bit 7: one time in two; 0
     nobody), then the records, a UnitDef and its trophy and money."""
     pool, pairs = [], b''
