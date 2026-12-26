@@ -25,7 +25,8 @@ import extract    # noqa: E402
 import interface  # noqa: E402
 
 PORTRAITS = [('Ramza', 'RAMUZA2'), ('Delita', 'DILY2'), ('Agrias', 'AGURI'),
-             ('Gafgarion', 'H61'), ('Ovelia', 'HIME'), ('Simon', 'SIMON')]
+             ('Gafgarion', 'H61'), ('Ovelia', 'HIME'), ('Simon', 'SIMON'),
+             ('Algus', 'ARU')]
 # Script names of the same characters (Orbonne's chapel names them before they introduce
 # themselves; the priest at Orbonne is Simon).
 ALIASES = {'Princess Ovelia': 'Ovelia', 'Female Knight': 'Agrias', 'Black knight': 'Gafgarion',
@@ -94,7 +95,7 @@ def main():
         raw=portrait(disc,files,spr)
         if raw not in faces:faces.append(raw)
         return faces.index(raw)
-    gariland=[store(spr)for _,spr,_ in units.CHARS]
+    gariland=[store(spr)for _,spr,_ in units.CHARS+units.EXTRAS]
     orbonne=[store(opening_assets.CHARS[i][1])for i in (0,2,3,4,5,6,7,8)]
     management=[]
     for k in range(management_data.CAREERS+1):

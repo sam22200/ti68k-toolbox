@@ -15,6 +15,7 @@ import tempfile
 from check_chapter_packages import run, HERE, ROOT
 sys.path.insert(0, str(HERE.parent/'tools'))
 import chapter_packages as packages
+import guest_bank
 
 
 def main():
@@ -29,11 +30,15 @@ def main():
     # remap to band 3 and expect 4 absent; the Studio's shipped routes (packages/shipped.json,
     # studio/ship.py) take bands from 3 up and are played by its own trial
     mine=json.loads((HERE/'packages/shipped.json').read_text())['maps']
-    gone={e['prefix'] for e in mine}
+    gone={e['prefix'] for e in mine}|{'y'}         # (y: Mandalia, played by story-check and ram-check)
     chapter['routes']=[r for r in chapter['routes'] if r['prefix'] not in gone]
     theirs=lambda n:len(n)>2 and n[2] in gone and re.fullmatch('ff.(v[0-3]|a|i|d|st)',n)
-    chapter['variables']=[n for n in chapter['variables'] if not theirs(n)]
-    source={n:v for n,v in source.items() if not theirs(n)}
+    # (the guests and the objectives of the routes left out go with them)
+    chapter['persistent_guests']=[g for g in chapter['persistent_guests'] if g['route'] not in gone]
+    chapter['steps']=[s for s in chapter['steps'] if s['argument']!=1000]
+    chapter['variables']=[n for n in chapter['variables'] if not theirs(n) and n!='ffgo']
+    source={n:v for n,v in source.items() if not theirs(n) and n!='ffgo'}
+    source['ffgu']=packages.Variable('ffgu',0x1c,3,guest_bank.build(chapter['persistent_guests'])+packages.resources.TRAILER)
     src=HERE/'check_package_routing.c';rt=ROOT/'runtime/core/rt_core.c'
     builds=[(['cc','-std=gnu99','-O0','-g','-w','-o',out/'pc',src,rt,ROOT/'runtime/platform-sw/rt_sw.c'],out/'pc-build.log'),
             (['cc','-std=gnu99','-O0','-g','-w','-fsanitize=address,undefined','-fno-pie','-no-pie',

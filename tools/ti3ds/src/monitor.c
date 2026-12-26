@@ -249,7 +249,7 @@ static int cmp_u32(const void *a, const void *b)
     return x < y ? -1 : x > y;
 }
 
-static void heap_walk(int counted)        /* counted: a frame's walk (0: a request's, values only) */
+static void heap_walk(int counted)        /* counted: a frame's walk (0: a request's, values only; 2: within a frame) */
 {
     static uint32_t pairs[2 * 4000];             /* start, end of every block */
     const uint8_t *ram = emu_ram();
@@ -305,12 +305,17 @@ static void heap_walk(int counted)        /* counted: a frame's walk (0: a reque
             return;
         }
         if (draw_live) { draw_live = 0; draw_done = 1; }
-        if (heap_tick && (!draw_done || !tick_moved)) return;
+        if (counted == 2 || (heap_tick && (!draw_done || !tick_moved))) return;
     }
     if (!hp.valid || freeb < hp.min_free) hp.min_free = freeb;
     if (!hp.valid || maxb < hp.min_maxblock) hp.min_maxblock = maxb;
     hp.valid = 1;
 }
+
+/* The draw's block may live less than an emulated frame (Mandalia: seen or missed by phase,
+   2026-12-26): until the first walk between two game frames, a frame is walked in quarters. */
+int monitor_heap_fine(void) { return heap_transient && !hp.valid; }
+void monitor_heap_slice(void) { heap_walk(2); }
 
 void monitor_heap_reset(void) { hp.valid = 0; hp.draw_n = hp.draw_win = 0; draw_live = draw_done = 0; tick_have = 0; }
 void monitor_heap_frame(uint32_t transient, uint32_t tick) { heap_transient = transient; heap_tick = tick; }

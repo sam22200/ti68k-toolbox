@@ -90,40 +90,48 @@ def weapon(spr, shp, frame, item, battle):
     return out
 
 
+def sprite_rows(s, inside=False):
+    """A sprite's rows: light, dark, mask, and with `inside` the shadow and the covered inside."""
+    bits = 1 << np.arange(s.shape[1] - 1, -1, -1, dtype=np.uint32)
+    planes = [((s >= 0) & ((s & 1) != 0)), ((s >= 0) & ((s & 2) != 0)), s < 0]
+    if inside:
+        e = ndimage.binary_erosion(s >= 0, iterations=2)
+        from art import SHADOW
+        for r, row in enumerate(SHADOW.strip('\n').split('\n')):
+            for x, c in enumerate(row):
+                y = units.FOOT - 1 + r
+                if c != '.' and s[y, x] < 0: s[y, x] = 2; e[y, x] = True
+        planes = [((s >= 0) & ((s & 1) != 0)), ((s >= 0) & ((s & 2) != 0)), s < 0, e]
+    rows = [int((p[y] * bits).sum()) for p in planes for y in range(len(s))]
+    return struct.pack('>%d%s' % (len(rows), 'H' if s.shape[1] == 16 else 'I'), *rows)
+
+
+def body_records(name, typ, body, shp):
+    """The block of sheet `name` (units.body_block order): (record, picture) per frame."""
+    shapes = units.shp_frames(shp)
+    poses = [units.sprite(units.page(body, shp, k), shapes[k], look=units.approved_look(name, k)) for k in units.ARMED[typ]]
+    still = [units.sprite(units.page(body, shp, k), shapes[k], units.LIFT.get(k, 0), units.approved_look(name, k))
+             for k in units.STILL]
+    gestures = [units.sprite(units.page(body, shp, k), shapes[k], units.LIFT.get(k, 0), units.approved_look(name, k))
+                for k in units.gesture_frames(name, typ)]
+    armed = set(range(4)) | set(range(units.FACING_N, units.FACING_N + 4))
+    for j, s in enumerate(units.body_block(poses, still, gestures, lambda s: s[:, ::-1])):
+        s = s.copy()
+        # the still frames and the gestures: units.py's own record
+        yield (sprite_rows(s, True) if j % (2 * units.FACING_N) in armed else units.frame_record(s)), s
+
+
 def build(cue, header, preview=None):
     disc, files = extract.disc_files(cue)
     read = lambda name: disc.read(*files[name])
     battle, spr = read('BATTLE.BIN'), read('BATTLE/WEP.SPR')
     out, frames, offsets = bytearray(), [], []
-    def store(s, inside=False):
-        bits = 1 << np.arange(s.shape[1] - 1, -1, -1, dtype=np.uint32)
-        planes = [((s >= 0) & ((s & 1) != 0)), ((s >= 0) & ((s & 2) != 0)), s < 0]
-        if inside:
-            e = ndimage.binary_erosion(s >= 0, iterations=2)
-            from art import SHADOW
-            for r, row in enumerate(SHADOW.strip('\n').split('\n')):
-                for x, c in enumerate(row):
-                    y = units.FOOT - 1 + r
-                    if c != '.' and s[y, x] < 0: s[y, x] = 2; e[y, x] = True
-            planes = [((s >= 0) & ((s & 1) != 0)), ((s >= 0) & ((s & 2) != 0)), s < 0, e]
-        rows = [int((p[y] * bits).sum()) for p in planes for y in range(len(s))]
-        out.extend(struct.pack('>%d%s' % (len(rows), 'H' if s.shape[1] == 16 else 'I'), *rows))
-        frames.append(s.copy())
+    def store(s):
+        out.extend(sprite_rows(s)); frames.append(s.copy())
     # Weapon-specific hands/body: gfx, mirror, front/back, wind + three blade phases.
     for _, name, typ in units.CHARS:
-        body, shp = read('BATTLE/%s.SPR' % name), read('BATTLE/%s.SHP' % typ)
-        shapes = units.shp_frames(shp)
-        poses = [units.sprite(units.page(body, shp, k), shapes[k], look=units.approved_look(name, k)) for k in units.ARMED[typ]]
-        still = [units.sprite(units.page(body, shp, k), shapes[k], units.LIFT.get(k, 0), units.approved_look(name, k))
-                 for k in units.STILL]
-        gestures = [units.sprite(units.page(body, shp, k), shapes[k], units.LIFT.get(k, 0), units.approved_look(name, k))
-                    for k in units.gesture_frames(name, typ)]
-        armed = set(range(4)) | set(range(units.FACING_N, units.FACING_N + 4))
-        for j, s in enumerate(units.body_block(poses, still, gestures, lambda s: s[:, ::-1])):
-            if j % (2 * units.FACING_N) in armed:
-                store(s.copy(), inside=True)
-            else:                         # the still frames and the gestures: units.py's own record
-                out.extend(units.frame_record(s)); frames.append(s.copy())
+        for record, s in body_records(name, typ, read('BATTLE/%s.SPR' % name), read('BATTLE/%s.SHP' % typ)):
+            out.extend(record); frames.append(s)
     body_bytes = len(out)
     # Blade-only sprites: TYPE1/2, knife/sword, mirror, front/back, three blade phases.
     for wep in ('WEP1', 'WEP2'):

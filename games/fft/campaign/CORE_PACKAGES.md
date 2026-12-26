@@ -80,6 +80,26 @@ no persistent guest; and a battle step's `skip_flag` must equal its descriptor's
 `WON` field, which `tools/chapter_desc.py` fixes per data set (campaign: 2), so a
 new chapter's battles need their own descriptor before they can set a new flag.
 
+## The story and the world map (2026-12-26)
+
+The steps of a pack are one line, but after Gariland the player starts each part of the story by
+entering a place. The first step of such a part carries `"from_map": true` (step byte 1, bit 1,
+`FP_FROM_MAP`; it needs the pack's world map and a `skip_flag`): `fp_story` stops the line there
+and opens the map; when the map answers that step's code -- its door, or `FP_SCENE_DOOR` + the
+scene for a scene -- the line runs on until the next such step.
+
+- The map names the place itself: `world_assets.STORY` lists (location, its state, code, flag)
+  and `worldmap.c story_door()` answers the code while that flag is unset. Travelling through
+  such a place stops there and starts it, as the original does; once won it is an ordinary field.
+- Cancelling the deployment returns to the map with nothing lost. A lost battle goes to the
+  title; Continue is back on the map, the battle still to win.
+- `completion_flag` moves with the last battle written so far (Mandalia: 3), so the handover
+  panel shows after it.
+
+`make packages-check` walks these cases on the PC and on the 68000; `make story-check` and
+`make ram-check` play them on the shipped packages (`ti3ds_ram.py` TRAVEL: how the hand reaches
+the place).
+
 Run `make core-contract-check` with its new default groups. Pilot checks also
 use these groups; new builds go to `x/build-packages` and chapter-only builds
 reuse the promoted core by default. Override `PACKAGE_CORE` for another

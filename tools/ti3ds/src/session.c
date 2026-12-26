@@ -279,13 +279,22 @@ static void rec_limit(void)
     session_log("timeline stopped at its %d s limit", config_get_int("timeline_max", 60));
 }
 
+static void run_frame(void)
+{
+    uint32_t c = emu_cycles_per_frame(), q = c / 4;
+    int i;
+    if (!monitor_heap_fine()) { emu_frame(); return; }
+    for (i = 0; i < 3; i++) { emu_run_cycles(q); monitor_heap_slice(); }
+    emu_run_cycles(c - 3 * q);
+}
+
 void session_frame(void)
 {
     int i;
     if (!emu_booted()) return;
     run_queue();
     if (!monitor_armed()) monitor_arm();
-    for (i = 0; i < speed || (link_busy() && i < 1); i++) { emu_frame(); frames++; monitor_frame(frames); audio_frame(frames); rec_limit(); }
+    for (i = 0; i < speed || (link_busy() && i < 1); i++) { run_frame(); frames++; monitor_frame(frames); audio_frame(frames); rec_limit(); }
     cp_tick();
 }
 

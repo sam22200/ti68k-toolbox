@@ -342,13 +342,14 @@ static void party_load(void)
     u8 deployed=0,used=0;
     save_view_load();
     if (!battle_save.view || !save.n) return;
-    if(flow_bank&&qword(save.deploy_battle)==200&&CD(LOCATION)==7&&save.deploy_n&&save.deploy_n<=5) {
+    const u8 *stage=STAGED?qstaged(flow_bank,0,(u8)CD(LOCATION),(u8)CD(WON)):RT_NULL;
+    if(stage&&qword(save.deploy_battle)==QS_DOOR(stage)&&save.deploy_n&&save.deploy_n<=5) {
         u16 mask=0;u8 valid=1,has_ramza=0;
         for(i=0;i<save.deploy_n;i++) {
             const u8 *p=save.deploy[i];u8 j,legal=0;
             if(p[0]>=save.n||save_egg(&save,p[0])||prop_away(&save.missions.dispatches,p[0])||(mask&(1U<<p[0]))){valid=0;break;}
             mask|=(u16)(1U<<p[0]);
-            for(j=0;j<25;j++){const u8 *c=qpart(flow_bank,Q_DEPLOY)+4+3*j;if(c[0]&&c[1]==p[1]&&c[2]==p[2])legal=1;}
+            for(j=0;j<25;j++){const u8 *c=QS_DEPLOY(flow_bank,stage)+4+3*j;if(c[0]&&c[1]==p[1]&&c[2]==p[2])legal=1;}
             for(j=0;j<i;j++)if(save.deploy[j][1]==p[1]&&save.deploy[j][2]==p[2])legal=0;
             if(!legal||p[3]>=4){valid=0;break;}
             if(save.unit[p[0]].type==2)has_ramza=1;
@@ -401,10 +402,10 @@ static u8 scenario_prepare(u8 n)
 #endif
     battle_units();for(i=0;i<NBAG;i++)st.bag[BAG_SLOT(i)]=bag_init[i];
     funds_load();
-    if(CD(PARTY)&2||n==70||(flow_bank&&CD(LOCATION)==7))party_load();
-    if(flow_bank&&CD(LOCATION)==7){opening_story=qpart(flow_bank,Q_GARILAND);pgfx=rt_file("ffcp",RT_NULL);}
+    if(CD(PARTY)&2||n==70||STAGED)party_load();
+    if(STAGED){opening_story=QS_BEATS(flow_bank,qstaged(flow_bank,0,(u8)CD(LOCATION),(u8)CD(WON)));pgfx=rt_file("ffcp",RT_NULL);}
     st.ai_all=n==16;
-    if(flow_bank&&CD(LOCATION)==7&&!n){
+    if(STAGED&&!n){
         st.act=st.sel=U_RAMZA;cursor_place(UNIT_CELL(&st.unit[U_RAMZA]));st.mode=M_BROWSE;return 1;
     }
     return 0;

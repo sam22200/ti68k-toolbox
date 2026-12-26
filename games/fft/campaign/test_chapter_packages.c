@@ -70,6 +70,7 @@ static void progress(FpProgress *s)
 static void reset(void)
 {memset(saved+4,0,32);saved[3114]=0;reset_count++;}
 static unsigned char lose_once;
+static unsigned short map_door;   /* what the map answers once: the story's waiting place */
 static unsigned short child(unsigned char program,unsigned short arg)
 {
     programs[calls]=program;arguments[calls]=arg;calls++;
@@ -77,10 +78,12 @@ static unsigned short child(unsigned char program,unsigned short arg)
     if(program==FP_BATTLE&&lose_once){lose_once=0;return 0;}   /* lost: nothing saved */
     if(program==FP_BATTLE&&arg/100==1)saved[4]|=1;
     if(program==FP_BATTLE&&arg/100==2){saved[4]|=2;saved[3114]=4;}
+    if(program==FP_BATTLE&&arg==1000)saved[4]|=4;
     if(program==FP_SCENE&&arg==1)saved[3114]=1;
-    if(program==FP_DEPLOY)saved[3114]=2;
+    if(program==FP_DEPLOY&&arg==200)saved[3114]=2;
     if(program==FP_SCENE&&arg==2)saved[3114]=3;
     if(program==FP_MAP){
+        if(map_door){unsigned short r=map_door;map_door=0;return r;}
         if(map_returns==1)return 1;
         if(map_returns==2)return 2;
         if(map_returns==3){map_returns=0;return 9999;}  /* a band no chapter carries (99) */
@@ -102,7 +105,7 @@ static unsigned short map_arg(const unsigned char *flags,unsigned short code)
 static void prepare(unsigned char flags,unsigned char flow)
 {
     memset(saved,0x5a,sizeof saved);memcpy(saved,"FSV4",4);memset(saved+4,0,32);
-    saved[4]=flags;saved[3114]=flow;calls=stop_at=map_returns=reset_count=lose_once=0;
+    saved[4]=flags;saved[3114]=flow;calls=stop_at=map_returns=reset_count=lose_once=map_door=0;
     hidden=short_file=0;
 }
 static void trials(void)
@@ -111,7 +114,7 @@ static void trials(void)
     p=actual_file("ffcore",&core_n);if(!p||core_n>sizeof core){CHECK(0);return;}memcpy(core,p,core_n);
     p=actual_file("ffpack",&pack_n);if(!p||pack_n>sizeof pack){CHECK(0);return;}memcpy(pack,p,pack_n);
     CHECK(fp_size(core,core_n,1));CHECK(fp_size(pack,pack_n,0));
-    CHECK(fp_letter(pack,0)=='o');CHECK(fp_letter(pack,1)=='g');CHECK(!fp_letter(pack,9));   /* band 10: unused */
+    CHECK(fp_letter(pack,0)=='o');CHECK(fp_letter(pack,1)=='g');CHECK(fp_letter(pack,9)=='y');CHECK(!fp_letter(pack,10));   /* band 11: unused */
     for(i=0;i<48;i++)CHECK(!fp_size(pack,i,0));
     CHECK(fp_size(pack,(unsigned short)(pack_n-6),0));
 #ifdef __m68k__
@@ -150,7 +153,8 @@ static void trials(void)
     start=fp_word(pack+38);
     for(i=0;i<fp_word(pack+32);i++){
         const unsigned char *s=pack+start+i*FP_STEP_BYTES;
-        CHECK(s[1]==((s[0]==FP_SCENE&&fp_word(s+2)==1)?FP_SAVE_PROMPT:0));
+        CHECK(s[1]==((s[0]==FP_SCENE&&fp_word(s+2)==1)?FP_SAVE_PROMPT:
+            (s[0]==FP_DEPLOY&&fp_word(s+2)==1000)?FP_FROM_MAP:0));
     }
     for(i=1;i<=9;i++){
         unsigned char before[3202];prepare(0,0);stop_at=i;memcpy(before,saved,sizeof before);
@@ -174,18 +178,35 @@ static void trials(void)
     CHECK(programs[0]==FP_TITLE&&programs[1]==FP_BATTLE&&arguments[1]==200);
     CHECK(programs[2]==FP_TITLE&&programs[3]==FP_BATTLE&&arguments[3]==200);
     CHECK(programs[4]==FP_MAP);CHECK(saved[4]==3);
-    /* The chapter ended during the run, so its map is told on the very first call. */
-    CHECK(arguments[4]==map_arg(saved+4,FP_MAP_HANDOFF));
+    /* The chapter goes on from the map (Mandalia, below): nothing is announced. */
+    CHECK(arguments[4]==map_arg(saved+4,0));
     /* A step marked save_prompt offers the Save screen once it completes. */
     prepare(1,3);start=fp_word(pack+38)+6*FP_STEP_BYTES;original=pack[start+1];pack[start+1]=FP_SAVE_PROMPT;repair(pack);
     CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(programs[0]==FP_BATTLE&&programs[1]==FP_TITLE&&arguments[1]==3&&programs[2]==FP_MAP);
-    pack[start+1]=2;repair(pack);CHECK(!fp_size(pack,pack_n,0));pack[start+1]=original;repair(pack);
+    pack[start+1]=4;repair(pack);CHECK(!fp_size(pack,pack_n,0));pack[start+1]=original;repair(pack);
+    /* The chain that waits on the world map (Mandalia): nothing of it runs until the map
+       answers its door; then its deployment and its battle, and the map again -- told on that
+       very call that the chapter ended during the run. */
+    prepare(3,4);CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(calls==1&&programs[0]==FP_MAP&&arguments[0]==map_arg(saved+4,0));
+    prepare(3,4);map_door=1000;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(calls==4&&programs[1]==FP_DEPLOY&&arguments[1]==1000&&programs[2]==FP_BATTLE&&arguments[2]==1000);
+    CHECK(programs[3]==FP_MAP&&arguments[3]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[4]==7);
+    /* Leaving the deployment is no quit: the map, and the chain still waits there. */
+    prepare(3,4);map_door=1000;stop_at=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(calls==3&&programs[1]==FP_DEPLOY&&programs[2]==FP_MAP&&arguments[2]==map_arg(saved+4,0));CHECK(saved[4]==3);
+    /* Lost: the title; Continue is back on the map with the battle still to win. */
+    prepare(3,4);map_door=1000;lose_once=1;CHECK(fp_story(read_file,child,progress,reset,0,&notice)==FP_OK);
+    CHECK(calls==6&&programs[3]==FP_BATTLE&&programs[4]==FP_TITLE&&programs[5]==FP_MAP);CHECK(saved[4]==3);
+    /* Won already: that door is an ordinary battle of the map. */
+    prepare(7,4);map_door=1000;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(calls==3&&programs[1]==FP_BATTLE&&programs[2]==FP_MAP);
     /* A direct start (Continue door 2) still stops at HOME. */
     prepare(1,3);lose_once=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==1);
     prepare(3,4);map_returns=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);CHECK(programs[1]==FP_MANAGE);
-    prepare(3,4);map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    prepare(7,4);map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(programs[1]==FP_TITLE&&arguments[1]==3);
     /* Already complete when it opened, so no announcement -- but the chapter number
        still rides the call, for the marker the map keeps. */
@@ -203,13 +224,13 @@ static void trials(void)
     CHECK(programs[0]==FP_TITLE&&arguments[0]==2);
     pack[25]=pack[45]=0;pack[44]=255;pack[45]=255;repair(pack);
     /* A future chapter may reuse the same assets under another battle band. */
-    original=pack[52];pack[52]=10;              /* a band no route takes (the Studio ships from 3) */
+    original=pack[52];pack[52]=11;              /* a band no route takes (the Studio ships from 3) */
     start=fp_word(pack+38);
     for(i=0;i<fp_word(pack+32);i++){
         unsigned char *s=pack+start+i*8;
-        if(s[0]!=FP_SCENE&&fp_word(s+2)==200){s[2]=4;s[3]=20;}   /* door 1044 */
+        if(s[0]!=FP_SCENE&&fp_word(s+2)==200){s[2]=4;s[3]=120;}   /* door 1144 */
     }
-    repair(pack);CHECK(fp_size(pack,pack_n,0));CHECK(fp_letter(pack,9)=='g');CHECK(!fp_letter(pack,1));
+    repair(pack);CHECK(fp_size(pack,pack_n,0));CHECK(fp_letter(pack,10)=='g');CHECK(!fp_letter(pack,1));
     /* Invalid offset/count words must be rejected before any indexed read. */
     for(i=30;i<=40;i+=2){value=pack[i];pack[i]=255;repair(pack);CHECK(!fp_size(pack,pack_n,0));pack[i]=value;repair(pack);}
     (void)n;(void)original;

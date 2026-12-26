@@ -12,7 +12,7 @@ static unsigned char fp_story(FpRead read,FpCall call,FpProgressRead progress,
                              void (*reset)(void),unsigned short arg,FpNotice *notice)
 {
     const unsigned char *p,*step;
-    unsigned short n,k,id,prerequisite,next,completion,handoff;
+    unsigned short n,k,id,prerequisite,next,completion,handoff,door,entered=0;
     unsigned char result,saved=0,done,said=0;
     FpProgress state;
     notice->requested=FP_NONE;
@@ -38,6 +38,11 @@ title:
     if(prerequisite&&!fp_flag(state.flags,prerequisite)){
         notice->requested=fp_word(p+44);return FP_PREVIOUS;
     }
+    /* The story is one line of steps. A chain the player starts by entering a place on the
+       world map begins with a FP_FROM_MAP step: the line stops there (`door`: what the map
+       answers for it) until the map answers it, then runs on to the next such step. */
+steps:
+    door=0;
     for(k=0;;k++){
         p=read("ffpack",&n);
         if(!fp_size(p,n,0)||fp_word(p+6)!=id)return FP_BAD_PACK;
@@ -45,7 +50,16 @@ title:
         step=p+fp_word(p+38)+k*FP_STEP_BYTES;
         if(fp_needed(step,state.flags,state.flow)){
             unsigned char op=step[0],flags=step[1];unsigned short argument=fp_word(step+2);
-            if(!call(op,argument)){if(!arg)goto title;return FP_OK;}
+            if(flags&FP_FROM_MAP){
+                door=op==FP_SCENE?FP_SCENE_DOOR+argument:argument;
+                if(entered!=door)break;
+                entered=0;
+            }
+            if(!call(op,argument)){
+                if(op==FP_DEPLOY&&door)break;          /* left before the battle: back on the map */
+                if(!arg)goto title;
+                return FP_OK;
+            }
             if(flags&FP_SAVE_PROMPT)call(FP_TITLE,3);   /* SHIFT/ESC declines */
             progress(&state);
         }
@@ -70,6 +84,7 @@ title:
         else if(r==2)saved=call(FP_TITLE,3)==3;
         else if(r==3){unsigned short m,arg=100;do{m=call(FP_MANAGE,arg);arg=m==3?101:100;}while(m==2||m==3);}
         else if(r==4||r==5)saved=r==4?100:101;
+        else if(r==door){entered=r;progress(&state);goto steps;}
         else{
             p=read("ffpack",&n);
             if(!fp_size(p,n,0))return FP_BAD_PACK;

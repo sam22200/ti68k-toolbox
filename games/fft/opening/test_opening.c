@@ -11,8 +11,8 @@ int main(void)
     unsigned i,frames;u8 prior;
     if(access("ffoa.bin",R_OK))assert(!chdir("data"));
     // The title and chapel are the scene player's (campaign/test_scene.c): the program
-    // opens on the gate, at the end of the scene player's fade.
-    sw_init(0);assert(st.open_stage==3&&st.open_fade==9);
+    // opens on the gate, which comes up from the loading picture (rt_ti.c), not from a fade.
+    sw_init(0);assert(st.open_stage==3&&!st.open_fade);
     for(i=0;i<40;i++)assert(sw_step(0));
     assert(st.open_reveal>30);press(K_CATALOG);assert(st.open_white);
     press(K_CATALOG);assert(!st.open_white);

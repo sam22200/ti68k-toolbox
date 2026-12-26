@@ -43,7 +43,7 @@ F(Manage,Mg,help) F(Manage,Mg,job_pos) F(Manage,Mg,job_anim) F(Manage,Mg,remove)
 F(Manage,Mg,inv_all)
 #else                                                 // the battle: what state_layout.c does not list
 F(State,State,want) F(State,State,sub) F(State,State,skill) F(State,State,page) F(State,State,deny) F(State,State,path)
-F(State,State,path_n) F(State,State,push_cell) F(State,State,reward_page) F(State,State,walk_t) F(State,State,hand) F(State,State,open_fade) F(State,State,open_reveal)
+F(State,State,path_n) F(State,State,push_cell) F(State,State,reward_page) F(State,State,walk_t) F(State,State,hand) F(State,State,open_reveal)
 F(State,State,open_offset) F(State,State,pick) F(State,State,weather) F(Unit,Unit,eq) F(Item,Item,wp) F(Tile,Tile,water)
 F(ModCtx,ModCtx,state) F(ModCtx,ModCtx,w) F(ModCtx,ModCtx,map_tiles) F(ModCtx,ModCtx,cdesc) F(ModCtx,ModCtx,items) F(ModCtx,ModCtx,common)
 F(ModCtx,ModCtx,igfx) F(ModCtx,ModCtx,pgfx) S(CD_UNIT_NAMES, 2 * CD_UNIT_NAMES)

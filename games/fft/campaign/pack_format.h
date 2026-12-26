@@ -12,6 +12,8 @@ typedef const unsigned char *(*FpRead)(const char *, unsigned short *);
 #define FP_NONE 65535U
 enum { FP_SCENE=1, FP_BATTLE, FP_DEPLOY };
 #define FP_SAVE_PROMPT 1   /* step byte 1: offer the Save screen once the step completes */
+#define FP_FROM_MAP 2      /* step byte 1: a story chain's first step, waited for on the world map */
+#define FP_SCENE_DOOR 25500U /* the map's code for a waiting scene (+ its number); others: their door */
 /* The world map's argument carries the chapter handover beside its own small codes
    (0 normal, 1 just saved, 100/101 the Fur Shop). A completed chapter does not end
    the game: the map keeps towns, management and random fights, says so, and explains
@@ -64,7 +66,7 @@ static unsigned short fp_size(const unsigned char *p,unsigned short n,unsigned c
     for(i=0;i<steps;i++){
         const unsigned char *s=p+at+i*FP_STEP_BYTES;
         unsigned short arg=fp_word(s+2);
-        if(s[0]<FP_SCENE||s[0]>FP_DEPLOY||s[1]>FP_SAVE_PROMPT||s[7]||fp_word(s+4)>256)return 0;
+        if(s[0]<FP_SCENE||s[0]>FP_DEPLOY||s[1]>(FP_SAVE_PROMPT|FP_FROM_MAP)||(s[1]&FP_FROM_MAP&&!fp_word(p+42))||s[7]||fp_word(s+4)>256)return 0;
         if(s[0]==FP_SCENE){if(arg>9)return 0;}
         else{
             for(j=0;j<routes;j++)if(p[FP_HEADER+j*FP_ROUTE_BYTES]==arg/100)break;

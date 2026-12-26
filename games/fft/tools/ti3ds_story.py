@@ -91,7 +91,9 @@ def orbonne(story, battle):
         emu.post(f'/mem?addr={cmd}', bytes([emu.mem(cmd, 1)[0] & 0xF0 | 8]))   # sets it: the star (KCK_04)
         emu.frames(2)
         story.keep(emu, 'b3-charging')
-        emu.keys('DOWN', gap=20); emu.keys('ENTER', gap=20); emu.frames(60)
+        for key in ('DOWN', 'ENTER'):            # held, as F4 above: a tap was missed on some builds
+            emu.post(f'/hold?key={key}&down=1'); emu.frames(6); emu.post(f'/hold?key={key}&down=0'); emu.frames(20)
+        emu.frames(60)
         story.check(emu.read('mode') == t3.mode('ACTS'), "B3: a charging unit's Act list opens")
         emu.post('/state/load?name=story-menu')
         for _ in range(6):

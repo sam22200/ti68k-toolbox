@@ -70,6 +70,9 @@ $(MODULES) &: ../fft.c ../fft.h ../module.h opening.inc $(wildcard ../*.inc)
 	$(MAKE) -C ../campaign $(MODULES:../campaign/%=%)
 ti cycles: $(TI_FILES) $(MODULES)
 $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z: ../fft.c ../fft.h opening.inc $(wildcard data/*.h)
+# every part fft.c includes: without them the gate replayed a stale fftopen_test after a change
+# to mapbeats.inc alone (2026-12-26)
+$(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z fftopen_regression_test fftopen_visual_test fftopen_face_test: $(wildcard ../*.inc)
 $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z fftopen_regression_test fftopen_visual_test: ../beats.inc ../dialogue_box.inc
 $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z fftopen_regression_test fftopen_visual_test: ../unit_card.h ../unit_card.inc ../portrait32.inc ../choice_menu.h ../choice_menu.inc
 $(MODULES): ../unit_card.h ../choice_menu.h ../campaign/save.h ../campaign/save_slots.h

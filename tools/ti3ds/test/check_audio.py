@@ -131,6 +131,25 @@ def story():
     check('the journal, screen by screen', [t for t in told if t.startswith(('écran', 'victoire'))][-7:],
           ['écran : ville', 'écran : magasin', 'écran : ville', 'écran : carte',
            'écran : formation', 'écran : équipement', 'écran : capacités'])
+    # Mandalia Plains from the map: deployment, the battle's tune under its scenes, its victory, the map
+    import ti3ds_ram
+    for _ in range(4):
+        emu.keys('SHIFT', gap=400)                              # the sheet, Formation, then the map
+        if 'music 27' in listen():
+            break
+    del tunes[:]
+    check('the way to Mandalia Plains', [str(ti3ds_ram.travel(emu, 10))], ['True'])
+    won = False
+    for i in range(1, 160):
+        emu.state = None
+        if emu.find_state() is None:
+            won = False
+        elif not won and emu.read('open_stage') == 0 and emu.read('banner') and not emu.read('end'):
+            emu.frames(120); poke('end', 1); won = True
+        emu.keys(ti3ds_story.KEYS[i % 4], gap=30); listen()
+        if tunes[-1:] == ['music 27']:
+            break
+    check('its tunes, from the deployment back to the map', tunes, [f'music {n}' for n in (42, 6, 43, 27)])
 
 
 try:

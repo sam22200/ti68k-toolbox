@@ -109,6 +109,24 @@ def seed_file(cache):
     return f
 
 
+# A story battle the player travels to (its deployment step is `from_map`): from the world map
+# the walk moves the hand onto the place, enters it, and the cycle of KEYS goes on from there.
+GARILAND, TRAVEL = 7, {10: (('LEFT', 24), ('UP', 6))}      # band: the hand's way from Gariland
+
+
+def travel(emu, band):
+    """From the world map at Gariland to a story place, once: whether the map was there."""
+    from ti3ds_story import variable, LOC
+    live = variable(emu, 'ffsave')
+    if not live or live[LOC] != GARILAND:
+        return False
+    emu.frames(400)                                     # the results' fade, Now Loading, the map
+    for key, n in TRAVEL[band]:
+        emu.post(f'/hold?key={key}&down=1'); emu.frames(n); emu.post(f'/hold?key={key}&down=0'); emu.frames(4)
+    emu.frames(60); emu.keys('ENTER', gap=30); emu.frames(900)
+    return True
+
+
 def walk(installed, expected, cache, key, seed=False):
     """Each battle's first frame as a state file, with the heap there: [(state, heap)]. seed:
     fftseed sent first (SEED above; key then ends with SEED_TAG)."""
@@ -117,7 +135,7 @@ def walk(installed, expected, cache, key, seed=False):
         if seed:
             emu.post('/send?archive=yes', seed_file(cache).read_bytes()); emu.post('/wait')
         emu.post('/run?prog=fftstory&args='); emu.post('/wait'); emu.frames(240)
-        ended = True                                  # waiting for a battle to begin
+        ended, away = True, False                     # waiting for a battle to begin; to travel to
         for i in range(400 * len(expected)):
             emu.state = None
             if emu.find_state() is not None:
@@ -133,6 +151,9 @@ def walk(installed, expected, cache, key, seed=False):
                     ended = False
             elif not ended:
                 ended = True                          # that battle's program has returned
+                away = expected[len(out)][0] in TRAVEL
+            if ended and away and emu.state is None and travel(emu, expected[len(out)][0]):
+                away = False; continue
             emu.keys(KEYS[i % len(KEYS)], gap=30)
         out_events = [e['text'] for e in emu.events()]
         last = emu.heap()
@@ -177,6 +198,7 @@ def main():
         r['force'] = W.forced(a.spec, r['prefix'], 'ram', heap['hole'])
         r['hole'] = heap['hole']
         r['pick'] = W.pick_room(heap['hole'])
+    res, never = [r for r in res if 'force' in r], [r for r in res if 'force' not in r]
     for r in res:                        # (a draw part the heap cannot take goes into the pose cache:
         # no heap block of its size to walk)
         r['draw'] = r['pick'][0] if r['force']['ids'] and r['pick'][0] <= r['pick'][1] else 0
@@ -185,6 +207,7 @@ def main():
     for t in th: t.start()
     for t in th: t.join()
 
+    res += never
     fails = [f'walk: {e}' for e in events if e.startswith(('AMS ', 'hardware protection'))]
     for r in res:
         m, p = r['map'], r.get('play', {})
