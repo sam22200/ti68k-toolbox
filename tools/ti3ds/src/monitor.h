@@ -22,5 +22,7 @@ uint32_t monitor_read(uint32_t addr, int len);
 int monitor_watch_add(const char *name, uint32_t addr, int len);
 int monitor_watch_get(const char *name, uint32_t *addr, int *len);
 void monitor_watch_clear(void);
+int monitor_heap_fine(void);                    /* this frame in quarters, a heap walk after each */
+void monitor_heap_slice(void);
 void monitor_frame(uint64_t frame);             /* after each emulated frame */
 #endif

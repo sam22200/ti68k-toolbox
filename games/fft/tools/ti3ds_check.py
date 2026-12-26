@@ -199,6 +199,8 @@ def scenario_auto(battle, seconds, out, force=None, draw=0):
                 # a player's turn menu already open: hand it to the AI as Auto-battle does
                 emu.post(f'/mem?addr={emu.addr("ai")}', bytes([t3.ai('THINK')]))
                 emu.post(f'/mem?addr={emu.addr("mode")}', bytes([t3.mode('BROWSE')]))
+            if emu.read('open_stage') >= 16:             # (story_encounter.py FIRST_STAGE)
+                emu.keys('ENTER', gap=60)            # a staged battle's line: read, the battle goes on
             tick = emu.read('tick')
             emu.frames(300); done += 300
             if emu.read('tick') == tick:                     # no game frame in 5 s: the program
