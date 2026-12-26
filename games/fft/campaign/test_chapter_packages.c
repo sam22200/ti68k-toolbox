@@ -252,7 +252,7 @@ static void trials(void)
         unsigned char *s=pack+start+i*8;
         if(s[0]!=FP_SCENE&&fp_word(s+2)==200){s[2]=4;s[3]=220;}   /* door 1244 */
     }
-    repair(pack);CHECK(fp_size(pack,pack_n,0));CHECK(fp_letter(pack,10)=='g');CHECK(!fp_letter(pack,1));
+    repair(pack);CHECK(fp_size(pack,pack_n,0));CHECK(fp_letter(pack,11)=='g');CHECK(!fp_letter(pack,1));
     /* Invalid offset/count words must be rejected before any indexed read. */
     for(i=30;i<=40;i+=2){value=pack[i];pack[i]=255;repair(pack);CHECK(!fp_size(pack,pack_n,0));pack[i]=value;repair(pack);}
     (void)n;(void)original;
