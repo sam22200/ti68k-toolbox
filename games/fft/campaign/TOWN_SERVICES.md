@@ -133,9 +133,9 @@ every road; **while the stock level is 1 to 3, one formation a road**:
 
 | Road | ENTD | Enemies (always there + one chance in two each) |
 |---|---|---|
-| from Gariland's side (road 1) | 0x9D | Goblin, Red Panther + 3 Goblins, 3 Red Panthers, 2 Chocobos |
-| road 2 | 0xA1 | Goblin + 2 Goblins, 5 Chocobos, 3 Red Panthers (one of the Chocobos on the other flag, 0x40) |
-| road 3 | 0xA5 | Goblin + 2 Goblins, 3 Chocobos, 3 Red Panthers |
+| 1, to Igros Castle | 0x9D | Goblin, Red Panther + 3 Goblins, 3 Red Panthers, 2 Chocobos |
+| 2, to Thieves Fort | 0xA1 | Goblin + 2 Goblins, 5 Chocobos, 3 Red Panthers (one of the Chocobos on the other flag, 0x40) |
+| 3, to Magic City Gariland | 0xA5 | Goblin + 2 Goblins, 3 Chocobos, 3 Red Panthers |
 
 A presence flag of 0x40 alone is left out half the time, 0x80 is always there (`battle_unit_load_entd_units`), and
 the source stops at the party's squad + 7 enemies. Level 254: the party's.
