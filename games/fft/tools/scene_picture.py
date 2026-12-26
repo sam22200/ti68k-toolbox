@@ -67,9 +67,11 @@ def map_look(m, path=None):
         else d.get('value')
 
 
-def look_greys(m, rot, trim):
+def look_greys(m, rot, trim, edges=0):
     """(greys on the map Studio's canvas, its tile (0, 0) row) of scene map m's view under its
-    look there and the scene's own trim (objects taken out included)."""
+    look there and the scene's own trim (objects taken out included). edges: no look of the user's
+    there: the default's lines (heights and silhouettes; 2: the folds too, busy in a small room) on
+    this recipe's greys, cut on what the trimmed view shows -- on the whole map's, a small room turns white (skill fft-visual-design)."""
     import sys
     studio = str(Path(__file__).resolve().parent.parent / 'studio')
     if studio not in sys.path:
@@ -81,6 +83,11 @@ def look_greys(m, rot, trim):
         old = extract.OVERRIDE.get(key)
         extract.OVERRIDE[key] = dict(trim, view=rot) if trim else None
         try:
+            if edges:
+                import look
+                k = look.kit(m, rot)
+                q = np.percentile(k['small'][~k['bg'] & ~k['under']], GREYS)
+                return look.render(k, dict(mapstudio.decision(m, 'look'), volumes=edges), q)[0], mapstudio.geometry(m)['oy']
             return build.canvas_picture(m, rot), mapstudio.geometry(m)['oy']
         finally:
             if had:
