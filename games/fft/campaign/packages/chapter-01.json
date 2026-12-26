@@ -4,7 +4,7 @@
   "title": "Chapter I pilot: Orbonne, Academy and Gariland",
   "complete": false,
   "requires_flag": 0,
-  "completion_flag": 5,
+  "completion_flag": 6,
   "previous": 65535,
   "next": 2,
   "world_map": true,
@@ -134,6 +134,12 @@
       "program": "scene",
       "argument": 17,
       "skip_flag": 5
+    },
+    {
+      "program": "scene",
+      "argument": 18,
+      "skip_flag": 6,
+      "from_map": true
     }
   ],
   "variables": [

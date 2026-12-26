@@ -531,13 +531,17 @@ def named(labels, objs):
 
 def outline(g, labels, objs, value):
     """g with the outline decision drawn: around each object it names (value['objects']:
-    key -> one of STYLES) a one-pixel ring, on the pixels next to it that are not its own."""
+    key -> one of STYLES) a one-pixel ring, on the pixels next to it that are not its own.
+    value['shade']: key -> the lightest grey left on it (a white cloth under white outlines)."""
     if not value:
         return g
     g = g.copy()
     odd = (np.add.outer(np.arange(g.shape[0]), np.arange(g.shape[1])) & 1).astype(bool)
     for k, o in enumerate(objs):
         st = value.get('objects', {}).get(o['key'])
+        dark = value.get('shade', {}).get(o['key'])
+        if dark:
+            g[labels == k] = np.maximum(g[labels == k], dark)
         if not st or st == REMOVE:
             continue
         m = labels == k

@@ -79,6 +79,12 @@ int main(void)
     sw_init(0); assert(sw_step(0) && wm.at == 24 && !shown(2));
     fresh.flags[0] |= 16; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 24 && shown(2));   // won, its scene over: Igros shows
+    // Igros: its castle's scene waits (event 01A, fftscn(18)), the party's arrival starts it
+    point_at(2); assert(sw_step(K_ENTER)); assert(wm.moving);
+    for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
+    assert(!wm.moving && wm.at == 2 && save.loc == 3 && wm.result == 25518);
+    fresh.flags[0] |= 32; use_save(&fresh);
+    sw_init(0); assert(sw_step(0) && wm.at == 24);
     // Mandalia's field: its three formation doors enter the map the Studio shipped (085, door 300)
     assert(sw_step(0)); assert(!sw_step(K_ENTER) && wm.result == 300);
     sw_init(0); assert(sw_step(0) && wm.at == 24);
