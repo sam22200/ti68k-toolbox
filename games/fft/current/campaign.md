@@ -13,12 +13,17 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   `campaign/packages/core.json`) and `chapter-01.89g`, the **Chapter I pilot**: Orbonne,
   the Academy bridge and Gariland, then the world map. It is not the whole chapter
   (`"complete": false` in `packages/chapter-01.json`).
-- **Between two programs: a black screen and FFT's "Now loading"** (2026-12-26), bottom right,
-  after half a second, half a second out of two halves (the original: after 64 frames, one
-  second out of two, `main_gfx_draw_now_loading_message.c`). `launcher.c` draws it on auto-int 1
-  from the launch to the program's first frame (`RT_LOADING`, `runtime/README.md`), over AMS's
-  BUSY; the words come from the disc (`tools/now_loading.py`, `data/now_loading.h`). Before:
-  2 s of flat gray with BUSY, white flashes. A direct `fftbat(N)` loads over HOME.
+- **Between two programs** (`campaign/loading.c`, 2026-12-26): the picture fades light gray, dark
+  gray, black, then FFT's "Now loading" pulses bottom right through the four grays: two pulses,
+  then two quick ones, white held longest, each length a little random; the next picture comes up
+  the same way. At least the four pulses are shown (~4 to 5 s in all). None around a place's name:
+  before Orbonne's, and Gariland's stays up while its battle loads, then leaves left to right
+  (`scene.c` NAME_ONLY). The menus (Formation, Save) keep a plain cut, the town rooms their own
+  dither fade. The words come from the disc (`tools/now_loading.py`; the original:
+  `main_gfx_draw_now_loading_message.c`).
+- **`ffload`** (`tools/loading.py`) holds that picture and the package checks (`pack_check.c`),
+  two position-independent images `fftstory` runs from its stack: every byte of the supervisor
+  comes out of a battle's heap (1,004 bytes won at Orbonne and Gariland).
 - Pilot chain (`chapter-01.json` steps, `launcher.c`): `fftscn(0)` Orbonne title/chapel,
   `fftbat(100)`, `fftscn(1)` Academy then the **Save screen** (`save_prompt`, source event
   0x008), `fftdep(200)` deployment (Gariland only, 8 legal cells, up to 5 units, Ramza

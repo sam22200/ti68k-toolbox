@@ -77,10 +77,12 @@ void game_render(void);      // draw the whole frame
 - `rt_save_view(name, size)`: the save read in place, no copy. TI: the archived variable's
   bytes when it has exactly `size` (a RAM variable can move: `RT_NULL`); PC: always `RT_NULL`,
   the caller copies it with `rt_load`. FFT's battle reads its campaign save this way.
-- `RT_LOADING` (TI, a program run by another one): no `SAVE_SCREEN` here (the caller has it),
-  and the gray driver stays stopped until the first frame. Until then auto-int 1 counts the
-  ticks and goes on to the caller's handler, which draws its loading picture in `LCD_MEM`.
-  FFT's `campaign/launcher.c` is the example; run directly, the program loads over HOME.
+- `RT_LOADING` (TI, a program run by another one): no `SAVE_SCREEN` here (the caller has it).
+  When auto-int 1's handler follows the long word `'FFLD'`, it is the caller's loading picture:
+  four-byte entries `interrupt`, `start` (the grays are on: both planes black), `finish` (the
+  first picture is ready: end the loading one, bring this one up) and `leave`. `RT_LEAVE()` says
+  how the program goes: 0 its picture stays, 1 (default) cut to black, 2 faded. FFT's
+  `campaign/loading.c` is the example; run directly, the program loads over HOME.
 - Mono build: `-DRT_MONO` (sprites and tiles draw their dark plane in black).
 - State: set `rt_state`/`rt_state_size` to a POD struct in `game_init` for PC save/load.
 
