@@ -4,74 +4,24 @@
 // it shows as (st.open_stage, never OPEN_PLAY or OPEN_DONE), the beats' event, MS_* flags,
 // the camera (rot, camx, camy). Its last beat leads to the next sequence of the same side
 // of the battle (faded or cut), else to the battle, or after it to the end (OPEN_DONE).
+// A staged battle's sequences have conditions, a choice, and cues played during the battle
+// (map_cue.inc).
 // The includer provides opening_battle (the battle starting) and opening_after (the
 // chapter's own state put back after it).
-#if !MOD_CORE
-#if defined(__m68k__) && defined(FFT_REACH_CONTOUR)
-#define hand_gfx CONTOUR_REF_hand_gfx
-#endif
-#define CHOICE_TEXT(x,y,s,c,l) ui_text(x,y,s,c,l)
-#define CHOICE_WIDTH(s) ui_width(s)
-#include "choice_menu.inc"
-#endif
 #include "scene_skip.h"
 #include "fade.inc"
-enum { MS_AFTER = 1, MS_FADE = 2, MS_PLACED = 4, MS_CAMERA = 8, MS_FACE = 16 };
 
-// MS_FACE: the sequence's dialogues face to face (campaign/FACE_TO_FACE.md, a scene's staging
-// decision in the Scene Studio): the screen split, each half the scene at its own camera on
-// one camp (the enemies, everyone else), centred on the camp in the band the dialogue box
-// leaves -- on the speaker when the camp is wider than a half -- and gliding there.
-// (f2f_copy.inc: included by beats.inc, whose units it cuts at the line)
-
-#ifndef F2F_WIDE                         // (face_checks.c lowers it to reach the case on Orbonne)
-#define F2F_WIDE 52                      // a camp's feet wider than this: framed on its speaker
+// The parts a sequence needs once in a while -- the face to face's framing (MS_FACE), the
+// menus (the skip's, a choice's) -- are MOD_STAGE's (mapcold.inc): with modules the resident runs
+// them after this image (map_update, map_render), so they cost the execution zone nothing.
+#include "mapcold.inc"
+static void f2f_want(u8 how)                    // F2F_*: the framing is due
+{
+    W->f2f_on = how;
+#if MOD_CORE
+    f2f_due();
 #endif
-static s16 f2f_clamp(s16 v, s16 hi) { return v < 0 ? 0 : v > hi ? hi : v; }
-static u8 f2f_aim(void)                  // this line's cameras into W->f2f_to; 0: one camp only
-{
-    s16 lo[2] = { 32767, 32767 }, hi[2] = { -32767, -32767 }, top[2] = { 32767, 32767 },
-        bot[2] = { -32767, -32767 }, cx[2], cy[2], sx = 0, sy = 0, band = st.open_top ? 72 : 27;
-    u8 i, c, n[2] = { 0, 0 }, who = 2, left;
-    const char *name = opening_speaker();
-    for (i = 0; i < NUNIT; i++) if (st.unit[i].hp && st.unit[i].x < MAP_W) {
-        Feet f = unit_feet(st.rot, i);
-        const char *a = unit_name(i), *b = name;
-        c = st.unit[i].team == TEAM_ENEMY; n[c]++;
-        if (f.x < lo[c]) lo[c] = f.x;
-        if (f.x > hi[c]) hi[c] = f.x;
-        if (f.y < top[c]) top[c] = f.y;
-        if (f.y > bot[c]) bot[c] = f.y;
-        while (*a && *a == *b) a++, b++;
-        if (*name && !*a && !*b) { who = c; sx = f.x; sy = f.y; }
-    }
-    W->f2f_beat = st.open_beat;
-    if (!n[0] || !n[1]) return 0;
-    for (c = 0; c < 2; c++) {
-        cx[c] = (s16)((lo[c] + hi[c]) >> 1); cy[c] = (s16)(((top[c] + bot[c]) >> 1) - UNIT_SH / 2);
-        if (hi[c] - lo[c] > F2F_WIDE && c == who) { cx[c] = sx; cy[c] = (s16)(sy - UNIT_SH / 2); }
-    }
-    left = cx[1] < cx[0];                // the camp further left in the scene on the left
-    for (c = 0; c < 2; c++)              // a wide camp nobody of which speaks stays where it is
-        if (W->f2f_on && hi[c] - lo[c] > F2F_WIDE && c != who) {
-            u8 h = c == left ? 0 : 2;
-            cx[c] = W->f2f_to[h] + (h ? 112 : 32); cy[c] = W->f2f_to[h + 1] + band;
-        }
-    // x on a word column: a settled split copies without rotating (62k a frame at Orbonne's
-    // gate with the glides, ~180k at its columns 14 and 8, ti3ds-pc); the camp ±8 px off centre
-    W->f2f_to[0] = f2f_clamp((cx[left] - 32) & ~15, (s16)(SC_W - RT_W));
-    W->f2f_to[1] = f2f_clamp(cy[left] - band, (s16)(SC_H - RT_H));
-    W->f2f_to[2] = f2f_clamp((cx[!left] - 112) & ~15, (s16)(SC_W - RT_W));
-    W->f2f_to[3] = f2f_clamp(cy[!left] - band, (s16)(SC_H - RT_H));
-    return 1;
 }
-
-static const u8 *map_script_data(void)
-{
-    return flow_bank&&CD(LOCATION)==7?qpart(flow_bank,Q_SCRIPT):cdesc+CD(MAP_SCRIPT);
-}
-#define MAP_SCRIPT map_script_data()
-#define HAS_MAP_SCRIPT (CD(MAP_SCRIPT)||(flow_bank&&CD(LOCATION)==7))
 
 static const u8 *map_seq(u8 stage)              // the sequence shown as stage (RT_NULL: none)
 {
@@ -82,41 +32,50 @@ static const u8 *map_seq(u8 stage)              // the sequence shown as stage (
     return RT_NULL;
 }
 
+static const u8 *map_next(const u8 *s, u8 after)   // from s on, the next one before / after the battle
+{
+    const u8 *end = MAP_SCRIPT + 2 + 8 * MAP_SCRIPT[1];
+    for (; s < end; s += 8) if ((s[2] & (MS_AFTER | MS_CUE)) == after && map_ok(s, map_down(MAP_SCRIPT[0]))) return s;
+    return RT_NULL;
+}
+
 static const u8 *map_first(u8 after)            // the first sequence before / after the battle
 {
-    const u8 *s = MAP_SCRIPT + 2;
-    u8 n = MAP_SCRIPT[1];
-    if (!HAS_MAP_SCRIPT) return RT_NULL;
-    for (; n; n--, s += 8) if ((s[2] & MS_AFTER) == after) return s;
-    return RT_NULL;
+    return HAS_MAP_SCRIPT ? map_next(MAP_SCRIPT + 2, after) : RT_NULL;
+}
+
+// The camera that shows a sequence's unit (MS_LOOK), above the dialogue box or under it.
+static void map_look(const u8 *s, s16 *x, s16 *y)
+{
+    Feet f = unit_feet(st.rot, s[5]);
+    *x = f2f_clamp(f.x - RT_W / 2, (s16)(SC_W - RT_W));
+    *y = f2f_clamp(f.y - (st.open_top ? 80 : 45), (s16)(SC_H - RT_H));
 }
 
 static void map_stage(u8 stage)
 {
     const u8 *s = map_seq(stage);
     st.open_stage = stage; st.open_clock = 0; st.open_seen = 0; st.quit = 0;
-    memset(W->actor_key, 255, sizeof W->actor_key);
+    if (!s || !(s[2] & MS_CUE)) memset(W->actor_key, 255, sizeof W->actor_key);
     W->dialog_key = 0xFFFF; W->bg_ok = W->hold = W->frz = 0;
     if (!s) { if (stage == OPEN_PLAY) st.open_stage=OPEN_BEGIN; return; }
     opening_find(s[1]);
     if (s[2] & MS_AFTER) { st.mode = M_BROWSE; st.banner = st.end = 0; st.morph_mask = 0; }
-    if (s[2] & MS_CAMERA) { st.rot = s[3]; st.camx = (s16)RD16(s, 2); st.camy = (s16)RD16(s, 3); scene_rot = vbuf_rot = 255; }
+    if (s[2] & MS_CAMERA) { st.rot = s[3] & 3; st.camx = (s16)RD16(s, 2); st.camy = (s16)RD16(s, 3); scene_rot = vbuf_rot = 255; }
+    if ((s[2] & (MS_LOOK | MS_CUE)) == MS_LOOK) {   // (a cue keeps the player's view, and glides there)
+        st.rot = s[3] & 3; scene_rot = vbuf_rot = 255; map_look(s, &st.camx, &st.camy);
+    }
     {   // face to face: glides from this camera, or goes on from the previous sequence's split
         u8 was = W->f2f_on && !(s[2] & MS_FADE);
-        W->f2f_on = was;
-        if ((s[2] & (MS_FACE | MS_PLACED)) != MS_FACE || !f2f_aim()) W->f2f_on = 0;
-        else if (!was) {
-            W->f2f[0] = W->f2f[2] = f2f_clamp(st.camx, (s16)(SC_W - RT_W));
-            W->f2f[1] = W->f2f[3] = f2f_clamp(st.camy, (s16)(SC_H - RT_H));
-            W->f2f_on = 1;
-        }
+        if ((s[2] & (MS_FACE | MS_PLACED)) != MS_FACE) W->f2f_on = 0;
+        else f2f_want((u8)(F2F_DUE | F2F_BEGIN | was));
     }
     if(s[2]&MS_AFTER)opening_after();
 }
 
 static void map_transition(u8 stage)            // faded out, then in on that stage
 {
-    if(stage==OPEN_DONE&&!(flow_bank&&CD(LOCATION)==7&&st.reward_ready)){map_stage(stage);return;}   // the
+    if(stage==OPEN_DONE&&!(STAGED&&st.reward_ready)){map_stage(stage);return;}   // the
     st.open_next = stage; st.open_fade = 1;     // program ends: its own fade (rt_ti.c RT_LOADING)
 }
 
@@ -138,25 +97,68 @@ static void map_start_step(u8 after)                 // the first sequence befor
     if (after) map_stage(map_first(MS_AFTER)[0]); else map_begin();
 }
 
+// A sequence's choice: asked on its last line, under it the two answers are the next beat, never
+// a line of their own. st.open_seen: the row + 1 while it is asked (no actor is placed then).
+#define MAP_ASKS(s) ((s) && (s)[2] & MS_CHOICE && st.open_seen)
+
+static void map_resume(void)                    // a cue is over: the battle where it stopped
+{
+    u8 i;
+    st.open_stage = st.open_fade = 0; W->bg_ok = W->hold = W->frz = 0;
+    for (i = 0; i < NUNIT; i++) { W->cover[i].rot = 0xFF; W->feet_k[i] = 0; }
+    // the loss it was the word for (incapacity.inc held it back): the clock's next step ends it
+    if (W->goal && !st.unit[MAP_SCRIPT[0] - 1].hp) { st.mode = M_CLOCK; st.ai = AI_OFF; }
+}
+
 static void map_skip(void)                      // to the battle, or after it to the end
 {
+    if (HAS_MAP_SCRIPT) {
+        const u8 *s = map_seq(st.open_stage);
+        if (s && s[2] & MS_CUE) { map_resume(); return; }
+        if (!(st.cue & 1) && s && !(s[2] & MS_AFTER))   // never past a choice: to its line
+            for (; (s = map_next(s, 0)) != RT_NULL; s += 8) if (s[2] & MS_CHOICE) {
+                map_stage(s[0]);
+                while (st.open_beat + 2 < OPENING_BEATS &&
+                       opening_story[RD16(opening_story + 2, st.open_beat + 2)] == s[1]) st.open_beat++;
+                st.open_seen = 1;
+                return;
+            }
+    }
+    {
     u8 stage=st.open_fade&&st.open_fade<9?st.open_next:st.open_stage;
     const u8 *s = map_seq(stage);
     map_transition(stage==OPEN_DONE||(s && s[2]&MS_AFTER)?OPEN_DONE:OPEN_PLAY);
+    }
+}
+
+static void map_leave(const u8 *s)              // a sequence is over: the next one, or the battle
+{
+    const u8 *n = s && !(s[2] & MS_CUE) ? map_next(s + 8, (u8)(s[2] & MS_AFTER)) : RT_NULL;
+    if (n) map_enter(n); else map_skip();
+}
+
+static void map_choose(const u8 *s)             // the choice's keys: only an answer leaves it
+{
+    if (input_pressed(K_UP | K_DOWN)) st.open_seen = (u16)(3 - st.open_seen);
+    if (!input_pressed(K_A | K_ENTER)) return;
+    st.cue = (u8)((st.cue & ~3) | 1 | (st.open_seen - 1) << 1);
+    if (st.open_seen == 1) W->goal = RT_NULL;   // the first: the named objective is given up
+    st.open_seen = 0;
+    map_leave(s);
 }
 
 static void map_advance(void)
 {
     u8 event = opening_beat()[0];
-    const u8 *s;
+    const u8 *s = map_seq(st.open_stage);
+    if (s && s[2] & MS_CHOICE && (st.open_beat + 2 >= OPENING_BEATS ||
+        opening_story[RD16(opening_story + 2, st.open_beat + 2)] != event)) { st.open_seen = 1; return; }
     if (st.open_beat + 1 < OPENING_BEATS) {
         st.open_beat++;
         if (opening_beat()[0] == event) { opening_dialog_reset(); return; }
         st.open_beat--;                         // another event's: never seen in this one's fade
     }
-    s = map_seq(st.open_stage);
-    if (s && s + 8 < MAP_SCRIPT + 2 + 8 * MAP_SCRIPT[1] && (s[10] & MS_AFTER) == (s[2] & MS_AFTER)) map_enter(s + 8);
-    else map_skip();
+    map_leave(s);
 }
 
 static u8 map_step(void)
@@ -164,9 +166,11 @@ static u8 map_step(void)
     const u8 *s;
     if(st.open_stage==OPEN_BEGIN)return 1; // resident resumes after this image returns
     if (!W || !opening_story) return !input_pressed(K_ESC);
+    if (st.open_beat == CUE_NEW) map_stage(st.open_stage);
+    s = map_seq(st.open_stage);
     // A completed script hands over to the next program (the scene player's chapter card).
     if (st.open_stage == OPEN_DONE) {
-        if(flow_bank&&CD(LOCATION)==7&&st.reward_ready) {
+        if(STAGED&&st.reward_ready) {
             st.open_stage=st.open_fade=0;st.story_done=1;st.mode=M_END;st.end=END_VICTORY;
             st.reward_page=st.open_clock=0;W->bg_ok=0;return 1;
         }
@@ -178,7 +182,8 @@ static u8 map_step(void)
     }
     // The ordinary quit selector is idle during map dialogue. Reuse its byte
     // for the scene prompt, without adding battle/save/overlay state.
-    {u8 skip=scene_skip_input(&st.quit);if(skip){W->frz_n++;if(skip==2)map_skip();return 1;}}
+    if (MAP_ASKS(s)) W->frz_n++;
+    else {u8 skip=scene_skip_input(&st.quit);if(skip){W->frz_n++;if(skip==2)map_skip();return 1;}}
     st.tick++; if (st.open_clock < 250) st.open_clock++;
     if (st.open_fade) {
         if (++st.open_fade == 9) { map_stage(st.open_next); st.open_fade = 9; }
@@ -187,17 +192,19 @@ static u8 map_step(void)
     }
     s = map_seq(st.open_stage);
     if (s && s[2] & MS_PLACED) opening_positions();
+    if (s && s[2] & MS_CUE && s[2] & MS_LOOK) {   // the battle's camera glides to the speaker
+        s16 x, y, dx, dy;
+        map_look(s, &x, &y); dx = x - st.camx; dy = y - st.camy;
+        st.camx = dx >= -3 && dx <= 3 ? x : st.camx + (dx >> 2);
+        st.camy = dy >= -3 && dy <= 3 ? y : st.camy + (dy >> 2);
+    }
     if (input_pressed(K_CATALOG)) { st.open_white ^= 1; W->dialog_key = 0xFFFF; }
     if (input_pressed(DLG_TOP_KEY)) { st.open_top ^= 1; W->dialog_key = 0xFFFF; W->f2f_beat = 255; }
-    if (W->f2f_on) {                     // each half glides to its camp (a quarter a frame)
-        u8 k;
-        if (W->f2f_beat != st.open_beat) f2f_aim();   // a new line, or the box moved
-        for (k = 0; k < 4; k++) {
-            s16 d = W->f2f_to[k] - W->f2f[k];
-            W->f2f[k] = d >= -3 && d <= 3 ? W->f2f_to[k] : W->f2f[k] + (d >> 2);
-        }
+    if (W->f2f_on) {
+        if (W->f2f_beat != st.open_beat) f2f_want(F2F_DUE | 1);   // a new line, or the box moved
+        else f2f_glide();
     }
-    if (input_pressed(K_B)) { map_skip(); return 1; }
+    if (input_pressed(K_B) && !MAP_ASKS(s)) { map_skip(); return 1; }
     if (opening_beat()[2]) {
         if (st.open_clock >= opening_beat()[2]) map_advance();
         return !input_pressed(K_ESC);
@@ -207,6 +214,8 @@ static u8 map_step(void)
         st.open_reveal += 3;
         if (st.open_reveal > W->dialog_total) st.open_reveal = W->dialog_total;
         if (input_pressed(K_A | K_ENTER)) st.open_reveal = W->dialog_total;
+    } else if (MAP_ASKS(s)) {
+        map_choose(s); return 1;
     } else if (input_pressed(K_A | K_ENTER)) {
         const char *t = opening_text();
         if (W->dialog_drawn != 0xFFFF && W->dialog_drawn < W->dialog_total) return 1;
@@ -216,11 +225,48 @@ static u8 map_step(void)
     return !input_pressed(K_ESC);
 }
 
+// The battle's own drawing of a unit, without its markers: a monster's body anywhere (no human
+// frame is his), everyone in a cue, where the battle stands still (KO bodies, crystals).
+static void map_unit(u8 i, const Feet *f)
+{
+    Cover *c = &W->cover[i];
+    Unit *u = &st.unit[i];
+    u8 team = u->team, look = st.scenery;
+    c->bvalid = 0; c->x = f->x; c->y = f->y; c->depth = f->depth; c->rot = st.rot;
+    cover(c->cm, f->x, f->y, f->depth);
+    c->wet = unit_in_water(i); c->r0 = 0; c->r1 = UNIT_SH - 1;
+    u->team = TEAM_GUEST; st.scenery |= SCENERY_NO_PICTO;
+    draw_unit_covered(f->x - st.camx, f->y - st.camy, st.rot, i, c);
+    u->team = team; st.scenery = look;
+}
+
+static void map_cue_units(void)                 // back to front, as the battle draws them
+{
+    Feet f[UNIT_CAPACITY];
+    u8 ord[UNIT_CAPACITY], n = 0, i, j;
+    for (i = 0; i < NUNIT; i++) if (st.unit[i].x < MAP_W && st.unit[i].dc != DC_GONE) {
+        f[i] = unit_feet(st.rot, i);
+        for (j = n++; j && f[ord[j - 1]].depth > f[i].depth; j--) ord[j] = ord[j - 1];
+        ord[j] = i;
+    }
+    for (j = 0; j < n; j++) {
+        s16 x = f[ord[j]].x - st.camx, y = f[ord[j]].y - st.camy;
+        if (x > -24 && x < RT_W + 24 && y > 0 && y < RT_H + 40) map_unit(ord[j], &f[ord[j]]);
+    }
+}
+
+static u8 map_prompt(void)                      // a menu is due over this frame: the skip's, the choice's
+{
+    const u8 *s = map_seq(st.open_stage);
+    return (u8)(st.quit || (MAP_ASKS(s) && !st.open_fade && st.open_reveal >= W->dialog_total));
+}
+
 static void map_render(void)
 {
     u8 i;
     const u8 *s;
     if (!opening_story) { draw_rect(0, 0, 160, 100, C_WHITE); ui_text(3, 40, "Missing data or memory", C_BLACK, 160); return; }
+    if (st.open_beat == CUE_NEW) map_stage(st.open_stage);
     if (st.open_stage == OPEN_DONE) {           // the fade's last, black frame; none: the last picture stays
         if (st.open_fade) draw_rect(0, 0, 160, 100, C_BLACK);
     }
@@ -244,9 +290,11 @@ static void map_render(void)
             // KO poses. Scripted living roles retain the existing choreography.
             for(i=0;i<NUNIT;i++)if(!(st.scene_hide&(1U<<i))&&!(represented&(1U<<i))&&st.unit[i].x<MAP_W) {
                 Feet f=unit_feet(st.rot,i);u8 dir=unit_direction(st.rot,i);u16 old=W->feet_k[i];
+                u8 up=(u8)(st.unit[i].hp||(i+1==MAP_SCRIPT[0]&&st.open_beat&&  // the one they came for:
+                    opening_story[RD16(opening_story+2,st.open_beat-1)]==b[0]));   // helped up after the first line
                 W->feet_k[i]=0;opening_tactical_cover=1;
                 opening_actor(st.unit[i].gfx,i,f.x,f.y,(f.depth<<2)|dir,
-                    (u16)(st.unit[i].gfx*44+(st.unit[i].hp?2:P_KO)+(st.unit[i].hp?(dir&1?5:0):(dir&1))+(dir&2?22:0)));
+                    (u16)(st.unit[i].gfx*44+(up?2:P_KO)+(up?(dir&1?5:0):(dir&1))+(dir&2?22:0)));
                 opening_tactical_cover=0;W->feet_k[i]=old;
             }
             if(s[2]&MS_PLACED)for(i=0;i<b[1];i++,a+=8)if(!(hidden_roles&(1U<<(a[0]>>4)))) {
@@ -259,7 +307,8 @@ static void map_render(void)
                 u8 slot = a[0] >> 4;
                 opening_actor(a[0] & 15, slot, W->feet[slot].x, W->feet[slot].y, a[1], RD16(a + 6, 0));
             }
-        } else {
+        } else if (s && s[2] & MS_CUE) map_cue_units();
+        else {
             // The battle's units, still, without battle timers or markers; face to face, each
             // half's with its own camera, cut at the line.
             s16 kx = st.camx, ky = st.camy;
@@ -268,6 +317,7 @@ static void map_render(void)
                 Feet f = unit_feet(st.rot, i);
                 u8 dir = unit_direction(st.rot, i);
                 W->feet_k[i] = 0;
+                if (unit_monster(&st.unit[i])) { map_unit(i, &f); continue; }
                 for (pass = 0; pass <= W->f2f_on; pass++) {
                     if (W->f2f_on) {
                         st.camx = W->f2f[2 * pass]; st.camy = W->f2f[2 * pass + 1]; opening_clip = pass + 1;
@@ -287,5 +337,7 @@ static void map_render(void)
         }
     }
     if (st.open_fade) fade_draw(st.open_fade);
-    if(st.quit)scene_skip_draw(st.quit,W->frz_n);
+#if MOD_CORE
+    if (map_prompt()) map_prompt_draw();
+#endif
 }

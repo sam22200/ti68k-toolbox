@@ -196,7 +196,9 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
                                            // binding (scenario_load.inc), run from the view buffer,
                                            // which is decoded again afterwards (2026-12-14); id 15,
                                            // NUMBERS moved to 34: the banks are contiguous ranges
-#define MOD_COUNT 35
+#define MOD_STAGE 35                       // the map beats' rare parts (mapcold.inc): the face to face's
+                                           // framing, its menus -- BEATS alone set the zone's size
+#define MOD_COUNT 36
 #define AI_BAD (-0x7FFF)
 #ifdef FFT_MODULE
 #define MOD_CORE 0
@@ -648,6 +650,7 @@ typedef struct {
 #define FX_OPT_MOMENT(o) ((u8)((o) >> 6 & 3))   // 0 auto (1 in 4 by night), 1 day, 2 night
 #define SCENERY_DESIGN 0xE0           // st.scenery bits 5-7, the draw's design: 0 a new one at every
 #define SCENERY_DESIGN_SHIFT 5        // battle entry, 1 the map's own set, 2-7 a fixed one
+    u8 cue;                           // a staged battle's choice and cues played (map_cue.inc)
     u16 golem[2];                     // source g_battle_team_golem: allies, enemies (battle-only)
     u32 reward_base,reward_bonus;
     u16 scene_hide;                    // presentation only; never destroys KO/reward/save state

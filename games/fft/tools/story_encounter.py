@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""A story battle after Gariland: the descriptor of its route, from the disc's own encounter.
+
+manifest/encounters.json holds what is authored per battle: its door and route, the encounter
+(ENTD) and squad (ATTACK.OUT) of the disc, where a unit the event places stands, the unit the
+beats watch, the view the scene and the battle open on (nobody hidden: fft-studio visibility), and the sequences of the disc's messages played around and during the battle.
+Everything else is the disc's: jobs, levels, equipment, abilities, tiles, spoils, texts.
+
+The map's banks are the shipped route's of the same map (tools/chapter_packages.py packs a
+byte-identical bank once): only the descriptor ff{route}d differs, from ff{map_route}d with
+
+- UNIT_DEFS: the guests and enemies in ENTD order, then the player's slots (Ramza first), drawn
+  at the battle's start as Gariland's are (unit_setup.inc battle_units);
+- GEN_BASE/GEN_VAR with a fourth row, the monsters' (UnitDef.type 3);
+- MAP_SCRIPT, the sequences (mapbeats.inc); PARTY 7 (the save's party, deployed, beats in
+  ffflow's Q_STAGED: tools/flow_assets.py calls beats() here), WON, LOCATION.
+
+usage: story_encounter.py DISC [--data campaign/data]
+"""
+import argparse
+import json
+import shutil
+import struct
+from pathlib import Path
+
+import battle
+import chapter_desc
+import core_audit
+import extract
+import scene_staging
+import story_text
+import surface_data
+import units
+
+HERE = Path(__file__).resolve().parents[1]
+MANIFEST = HERE / 'manifest/encounters.json'
+VIEWS = ('v0', 'v1', 'v2', 'v3', 'a', 'i')     # the map's banks, as its shipped route holds them
+# mapbeats.inc MS_*, and the conditions in a sequence's rot byte
+MS_AFTER, MS_FADE, MS_CHOICE, MS_CUE, MS_LOOK = 1, 2, 32, 64, 128
+ANSWER = {None: 0, 0: 1 << 2, 1: 2 << 2}
+WATCHED = {None: 0, 'up': 1 << 4, 'down': 2 << 4}
+FIRST_STAGE = 16                                # st.open_stage of the first sequence
+NAMED = {4: 'DELITA', 7: 'ALGUS'}               # ENTD id: his body (units.CHARS, units.EXTRAS)
+GENERIC = {0x4A: 'SQUIRE_%s', 0x4B: 'CHEMIST_%s', 0x53: 'THIEF_%s'}
+TYPE_MONSTER = 3
+DRAWN = 0xFFFF                                  # UnitDef.learned: its abilities are drawn
+
+
+def encounters():
+    data = json.loads(MANIFEST.read_text())
+    assert data['schema'] == 'FFT_ENCOUNTERS_1'
+    return data['encounters']
+
+
+def source_map(e):
+    """The map of encounter e: the source map its map's route was shipped with."""
+    raw = (HERE / f"campaign/data/ff{e['map_route']}d.bin").read_bytes()
+    return raw[4 + 2 * chapter_desc.FIELDS.index('SOURCE_MAP') + 1]
+
+
+def beats(e, evt):
+    """Its beats (beats.inc): a sequence's messages share the beat event FIRST_STAGE + index. A
+    choice is the last beat of its sequence: the speaker, then its two answers."""
+    out = []
+    for i, s in enumerate(e['script']):
+        head = bytes((FIRST_STAGE + i, 0, 0, 0))
+        for m in s['messages']:
+            name, text = story_text.message(evt, s['event'], m)
+            out.append(head + name.encode() + b'\0' + text.encode() + b'\0')
+        if 'choice' in s:
+            name, _ = story_text.message(evt, s['event'], s['choice'])      # (its text: too wide a menu)
+            out.append(head + name.encode() + b'\0' + b''.join(a.encode() + b'\0' for a in s['answers']))
+    return out
+
+
+def script(e):
+    """MAP_SCRIPT: the watched unit's slot + 1, the count, then 8 bytes a sequence."""
+    out = bytes((e.get('watch', -1) + 1, len(e['script'])))
+    faces = scene_staging.face_events()
+    for i, s in enumerate(e['script']):
+        flags = {'before': MS_FADE if i and s.get('answer') is None else 0,   # (an answer follows its menu at once)
+                  'during': MS_CUE, 'after': MS_AFTER | MS_FADE}[s['when']]
+        flags |= MS_LOOK | (MS_CHOICE if 'choice' in s else 0)
+        if s['when'] != 'during':
+            flags = scene_staging.flags(s['event'], flags, faces)
+        out += struct.pack('>4B2h', FIRST_STAGE + i, FIRST_STAGE + i, flags,
+                           (0 if s['when'] == 'during' else e['view']) | ANSWER[s.get('answer')] | WATCHED[s.get('watched')], s['look'], 0)
+    return out
+
+
+def body_of(rec, names):
+    """UnitDef.gfx of an ENTD record: 255 a monster (its job's bank)."""
+    if rec[10] >= 94:
+        return 255
+    name = NAMED.get(rec[0]) or GENERIC[rec[10]] % ('M' if rec[1] & 0x80 else 'F')
+    return names.index(name)
+
+
+def candidates(d, rec, level):
+    """Per UnitDef slot, its item, or the two the draw chooses between (255: none)."""
+    if rec[10] >= 94:                               # a monster wears nothing
+        return bytes((255,)) * 10
+    out = bytearray()
+    for k, cat in enumerate((0x20, 0x10, 0x08, 0x80, 0x40)):
+        v = rec[18 + k]
+        items = [] if v == battle.NONE else [v]
+        if v == battle.RANDOM:
+            items = d.candidates(rec[10], level, cat)
+            if len(items) > 2:
+                raise ValueError(f'{len(items)} candidates for one slot: the draw holds two')
+        out += bytes((items + [255, 255])[:2])
+    return out
+
+
+def unit(d, rec, names, place):
+    """A guest's or an enemy's 28-byte UnitDef from its ENTD record."""
+    job, monster = rec[10], rec[10] >= 94
+    drawn = lambda v: 0 if v > 100 else v           # 0: Brave, Faith and birthday are drawn
+    day = 0
+    if rec[4] not in (0, battle.RANDOM) and rec[5] not in (0, battle.RANDOM):
+        day = struct.unpack('<13H', d.at(0x800661ce, 26))[rec[4]] + rec[5]
+    job_set = d.job(job)['set'] if rec[0x1d] in (0, battle.NONE) else rec[0x1d]
+    known = sum(1 << k for k, a in enumerate(d.skillset(job_set)) if a)
+    # a monster knows its own techniques (the first three of its set), nothing is drawn
+    learned, draw = (known & 7, 0) if monster else (DRAWN, known)
+    x, z, face = place or (rec[25], rec[26], rec[27] & 3)
+    team = battle.TEAM_ENEMY if (rec[24] >> 4 & 3) == 1 else battle.TEAM_GUEST
+    kind = TYPE_MONSTER if monster else battle.T_MALE if rec[1] & 0x80 else battle.T_FEMALE
+    level = 1 if rec[3] == 254 else rec[3]          # 254: the party's; a guest restored has his own
+    out = bytes((body_of(rec, names), job, kind, level, drawn(rec[6]), drawn(rec[7]))) + struct.pack('>H', day)
+    out += bytes((x, z, battle.FACE[face], team)) + candidates(d, rec, level) + bytes((job_set, battle.reaction_code(rec)))
+    return out + struct.pack('>2H', learned, draw)
+
+
+def descriptor(e, raw, d, limit):
+    body, _ = surface_data.detach_descriptor(raw)
+    body = bytearray(body)
+    at = {n: 4 + 2 * i for i, n in enumerate(chapter_desc.FIELDS)}
+    get = lambda n: struct.unpack_from('>H', body, at[n])[0]
+
+    def put(name, value):
+        if isinstance(value, bytes):
+            body.extend(bytes(len(body) & 1))
+            value, data = len(body), value
+            body.extend(data)
+        struct.pack_into('>H', body, at[name], value)
+
+    names = [n for n, _, _ in units.CHARS + units.EXTRAS]
+    # the player's slots: the shipped route's Ramza and recruits (Gariland's), any tile: deployed
+    old = [bytes(body[get('UNIT_DEFS') + 28 * i:][:28]) for i in range(get('UNIT_COUNT'))]
+    ramza = next(u for u in old if u[2] == battle.T_RAMZA)
+    recruit = next(u for u in old if u[11] == battle.TEAM_PLAYER and u[2] != battle.T_RAMZA)
+    records = [d.entd(e['entd'], s) for s in range(16)]
+    placed = {int(k): v for k, v in e.get('placed', {}).items()}
+    source = [(s, r) for s, r in enumerate(records) if r[0]]
+    defs = [unit(d, r, names, placed.get(s)) for s, r in source]
+    spoils = [bytes(r[30:32]) for _, r in source]
+    ramza_at = len(defs)
+    defs += [ramza] + [recruit] * (limit - 1)
+    spoils += [bytes(2)] * limit
+    if len(defs) > 13:
+        raise ValueError(f"{e['name']}: {len(defs)} units")
+    base, var, _ = d.gen(TYPE_MONSTER)
+    put('GEN_BASE', bytes(body[get('GEN_BASE'):][:15]) + bytes(base))
+    put('GEN_VAR', bytes(body[get('GEN_VAR'):][:15]) + bytes(var))
+    put('UNIT_DEFS', b''.join(defs))
+    put('UNIT_REWARDS', b''.join(spoils))
+    put('MAP_SCRIPT', script(e))
+    for name, value in dict(UNIT_COUNT=len(defs), RAMZA=ramza_at, PARTY=1 | 2 | 4, WON=e['won'],
+                            LOCATION=e['location'], START=0, UNIT_RAW=0, UNIT_NAMES=0).items():
+        put(name, value)
+    return bytes(body)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('disc', nargs='?', default=str(core_audit.DEFAULT_DISC))
+    ap.add_argument('--data', type=Path, default=HERE / 'campaign/data')
+    args = ap.parse_args()
+    d = battle.Disc(args.disc)
+    disc, files = extract.disc_files(args.disc)
+    squads = disc.read(*files['EVENT/ATTACK.OUT'])
+    for e in encounters():
+        raw = (args.data / f"ff{e['map_route']}d.bin").read_bytes()
+        source = source_map(e)
+        limit = squads[battle.SQUADS + 12 * e['squad'] + 8]
+        terrain, geometry, _ = surface_data.terrain(disc, files, source)
+        body = surface_data.attach_descriptor(descriptor(e, raw, d, limit), surface_data.encode(
+            terrain, geometry['width'], geometry['height'], with_terrain=True))
+        (args.data / f"ff{e['route']}d.bin").write_bytes(bytes(body))
+        for s in VIEWS:
+            shutil.copyfile(args.data / f"ff{e['map_route']}{s}.bin", args.data / f"ff{e['route']}{s}.bin")
+        print(f"ff{e['route']}d {len(body)} bytes: {e['name']}, {limit} to deploy")
+
+
+if __name__ == '__main__':
+    main()

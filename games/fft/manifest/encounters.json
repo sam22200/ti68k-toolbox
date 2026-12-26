@@ -1,0 +1,29 @@
+{
+ "schema": "FFT_ENCOUNTERS_1",
+ "encounters": [
+  {
+   "name": "Mandalia Plains",
+   "door": 1000,
+   "route": "y",
+   "map_route": "d",
+   "entd": 389,
+   "squad": 257,
+   "location": 25,
+   "won": 3,
+   "placed": {"0": [4, 2, 2]},
+   "watch": 1,
+   "view": 2,
+   "script": [
+    {"when": "before", "event": 16, "messages": [0, 1, 2, 3], "look": 1},
+    {"when": "before", "event": 16, "messages": [4], "choice": 5, "answers": ["Destroy the Death Corps", "Save him first"], "look": 0},
+    {"when": "before", "event": 17, "messages": [6, 7, 8, 9], "answer": 0, "look": 8},
+    {"when": "before", "event": 18, "messages": [10], "answer": 1, "look": 8},
+    {"when": "during", "event": 19, "messages": [11], "watched": "up", "look": 1},
+    {"when": "during", "event": 20, "messages": [12], "watched": "down", "answer": 0, "look": 1},
+    {"when": "during", "event": 21, "messages": [13], "watched": "down", "answer": 1, "look": 1},
+    {"when": "after", "event": 23, "messages": [15, 16, 17, 18, 19], "watched": "up", "look": 1},
+    {"when": "after", "event": 22, "messages": [14, 16, 17, 18, 19], "watched": "down", "look": 1}
+   ]
+  }
+ ]
+}

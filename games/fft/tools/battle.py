@@ -80,6 +80,7 @@ TEAM_PLAYER, TEAM_ENEMY, TEAM_GUEST = 0, 1, 2
 # The battle's units in FFT's own order (battle unit slots 0-5, then 16-20: the turn order of
 # equal CT follows it). (encounter, ENTD slot) or 'ramza'; the player's units stand where the
 # oracle deployed them (decision Q11: a fixed placement), facing the enemies (-y).
+SQUADS = 0xbbd4                # EVENT/ATTACK.OUT: 12 bytes a squad (its tiles, limit, map)
 UNITS = [
     (0x184, 0), (0x184, 1), (0x184, 2), (0x184, 3), (0x184, 4), (0x184, 5),
     ('ramza', 4, 11), ((0x188, 3), 3, 11), ((0x188, 7), 6, 12), ((0x188, 4), 5, 12), ((0x188, 2), 4, 12),

@@ -54,7 +54,8 @@ TABLES = [('RSM_PRE', 'rsm_pre', 'B'), ('BAG_INIT', 'bag_init', 'B'), ('GEN_BASE
 MS_AFTER, MS_FADE, MS_PLACED, MS_CAMERA = 1, 2, 4, 8
 SCRIPT = {'opening': [(3, 4, MS_FADE, 0, 0, 0),                     # the gate, from the scene
                       (6, 5, 0, 0, 0, 0),                           # player's fade; the banter
-                      (4, 6, MS_AFTER | MS_FADE | MS_PLACED | MS_CAMERA, 0, 108, 68)]}   # aftermath
+                      (4, 6, MS_AFTER | MS_FADE | MS_PLACED | MS_CAMERA, 0, 108, 68)],   # aftermath
+          'campaign': [(3, 10, MS_FADE, 0, 0, 0), (4, 12, MS_AFTER | MS_FADE, 0, 0, 0)]}
 # Per chapter (campaign/ENGINE.md M4): Ramza's unit, a unit's frame cost (k cycles: Orbonne's
 # dry shader, Gariland's water check); per sprite (units.h UG_*) its portrait (0: the same
 # index) and whether it is a Chemist's body (armed frames, Status)
@@ -63,12 +64,13 @@ UNIT_K = {'opening': 16, 'campaign': 20}
 START = {'opening': 1, 'campaign': 0}           # 1: a story start (opening.inc), 0: the battle at once
 # The campaign save (campaign/save.h): PARTY bit 1, the player's units are the campaign's party
 # (written at the victory; Orbonne's are not: the flashback starts a new party), bit 2 they come
-# from the save (the battles after Gariland, which creates it); WON, the story
+# from the save (the battles after Gariland, which creates it), bit 4 a staged battle: deployed by
+# the player, its beats in ffflow (campaign/flow.h Q_STAGED, tools/story_encounter.py); WON, the story
 # flag + 1 its victory sets (0 none). SET_POS, BAG_ITEM, DEFEND_ID, EQUIP_CHANGE_ID: FFT's ids of
 # the chapter's skill sets (SET_ID) and their entries (their learned bit), bag slots and supports (a unit's job and
 # equipment are FFT ids, the shared tables ffcj);
 # RSM_POS, EQUIP_CHANGE_POS: the learned bits of the reactions and supports a unit draws.
-PARTY = {'opening': 0, 'campaign': 1}
+PARTY = {'opening': 0, 'campaign': 1 | 4}
 LOCATION = {'opening': 19, 'campaign': 7}       # its world map location: FFT id + 1 (Orbonne, Gariland)
 SOURCE_MAP = {'opening': 56, 'campaign': 22}   # original terrain/Move-Find identity, independent of world location
 # SOURCE_MAP's high byte: the scenario's weather, ATTACK.OUT byte 3 & 7 (FFT's
@@ -275,6 +277,9 @@ def build(chapter):
                 record=source.entd(*definition);rewards[2*i:2*i+2]=record[0x1E:0x20]
     body.extend(rewards)
     gfx = sprites((folder / 'units.h' if chapter == 'opening' else HERE / 'units.h').read_text())
+    if chapter == 'campaign':
+        import units
+        gfx += ['UG_' + n for n, _, _ in units.EXTRAS]
     portrait = [g if g <= 1 else g - 1 for g in range(len(gfx))] if chapter == 'opening' else None
     for f, rows in (('GFX_PORTRAIT', portrait), ('GFX_CHEMIST', [int('CHEMIST' in g) for g in gfx])):
         fields[f] = 0

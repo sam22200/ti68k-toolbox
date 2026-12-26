@@ -781,6 +781,7 @@ static ModCtx *mod_context(u8 id);
 #ifdef FFT_CHAPTER
 #include "resource_file.h"
 #include "campaign/flow.h"
+#define STAGED (flow_bank&&CD(PARTY)&4)   // the player deploys, beats around the battle (flow.h Q_STAGED)
 #include "funds.inc"
 #endif
 #if defined(FFT_CHAPTER) && MOD_CORE
@@ -1174,7 +1175,7 @@ u16 mod_entry(u8 op,u8 a)
     if(op==6){bn_shade();return 0;}
     if(op==7){bn_draw();return 0;}
     if(op==16){
-        u8 end;if(a==U_RAMZA)st.rounds++;st.pick_t=0;end=battle_outcome();if(end)return end;
+        u8 end;if(a==U_RAMZA)st.rounds++;st.pick_t=0;if(!map_cue(a)){end=battle_outcome();if(end)return end;}
         status_turn_start(a);if(W){W->ai_k=0;W->frz=W->frz_n=0;W->frz_h=0;}
         st.menu=MN_MOVE;st.moved=st.acted=0;return 0;
     }
@@ -1696,6 +1697,9 @@ static void turn_start(void)
 #else
     if(st.act==U_RAMZA)st.rounds++;
     st.pick_t=0;
+#ifdef FFT_CHAPTER
+    if(!map_cue(st.act))
+#endif
     if(outcome()){end_battle(outcome());return;}
 #ifdef FFT_CHAPTER
     status_turn_start(st.act);
@@ -3935,7 +3939,7 @@ static void chapter_grid(void)
 {
     u16 i;
 #if !MOD_CORE
-    *M.chapter_story_after=flow_bank&&CD(LOCATION)==7;
+    *M.chapter_story_after=STAGED;
     if(CD(MAP_SCRIPT))for(i=0;i<cdesc[CD(MAP_SCRIPT)+1];i++)*M.chapter_story_after|=cdesc[CD(MAP_SCRIPT)+4+8*i]&1;
 #endif
     W->surface_flags=(W->surface_flags&SURFACE_TERRAIN)|surface_profile(W->surface,MAP_N);
@@ -4963,16 +4967,18 @@ static void draw_end(void) { mod_call(MOD_RESULTS, 0, 0); }
 #endif
 static void draw_status(void) { mod_call(st.page > 2 ? MOD_MASTERY : MOD_SCREENS, 1, 0); }   // 3, 4: mastery.inc
 #ifdef FFT_CHAPTER
+static void map_framing(void) { if(W->f2f_on&0x80)mod_call(MOD_STAGE,0,0); }   // F2F_DUE, mapcold.inc
 static u8 map_update(void)
 {
     u8 active=(u8)mod_call(MOD_BEATS,0,0);
+    map_framing();
     if(st.open_stage==OPEN_BEGIN)opening_battle(0);
     return active;
 }
-static void map_render(void) { mod_call(MOD_BEATS, 1, 0); }
+static void map_render(void) { if(mod_call(MOD_BEATS,1,0))mod_call(MOD_STAGE,1,0); }   // 1: a menu over it
 static void map_start(u8 after)
 {
-    mod_call(MOD_BEATS,2,after);
+    mod_call(MOD_BEATS,2,after);map_framing();
     if(st.open_stage==OPEN_BEGIN)opening_battle(0);
 }
 static void save_campaign(void) { mod_call(MOD_SAVE, 0, 0); }
@@ -6958,7 +6964,7 @@ static u8 chapter_load(u8 c)
 #endif
     surface=cdesc+i;
     story_after = 0;
-    if(flow_bank&&CD(LOCATION)==7)story_after=1;
+    if(STAGED)story_after=1;
     if (CD(MAP_SCRIPT))
         for (i = 0; i < cdesc[CD(MAP_SCRIPT) + 1]; i++) story_after |= cdesc[CD(MAP_SCRIPT) + 4 + 8 * i] & 1;
 #ifdef __m68k__
@@ -8307,6 +8313,9 @@ const char *unit_name(u8 i)
     const Unit *u = &st.unit[i];
     if (u->gfx == UG_RAMZA) return "Ramza";
     if (u->gfx == UG_DELITA) return "Delita";
+#ifdef FFT_CHAPTER
+    if (u->gfx == UG_ALGUS) return "Algus";
+#endif
     {
 #ifdef FFT_CHAPTER
         return identity_name(pgfx,(u16)u->name+(u->female?255:0));
@@ -9913,7 +9922,7 @@ no_cursor:
 #include "opening/opening.inc"
 #endif
 #endif
-#if !MOD_CORE && MOD_PART(MOD_BEATS) && defined(FFT_CHAPTER)
+#if !MOD_CORE && (MOD_PART(MOD_BEATS) || MOD_PART(MOD_STAGE)) && defined(FFT_CHAPTER)
 #include "opening/opening.inc"                  // its beats only (MOD_PART there)
 #endif
 #if (MOD_PART(MOD_SAVE) || MOD_PART(MOD_PARTY)) && defined(FFT_CHAPTER)

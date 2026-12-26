@@ -102,11 +102,30 @@ def split(streams):
     return out
 
 
+def extra_bodies():
+    """units.EXTRAS from the disc, as fftu and fftw hold the first six: (their 44 frames each,
+    their body blocks), raw records."""
+    import core_audit
+    import weapons
+    disc, files = extract.disc_files(str(core_audit.DEFAULT_DISC))
+    walk, bodies = [], []
+    for _, name, typ in units.EXTRAS:
+        spr, shp = disc.read(*files['BATTLE/%s.SPR' % name]), disc.read(*files['BATTLE/%s.SHP' % typ])
+        shapes = units.shp_frames(shp)
+        frames = [units.sprite(spr, shapes[k], units.LIFT.get(k, 0), units.approved_look(name, k)) for k in units.FRAMES]
+        walk += [units.frame_record(s) for s in frames + [s[:, ::-1] for s in frames]]
+        bodies += [record for record, _ in weapons.body_records(name, typ, spr, shp)]
+    return walk, bodies
+
+
 def gariland_frames():
-    units = (HERE / 'fftu.bin').read_bytes(); weapons = (HERE / 'fftw.bin').read_bytes()
-    frames = [units[i:i + FB] for i in range(0, len(units), FB)]
+    fftu = (HERE / 'fftu.bin').read_bytes(); weapons = (HERE / 'fftw.bin').read_bytes()
+    frames = [fftu[i:i + FB] for i in range(0, len(fftu), FB)]
     bodies = [weapons[i:i + FB] for i in range(0, BODY, FB)]
-    return frames + bodies, len(frames)   # objects end fftu; bodies follow
+    first = len(units.CHARS) * 44             # the objects end fftu; the bodies' blocks follow
+    walk, blocks = extra_bodies()
+    frames = frames[:first] + walk + frames[first:]
+    return frames + bodies + blocks, len(frames)
 
 
 def main():
@@ -140,7 +159,7 @@ def main():
     (HERE / 'campaign/data/ffga.bin').write_bytes(struct.pack('>%dH' % len(gmap), *gmap))
     (HERE / 'campaign/data/actors.h').write_text(
         '// Generated locally by tools/common_actors.py; never committed.\n'
-        '#define ACTOR_OBJECTS %d\n#define ACTOR_ARMED %d\n%s\n' % (6 * 44, armed, MARK))
+        '#define ACTOR_OBJECTS %d\n#define ACTOR_ARMED %d\n%s\n' % ((len(units.CHARS) + len(units.EXTRAS)) * 44, armed, MARK))
     shared = len({k & 0x7FFF for k in omap} & {k & 0x7FFF for k in gmap})
     print('%s: %d frames (%d used by both chapters), %s bytes; Orbonne %d / Gariland %d logical'
           % ('+'.join(BANKS[:len(common)]), len(records), shared, '+'.join(str(len(c)) for c in common), len(omap), len(gmap)))

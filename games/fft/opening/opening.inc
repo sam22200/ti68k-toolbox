@@ -15,14 +15,16 @@ static void opening_setup(u8 letter);
 #define walk_seq CONTOUR_REF_walk_seq
 #endif
 static void opening_actor(u8 gfx,u8 slot,s16 x,s16 y,u8 face,u16 logical);
+#include "../map_cue.inc"
 // Only map beats call this: it lives in BEATS, not in the resident core.
 // after the battle, the chapter's own state (the charges waiting) put back
 static void opening_after(void)
 {
     memset(st.pending,0,sizeof st.pending);
     if(flow_bank) {
-        const u8 *r=qpart(flow_bank,Q_REWARDS)+(CD(LOCATION)==7?25:0);
+        const u8 *r=qpart(flow_bank,Q_REWARDS)+(STAGED?25:0);
         s16 x=r[1]==255?st.unit[U_RAMZA].x:r[1],z=r[2]==255?st.unit[U_RAMZA].z:r[2];
+        if(HAS_MAP_SCRIPT&&MAP_SCRIPT[0]){x=st.unit[MAP_SCRIPT[0]-1].x;z=st.unit[MAP_SCRIPT[0]-1].z;}
         u8 i,saved=W->actor_budget;
         st.scene_hide=0;W->actor_budget=255;
         for(i=0;i<NUNIT;i++) {
@@ -52,10 +54,20 @@ static void opening_after(void)
 u16 mod_entry(u8 op, u8 a)
 {
     if (op == 0) return map_step();
-    if (op == 1) map_render(); else map_start_step(a);
+    if (op == 1) { map_render(); return map_prompt(); }
+    map_start_step(a);
     return 0;
 }
 #endif
+#endif
+#if !MOD_CORE && MOD_PART(MOD_STAGE)
+#include "../mapcold.inc"
+u16 mod_entry(u8 op, u8 a)
+{
+    (void)a;
+    if (op) map_prompt_draw(); else f2f_due();
+    return 0;
+}
 #endif
 #if MOD_CORE
 #ifndef FFT_MODULES

@@ -35,6 +35,10 @@ BANKS += ffsurf1 ffsurf2
 # The maps the Studio shipped (games/fft/studio/ship.py): their banks and the rule that makes them.
 include shipped.mk
 BANKS += $(SHIPPED_BANKS)
+# The staged story battles after Gariland (manifest/encounters.json): route y, Mandalia Plains, on
+# the shipped route d's map; and the battles' named objectives.
+STORY_BANKS := ffyv0 ffyv1 ffyv2 ffyv3 ffya ffyi ffyd
+BANKS += $(STORY_BANKS) ffgo
 TI_FILES := $(addprefix data/,$(BANKS:=.89y))
 # Serial, except for the checks run by ../tools/run_checks.py (make test-j, guard-j,
 # test-guard-j): it builds every input serially first, then runs only the checks with
@@ -1441,7 +1445,7 @@ data/ffgd.bin: ../tools/chapter_desc.py ../tools/scene_staging.py $(wildcard ../
 # from before a new pose compiled the modules on the old ones (the gate, 2026-12-25)
 data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/ffbq.bin: ../fftu.bin ../fftw.bin ../opening/data/assets.stamp
 data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/ffbq.bin &: data/surface_set.h data/surface_parts.h ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
-	$(PY) ../tools/module.py data/ffbm.bin battle.c 35 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --fifth data/ffbq.bin --companion MOD_COMPANION --companion-peer MOD_SAVE_READER,MOD_BODY --own MOD_SURF,MOD_SCENARIO
+	$(PY) ../tools/module.py data/ffbm.bin battle.c 36 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --fifth data/ffbq.bin --companion MOD_COMPANION --companion-peer MOD_SAVE_READER,MOD_BODY --own MOD_SURF,MOD_SCENARIO
 	@touch data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/ffbq.bin data/modules.h
 # MOD_SURF's parts, from the same sources (the base, in ffbm, reads surface_parts.h)
 data/ffsurf1.bin data/ffsurf2.bin data/surface_parts.h &: ../tools/surface_parts.py ../tools/surface_fx.py ../tools/module.py ../surface_ids.h battle.c ../fft.c ../fft.h ../core_limits.h ../module.h $(wildcard ../*.inc ../*.h *.inc *.h)
@@ -1555,6 +1559,11 @@ $(FLOW_STATE):
 # frozen in the manifest: the extractor reads only the disc. `make flow-fixture`
 # re-freezes them from the emulator's Gariland door (STUDIO_PLAN.md P1).
 FLOW_FIXTURE := ../manifest/flow-roster.json
+$(STORY_BANKS:%=data/%.bin) &: ../tools/story_encounter.py ../manifest/encounters.json ../tools/battle.py ../tools/chapter_desc.py ../tools/units.py ../tools/surface_data.py data/ffdd.bin data/ffdv0.bin data/ffdv1.bin data/ffdv2.bin data/ffdv3.bin data/ffda.bin data/ffdi.bin
+	$(PY) ../tools/story_encounter.py "$(DISC)"
+data/ffgo.bin: ../tools/objective_bank.py ../tools/banner.py ../manifest/objectives.json
+	$(PY) ../tools/objective_bank.py ../manifest/objectives.json $@
+data/ffflow.bin: ../tools/story_encounter.py ../manifest/encounters.json data/ffdd.bin
 data/ffflow.bin: ../tools/flow_assets.py ../tools/scene_staging.py $(wildcard ../manifest/scenes/*.json) ../tools/shared_font_assets.py $(ROOT)/lib/bitmap_font.py $(FLOW_FIXTURE)
 	$(PY) ../tools/flow_assets.py "$(DISC)" --fixture $(FLOW_FIXTURE)
 .PHONY: flow-fixture

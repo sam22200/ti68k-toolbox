@@ -34,6 +34,9 @@ import extract                  # noqa: E402  (disc access)
 # the Gariland battle's sheets (tools/battle.py names them): sheet, frame file
 CHARS = [('RAMZA', 'RAMUZA', 'TYPE1'), ('DELITA', 'DILY', 'TYPE1'), ('SQUIRE_M', 'MINA_M', 'TYPE1'),
          ('SQUIRE_F', 'MINA_W', 'TYPE1'), ('CHEMIST_M', 'ITEM_M', 'TYPE2'), ('CHEMIST_F', 'ITEM_W', 'TYPE2')]
+# The bodies the campaign's battles add after those six (tools/common_actors.py), in the chapters'
+# order: a guest keeps his number (UG_*, save.gfx) from one battle to the next, so append only.
+EXTRAS = [('ALGUS', 'ARU', 'TYPE1'), ('THIEF_M', 'THIEF_M', 'TYPE1')]
 # TYPE1 and TYPE2 alike: the idle 9-13 front, 14-18 back; then each pose front, back (TYPE1.SEQ:
 # hit 19 / 20 (animations 66-69), the swing's wind-up 27 / 29 and its blow 31 / 33 (52-57),
 # kneeling 21 / 22 (HP low), lying KO 23 / 24 (the end of 102-105), the throw 28 / 30 after the
@@ -743,6 +746,7 @@ def main():
             '// takes away, the contour kept), 16 wide, the anchor (the tile centre under the feet)\n'
             '// at column 8, row UNIT_FOOT.\n')
     f.write('enum { %s, UNIT_GFX_N };\n' % ', '.join('UG_' + c for c, _, _ in CHARS))
+    f.write(''.join('#define UG_%s %d\n' % (c, len(CHARS) + i) for i, (c, _, _) in enumerate(EXTRAS)))
     f.write('enum { P_HIT = 10, P_WIND = 12, P_BLOW = 14, P_KNEEL = 16, P_KO = 18, P_THROW = 20 };\n')
     f.write('#define UNIT_FRAMES %d\n#define UNIT_SH %d\n#define UNIT_FOOT %d\n' % (len(FRAMES), H, FOOT))
     f.write('#define UNIT_FB (8 * UNIT_SH)          // bytes per frame\n')

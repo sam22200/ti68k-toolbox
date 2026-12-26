@@ -20,7 +20,7 @@ import extract
 import interface
 import oracle
 import scenes
-import scene_staging
+import story_encounter
 import story_text
 
 HERE=Path(__file__).resolve().parents[1]
@@ -76,9 +76,9 @@ def roster(p):
     return bytes((len(out),))+struct.pack('>I',money)+inventory+b''.join(out)
 
 
-def deployment(p):
-    ptr=p.read(0x801cd270,4)
-    raw=bytes(p.read(ptr+256*12+i) for i in range(12))
+def deploy_cells(raw):
+    """A squad record of ATTACK.OUT (12 bytes): its 5x5 tiles (0/1), their world x, z, and the
+    facing of who is placed on them."""
     bitmap=int.from_bytes(raw[:4],'little');cx,cy=raw[4:6]
     orient=raw[7]&15;world=(orient-1+(raw[7]>>4))&3
     cells=[[0]*5 for _ in range(5)];coords=[]
@@ -87,17 +87,27 @@ def deployment(p):
            [(y,x) for y in range(4,-1,-1) for x in range(4,-1,-1)] if orient==2 else
            [(y,x) for x in range(5) for y in range(4,-1,-1)])
     for bit,(y,x) in enumerate(order):cells[y][x]=int(bool(bitmap&(1<<bit)))
-    assert [''.join(map(str,row)) for row in cells]==['00000','00011','11111','10000','00000']
     for r in range(5):
         for c in range(5):
             x,z=((cx-c+2,cy+r-2),(cx-r+2,cy-c+2),(cx+c-2,cy-r+2),(cx+r-2,cy+c-2))[world]
-            coords.extend((cells[r][c],x,z))
+            coords.extend((cells[r][c],max(0,x),max(0,z)))      # (off the map: never a legal tile)
     # Source facing0(-y) -> native3(-z), etc; same shared conversion as battle.py.
-    face=(3,0,2,1)[world]
+    return cells,coords,(3,0,2,1)[world],world
+
+
+def deploy_bytes(door,limit,face,coords,cell):
+    return struct.pack('>HBB',door,limit,face)+bytes(coords)+bytes((cell,))
+
+
+def deployment(p):
+    ptr=p.read(0x801cd270,4)
+    raw=bytes(p.read(ptr+256*12+i) for i in range(12))
+    cells,coords,face,world=deploy_cells(raw)
+    assert [''.join(map(str,row)) for row in cells]==['00000','00011','11111','10000','00000']
     initial=[p.read(oracle.DEPLOY_GRID+i) for i in range(25)]
     assert p.read(oracle.DEPLOY_COUNT)==1 and initial.count(0)==1
     cell=initial.index(0)
-    return struct.pack('>HBB',200,raw[8],face)+bytes(coords)+bytes((cell,)),dict(record=raw.hex(),grid=cells,world_orientation=world,initial_ramza_cell=cell)
+    return deploy_bytes(200,raw[8],face,coords,cell),dict(record=raw.hex(),grid=cells,world_orientation=world,initial_ramza_cell=cell)
 
 
 def main():
@@ -135,9 +145,17 @@ def main():
     for mid in range(7):
         name,text=story_text.message(evt,10,mid)
         beats.append(bytes((10 if mid<6 else 12,0,0,0))+name.encode()+b'\0'+text.encode()+b'\0')
-    faces=scene_staging.face_events()   # MS_FACE: the scene record's staging (scene_staging.py)
-    script=struct.pack('>H',2)+struct.pack('>4B2h',3,10,scene_staging.flags(10,2,faces),0,0,0)+struct.pack('>4B2h',4,12,scene_staging.flags(12,3,faces),0,0,0)
-    parts=(boot,deploy,bytes(rewards),titles,prices,scenes.beat_block(beats),script)
+    # Q_STAGED (campaign/flow.h): Gariland's row, then manifest/encounters.json's; its offsets
+    # are the bank's, written once every part has its place
+    staged=[dict(door=200,location=7,won=2,title='Deploy: Gariland')]
+    for e in story_encounter.encounters():
+        raw=disk.read(*files['EVENT/ATTACK.OUT'])[battle.SQUADS+12*e['squad']:][:12]
+        cells,coords,face,_=deploy_cells(raw)
+        if raw[9]!=story_encounter.source_map(e):raise ValueError(f"squad {e['squad']}: another map's")
+        first=next(i for i in range(25) if cells[i//5][i%5])       # as Gariland's: the first tile
+        staged.append(dict(e,title='Deploy: '+e['name'],deploy=deploy_bytes(e['door'],raw[8],face,coords,first),
+                           beats=scenes.beat_block(story_encounter.beats(e,evt))))
+    parts=(boot,deploy,bytes(rewards),titles,prices,scenes.beat_block(beats),bytes(2+10*len(staged)))
     if not args.legacy_serif:
         from shared_font_assets import font_parts
         title_strings,font,_,_=font_parts()
@@ -146,6 +164,14 @@ def main():
     for i,data in enumerate(parts):
         if len(body)&1:body.append(0)
         struct.pack_into('>H',body,4+2*i,len(body));body+=data
+    def place(data):
+        if len(body)&1:body.append(0)
+        body.extend(data);return len(body)-len(data)
+    at=struct.unpack_from('>H',body,4+2*6)[0];struct.pack_into('>H',body,at,len(staged))
+    for i,e in enumerate(staged):
+        row=[place(e['deploy']),place(e['beats'])] if i else [struct.unpack_from('>H',body,4+2*k)[0] for k in (1,5)]
+        struct.pack_into('>H2B3H',body,at+2+10*i,e['door'],e['location'],e['won'],*row,place(e['title'].encode()+b'\0'))
+    if len(body)>65000:raise ValueError('ffflow exceeds one variable')
     out=args.out or HERE/'campaign/data/ffflow.bin';out.parent.mkdir(parents=True,exist_ok=True);out.write_bytes(body)
     report=dict(source='Unmodified original recruitment/deployment state; disc ENTD/text/price tables',
                 state_sha256=state_sha,
