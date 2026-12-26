@@ -31,7 +31,7 @@
 #define ZE(n)
 #endif
 
-enum { STEP_TITLE = 1, STEP_STORY, STEP_CARD, STEP_NARRATE, STEP_OVERLAY, STEP_CHOICE, STEP_BRANCH, STEP_WATER, STEP_PLAY };
+enum { STEP_TITLE = 1, STEP_STORY, STEP_CARD, STEP_NARRATE, STEP_OVERLAY, STEP_CHOICE, STEP_BRANCH, STEP_WATER, STEP_PLAY, STEP_FLAG };
 enum { OPEN_PLAY, OPEN_TITLE, OPEN_CHAPEL, OPEN_GATE, OPEN_AFTER, OPEN_DONE, OPEN_BANTER, OPEN_CHOICE };
 #define NUNIT FFT_CORE_UNIT_MAX         // scripted role capacity; beats carry their own counts
 #define COVER_H UNIT_SH
@@ -173,6 +173,14 @@ static u8 scene_choice_store(const Save *s)
 }
 static void scene_progress(void)
 {
+    // the story flag the set's FLAG step names: the scene has been seen, skipped or not
+    u8 i;
+    for(i=0;i<RD16(set,5);i++){
+        const u8 *s=step_at(i);u16 f=RD16(s,1);
+        if(s[0]!=STEP_FLAG||!scene_choice_load(&scene_save))continue;
+        scene_save.flags[(f-1)>>3]|=(u8)(1U<<((f-1)&7));
+        scene_choice_store(&scene_save);
+    }
     if(scene_flow&&(st.set_id==1||st.set_id==2)&&scene_choice_load(&scene_save)) {
         u8 phase=st.set_id==1?1:3;
         if(phase==3&&(scene_save.flow<2||!scene_save.deploy_n||qword(scene_save.deploy_battle)!=200))return;
@@ -462,6 +470,7 @@ void game_scenario(u16 n)
             }
             continue;
         }
+        if(s[0]==STEP_FLAG){if(!RD16(s,1)||RD16(s,1)>FLAG_N){set=RT_NULL;return;}continue;}
         if(s[0]==STEP_WATER){            // falls inside the next STORY's colour plane, glints on it
             const u8 *w;u16 at=RD16(s,1),k,plane;u8 ph;
             if(i+1>=RD16(set,5)||step_at((u8)(i+1))[0]!=STEP_STORY||(at&1)||at>asset_size-2){set=RT_NULL;return;}

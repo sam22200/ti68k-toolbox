@@ -131,7 +131,8 @@ def story():
     check('the journal, screen by screen', [t for t in told if t.startswith(('écran', 'victoire'))][-7:],
           ['écran : ville', 'écran : magasin', 'écran : ville', 'écran : carte',
            'écran : formation', 'écran : équipement', 'écran : capacités'])
-    # Mandalia Plains from the map: deployment, the battle's tune under its scenes, its victory, the map
+    # Mandalia Plains from the map: first Ramza's father's scene (event 00D, tune 73) and the map
+    # again, then the deployment, the battle's tune under its scenes, its victory, the map
     import ti3ds_ram
     for _ in range(4):
         emu.keys('SHIFT', gap=400)                              # the sheet, Formation, then the map
@@ -149,7 +150,7 @@ def story():
         emu.keys(ti3ds_story.KEYS[i % 4], gap=30); listen()
         if tunes[-1:] == ['music 27']:
             break
-    check('its tunes, from the deployment back to the map', tunes, [f'music {n}' for n in (42, 6, 43, 27)])
+    check('its tunes, from the deployment back to the map', tunes, [f'music {n}' for n in (73, 27, 42, 6, 43, 27)])
 
 
 try:

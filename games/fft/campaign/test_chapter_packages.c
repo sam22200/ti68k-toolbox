@@ -80,6 +80,7 @@ static unsigned short child(unsigned char program,unsigned short arg)
     if(program==FP_BATTLE&&arg/100==2){saved[4]|=2;saved[3114]=4;}
     if(program==FP_BATTLE&&arg==1000)saved[4]|=4;
     if(program==FP_SCENE&&arg==1)saved[3114]=1;
+    if(program==FP_SCENE&&arg==4)saved[4]|=8;
     if(program==FP_DEPLOY&&arg==200)saved[3114]=2;
     if(program==FP_SCENE&&arg==2)saved[3114]=3;
     if(program==FP_MAP){
@@ -154,7 +155,7 @@ static void trials(void)
     for(i=0;i<fp_word(pack+32);i++){
         const unsigned char *s=pack+start+i*FP_STEP_BYTES;
         CHECK(s[1]==((s[0]==FP_SCENE&&fp_word(s+2)==1)?FP_SAVE_PROMPT:
-            (s[0]==FP_DEPLOY&&fp_word(s+2)==1000)?FP_FROM_MAP:0));
+            ((s[0]==FP_DEPLOY&&fp_word(s+2)==1000)||(s[0]==FP_SCENE&&fp_word(s+2)==4))?FP_FROM_MAP:0));
     }
     for(i=1;i<=9;i++){
         unsigned char before[3202];prepare(0,0);stop_at=i;memcpy(before,saved,sizeof before);
@@ -185,22 +186,28 @@ static void trials(void)
     CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(programs[0]==FP_BATTLE&&programs[1]==FP_TITLE&&arguments[1]==3&&programs[2]==FP_MAP);
     pack[start+1]=4;repair(pack);CHECK(!fp_size(pack,pack_n,0));pack[start+1]=original;repair(pack);
+    /* The scene that waits there (Ramza's father, on leaving Gariland): it alone, then the map. */
+    prepare(3,4);map_door=FP_SCENE_DOOR+4;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(calls==3&&programs[1]==FP_SCENE&&arguments[1]==4&&programs[2]==FP_MAP);CHECK(saved[4]==11);
+    /* ...and Mandalia is no story door before it. */
+    prepare(3,4);map_door=1000;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(calls==3&&programs[1]==FP_BATTLE&&programs[2]==FP_MAP);
     /* The chain that waits on the world map (Mandalia): nothing of it runs until the map
        answers its door; then its deployment and its battle, and the map again -- told on that
        very call that the chapter ended during the run. */
-    prepare(3,4);CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    prepare(11,4);CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==1&&programs[0]==FP_MAP&&arguments[0]==map_arg(saved+4,0));
-    prepare(3,4);map_door=1000;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    prepare(11,4);map_door=1000;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==4&&programs[1]==FP_DEPLOY&&arguments[1]==1000&&programs[2]==FP_BATTLE&&arguments[2]==1000);
-    CHECK(programs[3]==FP_MAP&&arguments[3]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[4]==7);
+    CHECK(programs[3]==FP_MAP&&arguments[3]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[4]==15);
     /* Leaving the deployment is no quit: the map, and the chain still waits there. */
-    prepare(3,4);map_door=1000;stop_at=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
-    CHECK(calls==3&&programs[1]==FP_DEPLOY&&programs[2]==FP_MAP&&arguments[2]==map_arg(saved+4,0));CHECK(saved[4]==3);
+    prepare(11,4);map_door=1000;stop_at=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(calls==3&&programs[1]==FP_DEPLOY&&programs[2]==FP_MAP&&arguments[2]==map_arg(saved+4,0));CHECK(saved[4]==11);
     /* Lost: the title; Continue is back on the map with the battle still to win. */
-    prepare(3,4);map_door=1000;lose_once=1;CHECK(fp_story(read_file,child,progress,reset,0,&notice)==FP_OK);
-    CHECK(calls==6&&programs[3]==FP_BATTLE&&programs[4]==FP_TITLE&&programs[5]==FP_MAP);CHECK(saved[4]==3);
+    prepare(11,4);map_door=1000;lose_once=1;CHECK(fp_story(read_file,child,progress,reset,0,&notice)==FP_OK);
+    CHECK(calls==6&&programs[3]==FP_BATTLE&&programs[4]==FP_TITLE&&programs[5]==FP_MAP);CHECK(saved[4]==11);
     /* Won already: that door is an ordinary battle of the map. */
-    prepare(7,4);map_door=1000;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    prepare(15,4);map_door=1000;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==3&&programs[1]==FP_BATTLE&&programs[2]==FP_MAP);
     /* A direct start (Continue door 2) still stops at HOME. */
     prepare(1,3);lose_once=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
