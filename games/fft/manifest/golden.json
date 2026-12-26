@@ -850,11 +850,11 @@
   },
   "games/fft/campaign/data/ffwm.89y": {
    "bytes": 17744,
-   "sha256": "dbf63bb02be8f50a3885737d1f1e7f72c32bad15760739918f42d255956ccd2c"
+   "sha256": "6ce9d28800d4b4ce871426554ff5544b817522249d680e76ec0348352e8c87cf"
   },
   "games/fft/campaign/data/ffwm.bin": {
    "bytes": 17648,
-   "sha256": "5e08fe4d623690d9886c9fd5d98ed1188573d1c4127979c37042f2fa2f0a2945"
+   "sha256": "c073d6917d19d9fb449d502be77f955aa09febf1411b78f6accec5f7a1c3307c"
   },
   "games/fft/campaign/data/interface.h": {
    "bytes": 444,
