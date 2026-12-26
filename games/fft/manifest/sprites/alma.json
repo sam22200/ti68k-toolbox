@@ -1,0 +1,386 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "alma",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "257bb1d344c15336",
+ "poses": {
+  "E6:218": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-26T08:16:40-06:00",
+    "note": "scène 01c, 1.7 s à l'écran ; geste unique de alma pendant sa réplique (01c, réplique 35)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E6:220": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-26T08:16:40-06:00",
+    "note": "scène 01c, 1.6 s à l'écran ; geste unique de alma pendant sa réplique (01c, réplique 35)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E6:230": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-26T08:16:40-06:00",
+    "note": "scène 01c, 12.1 s à l'écran ; geste E6:620 : 12.1 s à l'écran, 107 px de la pose de combat la plus proche",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E6:241": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-26T08:16:40-06:00",
+    "note": "scène 01c, 25.2 s à l'écran ; geste unique de alma pendant sa réplique (01c, réplique 35)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E6:243": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-26T08:16:40-06:00",
+    "note": "scène 01c, 0.8 s à l'écran ; geste unique de alma pendant sa réplique (01c, réplique 35)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E6:244": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-26T08:16:40-06:00",
+    "note": "scène 01c, 0.9 s à l'écran ; geste unique de alma pendant sa réplique (01c, réplique 35)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  },
+  "E14:230": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-26T08:16:40-06:00",
+    "note": "scène 035, 4.8 s à l'écran ; geste E14:520 : 4.8 s à l'écran, 133 px de la pose de combat la plus proche, près de la ligne de coupe",
+    "substitute": null,
+    "confidence": "moyenne"
+   }
+  },
+  "E14:234": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-26T08:16:40-06:00",
+    "note": "scène 035, 0.2 s à l'écran ; geste unique de alma pendant sa réplique (035, réplique 2)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  }
+ },
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "light": -1,
+   "contrast": 2
+  },
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-26T08:17:03-06:00",
+  "note": null
+ },
+ "undo": [
+  {
+   "at": "2026-12-24T18:05:37-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": null,
+     "after": {
+      "value": {
+       "light": -1,
+       "contrast": 2
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-24T18:05:37-06:00",
+      "note": "Proposition de Claude : lumière -1, contraste +2, comme Delita ; cape et col blancs, robe ou jupe foncée, cheveux nuancés"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-26T08:16:39-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {
+       "light": -1,
+       "contrast": 2
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-24T18:05:37-06:00",
+      "note": "Proposition de Claude : lumière -1, contraste +2, comme Delita ; cape et col blancs, robe ou jupe foncée, cheveux nuancés"
+     },
+     "after": {
+      "value": {},
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-26T08:16:39-06:00",
+      "note": null
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-26T08:16:40-06:00",
+   "what": "verdict E6:218",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:218"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-26T08:16:40-06:00",
+       "note": "scène 01c, 1.7 s à l'écran ; geste unique de alma pendant sa réplique (01c, réplique 35)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-26T08:16:40-06:00",
+   "what": "verdict E6:220",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:220"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-26T08:16:40-06:00",
+       "note": "scène 01c, 1.6 s à l'écran ; geste unique de alma pendant sa réplique (01c, réplique 35)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-26T08:16:40-06:00",
+   "what": "verdict E6:230",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:230"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-26T08:16:40-06:00",
+       "note": "scène 01c, 12.1 s à l'écran ; geste E6:620 : 12.1 s à l'écran, 107 px de la pose de combat la plus proche",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-26T08:16:40-06:00",
+   "what": "verdict E6:241",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:241"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-26T08:16:40-06:00",
+       "note": "scène 01c, 25.2 s à l'écran ; geste unique de alma pendant sa réplique (01c, réplique 35)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-26T08:16:40-06:00",
+   "what": "verdict E6:243",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:243"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-26T08:16:40-06:00",
+       "note": "scène 01c, 0.8 s à l'écran ; geste unique de alma pendant sa réplique (01c, réplique 35)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-26T08:16:40-06:00",
+   "what": "verdict E6:244",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E6:244"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-26T08:16:40-06:00",
+       "note": "scène 01c, 0.9 s à l'écran ; geste unique de alma pendant sa réplique (01c, réplique 35)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-26T08:16:40-06:00",
+   "what": "verdict E14:230",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E14:230"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-26T08:16:40-06:00",
+       "note": "scène 035, 4.8 s à l'écran ; geste E14:520 : 4.8 s à l'écran, 133 px de la pose de combat la plus proche, près de la ligne de coupe",
+       "substitute": null,
+       "confidence": "moyenne"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-26T08:16:40-06:00",
+   "what": "verdict E14:234",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E14:234"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-26T08:16:40-06:00",
+       "note": "scène 035, 0.2 s à l'écran ; geste unique de alma pendant sa réplique (035, réplique 2)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-26T08:17:03-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {},
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-26T08:16:39-06:00",
+      "note": null
+     },
+     "after": {
+      "value": {
+       "light": -1,
+       "contrast": 2
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-26T08:17:03-06:00",
+      "note": null
+     }
+    }
+   ]
+  }
+ ],
+ "redo": [],
+ "sheets": [
+  "GYUMU",
+  "H82",
+  "ARUMA"
+ ]
+}

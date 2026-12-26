@@ -1,0 +1,114 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "dycedarg",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "257bb1d344c15336",
+ "poses": {
+  "E15:217": {
+   "verdict": {
+    "value": "kept",
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-26T08:16:27-06:00",
+    "note": "scène 035, 0.2 s à l'écran ; geste unique de dycedarg pendant sa réplique (035, réplique 14)",
+    "substitute": null,
+    "confidence": "haute"
+   }
+  }
+ },
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "light": -1,
+   "contrast": 2
+  },
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-26T08:16:26-06:00",
+  "note": null
+ },
+ "undo": [
+  {
+   "at": "2026-12-24T18:05:35-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": null,
+     "after": {
+      "value": {
+       "light": -1,
+       "contrast": 2
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-24T18:05:35-06:00",
+      "note": "Proposition de Claude : lumière -1, contraste +2, comme Delita ; cape et col blancs, robe ou jupe foncée, cheveux nuancés"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-26T08:16:26-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {
+       "light": -1,
+       "contrast": 2
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-24T18:05:35-06:00",
+      "note": "Proposition de Claude : lumière -1, contraste +2, comme Delita ; cape et col blancs, robe ou jupe foncée, cheveux nuancés"
+     },
+     "after": {
+      "value": {
+       "light": -1,
+       "contrast": 2
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-26T08:16:26-06:00",
+      "note": null
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-26T08:16:27-06:00",
+   "what": "verdict E15:217",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E15:217"
+     ],
+     "before": null,
+     "after": {
+      "verdict": {
+       "value": "kept",
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-26T08:16:27-06:00",
+       "note": "scène 035, 0.2 s à l'écran ; geste unique de dycedarg pendant sa réplique (035, réplique 14)",
+       "substitute": null,
+       "confidence": "haute"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": [],
+ "sheets": [
+  "DAISU"
+ ]
+}

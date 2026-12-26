@@ -169,6 +169,8 @@ assert sp_.LETTERS[6] == 'T' and sp_.LETTERS[7] == 'C' and sp_.PROPOSED[7] == 'w
 assert set(zip(*np.nonzero(drawn('right') == 0))) == {(2, 4), (3, 4)}, 'right: the column right of it only'
 assert sc._valid('outline', dict(objects={'2.2': 'white', '5.0': None, '1.1': 'dotted'})) == dict(
     objects={'1.1': 'dotted', '2.2': 'white'}), 'none dropped, sorted'
+assert sc._valid('outline', dict(edges=1, objects={})) == dict(edges=1, objects={})
+assert sc._valid('outline', dict(edges=1, own=True, objects={})) == dict(edges=1, own=True, objects={})
 assert sc._valid('outline', dict(objects={'2.2': None})) is None and sc._valid('outline', None) is None
 try:
     sc._valid('outline', dict(objects={'2.2': 'bold'}))
@@ -600,6 +602,10 @@ assert p_['grey'][76:88, 156:172].mean() > 2, 'on the platform\'s dark carpet'
 sc.scene_picture = real_picture
 sc.decide('035', 'outline', dict(objects={'c2.5': 'remove'}), note='test')
 was, now_ = sc.scene_picture('035', 2, trim=None), sc.scene_picture('035', 2, trim=None, outline='record')
+lines_ = sc.scene_picture('035', 2, trim=None, outline=dict(edges=1, objects={}))      # the battle maps' edges
+own_ = sc.scene_picture('035', 2, trim=None, outline=dict(edges=1, own=True, objects={}))   # on the scene's own greys
+assert 0 < (own_['grey'] != was['grey']).sum() < (lines_['grey'] != was['grey']).sum()
+assert (lines_['grey'] != was['grey']).any() and (sc.scene_picture('035', 2, trim=None)['grey'] == was['grey']).all()
 tree = was['found'][0] == [o['key'] for o in was['found'][1]].index('c2.5')
 assert was['canvas'] == now_['canvas'] and (was['grey'] != now_['grey'])[tree].any() and (was['grey'] == now_['grey'])[~tree].mean() > .998
 assert 'c2.5' in [o['key'] for o in now_['found'][1]] and (was['diag'] != now_['diag']).any()

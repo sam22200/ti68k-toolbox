@@ -432,6 +432,10 @@ arches, with two false ones (184's curved wall, a crate side in 044); no free-st
 column (pillars there stand against the wall: M). Still missed: a carpet in the floor's own
 colours (112) or running to a wall or a stair (1b9), a door painted in the wall's texture,
 axes, banners and half-timbering painted on a wall: a stylus marking later.
+`edges` in the decision adds the battle maps' lines to a scene map without a look of its own: 1 heights
+and silhouettes (00D), 2 the folds too (busy on a bed). With `own`, the lines go on the scene's own greys instead of the map
+look's (001: its parquet stays). Not offered on the pages yet: set in the stage record.
+
 The decision `outline` is None (no ring, the default) or `{objects: {key: style}}`: every
 object its own style (the user: « que les stratégies de contours primaire et secondaire
 soient paramétrables », then « qu'on puisse proposer un détourage pour chacun »), one of

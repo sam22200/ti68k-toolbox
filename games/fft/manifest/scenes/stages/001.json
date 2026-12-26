@@ -2,7 +2,7 @@
 "scene":"001",
 "view":1,
 "trim":{"view":1,"walls":[0,4],"hmax":40,"tops":8.5},
-"outline":null,
+"outline":{"edges":1,"own":true,"objects":{}},
 "window":{"x":72,"y":9,"w":160,"h":180,"sky":0},
 "poses":[
 [19,"2",true],

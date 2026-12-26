@@ -140,7 +140,7 @@ data/ffcp.bin: ../tools/common_portraits.py ../tools/identity_assets.py ../tools
 
 # the title and the chapel, the chapel's own poses beside it: its stage record, the looks of its
 # people and of its map (tools/scene_stage.py)
-data/ffs0.bin data/ffsq.bin &: ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../manifest/scenes/stages/001.json $(wildcard ../manifest/sprites/*.json ../manifest/maps/062.json) data/ffost.bin data/story.h data/ffca.bin data/ffcb.bin
+data/ffs0.bin data/ffsq.bin &: ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../studio/look.py ../manifest/scenes/stages/001.json $(wildcard ../manifest/sprites/*.json ../manifest/maps/062.json) data/ffost.bin data/story.h data/ffca.bin data/ffcb.bin
 	$(PY) ../tools/scenes.py
 
 data/ffcj.bin: ../tools/common_tables.py ../tools/battle.py ../tools/management_data.py

@@ -30,7 +30,9 @@ taste of ours. A picture that breaks a **mandatory** line is not shown as finish
 
 How: edges are `studio/look.py` (style `c2`, `outline`, `volumes`); objects are `tools/scene_picture.py`
 (`objects`, names P main, S secondary, C columns, V windows, D doors, T carpets) and the scene's `outline`
-decision. A decision by the user is recorded in the Studio; ours are proposals.
+decision, whose `edges` turns the lines on: 1 heights and silhouettes, 2 the folds too. In a small room take 1:
+the folds scribble over a bed (00D). `own` keeps the scene's own greys under the lines: take it when the map
+look's harder greys lose a texture worth keeping (001's parquet). A decision by the user is recorded in the Studio; ours are proposals.
 
 ## Greys
 
@@ -67,5 +69,6 @@ decision. A decision by the user is recorded in the Studio; ours are proposals.
 
 ## State (2026-12-26)
 
-018, 033 and 03b have their edges, from their battle maps. The other chapter I scenes do not, **001 and 00D, already in
-the game, included**: they are owed, with the user, as each scene is refined.
+018, 033 and 03b have their edges, from their battle maps. 00D has them too, its bed ringed in white, no ring on the
+carpet nor the windows (approved 2026-12-26). 001 has them on its own greys (approved the same day). The other
+chapter I scenes do not: they are owed, with the user, as each scene is refined.
