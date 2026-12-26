@@ -226,14 +226,16 @@ static int deploy(void)
     return MOVED(L_Deploy__row, L_Deploy__col, L_Deploy__unit, L_Deploy__confirm, L_Deploy__note) ? answer() : 0;
 }
 
-/* worldmap.c's screens: map, town, store, shop, fitting, office, hire, rename, fur shop, bar, rumors, rumor */
-enum { SC_SHOP = 3, SC_BAR = 9, MAP_NOTE_SAVED = 4 };
+/* worldmap.c's screens: map, town, store, shop, fitting, office, hire, rename, fur shop, bar, rumors, rumor, a random
+   battle met: its effect, wldcore_menu_step_event_transition_level: the music leaves, one sound at its fourth step */
+enum { SC_SHOP = 3, SC_BAR = 9, SC_MET = 12, MET_SOUND = 16, MAP_NOTE_SAVED = 4 };
 static int map(void)
 {
     static const uint8_t tune[12] = { T_MAP, T_MAP, T_SHOP, T_SHOP, T_SHOP, T_OFFICE, T_OFFICE, T_OFFICE, T_FUR, T_BAR, T_BAR, T_BAR };
     static int calm;
     int sc = N(Map__screen), result = (int)au_rd16(s + L_Map__result), was = old[L_Map__result] << 8 | old[L_Map__result + 1];
     calm = sc == O(Map__screen) ? calm + 1 : 0;      /* its fade draws with the screen that is left (worldmap.c) */
+    if (sc == SC_MET) { au_play(0, 60); key = TIKEY_VOID; return calm == MET_SOUND ? S_LEAVE : 0; }
     if (!result && sc < 12 && calm >= 6) au_play(sc == SC_SHOP && N(Map__fur) ? T_FUR : tune[sc], 16);
     if (money && old_money != au_rd32(money)) { jot("gils : %u -> %u", (unsigned)old_money, (unsigned)au_rd32(money)); return S_GIL; }
     if (result != was) return result >= 100 ? S_LEAVE : S_CONFIRM;
@@ -370,14 +372,14 @@ void screens_leave(void) { prog = P_NONE; lost = au_now; room = 0; key = TIKEY_V
 static void journal_screen(void)                     /* the program, then its own screen */
 {
     static const char *const name[P_N] = { "", "titre", "scène", "déploiement", "carte du monde", "formation" };
-    static const char *const place[12] = { "carte", "ville", "magasin", "achat ou vente", "essayage", "bureau", "recrutement", "renommer", "fourreur", "bar", "rumeurs", "rumeur" };
+    static const char *const place[13] = { "carte", "ville", "magasin", "achat ou vente", "essayage", "bureau", "recrutement", "renommer", "fourreur", "bar", "rumeurs", "rumeur", "combat aléatoire" };
     static const char *const sheet[13] = { "équipe", "menu", "statut", "équipement", "capacités", "apprendre", "jobs", "choix d'un objet", "objet", "inventaire", "ordre", "tableau des jobs", "" };
     static int was, screen, last, still;
     int sc = prog == P_MAP ? N(Map__screen) : prog == P_MANAGE ? N(Manage__screen) : prog == P_TITLE ? N(Title__screen) : 0;
     if (prog != was) { if (prog) jot("écran : %s", name[prog]); was = prog; screen = 0; }
     still = sc == last ? still + 1 : 0; last = sc;   /* the map's fade draws both screens in turn */
     if (sc != screen && still >= 6) {
-        if (prog == P_MAP && sc < 12) jot("écran : %s", place[sc]);
+        if (prog == P_MAP && sc < 13) jot("écran : %s", place[sc]);
         else if (prog == P_MANAGE && sc < 13) jot("écran : %s", sheet[sc]);
         else if (prog == P_TITLE) jot("écran : %s", sc ? "sauvegardes" : "titre");
         screen = sc;
@@ -395,7 +397,7 @@ void screens_frame(void)
         memcpy(old, au_m + s, size[prog]);
         if (prog == P_SCENE) next_scene(); else { still(); sy.event = 0; }
     }
-    if (prog == P_MAP) { if (!money && !(au_now % 12)) find_money(); room = au_m[s + L_Map__screen] >= SC_BAR ? T_BAR : 0; }
+    if (prog == P_MAP) { if (!money && !(au_now % 12)) find_money(); room = au_m[s + L_Map__screen] >= SC_BAR && au_m[s + L_Map__screen] < SC_MET ? T_BAR : 0; }
     sound = read[prog]();
     if (sound && !fresh) { au_put(AU_SFX, sound, 0); if (sound != S_LETTER) key = TIKEY_VOID; }
     memcpy(old, au_m + s, size[prog]);

@@ -163,6 +163,31 @@ def story():
             break
         emu.keys('ENTER', gap=80); listen()
     check('its tunes, from Igros and back to the map', tunes, ['music 71', 'music 67', 'music 27'])
+    # Mandalia Plains again and again until the road's 30 %: the map's tune leaves, one sound with the
+    # effect, the deployment, one of the four random tunes, the victory, the map: no path opens
+    met, won = [], False
+    for trip in range(60):
+        emu.frames(200); emu.keys('SHIFT', gap=60); listen()
+        for key, n in ((('DOWN', 26), ('RIGHT', 12)) if trip % 2 == 0 else (('UP', 26), ('LEFT', 12))):
+            emu.post(f'/hold?key={key}&down=1'); emu.frames(n); emu.post(f'/hold?key={key}&down=0'); emu.frames(4)
+        emu.frames(30); listen(); del tunes[:], noises[:]
+        emu.keys('ENTER', gap=10); emu.frames(1100); listen(); met = list(noises)
+        if 'music 42' in tunes:
+            break
+    check('a random battle met', [e for e in met if e in ('fade 60', 'sfx 108', 'sfx 67', 'music 42')], ['fade 60', 'sfx 108', 'music 42'])   # (no arrival, 67: as in the original)
+    for i in range(1, 120):
+        emu.state = None
+        if emu.find_state() is None:
+            won = False
+        elif not won and emu.read('open_stage') == 0 and emu.read('banner') and not emu.read('end'):
+            emu.frames(120); poke('end', 1); won = True
+        emu.keys(ti3ds_story.KEYS[i % 4], gap=30); listen()
+        if tunes[-1:] == ['music 27']:
+            break
+    emu.frames(400); listen()
+    check('its tunes', ['music random' if t in ('music 4', 'music 5', 'music 14', 'music 15') else t for t in tunes],
+          ['music 42', 'music random', 'music 43', 'music 27'])
+    check('no path opens after it', [f"{noises.count('sfx 118')}"], ['0'])
 
 
 try:
