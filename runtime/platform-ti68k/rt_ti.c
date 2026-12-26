@@ -8,7 +8,9 @@
 // ti-cycles (--arg, --keys, --frames), zones 1 update / 2 render, the screen at the end.
 #define USE_TI89
 #define MIN_AMS 200                                // fonts read in place (OO_CondGetAttr)
-#define SAVE_SCREEN
+#ifndef RT_LOADING                                 // else the caller saves the screen and keeps
+#define SAVE_SCREEN                                // its loading picture up until the first frame
+#endif
 #include <tigcclib.h>
 #include "extgraph.h"
 #include "tilemap.h"
@@ -29,6 +31,14 @@ static volatile u16 ticks;
 static u16 bench_upd, bench_rnd;
 #endif
 DEFINE_INT_HANDLER(tick_handler) { ticks++; }
+#ifdef RT_LOADING
+// While the program loads, auto-int 1 counts the ticks and goes on to the caller's handler, which
+// draws the loading picture in LCD_MEM (FFT's launcher.c). The gray driver waits for the first
+// frame: started on an empty screen it showed AMS's black as dark gray, with BUSY on it.
+static INT_HANDLER load_next;
+void load_handler(void);
+asm("load_handler:\n\taddq.w #1,ticks\n\tmove.l load_next,-(%sp)\n\trts");
+#endif
 u16 rt_ticks(void)
 {
 #ifdef RT_CYCLES
@@ -407,6 +417,9 @@ static void present_rows(const void *src, void *dst)
 void _main(void)
 {
     INT_HANDLER old_int1 = GetIntVec(AUTO_INT_1);
+#ifdef RT_LOADING
+    INT_HANDLER gray_int;                          // the gray driver's, until the first frame
+#endif
     short old_font = FontGetSys();
     u16 scenario = 0;
 #ifndef RT_BENCH
@@ -450,6 +463,11 @@ void _main(void)
     SetIntVec(AUTO_INT_1, DUMMY_HANDLER);          // before GrayOn (KB rule)
     if (!GrayOn()) goto out;
     GraySetInt1Handler(tick_handler);
+#ifdef RT_LOADING
+    gray_int = GetIntVec(AUTO_INT_1);
+    load_next = old_int1;
+    SetIntVec(AUTO_INT_1, (INT_HANDLER)load_handler);
+#endif
 #if RT_DRAW_ROWS < RT_PH
     rt_dark=dbuf;rt_light=(u8 *)dbuf+RT_DRAW_BYTES;
 #else
@@ -497,6 +515,9 @@ void _main(void)
 #else
 #ifdef RT_GRAY_COPY_PRESENT
         // Opt-in native review control: fixed source addresses for TiEmu grayscale inference.
+#ifdef RT_LOADING
+        if (!gray_int)                             // the driver is stopped before the first frame
+#endif
         GrayWaitNSwitches(1);
 #if RT_DRAW_ROWS < RT_PH
         // the 160 pixels the LCD shows of each 240-pixel row: 20 of its 30 bytes, five long
@@ -509,7 +530,13 @@ void _main(void)
         FastCopyScreen_R(rt_dark,GrayGetPlane(DARK_PLANE));
 #endif
 #else
+#ifdef RT_LOADING
+        if (gray_int) GrayDBufToggle(); else
+#endif
         GrayDBufToggleSync();                      // swap at a plane switch: no tearing
+#endif
+#ifdef RT_LOADING
+        if (gray_int) { SetIntVec(AUTO_INT_1, gray_int); gray_int = 0; }
 #endif
 #if RT_DRAW_ROWS == RT_PH
         rt_light = GrayDBufGetHiddenPlane(LIGHT_PLANE);
