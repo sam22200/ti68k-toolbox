@@ -11,7 +11,8 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   programs `fftbat` battle, `fftscn` scenes, `ffttitle`, `fftmap`, `fftmng`, `fftdep`, their
   archived cores, the module banks, shared catalogues/art/identity banks; list in
   `campaign/packages/core.json`) and `chapter-01.89g`, the **Chapter I pilot**: Orbonne,
-  the Academy bridge and Gariland, then the world map. It is not the whole chapter
+  the Academy bridge, Gariland, then the world map and **Mandalia Plains**, the first battle
+  the player travels to (2026-12-26). It is not the whole chapter
   (`"complete": false` in `packages/chapter-01.json`).
 - **Between two programs** (`campaign/loading.c`, 2026-12-26): the picture fades light gray, dark
   gray, black, then FFT's "Now loading" pulses bottom right through the four grays: two pulses,
@@ -29,6 +30,10 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   0x008), `fftdep(200)` deployment (Gariland only, 8 legal cells, up to 5 units, Ramza
   required), `fftscn(2)`, `fftbat(200)`, then `fp_story`'s world-map loop. Details:
   [FLOW.md](../campaign/FLOW.md).
+- **The story goes on from the map**: a step marked `from_map` waits there (CORE_PACKAGES.md,
+  "The story and the world map"). Mandalia is the first: entering it runs `fftdep(1000)`, then
+  `fftbat(1000)` with its lines before, during and after the battle, its choice, and Algus to
+  protect or not (FLOW.md "A staged battle"). Winning it opens Igros. Next: Igros's scenes.
 - The world map keeps towns (Shop, Soldier Office, Bar, Propositions, Fur Shop), hiring,
   Formation and fields after the story steps. `packages/shipped.json` holds the six maps
   shipped by the Studio's Livrer (bands from 3 up, door = band x 100): Mandalia 085 (300),

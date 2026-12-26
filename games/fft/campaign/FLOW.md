@@ -95,7 +95,7 @@ Start and returns with Cross; L1/R1 selects roster members. Cursor pyramids and
 the orientation arrow also appear with a single squad, so they must not be
 treated as proof of a second area. The original has four25-cell squad buffers.
 
-The active native deployment remains Gariland only. Later encounters must add
+The active native deployments are the staged battles' (below): Gariland and Mandalia. Later encounters must add
 their own grids/world coordinates, per-squad capacities, upper-level bits and
 unique assignments across groups. Do not clone the Gariland grid, silently
 discard units to fit five saved slots, or add inactive area-switch controls here.
@@ -199,3 +199,24 @@ outside the edge mask are unchanged. Generated banks are isolated under
 edges increase from4,587 to7,618 across10,621 source edge pixels. The shared
 colour helper supports this policy, with the reviewed adaptive default retained
 until a verdict. Orbonne regeneration/native packaging remains after review.
+
+## A staged battle (2026-12-26)
+
+A battle the player deploys for, with lines around and during it. Its data is one entry of
+`manifest/encounters.json` (door, route, the shipped map it is fought on, ENTD, squads, location,
+the flag it sets, the view it opens on, the unit watched, its sequences); `tools/story_encounter.py`
+builds the route's descriptor and reuses the shipped map's banks, `tools/flow_assets.py` adds one
+`Q_STAGED` record to `ffflow` (door, location, flag, deployment cells, beats, title). Nothing in
+the engine names a battle: `STAGED` (`fft.c`) is the descriptor's PARTY bit 2.
+
+- **Sequences** (`MAP_SCRIPT`, `map_cue.inc`): 8 bytes each. When: before, after (`MS_AFTER`), or
+  during (`MS_CUE`, once each, as the watched unit's turn starts or once it is KO). Conditions:
+  the answer given, the watched unit standing or KO. The words are the disc's own events.
+- **A choice** (`MS_CHOICE`): its last beat holds the two answers, drawn as the shared menu.
+  Skipping the scene stops at the question. The answers are ours (the original asks with a
+  full-screen page): short, one line each.
+- **The objective** (`manifest/objectives.json`, `ffgo`): Mandalia's second answer protects Algus,
+  his KO is then the defeat, said after his last words; the first answer drops it.
+- **The view** a sequence with `look` opens on is the entry's `view`: the one that hides nobody
+  who speaks (`fft-studio visibility N`). Mandalia's view 0 hid Algus behind a rock (78 %).
+- The choice is not saved: it only lives in the battle (`st.cue`), nothing later reads it yet.

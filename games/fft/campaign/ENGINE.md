@@ -1231,7 +1231,10 @@ constant offsets.
   MAP_SCRIPT lists sequences of the beats bank (stage, event, flags: after the victory, fades
   in, actors placed by the beats, camera) and the player walks them before the battle and
   after a victory; Orbonne's gate, banter and aftermath are its three sequences (screens and
-  states unchanged in every replay). Gariland can get its own by data once it enables it. Status stays per chapter for now: unifying on Orbonne's text-only
+  states unchanged in every replay). A staged battle's sequences also have conditions, a choice
+  and lines spoken during the battle ([FLOW.md](FLOW.md) "A staged battle", `map_cue.inc`); the
+  face to face's framing and the menus run from their own image (`mapcold.inc`, `MOD_STAGE`),
+  so the execution zone stays as small as before them. Status stays per chapter for now: unifying on Orbonne's text-only
   page would save 2.2 KB but lose what the management menus will need.
 - Modules (core milestone): the battle engine's chapter builds on the TI (`FFT_MODULES`) keep
   three parts out of the core (Orbonne four: its map beats), in an archived bank (`ffbm` since M4, built by
