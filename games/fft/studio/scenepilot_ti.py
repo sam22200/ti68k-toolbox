@@ -66,18 +66,6 @@ BY_NAME = {'algus': ('spr', 'ARU'), 'fencer': ('evt', 48), 'fencer of death corp
            'gustav': ('spr', 'KNIGHT_M', 11)}
 
 
-def evtface(disc, files, k, look=None):
-    """EVTFACE face k as the shipped portrait record (common_portraits.convert's planes)."""
-    import common_portraits as cp
-    import interface
-    b = disc.read(*files['EVENT/EVTFACE.BIN'])[k // 8 * 8192:(k // 8 + 1) * 8192]
-    f = np.frombuffer(b[k % 8 * 768:(k % 8 + 1) * 768], np.uint8)
-    img = np.empty(1536, np.uint8)
-    img[::2], img[1::2] = f & 15, f >> 4
-    pal = np.frombuffer(b[6144 + k % 8 * 32:6144 + k % 8 * 32 + 32], '<u2').astype(int)
-    return bytes(interface.planes(cp.convert(np.ascontiguousarray(img.reshape(48, 32)), pal, look), 32))
-
-
 def portrait_source(st, speaker):
     """Where a speaker's portrait comes from: ('spr', NAME) for a person with a battle sheet,
     ('evt', K) for an event-only person (EVTFACE), None when unknown (name only, reported)."""
@@ -124,7 +112,7 @@ def portraits(speakers):
         if spr is None:
             missing.append(name)
             continue
-        raw = evtface(disc, files, spr[1]) if spr[0] == 'evt' else cp.portrait(disc, files, *spr[1:2], palette=(spr + (8,))[2])
+        raw = cp.evtface(disc, files, spr[1]) if spr[0] == 'evt' else cp.portrait(disc, files, *spr[1:2], palette=(spr + (8,))[2])
         if raw not in faces:
             faces.append(raw)
         aliases.append((faces.index(raw), name))
@@ -906,10 +894,56 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     return info
 
 
+BETWEEN = 8                             # ticks (32 Hz): a picture shown less is between two poses
+
+
+def thin(r):
+    """A stage record without its in-between pictures (the user, 2026-12-26: a movement keeps its
+    first and last frames): a pose an actor only ever passes through, BETWEEN ticks at most, gives
+    its time to the pose that follows; beats left alike become one. The poses dropped."""
+    beats, poses = r['beats'], r['poses']
+    runs = {}                                       # slot -> [[pose, first beat, end, ticks]]
+    for i, b in enumerate(beats):
+        for a in b[4]:
+            seq = runs.setdefault(a[0] >> 4, [])
+            if seq and seq[-1][0] == a[4] and seq[-1][2] == i:
+                seq[-1][2:] = [i + 1, seq[-1][3] + b[0] + (999 if b[5] else 0)]
+            else:
+                seq.append([a[4], i, i + 1, b[0] + (999 if b[5] else 0)])
+    held = {}
+    for seq in runs.values():
+        for k, (pose, first, end, ticks) in enumerate(seq):
+            passing = 0 < k < len(seq) - 1 and ticks <= BETWEEN and seq[k + 1][1] == end
+            held[pose] = held.get(pose, False) or not passing
+    gone = [p for p in held if not held[p]]
+    for slot, seq in runs.items():
+        for k in range(len(seq) - 2, -1, -1):
+            if seq[k][0] in gone:
+                for b in beats[seq[k][1]:seq[k][2]]:
+                    for a in b[4]:
+                        if a[0] >> 4 == slot:
+                            a[4] = seq[k + 1][0]
+                seq[k][0] = seq[k + 1][0]
+    out = []
+    for b in beats:
+        if out and not b[5] and not out[-1][5] and b[1:5] == out[-1][1:5] and b[0] + out[-1][0] <= 250:
+            out[-1][0] += b[0]
+        else:
+            out.append(b)
+    kept = sorted({a[4] for b in out for a in b[4]})
+    for b in out:
+        for a in b[4]:
+            a[4] = kept.index(a[4])
+    r['beats'], r['poses'] = out, [poses[k] for k in kept]
+    return [poses[k] for k in range(len(poses)) if k not in kept]
+
+
 def record(sid, log=print):
     """The built scene as the package's stage record (tools/scene_stage.py): approved by the
     user first, it is what the game plays."""
     r = json.loads((folder(sid) / 'stage.json').read_text())
+    dropped = thin(r)
+    log('images de passage retirées : %s' % (', '.join('%s:%s' % (p[0], p[1]) for p in dropped) or 'aucune'))
     line = lambda v: json.dumps(v, ensure_ascii=False, separators=(',', ':'))                       # noqa: E731
     body = ['"%s":%s' % (k, line(v)) for k, v in r.items() if k not in ('poses', 'beats')]
     body += ['"%s":[\n%s\n]' % (k, ',\n'.join(line(v) for v in r[k])) for k in ('poses', 'beats')]

@@ -86,6 +86,23 @@ def portrait(disc, files, spr_name, look=None, palette=8):
     return bytes(interface.planes(convert(source, pal, approved(spr_name) if look is None else look), 32))
 
 
+# People the story's scenes show with a face of EVENT/EVTFACE.BIN (the original's message window
+# names it) or whose battle sheet no battle shipped so far needs.
+EVENT_FACES = [('Alma', 29), ('Balbanes', 0), ('Dycedarg', 3)]
+SCENE_PORTRAITS = [('Zalbag', 'ZARU')]
+EVENT_ALIASES = {'Lord Dycedarg': 'Dycedarg'}
+
+
+def evtface(disc, files, k, look=None):
+    """EVTFACE face k as the shipped portrait record (convert's planes)."""
+    b = disc.read(*files['EVENT/EVTFACE.BIN'])[k // 8 * 8192:(k // 8 + 1) * 8192]
+    f = np.frombuffer(b[k % 8 * 768:(k % 8 + 1) * 768], np.uint8)
+    img = np.empty(1536, np.uint8)
+    img[::2], img[1::2] = f & 15, f >> 4
+    pal = np.frombuffer(b[6144 + k % 8 * 32:6144 + k % 8 * 32 + 32], '<u2').astype(int)
+    return bytes(interface.planes(convert(np.ascontiguousarray(img.reshape(48, 32)), pal, look), 32))
+
+
 def main():
     import units,opening_assets,management_data
     from identity_assets import write_changed
@@ -103,9 +120,14 @@ def main():
             spr=management_data.SHEETS[k]+'_'+gender if k<management_data.CAREERS else 'RAMUZA'
             if 'BATTLE/'+spr+'.SPR'not in files:spr=spr.replace('_W','_M')if gender=='W'else spr.replace('_M','_W')
             management.append(store(spr))
-    assert len(faces)<=255
     index = {name: i for i, (name, _) in enumerate(PORTRAITS)}
     names = list(index.items()) + [(alias, index[name]) for alias, name in ALIASES.items()]
+    scene = {name: store(spr) for name, spr in SCENE_PORTRAITS}
+    for name, k in EVENT_FACES:
+        scene[name] = len(faces)
+        faces.append(evtface(disc, files, k))
+    names += list(scene.items()) + [(alias, scene[name]) for alias, name in EVENT_ALIASES.items()]
+    assert len(faces)<=255
     out = bytearray(b'FCP2') + bytes(2) + bytes([len(names)])
     for name, i in names:
         out += bytes([i]) + name.encode('ascii') + b'\0'
