@@ -222,7 +222,7 @@ def main():
     later = deepcopy(chapter)
     later.update(id=2, title='QA continuation fixture, not authored Chapter II', requires_flag=1,
                  previous=1, next=65535, routes=[{'band':3, 'prefix':'g'}], world_map=True)
-    later['variables'] = [n for n in chapter['variables'] if not n.startswith('ffo') and n not in ('ffs0', 'ffs9')]
+    later['variables'] = [n for n in chapter['variables'] if not n.startswith('ffo') and n not in ('ffs0', 'ffsq', 'ffs9')]
     later['steps'] = [{**s,'argument':300 if s['program']!='scene' else s['argument']} for s in chapter['steps'] if s.get('skip_flag')!=1]
     second, shared2, packs2 = packages.build(source, core, [later], out/'continuation', allow_unused=True)
     verify(packages.group_bytes(shared) == packages.group_bytes(shared2))

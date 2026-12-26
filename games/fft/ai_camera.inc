@@ -118,6 +118,7 @@ static void ai_camera(void)
 static u8 cam_want(u8 a)
 {
     u8 q;
+    if (a < NUNIT) st.cam_hand = 0;                // a turn opens
     if (st.ai) return 0;
     if (a < NUNIT && st.prot != 0xFF) { st.want = st.prot; st.prot = 0xFF; return 0; }
     if (st.scenery & SCENERY_CAM_STILL) return 0;
@@ -140,7 +141,8 @@ static u8 cam_want(u8 a)
 // picked the tower's view (19 markers seen, 26 where the camera stood, 31 in the best). So
 // was each view's depth decoded at run time: 2.5 to 3.1 M cycles a view (ti3ds-pc).
 // Another view only when it shows MOVE_GAIN markers more (a quarter turn for one dot would
-// only disorient); ties keep the nearer view, a quarter turn before a half one. The view stays
+// only disorient), and never away from the one the player turned to by hand this turn
+// (st.cam_hand); ties keep the nearer view, a quarter turn before a half one. The view stays
 // turned, as the dynamic camera's. Returns 1 while the reach is still being drawn.
 #define MOVE_GAIN 2
 #define MOVE_K 20                      // a pass over the tiles (fft.c *_K)
@@ -150,7 +152,7 @@ static u8 move_step(void)
     u8 n[4] = { 0, 0, 0, 0 }, now = st.rot, best = now, b = 0, r, q;
     u16 c;
     if (st.mode != M_TARGET || st.ai || st.turn || st.want != 0xFF || (st.scenery & SCENERY_CAM_STILL)
-        || (st.dbg & CAM_NO_MOVE) || t == cdesc) return 0;   // (t: a map without one)
+        || (st.dbg & CAM_NO_MOVE) || st.cam_hand || t == cdesc) return 0;   // (t: a map without one)
     if (W->ring_i < MAP_N) return 1;
     W->left -= MOVE_K;
     for (c = 0; c < MAP_N; c++, b >>= 4) {         // (a byte: two tiles, the even one low)

@@ -477,11 +477,11 @@ def collect(root):
         d = api('/fs/' + path)
         return d if raw else json.loads(d)
     new = states = 0
-    for e in get('bug-reports/', False)['entries']:
+    for e in get('bug-reports', False)['entries']:
         rid = e['name']
         if not e['dir'] or rid.startswith('.'):
             continue
-        names = {f['name'] for f in get(f'bug-reports/{rid}/', False)['entries']}
+        names = {f['name'] for f in get(f'bug-reports/{rid}', False)['entries']}
         if 'report.json' not in names:
             continue
         d = os.path.join(root, rid)

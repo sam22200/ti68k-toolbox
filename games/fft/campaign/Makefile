@@ -1040,7 +1040,7 @@ FX_POOL := 9512,3000
 # time exactly as any smaller bank does. It is how a verdict of "take the five
 # kilobyte one" is written down (campaign/EFFECT_CHOICES.md).
 FX_GAIN_POOL := 4756,1500
-OPENING_BANKS := $(addprefix ../opening/data/,$(addsuffix .89y,ffov0 ffov1 ffov2 ffov3 ffoa ffoi ffost ffod ffs0))
+OPENING_BANKS := $(addprefix ../opening/data/,$(addsuffix .89y,ffov0 ffov1 ffov2 ffov3 ffoa ffoi ffost ffod ffs0 ffsq))
 .PHONY: packed package-probe
 package-probe:
 	@mkdir -p x/package

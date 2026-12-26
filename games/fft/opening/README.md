@@ -62,9 +62,9 @@ banks and screenshots are ignored by git. Required assets are generated from
 the user's disc; no retail assets are embedded in the tracked source.
 
 - Only one chapel camera is stored (view 1 since 2026-12-23): a source-mesh cutaway of the
-  camera-side walls, 224x100 with two coverage-depth layers. No movie or per-dialogue screen.
-  Its people use the picture's own projection (`opening_assets.chapel_stage`); the former
-  formula left them 120 pixels beside the platform.
+  camera-side walls with two coverage-depth layers, 160x180 since 2026-12-25: the window comes
+  down it from the vault before the first line. Everyone's moves and poses come from the
+  chapel's stage record ([SCENE_STUDIO.md](../studio/SCENE_STUDIO.md), "A scene in the package").
   The unpacked view reuses the combat buffer.
 - Ovelia and Simon retain only two idle poses per facing. Delita retains walking
   poses, without unused attack/KO/armed poses. All logical mirrors reference

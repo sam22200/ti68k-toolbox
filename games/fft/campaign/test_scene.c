@@ -18,19 +18,26 @@ int main(void)
     // ffs0, Orbonne's title and chapel (opening/data)
     assert(!chdir("../opening/data"));
     sw_init(0);assert(st.open_stage==OPEN_TITLE);
-    assert(vbuf&&picture_bytes==6U*28*100); // widest picture in this set, not the engine maximum
+    assert(vbuf&&picture_bytes==6U*20*180); // the chapel, up to its vault; widest picture in this set, not the engine maximum
     press(K_ENTER);assert(st.open_stage==OPEN_TITLE);   // the launch key cannot hide the title
     for(i=0;i<110;i++)assert(sw_step(0));
     press(K_ENTER);assert(st.open_stage==OPEN_TITLE&&st.open_clock>120);  // ENTER starts the wipe
     for(i=0;i<40&&st.open_stage==OPEN_TITLE;i++)assert(sw_step(0));
     assert(st.open_stage==OPEN_CHAPEL);                // ...and the title leaves once wiped
+    {   // the window comes down from the vault a row at a time, then the first line opens
+        s16 v=st.open_vpan,top=v,n;
+        for(i=0;i<400&&!W->dialog_n;i++){
+            assert(sw_step(0));n=st.open_vpan;assert(n==v||n==v+1);v=n;
+        }
+        assert(!top&&v==80&&i>200&&i<300);
+    }
     for(i=0;i<30;i++)assert(sw_step(0));
     assert(st.open_reveal>30);press(K_CATALOG);assert(st.open_white);
     press(K_CATALOG);assert(!st.open_white);
     for(i=0;i<10;i++)assert(sw_step(0));
     prior=st.open_beat;press(K_ENTER);press(K_ENTER);assert(st.open_beat>prior);
-    for(i=0;i<1000&&sw_step(i%2?0:K_ENTER);i++){}  // every chapel message, then the fade
-    assert(i<1000&&chapter_completed());
+    for(i=0;i<4000&&sw_step(i%2?0:K_ENTER);i++){}  // every chapel message, then the fade
+    assert(i<4000&&chapter_completed());
     sw_init(0);for(i=0;i<110;i++)assert(sw_step(0));press(K_ENTER);
     for(i=0;i<40&&st.open_stage==OPEN_TITLE;i++)assert(sw_step(0));   // the wipe
     press(K_B);
@@ -76,8 +83,9 @@ int main(void)
     for(i=0;i<2000&&sw_step(i%2?0:K_ENTER);i++){}
     assert(i<2000&&chapter_completed());
     {   // ffs9, Alazlam's introduction (tools/prologue.py): a picture and its lines under it,
-        // letter by letter; [ENTER] completes the page, then turns it; four pictures, faded
-        int pages=0;u8 beat;
+        // letter by letter; [ENTER] completes the page, then turns it; four pictures, each replacing
+        // the one before from the bottom up, never through black
+        int pages=0;u8 beat,turned=0,top[20];
         sw_init(9);assert(set&&CAPTION&&st.set_id==9&&st.open_fade);
         for(i=0;i<30;i++)assert(sw_step(0));
         assert(W->dialog_n==2&&st.open_reveal>10&&st.open_reveal<W->dialog_total);
@@ -85,15 +93,20 @@ int main(void)
         press(K_ENTER);assert(st.open_beat==1&&!st.step);
         for(i=0;i<4000&&!st.done;i++){
             beat=(u8)(st.step*16+st.open_beat);assert(W->dialog_n<=4);
+            memcpy(top,rt_light+30*RT_PBYTES,20);
             sw_step(i%2?0:K_ENTER);pages+=beat!=(u8)(st.step*16+st.open_beat);
+            if(!st.done&&st.step!=beat/16){
+                turned++;assert(st.open_fade==DISSOLVE&&!memcmp(top,rt_light+30*RT_PBYTES,20));
+                while(st.open_fade){assert(st.open_fade>=DISSOLVE);assert(sw_step(0));}
+            }
         }
-        assert(st.done==1&&st.step==4&&pages==10);          // the 11 kept, one already turned, the end
+        assert(st.done==1&&st.step==4&&pages==10&&turned==3);          // the 11 kept, one already turned, the end
         sw_init(9);for(i=0;i<20;i++)assert(sw_step(0));     // skipped whole, asked first
         press(K_ESC);assert(st.skip_ask==1);press(K_DOWN);assert(st.skip_ask==2);
         assert(!sw_step(K_ENTER)&&chapter_completed());
     }
     fail_picture=1;game_scenario(0);assert(!set&&!vbuf&&!picture_bytes&&W&&acache);
-    fail_picture=0;game_scenario(0);assert(vbuf&&picture_bytes==6U*28*100);
+    fail_picture=0;game_scenario(0);assert(vbuf&&picture_bytes==6U*20*180);
     game_scenario(1);assert(vbuf&&picture_bytes==6U*20*100); // shrink on same-process reuse
     {   // A title card goes out as it came in (skill ti-art-refs): the text is there in the
         // hold, then wiped left to right to its background before the card leaves -- read from

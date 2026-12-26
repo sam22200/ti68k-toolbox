@@ -74,7 +74,7 @@ def check_scenes():
     run([ROOT/'tools/bin/ti-cc','-o',OUT/'scenechk','-DRT_CYCLES','-DCHECK_SCENE',HERE/'../campaign/check_native.c',*common,ROOT/'lib/unpack68k.s',ROOT/'tools/extgraph/lib/tilemap.a'])
     sbase=[ROOT/'tools/bin/ti-cycles','--max',10000]
     # ffov0 as chapter-01 installs it: the scene player takes the contour tail from it when ffcu has none
-    for name in ('ffs0','ffoa','ffca','ffcb','ffcu','ffcp','ffov0'):sbase+=['--file',DATA/(name+'.89y')]
+    for name in ('ffs0','ffsq','ffoa','ffca','ffcb','ffcu','ffcp','ffov0'):sbase+=['--file',DATA/(name+'.89y')]
     sbase+=['--file',HERE.parent/'campaign/data/ffflow.89y']
     title_golden={'title':'AFE4','launch-title':'AFE4'} # historical strip at the same30-frame reveal
     cases=(('title',0,30,empty),('launch-title',0,30,launch),('title-complete',0,120,empty),('prayer',0,240,empty),('prayer-white',0,240,palette),('chapel-long',0,420,intro))

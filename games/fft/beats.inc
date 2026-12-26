@@ -143,6 +143,14 @@ static void opening_positions(void)
         if(W->feet[slot].y!=y)W->feet[slot].y+=y>W->feet[slot].y?1:-1;
     }
     if(!ON_PICTURE&&b[3])st.open_seen|=0x8000;
+#ifdef BEATS_PICTURE
+    // A silent beat's bit 7: the window's rows spread over its hold, one at a time, instead of
+    // 8 every 4 ticks (the chapel's opening: the PS1's camera coming down from the vault)
+    if(ON_PICTURE&&PIC_TALL&&b[2]&&(b[0]&0x80)){
+        s16 far=beat_vpan(b)-st.open_vpan,k=far<0?-far:far,left=(s16)b[2]-(s16)st.open_clock;
+        if(k&&(left<=k||!((u16)left%(u16)((u16)left/(u16)k))))st.open_vpan+=far<0?-1:1;
+    }else
+#endif
     if(ON_PICTURE && !(st.tick&3)){
         // A partial final step must land on the target, not oscillate around it.
         // A tall picture (scene.c pan_jump): across the multiples of 8, down its beat_vpan.

@@ -321,7 +321,8 @@ static void step_start(void)
 }
 
 // A NARRATE step's text under its picture rather than over it, shaded (arg bit 1, tools/prologue.py):
-// its lines are cut by the builder ('\n'), and it fades to the next picture.
+// its lines are cut by the builder ('\n'). The next picture replaces it from the bottom row up, behind
+// a dithered band, never through black (open_gfx_step_image_crossfade); the text just changes.
 #define CAPTION (step_at(st.step)[0]==STEP_NARRATE&&step_at(st.step)[1]&2)
 #define CAPTION_Y 74
 static void caption_layout(void)
@@ -336,7 +337,14 @@ static void caption_layout(void)
 }
 static void text_layout(void){if(CAPTION)caption_layout();else opening_layout();}
 static void next_step(void) { st.step++; step_start(); }
-static void transition(void) { st.open_fade = 1; }
+#define DISSOLVE 32                      // open_fade from here: the rows replaced so far
+#define CAPTION_ROWS 72                  // tools/prologue.py's H
+static void transition(void)
+{
+    u8 from=CAPTION;
+    st.open_fade=1;
+    if(from&&st.step+1<RD16(set,5)&&step_at((u8)(st.step+1))[0]==STEP_NARRATE){next_step();st.open_fade=DISSOLVE;}
+}
 
 static void advance(void)
 {
@@ -556,11 +564,13 @@ u8 game_update(void)
     if(st.open_stage==OPEN_CHOICE)return scene_choice_update();
     {u8 skip=scene_skip_input(&st.skip_ask);if(skip){
         if(skip==2){tilog("scene skipped at step %u",st.step);return scene_skip_remaining();}
+        if(st.open_fade>=DISSOLVE)st.open_fade=0;   // the question is drawn on rows the dissolve would keep
         return 1;
     }}
     W->actor_budget = 1; W->actor_misses = W->actor_mirror = 0; W->ac_now++;
     st.tick++; if (st.open_clock < 250) st.open_clock++;
-    if (st.open_fade) {                 // out over 8 frames, the next step in over 8 more
+    if (st.open_fade >= DISSOLVE) { if (++st.open_fade == DISSOLVE + CAPTION_ROWS + 8) st.open_fade = 0; }
+    else if (st.open_fade) {            // out over 8 frames, the next step in over 8 more
         if (++st.open_fade == 9) { next_step(); if (st.done) return 0; st.open_fade = 9; }
         else if (st.open_fade >= 17) st.open_fade = 0;
         return 1;
@@ -690,9 +700,25 @@ static void draw_card(void)
     }
 }
 
+// The captions' next picture coming in: a row not reached yet stays as the screen holds it, the
+// eight rows of the front take its pixels by quarters.
+static void draw_dissolve(void)
+{
+    static const u8 part[4]={0x88,0xAA,0xEE,0xFF};
+    u8 i,k,m;
+    for(i=0;i<CAPTION_ROWS;i++){
+        s16 in=(s16)(st.open_fade-DISSOLVE)-(CAPTION_ROWS-1-i);
+        const u8 *q=vbuf+(u16)i*pic_stride;
+        u8 *l=(u8 *)rt_light+(u16)i*RT_PBYTES,*d=(u8 *)rt_dark+(u16)i*RT_PBYTES;
+        if(in<=0)continue;
+        m=part[in<8?in>>1:3];if(i&1)m=(u8)(m<<1|m>>7);
+        for(k=0;k<20;k++){l[k]^=(u8)((l[k]^q[k])&m);d[k]^=(u8)((d[k]^q[pic_plane+k])&m);}
+    }
+}
 static void draw_picture(void)
 {
     u8 i=0;
+    if(st.open_fade>=DISSOLVE){draw_dissolve();i=CAPTION_ROWS;}
     if(st.open_vpan<0){                     // the sky above the picture: blank rows
         i=(u8)(st.open_vpan<-100?100:-st.open_vpan);
         memset(rt_light,0,(u16)i*RT_PBYTES);memset(rt_dark,0,(u16)i*RT_PBYTES);
@@ -813,7 +839,7 @@ void game_render(void)
             if (W->dialog_drawn != 0xFFFF || W->actor_budget) { ZB(22); opening_dialog_draw(); ZE(22); }
         }
     }
-    if (st.open_fade) fade_draw(st.open_fade);
+    if (st.open_fade && st.open_fade < DISSOLVE) fade_draw(st.open_fade);
     if(st.skip_ask)scene_skip_draw(st.skip_ask,rt_frame);
     if(st.open_stage==OPEN_CHOICE)scene_choice_draw(choice_record(),st.choice_row,st.choice_error,rt_frame);
 }

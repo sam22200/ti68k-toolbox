@@ -40,8 +40,8 @@ def main():
          ROOT/'lib/unpack68k.s',ROOT/'tools/extgraph/lib/tilemap.a'])
     for name in ('ffgd','ffcj'):run([ROOT/'tools/gcc4ti-bin/bin/ttbin2oth','-89','dat',name+'.bin',name],fixture)
     cmd=[ROOT/'tools/bin/ti-cycles','--frames',0,'--arg',61,'--max',10000]
-    for bank in 'ffbm ffbn ffbo ffbp ffbq ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb ffcj ffov0 ffov1 ffov2 ffov3 ffoa ffoi ffost ffod ffs0'.split():
-        cmd+=['--file',(fixture if bank in ('ffgd','ffcj')else HERE.parent/'opening/data' if bank in ('ffov0','ffov1','ffov2','ffov3','ffoa','ffoi','ffost','ffod','ffs0')else HERE/'data')/(bank+'.89y')]
+    for bank in 'ffbm ffbn ffbo ffbp ffbq ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb ffcj ffov0 ffov1 ffov2 ffov3 ffoa ffoi ffost ffod ffs0 ffsq'.split():
+        cmd+=['--file',(fixture if bank in ('ffgd','ffcj')else HERE.parent/'opening/data' if bank in ('ffov0','ffov1','ffov2','ffov3','ffoa','ffoi','ffost','ffod','ffs0','ffsq')else HERE/'data')/(bank+'.89y')]
     native=run([*cmd,out/'areact.89z']);(out/'native.log').write_text(native)
     m=re.search(r'area_ct (\w+) failures 0 checks (\d+)',pc);assert m,pc
     values=[int(v,16)for v in re.findall(r'value: .*?\(0x([0-9a-f]+)\)',native)]

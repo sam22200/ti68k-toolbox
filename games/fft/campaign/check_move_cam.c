@@ -183,6 +183,24 @@ int main(void)
             }
             check("...where the arrows move the cursor", moved);
         }
+        {   // the player's own rotation wins (3DS report 3a0d79f3): the view turned by hand to
+            // tc_from, Move opened at once keeps it, and so does a Move reopened; the next
+            // turn's Move has its camera again
+            u8 g, back;
+            sw_init(261); unit_place(&st.unit[st.act], (u8)tc_cell); cursor_place((u8)tc_cell);
+            st.rot = (u8)((tc_from + 3) & 3); hl_seq++; st.want = st.prot = 0xFF;
+            for (g = 0; g < 4; g++) step(0);
+            step(K_F1); for (g = 0; g < 12; g++) step(0);
+            check("by hand: [F1] turned the view", st.rot == tc_from && !st.turn);
+            for (back = 0; back < 2; back++) {
+                st.menu = MN_MOVE; step(K_ENTER);
+                for (g = 0; g < 60; g++) step(0);
+                check("by hand: Move keeps the player's view", st.mode == M_TARGET && st.rot == tc_from);
+                step(K_ESC); for (g = 0; g < 4; g++) step(0);
+            }
+            turn_start();
+            check("by hand: the next turn's Move has its camera again", !st.cam_hand);
+        }
         check("actions only: Move keeps the view", open_move(261, tc_cell, tc_from, 1, RT_NULL) == tc_from);
         check("still: Move keeps the view", open_move(261, tc_cell, tc_from, 2, RT_NULL) == tc_from);
     }

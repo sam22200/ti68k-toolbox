@@ -30,6 +30,8 @@ A picture is the last check, never the source.
   moves to 10.
 - **Dead time is cut**: the black before the first picture, a silence over 2 s where nothing moves.
   After a narration card, the camera goes at once to where the PS1's comes to rest.
+- **The scene keeps its opening move**: a PS1 camera that comes down on the stage before the first
+  line does so on the TI too, at the PS1's length (001: 8 s). The fixed shots start after it.
 - **People carried, hugged or riding are one picture**, one outline around the whole.
 - **A blow is one picture**: bearer, blade and trail.
 - **A scene on a map that is also fought on shows the map Studio's rip.** The scene decides view,
@@ -54,6 +56,31 @@ $PY games/fft/studio/scenepilot_ti.py S  # the same through the real player (the
 $PY games/fft/studio/scenebatch.py 1     # a whole chapter; --scenes 003@6,035 ; --all-groups
 ```
 
+### The scroll
+
+- **Automatic**: the window follows the PS1's camera from the trace (`frame_windows`, `settles`),
+  the picture is the rectangle it travels, a blank sky above it is not stored. Nothing to set.
+- **By hand, one line in `scenepilot.OPENING`**: an opening the PS1 plays zoomed or turning
+  (the TI has neither). Give the rows to come down, the TI frames per row, the PS1 pictures it
+  stands for, and a trim that keeps the walls whole up there. How to tell: lay out the film's pictures before the first
+  line; a camera whose zoom or yaw changes there needs it. Rows in multiples of 8.
+- Check above the stage at full height first: a near wall cut low leaves its cornice in mid-air (the trim's `tops`).
+- **The way out is automatic too** (`Stage.leaves`): after the last line the window climbs to the sky, or goes
+  down, as the PS1's camera does. A zoom out becomes a climb: the user's rule.
+- Do not look for never-shown parts to strip: 0.6 % measured (SCENE_STUDIO.md, "Storage").
+
+### Into the game, once the user has approved the film
+
+```sh
+$PY games/fft/studio/scenepilot_ti.py S record    # manifest/scenes/stages/S.json: numbers only, committed
+```
+
+Then its set in `tools/scenes.py` (001's `opening()` is the model: `scene_stage.compiled`), its rule in the
+Makefile, its variables and step in `campaign/packages/chapter-NN.json`, `test_scene.c`. No picture
+or text goes in git: they come from the disc at build time. Several scenes share one pose bank
+(`scenepilot_ti.pooled`; `scene_stage.compiled` makes a bank for one scene only, so extend it with the second).
+A film nobody has put in the package is not in the game: say so when showing it.
+
 `003@6` is event 6 of scene 003, played as a scene of its own. Output goes to `x/studio/scenes/`:
 local, disc-derived, never committed. Show the user PS1 and TI films side by side, then a sheet of
 the new pictures to approve.
@@ -65,7 +92,15 @@ the new pictures to approve.
 | `studio/scenegroups.py` | glued bodies and blows as one picture |
 | `studio/scenepilot_ti.py`, `scenebatch.py` | the build for the real player, the comparison, a chapter |
 | `tools/scene_picture.py`, `tools/scene_pack.py` | the picture's recipe, the shipped layout |
-| `campaign/scene.c` | the player on the calculator |
+| `tools/scene_stage.py`, `manifest/scenes/stages/` | a scene of the package from its stage record |
+| `campaign/scene.c`, `beats.inc` | the player on the calculator |
+
+## Face to face: propose, never decide
+
+`scenepilot_ti.py S` lists in `build.json` (`splits`) the lines whose two speakers the PS1 shows together but the
+TI's 160x100 cannot. Show them to the user, who picks normal or face to face per scene (`staging`,
+web or 3DS). Never for a shot and reverse shot the PS1 cuts between. The split runs on map beats;
+the scene player does not have it yet: say so before proposing it on a cinematic scene.
 
 ## Checks
 
@@ -88,7 +123,8 @@ the new pictures to approve.
 - The film jumps to the scenario with Ramza alone: a guest's line can be missing.
 - Do not flip the view in record 001 by hand: the shipped opening is built from it.
 
-## State (2026-12-23)
+## State (2026-12-25)
 
-Shipped: the chapel (001). The 17 scenes of chapter I play and were reviewed; they are not in the package yet.
+001 plays its film version, descent included, from its stage record. The other scenes of chapter I
+play as films and were reviewed; they are not in the package yet.
 Scenes on battle maps show the map's pixels but still carry their own copy, about 4 KB each.

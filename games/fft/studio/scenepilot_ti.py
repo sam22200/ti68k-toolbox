@@ -33,30 +33,16 @@ import scenepilot as sp
 FFT = sc.FFT
 sys.path.insert(0, str(FFT / 'tools'))
 import scene_pack  # noqa: E402
+import scene_stage  # noqa: E402
 import scenes  # noqa: E402
+from scene_stage import ascii_text, bank_frames  # noqa: E402
 
 TI_HZ = 32
 EVENT = 14
 SET, BANK = 'ffs3', 'ffsq'
 GFX0 = 12                                    # gfx 12: a glide over the beat's hold, no walk cycle (beats.inc)
 SLOTS = 13                                   # scene.c's ACTOR_SLOTS (NUNIT + 2)
-ASCII = {'…': '...', '’': "'", '‘': "'", '“': '"', '”': '"', '—': '-'}
 
-
-def ascii_text(s):
-    for a, b in ASCII.items():
-        s = s.replace(a, b)
-    return ''.join(c if 32 <= ord(c) < 127 else '?' for c in s)
-
-
-def bank_frames(name):
-    """The 208-byte records of a bank (u16 count, u16 offsets from the end of the table)."""
-    import extract
-    raw = (FFT / 'campaign/data' / (name + '.bin')).read_bytes()
-    n = struct.unpack_from('>H', raw)[0]
-    offs = list(struct.unpack_from('>%dH' % n, raw, 2)) + [len(raw) - 2 - 2 * n]
-    base = 2 + 2 * n
-    return [extract.unlzsa1(raw[base + offs[k]:base + offs[k + 1]])[:208] for k in range(n)]
 
 
 # Event-only persons speak with a face of EVENT/EVTFACE.BIN (OBSERVED: 8 blocks of 8192 bytes,
@@ -385,6 +371,25 @@ def frame_windows(beats, pan_y=PAN_Y):
     return min(xs), min(ys), max(xs) - min(xs) + 160, max(ys) - min(ys) + 100
 
 
+def far_pairs(st, beats, slot, ox, oy):
+    """The lines the TI's window cannot frame with both who speak, though the PS1 shows them
+    together: where a face to face (campaign/FACE_TO_FACE.md) is worth proposing. A list for
+    the user, who alone decides; [(line, speaker, the one out of frame)]."""
+    talk = [b for b in beats if b['text']]
+    out, said = {}, [st.speaker_of(dict(speaker=b['speaker'])) for b in talk]
+    for n, b in enumerate(talk):
+        if said[n] is None:
+            continue
+        here = {a[0] >> 4: (a, v) for a, v in zip(b['actors'], b['seen'])}
+        for other in {said[n], *said[max(0, n - 1):n + 2]} - {None}:
+            a, seen = here.get(slot.get(other), (None, False))
+            if a is not None and seen and not (0 <= a[2] + ox - b['win'][0] <= 160
+                                                          and 13 <= a[3] + oy - b['win'][1] <= 105) \
+                    and here.get(slot.get(said[n]), (0, False))[1]:
+                out.setdefault((b['line'], st.who[said[n]]['key'], st.who[other]['key']))
+    return [list(k) for k in out]
+
+
 def folder(sid):
     """A scene's trial (x/studio/scenes/S/ti-real), a part's beside it (003@6: ti-real-6)."""
     whole, ev = sp.part(sid)
@@ -683,14 +688,15 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             span = int(round(t1 * TI_HZ)) - cum
             # each page is a beat of its own: its stage is the line's while that page is read
             # (the line's time shared by length), its trace time the page's start
-            done = 0
+            done = at = 0
             for x in parts:
                 ta, tb = t + (t1 - t) * done / total, t + (t1 - t) * (done + len(x)) / total
                 done += len(x)
                 beats.append(dict(event=ev, actors=line_state(ta, tb, (ta + tb) / 2) if len(parts) > 1 else acts,
                                   hold=0, speaker=speaker, text=x, t=ta, line=ln['message'],
-                                  dwell=int(round(span * len(x) / total)), tc=(ta + tb) / 2,
+                                  dwell=int(round(span * len(x) / total)), tc=(ta + tb) / 2, page=(at, at + len(x)),
                                   ends=ends(ta, tb), who=standing(st.speaker_of(ln), (ta + tb) / 2)))
+                at += len(x) + 1
             cum += span
             last, glued_last = owners((t + t1) / 2), {id(e) for e in glued_at((t + t1) / 2)}
             k += 1
@@ -787,6 +793,52 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         if pw // 8 * 6 * (ph - sky) <= PICTURE_MAX or ph <= 100:
             break
         down = ph - 108                        # too big a block: a window's step less to go down
+    # the opening's descent (scenepilot.OPENING): the first stage held at the top of the
+    # picture, then the window down to it over the second beat's hold
+    dive = sp.OPENING.get(st.sid) if st.part == st.sid else None
+    if dive:
+        x, y = beats[0]['win']
+        assert not sky and (x, y) == (ox, oy), 'the opening starts on the lowest left window'
+        oy -= dive['rows']
+        ph += dive['rows']
+        first = dict(beats[0], hold=dive['still'], win=(x, oy), t=0, tc=0)
+        while not beats[0]['text']:            # the descent stands for the wait before the first line
+            del beats[0]
+        beats[:0] = [first, dict(first, hold=dive['rows'] * dive['ticks'], win=(x, y), event=EVENT | 0x80)]
+    # the PS1's camera leaves after the last line (Stage.leaves): the window goes with it, its
+    # rows spread over each hold (a beat's bit 7), then the scene fades
+    out_ = st.leaves()
+    if out_:
+        go, gone, rows = out_
+        # a row a tick at most, and half as long again as the PS1's at most: no long empty sky
+        most = int((gone - go) * TI_HZ * 1.5) // 8 * 8
+        rows = max(-most, min(most, rows))
+        if dive:
+            rows = -dive['rows']               # 001: back up the picture the descent stored
+        while rows < 0 and (oy - (beats[-1]['win'][1] + rows) + ph > ROWS_MAX + SKY_MAX
+                            or beats[-1]['win'][1] + rows < oy and top - beats[-1]['win'][1] - rows > SKY_MAX):
+            rows += 8
+        last = max(k for k, b in enumerate(beats) if b['text'])
+        tail = [b for b in beats[last + 1:] if b['tc'] > go + 1e-6]
+        del beats[len(beats) - len(tail):]
+        at, (x, y0) = go, beats[-1]['win']
+        tail = [b for b in tail if b['tc'] - b['hold'] / TI_HZ < gone] or [dict(beats[-1], text='', speaker='', line=None, tc=gone, event=EVENT)]
+        ticks = max(int((gone - go) * TI_HZ), abs(rows), sum(b['hold'] for b in tail))
+        short = ticks - sum(b['hold'] for b in tail)
+        tail[-1] = dict(tail[-1], hold=tail[-1]['hold'] + short)
+        while tail[-1]['hold'] > 240:
+            h = tail[-1]['hold']
+            tail[-1:] = [dict(tail[-1], hold=240), dict(tail[-1], hold=h - 240)]
+        run = 0
+        for b in tail:
+            run += b['hold']
+            b['win'] = (x, y0 + int(rows * run / ticks) // 8 * 8)
+            b['event'] = EVENT | 0x80
+        beats += tail
+        lo, hi = min(b['win'][1] for b in beats), max(b['win'][1] for b in beats)
+        oy, ph = lo, hi - lo + 100
+        sky = max(0, min(SKY_MAX, (top - oy) // 8 * 8, ph - 100))
+        log('%s: the camera leaves by %d rows in %.1f s (PS1 %.1f s)' % (sid, rows, ticks / TI_HZ, gone - go))
     # a camera that moves just before a line has arrived when its box opens
     for a, b, c in zip(beats, beats[1:], beats[2:]):
         far = max(abs(b['win'][0] - a['win'][0]), abs(b['win'][1] - a['win'][1]))
@@ -800,17 +852,19 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         b['vstep'] = (b['win'][1] - oy) >> 3
         b['pan'] = (b['win'][0] - ox) | b['vstep'] & 7
         b['actors'] = tuple((g, f, x - ox, y - oy - sky, q) for g, f, x, y, q in b['actors'])
+    splits = far_pairs(st, beats, slot, ox, oy + sky)
     planes = spic.window(p['planes'], fx + ox, fy + oy + sky, pw, ph - sky).tobytes()
     stride = pw // 8 | (ph - sky - 100) // 8 << 8 | (sky // 8 & 7) << 13 | (sky // 8 >> 3) << 6
     # the beats' bank (opening_assets.dialogue's layout), one STORY step
     blob = []
     for b in beats:
-        assert len(b['actors']) <= 13 and b['vstep'] < 128
-        r = bytearray((b['event'], len(b['actors']) | b['vstep'] >> 3 << 4, b['hold'], b['pan']))
-        for g, face, x, y, pose in b['actors']:
-            r += struct.pack('>BBhhH', g, face, x, y, pose)
-        r += b['speaker'].encode('ascii') + b'\0' + b['text'].encode('ascii') + b'\0'
-        blob.append(bytes(r))
+        blob.append(scene_stage.beat(b['event'], b['hold'], b['pan'] & ~7, b['vstep'], b['actors'], b['speaker'], b['text']))
+    stage = dict(scene=sid, view=st.rot, trim=st.trim, outline=st.outline,
+                 window=dict(x=fx + ox, y=fy + oy + sky, w=pw, h=ph - sky, sky=sky),
+                 poses=[[int(sheet), pid, bool(flip)] for sheet, pid, flip in logical],
+                 beats=[[b['hold'], b['event'] >> 7, b['pan'] & ~7, b['vstep'], [list(map(int, a)) for a in b['actors']],
+                         [b['line'], *b['page']] if b['text'] else None] for b in beats])
+    (out / 'stage.json').write_text(json.dumps(stage))
     parts = dict(planes=planes, stride=stride, cols=pw // 8, rows=ph - sky, pan=beats[0]['pan'],
                  block=scenes.beat_block(blob), table=table, old=len(old), new=new)
     (out / 'parts.pickle').write_bytes(pickle.dumps(parts))
@@ -834,6 +888,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                 unsupported={str(c): dict(key=st.who[c]['key'], sheet=st.who[c]['sheet']) for c in unsupported},
                 wide={str(c): dict(key=st.who[c]['key'], sheet=st.who[c]['sheet'], slots=[slot[c], slot[c] + 1])
                       for c in sorted(halves)},
+                splits=splits,
                 trace=[dict(t=b['t'], line=b['line'], hold=b['hold'], speaker=b['speaker'], dwell=b.get('dwell'),
                             win=[b['win'][0] - ox, b['win'][1] - oy], top=bool(b['event'] & 0x80),
                             actors=[dict(slot=a[0] >> 4, gfx=a[0] & 15, depth=a[1] >> 2, flip=bool(a[1] & 2),
@@ -849,6 +904,19 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
            info['bytes']['ffcp_added'], added, missing))
     log('%d beats : %d répliques, %d silencieux' % (len(beats), info['dialogue'], info['silent']))
     return info
+
+
+def record(sid, log=print):
+    """The built scene as the package's stage record (tools/scene_stage.py): approved by the
+    user first, it is what the game plays."""
+    r = json.loads((folder(sid) / 'stage.json').read_text())
+    line = lambda v: json.dumps(v, ensure_ascii=False, separators=(',', ':'))                       # noqa: E731
+    body = ['"%s":%s' % (k, line(v)) for k, v in r.items() if k not in ('poses', 'beats')]
+    body += ['"%s":[\n%s\n]' % (k, ',\n'.join(line(v) for v in r[k])) for k in ('poses', 'beats')]
+    scene_stage.STAGES.mkdir(exist_ok=True)
+    path = scene_stage.STAGES / (sid + '.json')
+    path.write_text('{\n' + ',\n'.join(body) + '\n}\n')
+    log('%s : %d beats, %d poses, %d octets' % (path, len(r['beats']), len(r['poses']), path.stat().st_size))
 
 
 def packed(parts, pool):
@@ -1238,12 +1306,19 @@ def gifs(sid='00d', fps=16, side_fps=5, log=print):
     snaps = [(clk(s_['f'] / sp.T60), s_['i']) for s_ in sc.cast(sp.part(sid)[0])['cast']]
     snaps = [(t_, i) for t_, i in snaps if t_ is not None]
     ti, side = [], []
+    dive = sp.OPENING.get(sid)
+    down = (dive['still'] + dive['rows'] * dive['ticks']) / TI_HZ if dive else 0
+    lead = down - json.loads((out / 'build.json').read_text())['trace'][2]['t'] if dive else 0
     for f in range(0, len(px), TI_HZ // fps):
         ti.append(Image.fromarray(sp.ti_rgb(px[f])))
     for k in range(int(len(px) / TI_HZ * side_fps)):
         t = k / side_fps
         f = min(len(px) - 1, int(round(t * TI_HZ)))
-        j = min(len(frames) - 1, int(np.interp(t, [u for u, _ in snaps], [i for _, i in snaps])))
+        # the opening's descent: the PS1's own, then the first line where both cameras stand
+        j = int(np.interp(t - lead, [u for u, _ in snaps], [i for _, i in snaps]))
+        if dive:
+            j = max(j, dive['ps1'][1]) if t >= down else int(np.interp(t, (0, down), dive['ps1']))
+        j = min(len(frames) - 1, j)
         ps1 = Image.open(frames[j]).convert('RGB') if frames else Image.new('RGB', (256, 240))
         c = Image.new('RGB', (256 + 8 + 320, 240 + 14), (20, 20, 20))
         c.paste(ps1, (0, 14))
@@ -1262,7 +1337,7 @@ def gifs(sid='00d', fps=16, side_fps=5, log=print):
 
 
 if __name__ == '__main__':
-    # scenepilot_ti.py SID [--rows N] [play | measure | compare | gifs | publish]
+    # scenepilot_ti.py SID [--rows N] [play | measure | compare | gifs | record | publish]
     args = sys.argv[1:]
     sid = args[0] if args else '00d'
     rows = int(args[args.index('--rows') + 1]) if '--rows' in args else 3
@@ -1274,6 +1349,8 @@ if __name__ == '__main__':
         compare(sid)
     elif 'gifs' in args:
         gifs(sid)
+    elif 'record' in args:
+        record(sid)
     elif 'publish' in args:
         publish(sid)
     else:
