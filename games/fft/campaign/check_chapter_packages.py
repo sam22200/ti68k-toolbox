@@ -95,6 +95,9 @@ def synthetic(core, chapter):
                 for i in range(96):_s.pack_into('>HHBB',head,8+6*i,738,743,1,0)
                 for i in range(96,173):_s.pack_into('>H',head,584+2*(i-96),738)
                 _s.pack_into('>H',head,4,738+len(body));raw=bytes(head)+body
+        if name=='ffgo':                          # its rows name the chapter's own routes
+            import objective_bank
+            raw=objective_bank.build(json.loads((HERE.parent/'manifest/objectives.json').read_text()))
         if name=='ffsv':
             # The packager validates this one against the spec it was given
             # (chapter_packages.py: "Service event bindings mismatch"), so the
@@ -113,8 +116,12 @@ def synthetic(core, chapter):
             words[44] = band[name[2]]                                     # and map: two shipped
             words[52] = {'o': 56, 'g': 22}.get(name[2], ships.get(name[2], 85))   # routes differ (072)
             words[17]=106
+            for s in chapter['steps']:            # a story battle's flag is its descriptor's
+                if s['program']=='battle' and s['argument']//100==band[name[2]]:words[44]=s['skip_flag']
             raw = b'FCD5'+struct.pack('>51H', *words[2:])
             units=bytearray(28*11);units[11]=2
+            for g in chapter['persistent_guests']:            # (an imposed guest: team 2)
+                if g['route']==name[2]:units[28*g['slot']+11]=2
             raw+=units
         code = name.startswith('fft') and not name.endswith('core') and name != 'fftitle'
         source[name] = packages.Variable(name, 0x21 if code else 0x1c,
@@ -222,8 +229,10 @@ def main():
     later = deepcopy(chapter)
     later.update(id=2, title='QA continuation fixture, not authored Chapter II', requires_flag=1,
                  previous=1, next=65535, routes=[{'band':3, 'prefix':'g'}], world_map=True)
-    later['variables'] = [n for n in chapter['variables'] if not n.startswith('ffo') and n not in ('ffs0', 'ffsq', 'ffs9')]
-    later['steps'] = [{**s,'argument':300 if s['program']!='scene' else s['argument']} for s in chapter['steps'] if s.get('skip_flag')!=1]
+    later['persistent_guests'] = [g for g in chapter['persistent_guests'] if g['route']=='g']
+    later['variables'] = [n for n in chapter['variables'] if not n.startswith('ffo') and n not in ('ffs0', 'ffsq', 'ffs9', 'ffgo')]
+    later['steps'] = [{**s,'argument':300 if s['program']!='scene' else s['argument']} for s in chapter['steps']
+                      if s.get('skip_flag')!=1 and s['argument']!=1000]
     second, shared2, packs2 = packages.build(source, core, [later], out/'continuation', allow_unused=True)
     verify(packages.group_bytes(shared) == packages.group_bytes(shared2))
     verify(second['core_key'] == report['core_key'])

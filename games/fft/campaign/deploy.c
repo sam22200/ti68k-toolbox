@@ -61,7 +61,13 @@ void game_init(void)
     stats_unit=255;dirty=1;deploy_sheet=0;sheet_buf=RT_NULL;
     rt_state=&dp;rt_state_size=sizeof dp;
 }
-void game_scenario(u16 n){(void)n;slide=SLIDE_FRAMES;if(flowbank&&bank)deploy_init();}
+void game_scenario(u16 n)
+{
+    slide=SLIDE_FRAMES;
+    if(!flowbank||!bank)return;
+    deploy_stage=qstaged(flowbank,n>=100?n:200,0,0);
+    if(deploy_stage)deploy_init();else flowbank=RT_NULL;   // no such battle: "Missing flow data"
+}
 u8 chapter_completed(void){return dp.done;}
 #include "../../../lib/tilog.h"
 static u8 deploy_exit(void){if(sheet_buf)sheet_close();if(cache)free(cache);cache=RT_NULL;return 0;}
@@ -177,8 +183,9 @@ static void deploy_orientation(void)
 static void deploy_background(void)
 {
     u8 r,c; s16 diagonal;
-    draw_clear();heading("Deploy: Gariland");
+    draw_clear();
     if(!flowbank||!bank||!save.n){black(3,40,"Missing flow data");return;}
+    heading(QS_TITLE(flowbank,deploy_stage));
     draw_rect(0,38,160,1,C_WHITE);
     black(2,45,"Squad 1");black(2,52,"Limit");number(26,52,deploy_rules()[2]);
     black(2,59,"Left");

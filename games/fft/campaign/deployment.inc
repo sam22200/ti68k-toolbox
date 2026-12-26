@@ -3,7 +3,8 @@
 typedef struct {u8 row,col,unit,n,confirm,note,done;u8 placed[25];} Deployment;
 static Deployment dp;
 static const u8 *flowbank;
-static const u8 *deploy_rules(void){return qpart(flowbank,Q_DEPLOY);}
+static const u8 *deploy_stage;              // the battle placed for (flow.h Q_STAGED)
+static const u8 *deploy_rules(void){return QS_DEPLOY(flowbank,deploy_stage);}
 static const u8 *deploy_cell(u8 n){return deploy_rules()+4+3*n;}
 static void deploy_move(s16 dr,s16 dc)
 {
@@ -78,7 +79,8 @@ static u8 deploy_commit(void)
         const u8 *c=deploy_cell(i);u8 *p=save.deploy[n++];
         p[0]=dp.placed[i];p[1]=c[1];p[2]=c[2];p[3]=deploy_rules()[3];
     }
-    save.deploy_n=n;memcpy(save.deploy_battle,deploy_rules(),2);save.flow=2;
+    save.deploy_n=n;memcpy(save.deploy_battle,deploy_rules(),2);
+    if(qword(deploy_rules())==200)save.flow=2;       // Gariland: the first chain's steps count on it
     if(!rt_save(SAVE_NAME,&save,sizeof save)){dp.note=5;return 0;}
     dp.done=1;return 1;
 }

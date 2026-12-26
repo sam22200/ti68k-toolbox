@@ -68,23 +68,23 @@ int main(int argc, char **argv)
     char one[600], two[600];
     assert(argc == 3);
     snprintf(one, sizeof one, "%s", argv[1]); snprintf(two, sizeof two, "%s", argv[2]);
-    memset(done, 0, sizeof done); done[0] = 2;             // Chapter I's completion flag (2)
+    memset(done, 0, sizeof done); done[0] = 7;             // Chapter I over: its battles (1, 2) and its completion flag (3)
 
     // A. Chapter II on a save that has not finished Chapter I: refused, and it names
     //    the chapter to install first rather than starting on a save it cannot use.
-    CHECK(run(two, NULL, 3, quit, 0, &notice) == FP_PREVIOUS);
+    CHECK(run(two, NULL, 99, quit, 0, &notice) == FP_PREVIOUS);
     CHECK(notice.requested == 1);
     CHECK(!map_calls);
 
     // B. Chapter II on a finished Chapter I: it runs, its scene completes it, and the
     //    map is told so on its very first call. No chapter follows, so FP_MAP_LAST.
-    CHECK(run(two, done, 3, quit, 1, &notice) == FP_OK);
+    CHECK(run(two, done, 99, quit, 1, &notice) == FP_OK);
     CHECK(map_calls == 1);
     CHECK(map_arg[0] == FP_MAP_HANDOFF + FP_MAP_CHAPTER * FP_MAP_LAST);
 
     // C. A destination whose band this pack does not carry does not end the program:
     //    the map is reopened with the panel, and the player stays where they were.
-    CHECK(run(two, done, 3, stray, 2, &notice) == FP_OK);
+    CHECK(run(two, done, 99, stray, 2, &notice) == FP_OK);
     CHECK(map_calls == 2);
     CHECK(map_arg[0] == FP_MAP_HANDOFF + FP_MAP_CHAPTER * FP_MAP_LAST);
     CHECK(map_arg[1] == FP_MAP_HANDOFF + FP_MAP_CHAPTER * FP_MAP_LAST);

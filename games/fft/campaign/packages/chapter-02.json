@@ -3,8 +3,8 @@
   "id": 2,
   "title": "Chapter II skeleton: the other end of the handover",
   "complete": false,
-  "requires_flag": 2,
-  "completion_flag": 3,
+  "requires_flag": 3,
+  "completion_flag": 99,
   "previous": 1,
   "next": 65535,
   "world_map": true,
@@ -31,7 +31,7 @@
     {
       "program": "scene",
       "argument": 0,
-      "skip_flag": 3
+      "skip_flag": 99
     }
   ],
   "variables": [

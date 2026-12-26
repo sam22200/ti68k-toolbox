@@ -185,6 +185,12 @@ static const u8 *story(u8 i)
     for (; n; n--, s += 6) if (s[0] == i) return s;
     return RT_NULL;
 }
+// the door of the story waiting at the party's place (pack_story.h FP_FROM_MAP), 0: none
+static u16 story_door(void)
+{
+    const u8 *s = story(wm.at);
+    return s && !(s[4] && flag((u8)(s[4] - 1))) ? b16(s + 2) : 0;   // (at a place not shown: never)
+}
 u8 shown(u8 i)
 {
     const u8 *s = story(i);
@@ -261,6 +267,14 @@ static void travel_step(void)            // a pixel a frame along the route's po
     }
     wm.step = 0;
     if (++wm.leg == wm.legs) arrive();
+    else if (story_door()) { wm.legs = wm.leg; arrive(); }   // the story stops the party on its way
+}
+
+static u8 leave(u16 result);
+static u8 travel(void)                   // two points a frame; a place where the story waits starts it
+{
+    travel_step(); if (wm.moving) travel_step();
+    return wm.moving || !story_door() ? 1 : leave(story_door());
 }
 
 // ------------------------------------------------- a town's services, a field's encounters
@@ -934,7 +948,7 @@ u8 game_update(void)
     wm.tick++;
     if (fade && ++fade >= 17) fade = 0;
     if (!bank || !mgb) return !(key & K_ESC);
-    if (wm.moving) { travel_step(); if(wm.moving)travel_step(); return 1; }
+    if (wm.moving) return travel();
     if (wm.note) { if (key & (K_ENTER | K_A | K_B | K_ESC)) wm.note = 0; return 1; }
     if (wm.handoff) { if (key & (K_ENTER | K_A | K_B | K_ESC)) wm.handoff = 0; return 1; }
     // [MODE]'s help: up and down move under it; [MODE], [shift] or [ESC] close it and do
@@ -985,9 +999,8 @@ u8 game_update(void)
             if (find_path(wm.sel)) { wm.moving = 1; wm.leg = wm.step = 0; }
             else wm.note = NOTE_NOROAD;
         } else {
-            const u8 *s = story(wm.at);
-            u16 door = s ? b16(s + 2) : 0;
-            if (door && !(s[4] && flag((u8)(s[4] - 1)))) return leave(door);   // its battle
+            u16 door = story_door();
+            if (door) return leave(door);                        // its battle
             if (shop_type()) { wm.screen = SC_TOWN; wm.trow = wm.ttop = 0; return 1; }
             door = encounter();                                  // a field: a random formation
             if (door) return leave(door);

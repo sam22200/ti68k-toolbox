@@ -51,8 +51,15 @@ int main(void)
     point_at(24);assert(!wm.moving&&wm.at==6); // hover must never travel
     point_at(6);point_at(24);
     assert(sw_step(K_ENTER)); assert(wm.moving);
-    for (f = 0; f < 400 && wm.moving; f++) assert(sw_step(0));
+    // the story waits there: the party's arrival starts it (chapter-01.json, from_map), as on
+    // the original's map; coming back to it starts it too, until its flag is set
+    for (f = 0; f < 400 && sw_step(0); f++) assert(wm.moving);
     assert(!wm.moving && wm.at == 24 && save.loc == 25 && wm.x == loc_x(24) && wm.y == loc_y(24));
+    assert(wm.result == 1000 && !shown(2));
+    sw_init(0); assert(sw_step(0) && wm.at == 24); assert(!sw_step(K_ENTER) && wm.result == 1000);
+    assert(rt_load(SAVE_NAME, &fresh, sizeof fresh) && fresh.loc == 25);
+    fresh.flags[0] |= 4; use_save(&fresh);
+    sw_init(0); assert(sw_step(0) && wm.at == 24 && shown(2));   // won: Igros shows
     // Mandalia's field: its three formation doors enter the map the Studio shipped (085, door 300)
     assert(sw_step(0)); assert(!sw_step(K_ENTER) && wm.result == 300);
     sw_init(0); assert(sw_step(0) && wm.at == 24);

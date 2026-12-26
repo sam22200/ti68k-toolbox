@@ -333,7 +333,11 @@ def chapter_package(source, spec, core_spec, key):
                 raise ValueError('Battle save_prompt requires a persisted skip_flag')
             if skip_flag and skip_flag != route_won[arg//100]:
                 raise ValueError('Battle skip_flag must match its descriptor WON flag')
-        steps += struct.pack('>BBHHBB', op, int(prompt), arg,
+        # bit 1: the first step of a chain the player starts from the world map (pack_story.h)
+        from_map = step.get('from_map', False)
+        if type(from_map) is not bool or from_map and not (spec.get('world_map') and skip_flag):
+            raise ValueError('from_map: true/false; it needs the world map and a skip_flag')
+        steps += struct.pack('>BBHHBB', op, int(prompt) | 2 * int(from_map), arg,
                              skip_flag,
                              number(step.get('skip_flow', 0), 0, 255, 'skip flow'), 0)
     allowed=set(spec['variables'])|set(core_spec['variables'])
