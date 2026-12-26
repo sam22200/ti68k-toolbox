@@ -33,6 +33,7 @@ FB = 208
 BANKS = ('ffca', 'ffcb', 'ffcc', 'ffcd', 'ffce', 'ffcf')   # actors.h ACTOR_BANKS; two at least
 BODY = len(units.CHARS) * units.BODY_N * FB   # fftw: 6 actors' armed, still and gesture frames, then the blades
 MARK = '// Actor frames live in ffca (tools/common_actors.py).'
+BODY_BUDGET = 5600                      # bytes a body added to the campaign may take (check_bodies)
 LZSA1_MARK = '// Actor frames are LZSA1 streams.'
 REV = bytes(int('{:08b}'.format(i)[::-1], 2) for i in range(256))
 
@@ -128,6 +129,24 @@ def gariland_frames():
     return frames + bodies + blocks, len(frames)
 
 
+def check_bodies(gmap, armed, records):
+    """The budget of a human body (campaign/BUDGET_LEDGER.md: 4,813 bytes each). A picture and its
+    mirror are ONE record: until 2026-12-26 a lopsided shadow drawn under the feet made
+    them differ by two pixels, and every body was stored twice."""
+    cast = units.CHARS + units.EXTRAS
+    for i, (name, _, _) in enumerate(cast):
+        blocks = [gmap[i * 44:i * 44 + 44], gmap[armed + i * units.BODY_N:armed + (i + 1) * units.BODY_N]]
+        for b in blocks:
+            half = len(b) // 2
+            twice = sum((b[k] ^ b[k + half]) & 0x7FFF != 0 for k in range(half))
+            assert not twice, '%s: %d pictures stored again as their own mirror' % (name, twice)
+        keys = {k & 0x7FFF for b in blocks for k in b}
+        size = sum(2 + len(extract.lzsa1pack(records[k])) for k in keys)
+        print('%-10s %2d pictures %5d bytes' % (name, len(keys), size))
+        assert i < len(units.CHARS) or size <= BODY_BUDGET, \
+            '%s: %d bytes, over BODY_BUDGET: drop in-between frames or reuse some (skill fft-assets)' % (name, size)
+
+
 def main():
     orbonne = opening_frames(); gariland, armed = gariland_frames()
     records = []; canonical = {}
@@ -138,6 +157,7 @@ def main():
         canonical[raw] = len(records); records.append(raw); return canonical[raw]
     omap = [store(f) for f in orbonne]; gmap = [store(f) for f in gariland]
     assert len(records) < 0x8000
+    check_bodies(gmap, armed, records)
     streams = [extract.lzsa1pack(r) for r in records]
     common = split(streams)
     blades = (HERE / 'fftw.bin').read_bytes()[BODY:]

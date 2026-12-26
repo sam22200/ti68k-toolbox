@@ -1327,7 +1327,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
 - TARGET (the "hourra", 2026-12-20, the user's GIF verdict with the shadow on the ground):
   one loop from the EXP line (`CHEER_T` = `ACT_HIT` + `GAIN_T`), the action 13 frames longer
   when it levels its user up (`ACT_LVUP_END`); the blow frame lifted 1, 1, 4, 4, 7 x4, 8 x6,
-  7 x4, 4, 4, 1, 1 rows (x `units.SCALE` 0.6), the record's shadow left on the ground and
+  7 x4, 4, 4, 1, 1 rows (x `units.SCALE` 0.6), no shadow (2026-12-26) and
   taken off the body by a flood from the transparent pixels (`cheer.inc`, asm; exact on 571
   of 576 blow frames of 154 sheets, one pocket pixel left on the other five). Humans only;
   in water the frames play unlifted, the source's 0x1d hop is not done. No particles, no tune.

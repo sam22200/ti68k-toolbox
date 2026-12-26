@@ -2,8 +2,7 @@
 // 2026-12-20): the user of an action that levelled it up plays, from the "LvUp" on
 // (CHEER_T), idle 11 / 16 for 6 frames, the wind-up P_WIND 6, the blow frame P_BLOW 22 frames
 // lifted 1-8 rows, P_WIND 4, then the action ends (ACT_LVUP_END). In the air its body is
-// drawn lifted, without the shadow its record carries, and the shadow stays on the ground
-// (the user: "ombre au sol"). A unit that did not level up, a monster, a unit in water: no
+// drawn lifted, nothing left on the ground (no shadow since 2026-12-26). A unit that did not level up, a monster, a unit in water: no
 // cheer. Built at the shipping flags (probe-ship), run from x/qa/fxdata.
 #include <stdio.h>
 #include <string.h>
@@ -43,8 +42,7 @@ static void run(u16 scenario, const char *name)
 {
     static const u8 lift[CHEER_DOWN - CHEER_UP] = { 1, 1, 4, 4, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8,
                                                     7, 7, 7, 7, 4, 4, 1, 1 };
-    u8 u, t, ok = 1, x, y, mirror;
-    u16 pat[3] = { 0x0FF8, 0x1FFC, 0x0FF8 };
+    u8 u, t, ok = 1, x, y;
     char msg[96];
     where = name;
     sw_init(scenario);
@@ -69,36 +67,27 @@ static void run(u16 scenario, const char *name)
     CHECK(ACT_REWARD_END == ACT_GAIN_END, "no level up: the action's end is ACT_GAIN_END");
     st.lvup = 1; st.atk = (u8)(u + 1); CHECK(cheer_t(u) == 255, "only the user cheers");
     st.atk = u;
-    // in the air, lifted 8 rows: the ground shows the shadow alone, in its record's columns
+    // in the air, lifted 8 rows: nothing on the ground
     st.act_t = CHEER_T + CHEER_UP + 8;
     render_poses = 0; unit_frame(st.rot, u);
     CHECK(cheer_air == u + 1, "unit_frame marks the unit in the air");
-    mirror = (u8)(W->actor_key[u] >> 15);
-    if (mirror) { pat[0] = pat[2] = 0x1FF0; pat[1] = 0x3FF8; }
     memset(sw_planes, 0, sizeof sw_planes);
     draw_unit_covered(80, 70, st.rot, u, RT_NULL);
     CHECK(!cheer_air, "the drawing takes the mark: never left for a later frame");
     for (y = 0; y < 3; y++)
         for (x = 0; x < 16; x++)
-            if (sw_level((s16)(72 + x), (s16)(69 + y)) != (pat[y] >> (15 - x) & 1 ? 2 : 0)) ok = 0;
-    CHECK(ok, "the shadow on the ground, nothing else there");
-    {   // the lifted body: the record's rows above the shadow, 8 rows higher, exactly
+            if (sw_level((s16)(72 + x), (s16)(69 + y)) != 0) ok = 0;
+    CHECK(ok, "nothing left on the ground");
+    {   // the lifted body: the record's rows, 8 rows higher, exactly
         const u8 *g = unit_frame(st.rot, u);
-        u8 r, lvl, same = 1, gone = 0, kept = 0;
+        u8 r, lvl, same = 1;
         for (r = 0; r < UNIT_SH; r++)
             for (x = 0; x < 16; x++) {
                 u16 b = (u16)(0x8000 >> x);
                 lvl = (RD16(g, 2 * UNIT_SH + r) & b) ? 0 : (u8)((RD16(g, r) & b ? 1 : 0) | (RD16(g, UNIT_SH + r) & b ? 2 : 0));
-                if (r < UNIT_FOOT - 1) { if (sw_level((s16)(72 + x), (s16)(70 - UNIT_FOOT - 8 + r)) != lvl) same = 0; }
-                else if (r <= UNIT_FOOT + 1 && lvl == 2 && (pat[r - UNIT_FOOT + 1] & b)) {
-                    // a pixel kept is the body's: never beside a transparent one (its outline)
-                    u16 t = (u16)(RD16(g, 2 * UNIT_SH + r) << 1 | RD16(g, 2 * UNIT_SH + r) >> 1
-                                  | RD16(g, 2 * UNIT_SH + r - 1) | RD16(g, 2 * UNIT_SH + r + 1));
-                    if (sw_level((s16)(72 + x), (s16)(70 - UNIT_FOOT - 8 + r)) == 0) gone++;
-                    else if (t & b) kept++;
-                }
+                if (sw_level((s16)(72 + x), (s16)(70 - UNIT_FOOT - 8 + r)) != lvl) same = 0;
             }
-        CHECK(same, "the body above its feet, lifted 8 rows");
+        CHECK(same, "the body, lifted 8 rows");
         if (getenv("CHEER_PNG")) {          // the record at the ground beside it, for a look
             static u16 pl[3 * UNIT_SH];
             RtSprite sp;
@@ -108,8 +97,6 @@ static void run(u16 scenario, const char *name)
             sprintf(msg, "%s-%s.png", getenv("CHEER_PNG"), name);
             sw_write_png(msg, 6);
         }
-        sprintf(msg, "the record's shadow taken out of the lifted feet (%u pixels, %u left at its edge)", gone, kept);
-        CHECK(gone && !kept, msg);
     }
 }
 

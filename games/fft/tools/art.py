@@ -134,12 +134,6 @@ def outlined_pattern(pattern, width=16):
 def active_marker():
     return outlined_pattern(ACTIVE)
 
-SHADOW = """
-....222222222.
-...22222222222
-....222222222.
-"""                                     # 16 wide, the units' anchor at column 8 (units.py)
-
 # Markers on sloped tiles: the tile's four corners lifted (height units of 6 px; view corners
 # top, right, bottom, left), its outline drawn from them: the reach tile (white, its edge black
 # up to 1.8 px inside) and the cursor (black 0-3 px, white 4-5 px), as on the flat

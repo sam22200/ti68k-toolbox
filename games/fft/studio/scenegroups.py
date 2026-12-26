@@ -302,20 +302,10 @@ def pic_id(g):
 
 def strips(g):
     """[(x, y, 208-byte record)]: the picture cut in the fewest 16 x 26 blocks, columns from its
-    left edge and each column from its own top; x, y the strip's feet from the lead's. The
-    shadow of the lead's feet is part of the picture; the fourth plane (inside, what scenery may
+    left edge and each column from its own top; x, y the strip's feet from the lead's. The fourth plane (inside, what scenery may
     cover) is eroded on the whole, so no line shows between two blocks behind it."""
     import units
-    from art import SHADOW
-    g = g.copy()
-    under = np.zeros(g.shape, bool)
-    body = g >= 0
-    for r, row in enumerate(SHADOW.strip('\n').split('\n')):
-        for x, c in enumerate(row[:16]):
-            y_, x_ = FOOT - 1 + r, SIZE // 2 - 8 + x
-            if c != '.' and g[y_, x_] < 0:
-                g[y_, x_], under[y_, x_] = 2, True
-    inside = ndimage.binary_erosion(body, iterations=2) | under     # units._inside, on the whole
+    inside = ndimage.binary_erosion(g >= 0, iterations=2)     # units._inside, on the whole
     xs = np.flatnonzero((g >= 0).any(0))
     out = []
     word = lambda m: [int((units.BITS * r).sum()) for r in m]                          # noqa: E731

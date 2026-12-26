@@ -23,12 +23,7 @@ CHARS=[('RAMZA','RAMUZA2','TYPE1'),('DELITA','DILY2','TYPE1'),
 GFX=[0,2,3,4,4,5,6,6,6,7,8]
 
 def packed_frame(s):
-    s=s.copy();opaque=s>=0;inside=ndimage.binary_erosion(opaque,iterations=2)
-    from art import SHADOW
-    for r,row in enumerate(SHADOW.strip('\n').split('\n')):
-        for x,c in enumerate(row):
-            y=units.FOOT-1+r
-            if c!='.' and s[y,x]<0:s[y,x]=2;inside[y,x]=True
+    inside=ndimage.binary_erosion(s>=0,iterations=2)
     return b''.join(np.packbits(p,axis=1).tobytes() for p in ((s>=0)&((s&1)!=0),(s>=0)&((s&2)!=0),s<0,inside))
 
 def mirror(raw):

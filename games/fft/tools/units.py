@@ -701,21 +701,13 @@ def _inside(k):                         # eroded twice, rows 2 .. H - 3 (fft.c d
 
 def frame_record(s):
     """One H x W frame (greys 0-3, -1 transparent) -> the 208-byte actor record (fft-assets):
-    light, dark, mask (1 = transparent) and inside rows, the shadow under the feet included."""
-    from art import SHADOW              # the shadow under the feet (rows FOOT - 1 .. FOOT + 1)
-    shadow = [[c != '.' for c in r.ljust(W, '.')] for r in SHADOW.strip('\n').split('\n')]
+    light, dark, mask (1 = transparent) and inside rows. No shadow under the feet (the user,
+    2026-12-26; the sheets have none): a picture's mirror is the other facing's record."""
     e = _inside([(BITS * (s[y] < 0)).sum() for y in range(H)])      # the unit's own mask
-    s = s.copy()
-    under = [0] * H                     # the shadow's pixels left uncovered by the unit
-    for r, row in enumerate(shadow):
-        y = FOOT - 1 + r
-        for x in range(W):
-            if row[x] and s[y, x] < 0:
-                s[y, x] = 2; under[y] |= 0x8000 >> x
     l = [(BITS * ((s[y] >= 0) & ((s[y] & 1) > 0))).sum() for y in range(H)]
     d = [(BITS * ((s[y] >= 0) & ((s[y] & 2) > 0))).sum() for y in range(H)]
     k = [(BITS * (s[y] < 0)).sum() for y in range(H)]
-    return struct.pack('>%dH' % (4 * H), *(l + d + k + [a | b for a, b in zip(e, under)]))
+    return struct.pack('>%dH' % (4 * H), *(l + d + k + list(e)))
 
 
 def main():
