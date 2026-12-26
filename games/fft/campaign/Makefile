@@ -36,8 +36,9 @@ BANKS += ffsurf1 ffsurf2
 include shipped.mk
 BANKS += $(SHIPPED_BANKS)
 # The staged story battles after Gariland (manifest/encounters.json): route y, Mandalia Plains, on
-# the shipped route d's map; and the battles' named objectives.
-STORY_BANKS := ffyv0 ffyv1 ffyv2 ffyv3 ffya ffyi ffyd
+# the shipped route d's map; its random battles, route e, on the same; and the battles' named
+# objectives.
+STORY_BANKS := ffyv0 ffyv1 ffyv2 ffyv3 ffya ffyi ffyd ffev0 ffev1 ffev2 ffev3 ffea ffei ffed
 BANKS += $(STORY_BANKS) ffgo
 TI_FILES := $(addprefix data/,$(BANKS:=.89y))
 # Serial, except for the checks run by ../tools/run_checks.py (make test-j, guard-j,
@@ -1476,7 +1477,7 @@ data/ffcj.bin ../opening/data/ffcj.bin &: ../tools/common_tables.py ../tools/bat
 data/ffwm.bin: ../tools/world_assets.py $(SPRITE_LOOKS) ../tools/management_data.py ../tools/units.py ../tools/interface.py
 	$(PY) ../tools/world_assets.py "$(DISC)" $@
 
-data/ffsh.bin: ../tools/shop_assets.py ../tools/world_assets.py ../tools/management_data.py packages/shipped.json
+data/ffsh.bin: ../tools/shop_assets.py ../tools/story_encounter.py ../manifest/encounters.json data/ffdd.bin ../tools/world_assets.py ../tools/management_data.py packages/shipped.json
 	$(PY) ../tools/shop_assets.py "$(DISC)" $@
 
 data/ffid.bin: ../tools/item_help.py ../tools/management_data.py

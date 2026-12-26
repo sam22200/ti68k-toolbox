@@ -25,5 +25,14 @@
     {"when": "after", "event": 22, "messages": [14, 16, 17, 18, 19], "watched": "down", "look": 1}
    ]
   }
+ ],
+ "fields": [
+  {
+   "name": "Mandalia Plains",
+   "route": "e",
+   "map_route": "d",
+   "location": 25,
+   "doors": [1101, 1102, 1103]
+  }
  ]
 }

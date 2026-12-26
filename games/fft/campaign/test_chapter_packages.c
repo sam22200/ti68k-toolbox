@@ -118,7 +118,7 @@ static void trials(void)
     p=actual_file("ffcore",&core_n);if(!p||core_n>sizeof core){CHECK(0);return;}memcpy(core,p,core_n);
     p=actual_file("ffpack",&pack_n);if(!p||pack_n>sizeof pack){CHECK(0);return;}memcpy(pack,p,pack_n);
     CHECK(fp_size(core,core_n,1));CHECK(fp_size(pack,pack_n,0));
-    CHECK(fp_letter(pack,0)=='o');CHECK(fp_letter(pack,1)=='g');CHECK(fp_letter(pack,9)=='y');CHECK(!fp_letter(pack,10));   /* band 11: unused */
+    CHECK(fp_letter(pack,0)=='o');CHECK(fp_letter(pack,1)=='g');CHECK(fp_letter(pack,9)=='y');CHECK(fp_letter(pack,10)=='e');CHECK(!fp_letter(pack,11));   /* band 12: unused */
     for(i=0;i<48;i++)CHECK(!fp_size(pack,i,0));
     CHECK(fp_size(pack,(unsigned short)(pack_n-6),0));
 #ifdef __m68k__
@@ -246,11 +246,11 @@ static void trials(void)
     CHECK(programs[0]==FP_TITLE&&arguments[0]==2);
     pack[25]=pack[45]=0;pack[44]=255;pack[45]=255;repair(pack);
     /* A future chapter may reuse the same assets under another battle band. */
-    original=pack[52];pack[52]=11;              /* a band no route takes (the Studio ships from 3) */
+    original=pack[52];pack[52]=12;              /* a band no route takes (the Studio ships from 3) */
     start=fp_word(pack+38);
     for(i=0;i<fp_word(pack+32);i++){
         unsigned char *s=pack+start+i*8;
-        if(s[0]!=FP_SCENE&&fp_word(s+2)==200){s[2]=4;s[3]=120;}   /* door 1144 */
+        if(s[0]!=FP_SCENE&&fp_word(s+2)==200){s[2]=4;s[3]=220;}   /* door 1244 */
     }
     repair(pack);CHECK(fp_size(pack,pack_n,0));CHECK(fp_letter(pack,10)=='g');CHECK(!fp_letter(pack,1));
     /* Invalid offset/count words must be rejected before any indexed read. */

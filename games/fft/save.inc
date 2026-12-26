@@ -336,13 +336,43 @@ static void guests_restore(void)
     }
 }
 
+// The staged battle's row (flow.h Q_STAGED): a story's, by its place and flag; a field's, by the
+// door its party was deployed for, else its first.
+static const u8 *stage_row(void)
+{
+    const u8 *row=RT_NULL;
+    if(!STAGED)return row;
+    if(ROAD_BATTLE&&battle_save.view)row=qstaged(flow_bank,qword(save.deploy_battle),0,0);
+    return row&&row[2]==(u8)CD(LOCATION)&&!row[3]?row:qstaged(flow_bank,0,(u8)CD(LOCATION),(u8)CD(WON));
+}
+static const u8 *field_row(void){return stage_row();}
+// Its enemies are at the party's level (ENTD level 254, battle_unit_calculate_level): the highest
+// of the roster's, guests included, less an eighth of it, up to that highest itself.
+static void field_levels(void)
+{
+    u8 i,top=1,part;
+    for(i=0;i<PARTY_MAX+GUEST_MAX;i++) {
+        const SaveUnit *s=i<PARTY_MAX?&save.unit[i]:&save.guest[i-PARTY_MAX];
+        if((i<PARTY_MAX?i<save.n&&!save_egg(&save,i):s->job)&&s->level>top)top=s->level;
+    }
+    part=(u8)(top>>3);
+    for(i=0;i<FIELD_SLOTS;i++) {
+        Unit *u=&st.unit[i];
+        if(u->dc==DC_GONE)continue;
+        u->level=(u8)(top-part+(((u32)(part+1)*rand15())>>15));
+        if(u->level>99)u->level=99;
+        u->lv0=u->level;unit_stats(u);
+    }
+}
+
 static void party_load(void)
 {
     u8 i, k, r, o;
     u8 deployed=0,used=0;
     save_view_load();
     if (!battle_save.view || !save.n) return;
-    const u8 *stage=STAGED?qstaged(flow_bank,0,(u8)CD(LOCATION),(u8)CD(WON)):RT_NULL;
+    const u8 *stage=stage_row();
+    if(ROAD_BATTLE)field_levels();
     if(stage&&qword(save.deploy_battle)==QS_DOOR(stage)&&save.deploy_n&&save.deploy_n<=5) {
         u16 mask=0;u8 valid=1,has_ramza=0;
         for(i=0;i<save.deploy_n;i++) {
@@ -400,10 +430,11 @@ static u8 scenario_prepare(u8 n)
 #endif
     st.want=st.prot=st.ai_view=255;
 #endif
+    if(ROAD_BATTLE)save_view_load();           // the road the party came by is the save's (field_row)
     battle_units();for(i=0;i<NBAG;i++)st.bag[BAG_SLOT(i)]=bag_init[i];
     funds_load();
     if(CD(PARTY)&2||n==70||STAGED)party_load();
-    if(STAGED){opening_story=QS_BEATS(flow_bank,qstaged(flow_bank,0,(u8)CD(LOCATION),(u8)CD(WON)));pgfx=rt_file("ffcp",RT_NULL);}
+    if(STAGED){opening_story=QS_BEATS(flow_bank,stage_row());pgfx=rt_file("ffcp",RT_NULL);}
     st.ai_all=n==16;
     if(STAGED&&!n){
         st.act=st.sel=U_RAMZA;cursor_place(UNIT_CELL(&st.unit[U_RAMZA]));st.mode=M_BROWSE;return 1;

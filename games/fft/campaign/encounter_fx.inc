@@ -1,5 +1,5 @@
 // The effect of a random encounter on the world map, the original's
-// (wldcore_menu_step_event_transition_level, mode 0; filmed on the disc, 2026-12-26): the whole
+// (wldcore_menu_step_event_transition_level, mode 0; filmed on the disc, 2026-12-26): the
 // picture spins and shrinks towards a corner over its own trail, as if drawn in along a curve,
 // then comes back out of it, turning the other way and past its own size, as light added to the
 // trail (the source keeps its blue alone), until only the ink is left, and goes to black.
@@ -11,11 +11,12 @@
 #include "encounter_steps.h"
 enum { ENC_IN = 16, ENC_STEPS = 28, ENC_SHOWN = 26, ENC_DARK = 4, ENC_FRAMES = 2, ENC_W = 160, ENC_H = 100,
        ENC_ROW = 20, ENC_PLANE = ENC_ROW * ENC_H, ENC_PIC = ENC_W * ENC_H, ENC_BYTES = ENC_PIC + 2 * ENC_PLANE,
+       ENC_MX = 24, ENC_MY = 15,         // what is left around the turning picture
        ENC_PX0 = 100, ENC_PY0 = 63,      // the source's pivot, right of and below the centre
-       ENC_END = ENC_FRAMES * (ENC_SHOWN + ENC_DARK) };
+       ENC_END = ENC_SHOWN + ENC_DARK };
 static u8 *enc_pic;                      // the byte picture, then the two planes
-static u8 enc_t, enc_spin, enc_drift;    // frames so far (0: no encounter), the two random choices
-static u16 enc_door;
+static u8 enc_step_n, enc_wait;          // the steps drawn, the frames since the last
+static u8 enc_spin, enc_drift;           // the two random choices
 
 // `bytes` times eight points of the picture, through the step's table of column offsets; the points
 // of m1, then of m2, a grey darker.
@@ -93,8 +94,8 @@ static void enc_light(const u8 *p, const s16 *off, u8 bytes, u8 *l, u8 *d, u8 m1
 #endif
 }
 
-// The screen's picture as it stands, without its plates and markers, as the source hides them.
-static u8 encounter_start(u16 door)
+// The map's picture around the party, without its plates and markers, as the source hides them.
+static u8 encounter_start(void)
 {
     static const u32 spread[16] = { 0, 1, 0x100, 0x101, 0x10000, 0x10001, 0x10100, 0x10101, 0x1000000,
         0x1000001, 0x1000100, 0x1000101, 0x1010000, 0x1010001, 0x1010100, 0x1010101 };
@@ -115,12 +116,18 @@ static u8 encounter_start(u16 door)
         }
         memcpy(s, l, ENC_ROW); memcpy(s + ENC_PLANE, d, ENC_ROW);
     }
-    enc_spin = (u8)(roll & 1); enc_drift = (u8)(roll >> 1 & 3); enc_door = door; enc_t = 1;
+    enc_spin = (u8)(roll & 1); enc_drift = (u8)(roll >> 1 & 3);
     return 1;
 }
 
 static s16 enc_x(s32 x) { return x < 0 ? -1 : x >= (s32)ENC_W << 16 ? ENC_W : (s16)(x >> 16); }
-// One step: the picture turned and scaled about its pivot, whole on the way in, light on the way out.
+static void enc_darken(void)             // each point a grey darker
+{
+    u32 *a = (u32 *)(enc_pic + ENC_PIC), *b = a + ENC_PLANE / 4; u16 n = ENC_PLANE / 4;
+    do { u32 l = *a, d = *b; *a++ = ~l | d; *b++ = d | l; } while (--n);
+}
+// One step: the picture's middle turned and scaled about its pivot, whole on the way in, light on
+// the way out. The user chose its size (2026-12-26); the source turns the whole screen.
 static void enc_paint(u8 step)
 {
     s16 off[ENC_W], c = enc_step[step][0], n = enc_step[step][1], px, py, i;
@@ -130,14 +137,15 @@ static void enc_paint(u8 step)
     if (enc_spin) n = (s16)-n;
     px = (s16)((k * 15) >> 3); py = (s16)((k * 5) >> 2);           // a point a frame of its 256x240
     px = (s16)(ENC_PX0 + (enc_drift & 1 ? px : -px)); py = (s16)(ENC_PY0 + (enc_drift & 2 ? py : -py));
+    if (step < 3) enc_darken();                                    // what is around it goes
     // offsets from the pivot's column: short wherever the picture is, whatever its scale
     for (i = 0, u = -(s32)px * c, v = (s32)px * n; i < ENC_W; i++, u += c, v -= n)
         off[i] = (s16)((s16)(u >> 8) + (s16)(v >> 8) * ENC_W);
     u = ((s32)ENC_PX0 << 8) - (s32)px * c - (s32)py * n + 128;     // the picture under the screen's corner
     v = ((s32)ENC_PY0 << 8) + (s32)px * n - (s32)py * c + 128;
-    // u + x c in [0, W[ and v - x n in [0, H[: the row's four bounds, 16.16, each a line down the rows.
-    x0[0] = -u * 256 / c * 256; x0[1] = (((s32)(ENC_W - 1) << 8) - u) * 256 / c * 256;
-    x0[2] = v * 256 / n * 256; x0[3] = (v - ((s32)(ENC_H - 1) << 8)) * 256 / n * 256;
+    // u + x c in [MX, W - MX[ and v - x n in [MY, H - MY[: the row's four bounds, 16.16, each a line down the rows.
+    x0[0] = (((s32)ENC_MX << 8) - u) * 256 / c * 256; x0[1] = (((s32)(ENC_W - 1 - ENC_MX) << 8) - u) * 256 / c * 256;
+    x0[2] = (v - ((s32)ENC_MY << 8)) * 256 / n * 256; x0[3] = (v - ((s32)(ENC_H - 1 - ENC_MY) << 8)) * 256 / n * 256;
     if (n > 0) { s32 t = x0[2]; x0[2] = x0[3]; x0[3] = t; }
     dx[0] = dx[1] = -((s32)n * 65536 / c); dx[2] = dx[3] = (s32)c * 65536 / n;
     if (burst) rim = 0; else rim = dx[2] < 0 ? -2 * dx[2] : 2 * dx[2];                      // the black edge: two points of the screen
@@ -173,14 +181,14 @@ static void enc_paint(u8 step)
 
 static void encounter_draw(void)
 {
-    u8 step = (u8)((u8)(enc_t - 1) / ENC_FRAMES), y, *s = enc_pic + ENC_PIC;
-    if ((enc_t - 1) % ENC_FRAMES == 0) {
+    u8 step = enc_step_n, y, *s;
+    if (!enc_pic && !encounter_start()) { enc_step_n = ENC_END; return; }
+    s = enc_pic + ENC_PIC;
+    if ((!step || enc_wait >= ENC_FRAMES) && step < ENC_END) {
+        enc_wait = 0; enc_step_n++;
         // the last steps, full screen and nearly alike, one in two
         if (step < ENC_SHOWN) enc_paint((u8)(step > 23 ? 2 * step - 23 : step));
-        else if (step < ENC_SHOWN + 3) { // each point a grey darker, down to black
-            u32 *a = (u32 *)s, *b = (u32 *)(s + ENC_PLANE); u16 n = ENC_PLANE / 4;
-            do { u32 l = *a, d = *b; *a++ = ~l | d; *b++ = d | l; } while (--n);
-        }
+        else if (step < ENC_SHOWN + 3) enc_darken();   // down to black
     }
     for (y = 0; y < ENC_H; y++, s += ENC_ROW) {
         memcpy((u8 *)rt_light + (u16)y * RT_PBYTES, s, ENC_ROW);

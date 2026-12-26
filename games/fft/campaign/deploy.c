@@ -96,7 +96,10 @@ u8 game_update(void)
     // A note is read, then closed: the key that closes it does nothing else, so [shift]
     // never takes the unit off the tile the note was about (3DS KCK_05).
     if(dp.note&&(key&(K_A|K_ENTER|K_B|K_ESC))){dp.note=0;return 1;}
-    if(key&K_ESC){tilog("deploy cancelled");return deploy_exit();}
+    if(key&K_ESC){
+        if(qword(deploy_rules())%100){dp.note=8;return 1;}   // a random battle: no way back, as in the original
+        tilog("deploy cancelled");return deploy_exit();
+    }
     if(key)dp.note=0;
     if((key&(K_MODE|K_APPS))&&!save_egg(&save,dp.unit)){sheet_buf=(u8 *)malloc(2*RT_PSIZE);deploy_sheet=1;mg.detail=0;sheet_dirty=1;return 1;}
     if(key&K_C){u8 who=dp.placed[dp.row*5+dp.col];if(who!=255)dp.unit=who;return 1;}
@@ -282,7 +285,7 @@ void game_render(void)
         choice_row(&menu,0,"Start Battle",C_BLACK);choice_row(&menu,1,"Return",C_BLACK);
         choice_cursor_animated(&menu,dp.confirm-1,rt_frame);
     } else if(dp.note) {
-        static const char *const notes[]={"","Not a legal tile","Tile occupied","Squad full","Ramza must deploy","Save failed","An egg cannot fight","Unit away on mission"};
+        static const char *const notes[]={"","Not a legal tile","Tile occupied","Squad full","Ramza must deploy","Save failed","An egg cannot fight","Unit away on mission","No way out of this one"};
         // over the plate, never over the grid: drawn there it hid the units placed behind
         // it, which read as taken off (3DS KCK_05)
         draw_rect(12,9,136,21,C_BLACK);draw_rect(13,10,134,19,C_WHITE);

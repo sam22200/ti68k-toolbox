@@ -33,7 +33,8 @@
 enum { LOC_N = 43, ROUTE_N = 48, NOTE_NONE = 0, NOTE_NOROAD, NOTE_LATER, NOTE_UNAVAILABLE, NOTE_SAVED,
        NOTE_NOGIL, NOTE_STOCK, NOTE_PARTY, NOTE_HUNT };
 enum { SC_MAP = 0, SC_TOWN, SC_STORE, SC_SHOP, SC_FIT, SC_OFFICE, SC_HIRE, SC_RENAME, SC_FUR,
-       SC_BAR, SC_RUMORS, SC_RUMOR };
+       SC_BAR, SC_RUMORS, SC_RUMOR,
+       SC_MET };                          // a random battle met: its effect (encounter_fx.inc), and its sound (ti3ds)
 enum { FIT_ROWS = 4 };               // the party rows the fitting bench shows at once
 enum { RUMOR_ROWS = 3 };             // accepted list height; keep its border above War Funds
 enum { ROOM_STORE = 0, ROOM_OFFICE, ROOM_FUR, ROOM_N };
@@ -253,14 +254,29 @@ static u16 world_draw(void *context)
     return service_world_draw(context);
 }
 
+// A road's end: a random battle there (its door), or 0, by the source's own table and rule
+// (wldcore_map_roll_random_encounter): the chance, in a hundred, and one more.
+static u16 enc_door;                     // the battle its effect leads to (encounter_fx.inc), 0: none
+static u16 road_encounter(u8 road)
+{
+    const u8 *r;
+    u8 k;
+    if (!shop) return 0;
+    for (r = shop + FSH_ROLL, k = 0; k < FSH_ROLLS; k++, r += 6) if (r[0] == wm.at && r[1] == road)
+        return r[2] >= (u8)((u32)(world_draw(&save) & 32767U) * 100 >> 15) ? b16(r + 4) : 0;
+    return 0;
+}
+
 static void travel_step(void)            // a pixel a frame along the route's points
 {
     const u8 *p = point(wm.leg, (u8)(wm.step + 1));
     s16 tx = s16v(p), ty = s16v(p + 2);
+    u8 road;
     wm.x += tx > wm.x ? 1 : tx < wm.x ? -1 : 0;
     wm.y += ty > wm.y ? 1 : ty < wm.y ? -1 : 0;
     if (wm.x != tx || wm.y != ty) return;
-    if (++wm.step + 1 < route(wm.path[wm.leg] & 0x7F)[3]) return;
+    road = (u8)(wm.path[wm.leg] & 0x7F);
+    if (++wm.step + 1 < route(road)[3]) return;
     {
         u8 result=world_party_day(&save.world,&save,breed_rules,world_draw,&save);
         const u8 *rt=route(wm.path[wm.leg]&0x7f);
@@ -271,13 +287,19 @@ static void travel_step(void)            // a pixel a frame along the route's po
     wm.step = 0;
     if (++wm.leg == wm.legs) arrive();
     else if (story_door()) { wm.legs = wm.leg; arrive(); }   // the story stops the party on its way
+    if (!story_door() && (enc_door = road_encounter(road)) != 0 && wm.moving) { wm.legs = wm.leg; arrive(); }
 }
 
-static u8 leave(u16 result);
+static u8 leave(u16 result), session_store(void);
 static u8 travel(void)                   // two points a frame; a place where the story waits starts it
 {
     travel_step(); if (wm.moving) travel_step();
-    return wm.moving || !story_door() ? 1 : leave(story_door());
+    if (wm.moving) return 1;
+    if (story_door()) return leave(story_door());
+    if (enc_door) {                      // saved first: the effect takes the map's memory
+        if (session_store()) { wm.changed = 0; wm.screen = SC_MET; } else enc_door = 0;
+    }
+    return 1;
 }
 
 // ------------------------------------------------- a town's services, a field's encounters
@@ -286,6 +308,8 @@ static u8 travel(void)                   // two points a frame; a place where th
 // field. Lists are walked over the item ids rather than materialized: 255 cheap tests cost far
 // less than the32-byte buffer a cached list would add to Wm and to every state file.
 static u16 wdraw(void) { return (u16)(world_draw(&save) & 32767U); }
+static void map_background(s16 cx, s16 cy, u8 decor);
+#include "encounter_fx.inc"
 static u32 gil(void)
 { return (u32)save.money[0] << 24 | (u32)save.money[1] << 16 | (u32)save.money[2] << 8 | save.money[3]; }
 static void gil_set(u32 v)
@@ -635,6 +659,14 @@ static const char *candidate_name(void)
     return unit_label(u);
 }
 
+static u8 field_rolls(void)              // the place has the source's random battles (road_encounter)
+{
+    const u8 *r = shop + FSH_ROLL;
+    u8 k;
+    if (shop) for (k = 0; k < FSH_ROLLS; k++, r += 6) if (r[0] == wm.at) return 1;
+    return 0;
+}
+
 // A field location: one of its three authored formations, 0 while none is ripped.
 static u16 encounter(void)
 {
@@ -664,6 +696,7 @@ void game_init(void)
     release_map();
 #endif
     wmcache=idle_sprites=RT_NULL;
+    enc_pic=RT_NULL;enc_door=0;enc_step_n=enc_wait=0;
     bank = mgb = shop = scene = help = identity = bar_art = bar_text = RT_NULL;
     strip_decor=decor_ready=fade=0;
     memset(&wm, 0, sizeof wm);
@@ -728,20 +761,26 @@ void game_scenario(u16 n)                 // the save's location (n: test doors,
 }
 
 #include "../../../lib/tilog.h"
+static u8 session_store(void);
 static u8 leave(u16 result)
 {
     tilog("map leave %u at loc %u%s", result, save.loc, wm.changed ? " (session saved)" : "");
     wm.result = result;
+    if(!session_store())return 1;
+    release_map();
+    return 0;
+}
+static u8 session_store(void)            // what the travels changed, before a program takes over
+{
     if (wm.changed) {
 #ifdef __m68k__
         u8 ok=rt_save(SAVE_NAME,&save,sizeof save);
 #else
         u8 ok=story_choice_store_file(&save);
 #endif
-        if(!ok){wm.note=NOTE_UNAVAILABLE;return 1;}
+        if(!ok){wm.note=NOTE_UNAVAILABLE;return 0;}
     }
-    release_map();
-    return 0;
+    return 1;
 }
 
 // The town's own screens. They replace the map until ESC/SHIFT walks back out, so the map's
@@ -951,6 +990,14 @@ u8 game_update(void)
     wm.tick++;
     if (fade && ++fade >= 17) fade = 0;
     if (!bank || !mgb) return !(key & K_ESC);
+    if (enc_door) {                      // the encounter's effect, no key; then its battle
+        u16 door = enc_door;
+        enc_wait++;
+        if (enc_step_n < ENC_END || enc_wait < ENC_FRAMES) return 1;
+        enc_door = 0;
+        if (enc_pic) { free(enc_pic); enc_pic = RT_NULL; }
+        return leave(door);
+    }
     if (wm.moving) return travel();
     if (wm.note) { if (key & (K_ENTER | K_A | K_B | K_ESC)) wm.note = 0; return 1; }
     if (wm.handoff) { if (key & (K_ENTER | K_A | K_B | K_ESC)) wm.handoff = 0; return 1; }
@@ -1009,6 +1056,7 @@ u8 game_update(void)
         } else {
             if (door && !STORY_SCENE(door)) return leave(door);  // its battle
             if (shop_type()) { wm.screen = SC_TOWN; wm.trow = wm.ttop = 0; return 1; }
+            if (field_rolls()) return 1;                         // its battles are met on the way
             door = encounter();                                  // a field: a random formation
             if (door) return leave(door);
             wm.note = NOTE_LATER;
@@ -1220,7 +1268,6 @@ static void map_background(s16 cx,s16 cy,u8 decor)
     }
 }
 
-#include "encounter_fx.inc"
 
 // ------------------------------------------------- the town's screens
 // The source's own arrangement: its room behind everything (ffsk, tools/shop_scene.py: the
@@ -1757,6 +1804,7 @@ static void world_render(void)
 
 void game_render(void)
 {
+    if (enc_door) { encounter_draw(); return; }
     if (fade && fade < 9) {             // the screen that was left, fading out
         u8 s = wm.screen, r = wm.trow;
         wm.screen = fade_screen; wm.trow = fade_trow; world_render(); wm.screen = s; wm.trow = r;
