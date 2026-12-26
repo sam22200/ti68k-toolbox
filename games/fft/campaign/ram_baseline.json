@@ -18,25 +18,25 @@
    "incomplete": 0
   },
   "g (band 2)": {
-   "start_free": 10830,
-   "start_block": 10818,
-   "play_free": 284,
-   "play_block": 272,
+   "start_free": 10690,
+   "start_block": 10678,
+   "play_free": 372,
+   "play_block": 360,
    "end": "",
    "catalogue": "74abe0ffaf02",
    "effects": [
-    "9c",
-    "60b"
+    "66b",
+    "65"
    ],
-   "need": 10546,
-   "hole": 10818,
+   "need": 10318,
+   "hole": 10678,
    "incomplete": 0
   },
   "y (band 10)": {
-   "start_free": 12304,
-   "start_block": 12292,
-   "play_free": 1950,
-   "play_block": 1938,
+   "start_free": 12164,
+   "start_block": 12152,
+   "play_free": 1810,
+   "play_block": 1798,
    "end": "",
    "catalogue": "74abe0ffaf02",
    "effects": [
@@ -45,7 +45,7 @@
     "68b"
    ],
    "need": 10354,
-   "hole": 12292,
+   "hole": 12152,
    "incomplete": 0
   }
  }
