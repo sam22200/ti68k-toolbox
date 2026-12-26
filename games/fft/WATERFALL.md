@@ -125,7 +125,8 @@ Asked again for the scene 01C: the ropes above on the columns' falls (not Zireki
 basins Lenalia's calm water, "Écailles - Light - lente" (2026-12-10): white, light-grey scales
 (`studio/look.py` `SCALES`, `scales-light`), its white glints at the slow pace. It replaces variant A there.
 White water blends into the light stone: the preview was shown on the scene's picture and on the
-C2 picture with its black edges; the user's pick is awaited.
+C2 picture with its black edges. **Decided the same day: the C2 picture with its edges**, light
+scales, rope falls (Studio note 3 of 01c). Not in the game yet: 01C is not in the package.
 
 ## Next
 

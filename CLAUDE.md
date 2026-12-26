@@ -326,6 +326,9 @@ that kind of task.
   masks from that depth (`games/fft/`).
 - `ti-art-refs`: sprite banks to draw from (scenery, characters, UI/HUD/menus/dialogue, portraits),
   the pick per category for 160×100 in 4 greys; references only, redrawn, never committed.
+- `fft-visual-design`: the user's visual rules for every FFT picture (edges on every map and scene
+  view, main objects outlined, characters outlined in white, greys, water): read it before drawing,
+  ripping or showing anything.
 - `fft-map-extraction`: extract FFT battle maps with the approved C2 four-grey
   treatment, source material boundaries and prop silhouettes; preserve full
   geometry/cover and validate shared framing on PC before selected TI checks.
