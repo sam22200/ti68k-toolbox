@@ -27,6 +27,8 @@ BANKS += ffwb ffeg ffma ffmb ffmc ffmd ffme ffsh ffsk ffid ffbr ffru ffpr ffpe f
 # an ability's effect does not belong to the chapter the battle is in -- and adding
 # one is a line in `ffex` plus its bank, here and in packages/core.json.
 BANKS += ffex $(FX_BANKS)
+# The picture between two programs (loading.c), copied by fftstory to its stack.
+BANKS += ffload
 # The surface effects' parts (SURFACE_FX.md "Base and parts"): every effect's code, the masks
 # but the water's and the battle-start draw, copied in by the door when a battle draws them.
 BANKS += ffsurf1 ffsurf2
@@ -1454,6 +1456,9 @@ data/slot_icons.h: ../tools/slot_icons.py
 
 data/now_loading.h: ../tools/now_loading.py
 	$(PY) ../tools/now_loading.py "$(DISC)" $@
+
+data/ffload.bin: ../tools/loading.py ../tools/module.py loading.c pack_check.c pack_format.h data/now_loading.h
+	$(PY) ../tools/loading.py $@
 
 data/ffmg.bin: ../tools/management_data.py $(SPRITE_LOOKS) ../tools/battle.py ../tools/units.py ../tools/interface.py data/ffcp.bin
 	$(PY) ../tools/management_data.py "$(DISC)" $@

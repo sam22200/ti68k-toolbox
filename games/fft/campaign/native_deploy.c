@@ -2,7 +2,8 @@
 #define USE_TI89
 #define MIN_AMS 200
 #define RETURN_VALUE
-#define RT_LOADING                     // fftstory keeps "Now loading" up until the first frame
+#define RT_LOADING                     // the picture between two programs: loading.c
+#define RT_LEAVE() 2
 #include <tigcclib.h>
 #undef _main
 #define _main deploy_runtime_main

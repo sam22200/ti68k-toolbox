@@ -342,6 +342,7 @@ static void next_step(void) { st.step++; step_start(); }
 static void transition(void)
 {
     u8 from=CAPTION;
+    if(st.step+1>=RD16(set,5)){next_step();return;}    // the last one: the program's own fade (rt_ti.c)
     st.open_fade=1;
     if(from&&st.step+1<RD16(set,5)&&step_at((u8)(st.step+1))[0]==STEP_NARRATE){next_step();st.open_fade=DISSOLVE;}
 }
@@ -362,6 +363,8 @@ static void advance(void)
 }
 
 u8 chapter_completed(void) { return st.done == 1; }
+#define NAME_ONLY (RD16(set, 5) == 1 && step_at(0)[0] == STEP_OVERLAY)
+u16 scene_leave(void) { return set && st.done == 1 && NAME_ONLY ? 0 : 2; }   // RT_LEAVE: stays / fades
 
 static void release(void)
 {
@@ -520,8 +523,6 @@ void game_scenario(u16 n)
     actor_reset(); W->dialog_key = 0xFFFF;
     tilog("scene %u start: %u steps", n, RD16(set, 5));
     step_start();
-    if (!st.done && (step_at(st.step)[0] == STEP_CARD||step_at(st.step)[0]==STEP_NARRATE) && step_at(st.step)[1] & 1)
-        st.open_fade = 9;               // the previous program faded out: this card fades in
 }
 
 static u8 scene_choice_update(void)
@@ -588,7 +589,8 @@ u8 game_update(void)
         u8 overlay = step_at(st.step)[0] == STEP_OVERLAY;
         // A title over a picture leaves as the place name does: wiped left to right from
         // 120 (draw_overlay); [2nd]/[ENTER] from 30 starts the wipe rather than cutting.
-        if (overlay && st.open_clock >= 150) { next_step(); return 1; }
+        // A set that is only a place's name leaves it up: the next program loads under it (loading.c).
+        if (overlay && st.open_clock >= (NAME_ONLY ? 120 : 150)) { next_step(); return !st.done; }
         if (input_pressed(K_A | K_ENTER)) {
             if (!overlay) { next_step(); return 1; }
             if (st.open_clock >= 30 && st.open_clock < 120) st.open_clock = 120;
@@ -598,10 +600,10 @@ u8 game_update(void)
     opening_positions();
     if (input_pressed(K_CATALOG)) { st.open_white ^= 1; W->dialog_key = 0xFFFF; }
     if (input_pressed(DLG_TOP_KEY)) { st.open_top ^= 1; W->dialog_key = 0xFFFF; }
-    if (input_pressed(K_B)) { transition(); return 1; }
+    if (input_pressed(K_B)) { transition(); return !st.done; }
     if (opening_beat()[2]) {
         if (st.open_clock >= opening_beat()[2]) advance();
-        return !input_pressed(K_ESC);
+        return !st.done && !input_pressed(K_ESC);
     }
     if (W->dialog_key != st.open_beat) text_layout();
     if (st.open_reveal < W->dialog_total) {
@@ -614,7 +616,7 @@ u8 game_update(void)
         if (s[W->dialog_next]) { st.open_offset += W->dialog_next; st.open_reveal = 0; W->dialog_key = 0xFFFF; return 1; }
         advance();
     }
-    return !input_pressed(K_ESC);
+    return !st.done && !input_pressed(K_ESC);
 }
 
 // The place name leaves as it came: a front sweeping left to right, light grey,

@@ -116,7 +116,8 @@ static void map_stage(u8 stage)
 
 static void map_transition(u8 stage)            // faded out, then in on that stage
 {
-    st.open_next = stage; st.open_fade = 1;
+    if(stage==OPEN_DONE&&!(flow_bank&&CD(LOCATION)==7&&st.reward_ready)){map_stage(stage);return;}   // the
+    st.open_next = stage; st.open_fade = 1;     // program ends: its own fade (rt_ti.c RT_LOADING)
 }
 
 static void map_enter(const u8 *s)              // a sequence, faded in if it says so
@@ -125,12 +126,11 @@ static void map_enter(const u8 *s)              // a sequence, faded in if it sa
     else map_stage(s[0]);
 }
 
-static void map_begin(void)                     // the first sequence (the program starts in the
-{                                               // middle of the previous one's fade); none: the
-    const u8 *s = map_first(0);                 // battle
+static void map_begin(void)                     // the first sequence (it comes up from the loading
+{                                               // picture, rt_ti.c); none: the battle
+    const u8 *s = map_first(0);
     if (!s) { map_stage(OPEN_PLAY); return; }
     map_stage(s[0]);
-    if (s[2] & MS_FADE) st.open_fade = 9;
 }
 
 static void map_start_step(u8 after)                 // the first sequence before the battle, or after
@@ -221,7 +221,9 @@ static void map_render(void)
     u8 i;
     const u8 *s;
     if (!opening_story) { draw_rect(0, 0, 160, 100, C_WHITE); ui_text(3, 40, "Missing data or memory", C_BLACK, 160); return; }
-    if (st.open_stage == OPEN_DONE) draw_rect(0, 0, 160, 100, C_BLACK);   // the fade's last, black frame
+    if (st.open_stage == OPEN_DONE) {           // the fade's last, black frame; none: the last picture stays
+        if (st.open_fade) draw_rect(0, 0, 160, 100, C_BLACK);
+    }
     else {
         const u8 *b = opening_beat(), *a = b + 4;
         ZB(21);
