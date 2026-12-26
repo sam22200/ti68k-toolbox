@@ -2,6 +2,7 @@
 #define USE_TI89
 #define MIN_AMS 200
 #define RETURN_VALUE
+#define SAVE_SCREEN                    // for the programs it runs too (RT_LOADING, rt_ti.c)
 #include <tigcclib.h>
 #ifdef FFT_STORY_LOG                    // the supervisor's event log: a debug build only, since
 #include "../../../lib/tilog.h"         // it stays in RAM for the whole battle (586 bytes, 2026-12-13)
@@ -13,6 +14,7 @@
 #include "pack_story.h"
 #include "save_progress.h"
 #include "child_program.h"
+#include "data/now_loading.h"
 static const unsigned char *package_file(const char *name,unsigned short *size)
 {
     char sym[12];unsigned short n=(unsigned short)strlen(name);
@@ -33,13 +35,42 @@ static void progress_reset(void)
     SYM_ENTRY *e=SymFindPtr(SYMSTR(SAVE_NAME),0);
     if(e){if(e->flags.bits.archived)EM_moveSymFromExtMem(SYMSTR(SAVE_NAME),HS_NULL);SymDel(SYMSTR(SAVE_NAME));}
 }
+// The loading picture, on auto-int 1 from a program's launch to its first frame (rt_ti.c calls it
+// on): a black screen, then after half a second FFT's "Now loading", half a second out of two
+// halves (the original's second is half of our waits). It repaints its rows because AMS writes
+// BUSY and the modifier keys there while it launches a program.
+static unsigned long load_seen;        // the 20 Hz clock at the last call
+static unsigned short load_ticks;
+DEFINE_INT_HANDLER(load_picture)
+{
+    unsigned long now=FiftyMsecTick;unsigned char *p=(unsigned char *)LCD_MEM;unsigned short y,on;
+    if(now-load_seen>4){               // a new wait: the last program had the screen
+        load_ticks=0;
+        for(y=0;y<LCD_SIZE/4;y++)((unsigned long *)p)[y]=0xFFFFFFFFUL;
+    }
+    load_seen=now;
+    if(load_ticks++&3)return;
+    on=load_ticks&128;
+    for(y=0,p+=86*30;y<14;y++,p+=30){
+        unsigned long *q=(unsigned long *)p;
+        q[0]=q[1]=q[2]=q[3]=q[4]=0xFFFFFFFFUL;
+        if(on&&y<10){q[3]=~now_loading[y][0];q[4]=~now_loading[y][1];}
+    }
+}
 static unsigned short package_call(unsigned char program,unsigned short arg)
 {
     static const char *const names[]={"","fftscn","fftbat","fftdep","ffttitle","fftmap","fftmng"};
-    char command[24];unsigned short result;
+    char command[24];volatile unsigned short result=0;INT_HANDLER old;
     sprintf(command,"%s(%u)",names[program],arg);
     tilog("story call %s free %lu max %lu",command,HeapAvail(),HeapMax());
-    result=(unsigned short)chapter(command);
+    old=GetIntVec(AUTO_INT_1);
+    load_seen=FiftyMsecTick-5;
+    SetIntVec(AUTO_INT_1,load_picture);
+    TRY                                // an error goes on to HOME, without our handler
+        result=(unsigned short)chapter(command);
+    FINALLY
+        SetIntVec(AUTO_INT_1,old);
+    ENDFINAL
     release_twin(names[program]);
     tilog("story back %s -> %u free %lu max %lu",command,result,HeapAvail(),HeapMax());
     return result;

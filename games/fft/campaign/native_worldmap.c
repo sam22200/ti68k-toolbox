@@ -2,6 +2,7 @@
 #define USE_TI89
 #define MIN_AMS 200
 #define RETURN_VALUE
+#define RT_LOADING                     // fftstory keeps "Now loading" up until the first frame
 #include <tigcclib.h>
 #undef _main
 #define _main map_runtime_main
