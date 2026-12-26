@@ -81,6 +81,7 @@ static unsigned short child(unsigned char program,unsigned short arg)
     if(program==FP_BATTLE&&arg==1000)saved[4]|=4;
     if(program==FP_SCENE&&arg==1)saved[3114]=1;
     if(program==FP_SCENE&&arg==4)saved[4]|=8;
+    if(program==FP_SCENE&&arg==5)saved[4]|=16;
     if(program==FP_DEPLOY&&arg==200)saved[3114]=2;
     if(program==FP_SCENE&&arg==2)saved[3114]=3;
     if(program==FP_MAP){
@@ -193,13 +194,17 @@ static void trials(void)
     prepare(3,4);map_door=1000;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==3&&programs[1]==FP_BATTLE&&programs[2]==FP_MAP);
     /* The chain that waits on the world map (Mandalia): nothing of it runs until the map
-       answers its door; then its deployment and its battle, and the map again -- told on that
-       very call that the chapter ended during the run. */
+       answers its door; then its deployment, its battle and the scene that follows at once
+       (event 018), and the map again -- told on that very call that the chapter ended. */
     prepare(11,4);CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==1&&programs[0]==FP_MAP&&arguments[0]==map_arg(saved+4,0));
     prepare(11,4);map_door=1000;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
-    CHECK(calls==4&&programs[1]==FP_DEPLOY&&arguments[1]==1000&&programs[2]==FP_BATTLE&&arguments[2]==1000);
-    CHECK(programs[3]==FP_MAP&&arguments[3]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[4]==15);
+    CHECK(calls==5&&programs[1]==FP_DEPLOY&&arguments[1]==1000&&programs[2]==FP_BATTLE&&arguments[2]==1000);
+    CHECK(programs[3]==FP_SCENE&&arguments[3]==5);
+    CHECK(programs[4]==FP_MAP&&arguments[4]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[4]==31);
+    /* A save made once Mandalia was won, before that scene was in the game: it plays first. */
+    prepare(15,4);CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(calls==2&&programs[0]==FP_SCENE&&arguments[0]==5&&programs[1]==FP_MAP);CHECK(saved[4]==31);
     /* Leaving the deployment is no quit: the map, and the chain still waits there. */
     prepare(11,4);map_door=1000;stop_at=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==3&&programs[1]==FP_DEPLOY&&programs[2]==FP_MAP&&arguments[2]==map_arg(saved+4,0));CHECK(saved[4]==11);
@@ -207,13 +212,13 @@ static void trials(void)
     prepare(11,4);map_door=1000;lose_once=1;CHECK(fp_story(read_file,child,progress,reset,0,&notice)==FP_OK);
     CHECK(calls==6&&programs[3]==FP_BATTLE&&programs[4]==FP_TITLE&&programs[5]==FP_MAP);CHECK(saved[4]==11);
     /* Won already: that door is an ordinary battle of the map. */
-    prepare(15,4);map_door=1000;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    prepare(31,4);map_door=1000;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==3&&programs[1]==FP_BATTLE&&programs[2]==FP_MAP);
     /* A direct start (Continue door 2) still stops at HOME. */
     prepare(1,3);lose_once=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==1);
     prepare(3,4);map_returns=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);CHECK(programs[1]==FP_MANAGE);
-    prepare(7,4);map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    prepare(31,4);map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(programs[1]==FP_TITLE&&arguments[1]==3);
     /* Already complete when it opened, so no announcement -- but the chapter number
        still rides the call, for the marker the map keeps. */

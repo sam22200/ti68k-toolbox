@@ -2,7 +2,7 @@
 """Scene sets for the scene player (campaign/scene.c, campaign/ENGINE.md M2).
 
 usage: scenes.py            ffs0, ffsq, ffs1, ffs2
-       scenes.py chapter    the scenes between the battles (CHAPTER): ffs4, ffsr
+       scenes.py chapter    the scenes between the battles (CHAPTER): ffs4, ffs5, ffsr
 ffs0 (Orbonne's opening): the title strip (opening/data/ffost.bin, tools/opening_assets.py),
 then the chapel (PLAY) from its stage record, tools/scene_stage.py. Layout, big-endian:
   "FSC1", the pose table's variable name (6 bytes, NUL padded: logical -> bank frame),
@@ -180,8 +180,8 @@ def card():
 
 
 # The chapter's scenes from their stage records: set number -> (scene, the event whose lines it
-# speaks, the story flag + 1 it sets). One set each, its poses in `ffsr`.
-CHAPTER = {4: ('00d', 14, 4)}
+# speaks, the story flag + 1 it sets). One set each, their poses together in `ffsr`.
+CHAPTER = {4: ('00d', 14, 4), 5: ('018', 25, 5)}
 
 
 def chapter():
@@ -189,11 +189,12 @@ def chapter():
     import sys
     import scene_stage
     sys.path.insert(0, str(HERE / 'studio'))
+    import scene_pack
     import scenestudio
-    assert len(CHAPTER) == 1, 'scene_stage.compiled makes a bank for one scene: pool them'
+    pool = scene_pack.PoseBank({sid: scene_stage.poses(sid)[0] for sid, _, _ in CHAPTER.values()})
     for n, (sid, event, flag) in CHAPTER.items():
         ids = {b[5][0] for b in scene_stage.record(sid)['beats'] if b[5]}
-        pan, fields, poses = scene_stage.compiled(sid, event, {m: scenestudio.line_text(event, m) for m in ids}, 'ffsr')
+        pan, fields, poses = scene_stage.compiled(sid, event, {m: scenestudio.line_text(event, m) for m in ids}, 'ffsr', pool)
         out = scene_set('', [(PLAY, pan, fields), (FLAG, 0, [flag])])
         (HERE / ('campaign/data/ffs%d.bin' % n)).write_bytes(out)
         (HERE / 'campaign/data/ffsr.bin').write_bytes(poses)

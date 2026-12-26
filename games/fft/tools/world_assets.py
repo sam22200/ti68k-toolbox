@@ -37,12 +37,12 @@ DOTS, ROUTES, NAMES = 0x2ddfc, 0x2e008, 0x8e1a0
 ORIGIN = (263, 186)
 TILES_MAX = 255
 # Chapter I as far as it is ripped: after Gariland's victory (flag 1) its town and Mandalia
-# Plains, the next battle, show, as on the original's map then; Igros after Mandalia's (flag 2).
+# Plains, the next battle, show, as on the original's map then; Igros after the scene that follows Mandalia (flag 4).
 # Per location: the story flag + 1 that shows it, the door its story starts by (the FP_FROM_MAP
 # step of campaign/packages/chapter-01.json: a deployment's or a battle's argument, 25500 + a
 # scene's number; 0 none) and the flag + 1 that story sets (then the location is a town or a
 # field again). A place's entries in the story's order.
-STORY = [(6, 2, 200, 2), (6, 2, 25504, 4), (24, 2, 1000, 3), (2, 3, 0, 0)]
+STORY = [(6, 2, 200, 2), (6, 2, 25504, 4), (24, 2, 1000, 3), (2, 5, 0, 0)]
 SCALES = {'100': (1, 1), '75': (3, 4), '67': (2, 3)}
 MAP_SCALE = SCALES['67']
 

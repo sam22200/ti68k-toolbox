@@ -230,9 +230,9 @@ def main():
     later.update(id=2, title='QA continuation fixture, not authored Chapter II', requires_flag=1,
                  previous=1, next=65535, routes=[{'band':3, 'prefix':'g'}], world_map=True)
     later['persistent_guests'] = [g for g in chapter['persistent_guests'] if g['route']=='g']
-    later['variables'] = [n for n in chapter['variables'] if not n.startswith('ffo') and n not in ('ffs0', 'ffsq', 'ffs4', 'ffsr', 'ffs9', 'ffgo')]
+    later['variables'] = [n for n in chapter['variables'] if not n.startswith('ffo') and n not in ('ffs0', 'ffsq', 'ffs4', 'ffs5', 'ffsr', 'ffs9', 'ffgo')]
     later['steps'] = [{**s,'argument':300 if s['program']!='scene' else s['argument']} for s in chapter['steps']
-                      if s.get('skip_flag')!=1 and s['argument'] not in (4, 1000)]
+                      if s.get('skip_flag')!=1 and s['argument'] not in (4, 5, 1000)]
     second, shared2, packs2 = packages.build(source, core, [later], out/'continuation', allow_unused=True)
     verify(packages.group_bytes(shared) == packages.group_bytes(shared2))
     verify(second['core_key'] == report['core_key'])

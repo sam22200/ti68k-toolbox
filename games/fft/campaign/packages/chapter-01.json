@@ -4,7 +4,7 @@
   "title": "Chapter I pilot: Orbonne, Academy and Gariland",
   "complete": false,
   "requires_flag": 0,
-  "completion_flag": 3,
+  "completion_flag": 5,
   "previous": 65535,
   "next": 2,
   "world_map": true,
@@ -129,6 +129,11 @@
       "program": "battle",
       "argument": 1000,
       "skip_flag": 3
+    },
+    {
+      "program": "scene",
+      "argument": 5,
+      "skip_flag": 5
     }
   ],
   "variables": [
@@ -139,6 +144,7 @@
     "ffs1",
     "ffs2",
     "ffs4",
+    "ffs5",
     "ffsr",
     "ffs9",
     "ffflow",

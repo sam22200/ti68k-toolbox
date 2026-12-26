@@ -68,7 +68,7 @@ int main(int argc, char **argv)
     char one[600], two[600];
     assert(argc == 3);
     snprintf(one, sizeof one, "%s", argv[1]); snprintf(two, sizeof two, "%s", argv[2]);
-    memset(done, 0, sizeof done); done[0] = 7;             // Chapter I over: its battles (1, 2) and its completion flag (3)
+    memset(done, 0, sizeof done); done[0] = 31;            // Chapter I over: its battles (1, 2, 3), its scenes (4, 5: its completion flag)
 
     // A. Chapter II on a save that has not finished Chapter I: refused, and it names
     //    the chapter to install first rather than starting on a save it cannot use.

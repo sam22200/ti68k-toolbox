@@ -94,7 +94,7 @@ def story():
         emu.keys(key, gap=20); check(f'the main menu, [{key}]', listen(), ['sfx 3'])
     emu.keys('ENTER', gap=20)
     check('New Game', listen(), ['fade 24', 'sfx 1'])
-    emu.frames(200)
+    emu.frames(260)                     # (at 200 the second line was still opening on a bigger chapter)
     check("Alazlam's introduction, its letters silent", listen(), ['music 34'])
     for what, key, want in (('its first line whole', 'ENTER', []), ('its page turned', 'ENTER', []), ('Skip scene?', 'ESC', ['sfx 1']),
                             ('Yes', 'DOWN', ['sfx 3']), ('closed', 'ESC', ['sfx 2'])):
@@ -132,7 +132,8 @@ def story():
           ['écran : ville', 'écran : magasin', 'écran : ville', 'écran : carte',
            'écran : formation', 'écran : équipement', 'écran : capacités'])
     # Mandalia Plains from the map: first Ramza's father's scene (event 00D, tune 73) and the map
-    # again, then the deployment, the battle's tune under its scenes, its victory, the map
+    # again, then the deployment, the battle's tune under its scenes, its victory, the scene that
+    # follows at once (event 018, tune 40), the map
     import ti3ds_ram
     for _ in range(4):
         emu.keys('SHIFT', gap=400)                              # the sheet, Formation, then the map
@@ -150,7 +151,7 @@ def story():
         emu.keys(ti3ds_story.KEYS[i % 4], gap=30); listen()
         if tunes[-1:] == ['music 27']:
             break
-    check('its tunes, from the deployment back to the map', tunes, [f'music {n}' for n in (73, 27, 42, 6, 43, 27)])
+    check('its tunes, from the deployment back to the map', tunes, [f'music {n}' for n in (73, 27, 42, 6, 43, 40, 27)])
 
 
 try:

@@ -76,7 +76,9 @@ int main(void)
     sw_init(0); assert(sw_step(0) && wm.at == 24); assert(!sw_step(K_ENTER) && wm.result == 1000);
     assert(rt_load(SAVE_NAME, &fresh, sizeof fresh) && fresh.loc == 25);
     fresh.flags[0] |= 4; use_save(&fresh);
-    sw_init(0); assert(sw_step(0) && wm.at == 24 && shown(2));   // won: Igros shows
+    sw_init(0); assert(sw_step(0) && wm.at == 24 && !shown(2));
+    fresh.flags[0] |= 16; use_save(&fresh);
+    sw_init(0); assert(sw_step(0) && wm.at == 24 && shown(2));   // won, its scene over: Igros shows
     // Mandalia's field: its three formation doors enter the map the Studio shipped (085, door 300)
     assert(sw_step(0)); assert(!sw_step(K_ENTER) && wm.result == 300);
     sw_init(0); assert(sw_step(0) && wm.at == 24);
