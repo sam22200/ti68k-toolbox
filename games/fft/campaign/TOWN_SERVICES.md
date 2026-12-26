@@ -35,7 +35,7 @@ and no story battle is pending: a town or a castle opens its **Shop** and its
 **Soldier Office**, a field rolls one of its **random formations**. Everything
 lives in `worldmap.c` (fftmap), which had the room the battle resident does
 not, and reads one new bank, `ffsh` (`tools/shop_assets.py`, FSH3 since
-2026-12-06, 1,938 bytes, core group; layout in `shop_stock.h`).
+2026-12-06, 1,956 bytes, core group; layout in `shop_stock.h`).
 
 ## Source behavior
 
@@ -119,10 +119,9 @@ equips it. The party stops at 16.
 
 **A field.** One of the location's three formations, drawn from the same
 durable world stream that drives breeding. Those doors are authored, like
-`world_assets.py`'s `STORY` list, and all five Chapter I fields currently hold
-0: no random battle is ripped yet, so a field still answers "Not ripped yet".
-The roll, the table and the door return are in place; what is missing is the
-battles themselves in the chapter package.
+`world_assets.py`'s `STORY` list; a field without one answers "Not ripped yet".
+**Mandalia Plains has the source's own random battles since 2026-12-26** (below): they are met on
+the way, and standing on the place starts nothing.
 
 **What the source does there** (`wldcore_map_roll_random_encounter`, `wldcore_map_step_route_travel`; read
 2026-12-26, for the build of Mandalia's). At each end of a road, after the place's events: 19 places x 3 roads
@@ -140,9 +139,29 @@ every road; **while the stock level is 1 to 3, one formation a road**:
 A presence flag of 0x40 alone is left out half the time, 0x80 is always there (`battle_unit_load_entd_units`), and
 the source stops at the party's squad + 7 enemies. Level 254: the party's.
 
+**Built for Mandalia (2026-12-26)**, the three roads above. `encounters.json` `"fields"` names the field, its map and
+its roads; `story_encounter.py` reads the formations from the disc into one route (band 11, prefix `e`, on the shipped
+map's banks), `shop_assets.py` puts the rolls after the stock (`FSH_ROLL`: place, road, chance, door).
+`worldmap.c road_encounter` rolls at each road's end, after the story's own door; the session is saved, the effect
+plays, then `fftdep` and `fftbat` run the door. `unit_setup.inc field_defs` draws who is there and `save.inc
+field_levels` the levels: the party's highest, less an eighth, plus 0 to an eighth. What follows from the source:
+
+- **the number of enemies does not depend on how many units the player deploys**, only on the draws (1 or 2 always
+  there; at most 5, 6 and 6 by road: the formation's size and the core's units);
+- **guests never come** (Delita, Algus): the source's deployment refuses the roster's slots from 16 up;
+- the deployment cannot be left, and there are no trophies: the gil is 100 x the levels of the enemies that were
+  there. One left out by its draw has level 0 and pays nothing.
+
+Check: `check_road_battle.py` (5 s: 400 draws a road, presence, levels, the gil), `make map-test` (the chance), and
+`tools/ti3ds/test/check_audio.py --story` plays one on the calculator.
+
 **The encounter's effect on the map** (`wldcore_menu_step_event_transition_level`, mode 0, sound 0x6C): the music fades,
 the whole picture turns by 2 degrees, shrinks and drifts by a pixel a frame towards a random corner, over its own trail, an
 update every 3 frames (16 updates); it comes back turning the other way at twice the pace, flashes to half white, then goes white.
+The TI's (`encounter_fx.inc`): computed, no picture stored (about 1.7 KB of the package), the source's four corners and two
+ways of turning (eight curves), 28 steps of 2 frames, about 2 s. The turning picture is 70 % of the screen, the user's choice
+(2026-12-26, against the whole screen and a circle). It borrows the map's memory: the map's caches are freed first, and
+without room for it the battle simply starts.
 
 ## Cost
 

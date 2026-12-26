@@ -36,8 +36,8 @@ Read from the decompilation, not guessed. Numbers are the original's sound ids.
 
 | Moment | Sound |
 |---|---|
-| battle's opening, battle | the map's tunes, a 60-frame fade between them (a map the story never fights on: the random battles' 4, 5, 14, 15) |
-| victory / defeat | fade 60 then tune 43 (Orbonne: fade 120, no tune) / fade 90 then tune 50 |
+| battle's opening, battle | the map's tunes, a 60-frame fade between them (a random battle, or a map the story never fights on: 4, 5, 14 or 15, drawn) |
+| victory / defeat | fade 60 then tune 43, a random battle's too (Orbonne: fade 120, no tune) / fade 90 then tune 50 |
 | the spoils' pages | the gil roll in with 4, cut after 60 frames or at the next page; another page 1 |
 | menus | cursor 3, confirm 1, cancel 2, refused 5, status 0x71, its pages 6 |
 | [F1] / [F5] | 0x0B / 0x0C while the view turns, 0x0D at its end: the player's turns and the game's, on anybody's turn |
@@ -68,6 +68,7 @@ program's code is a leftover (the formation kept the map's tune, 2026-12-25).
 | Alazlam's introduction (scene set 9) | 34; its letters and pages are silent, as in the original |
 | deployment | 42 |
 | world map, town | 27 |
+| a random battle met (screen `SC_MET`) | the music fades in 60, then 0x6C once with the effect; no arrival sound, as in the original |
 | store, shop, fitting / fur shop | 28 / 30 |
 | office / bar and its propositions | 29 / 33 |
 | formation | 31; a job change: 49 over it |
@@ -86,7 +87,7 @@ nothing as long as it keeps the original's text.
 or [2nd] 1, [SHIFT] or [ESC] 2, F1-F5 and a sheet's tabs 6, help 0x12, refused 5 or 0x30, gil that
 changes hands 0x97, equipped 0x0A, learned 0x98, dismissed 9, saved or deployed 0x85, a journey 1
 then 0x43 at its end, into a battle 0x6C. A path that opens, 0x76: once, when the map comes back after a won
-battle (the port has no random battle yet: they must not sound it). An ignored key is silent. The music fades out when no screen is found
+story battle, never after a random one. An ignored key is silent. The music fades out when no screen is found
 for 4 seconds (the game is left).
 
 **A new screen**: skill `fft-sound`, both sides, every time.
