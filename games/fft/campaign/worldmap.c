@@ -178,19 +178,22 @@ static void rumor_open(void);
 
 // the story list's entry of location i (RT_NULL: none): location, flag + 1 that shows it,
 // battle door (u16, 0 none), flag + 1 its victory sets
+// A place where the story waits more than once: its first entry not over yet, else its last.
+static u8 story_over(const u8 *s) { return (u8)(s[4] && flag((u8)(s[4] - 1))); }
 static const u8 *story(u8 i)
 {
-    const u8 *s = part(4) + 1;
+    const u8 *s = part(4) + 1, *last = RT_NULL;
     u8 n = part(4)[0];
-    for (; n; n--, s += 6) if (s[0] == i) return s;
-    return RT_NULL;
+    for (; n; n--, s += 6) if (s[0] == i) { last = s; if (!story_over(s)) break; }
+    return last;
 }
 // the door of the story waiting at the party's place (pack_story.h FP_FROM_MAP), 0: none
 static u16 story_door(void)
 {
     const u8 *s = story(wm.at);
-    return s && !(s[4] && flag((u8)(s[4] - 1))) ? b16(s + 2) : 0;   // (at a place not shown: never)
+    return s && !story_over(s) ? b16(s + 2) : 0;   // (at a place not shown: never)
 }
+#define STORY_SCENE(door) ((door) >= FP_SCENE_DOOR)
 u8 shown(u8 i)
 {
     const u8 *s = story(i);
@@ -995,12 +998,16 @@ u8 game_update(void)
             wm.handx=wm.x;wm.handy=wm.y;wm.sel=wm.at;
             return 1; // recenter only: a second explicit press is needed to enter
         }
+        u16 door = story_door();
         if (wm.sel != wm.at) {
+            // The original looks for the story at the place it leaves first: a scene waiting there
+            // (Gariland after its battle: event 00D) plays instead of the journey, then the map is
+            // back where it was. A battle left before it began still lets the party walk away.
+            if (STORY_SCENE(door)) return leave(door);
             if (find_path(wm.sel)) { wm.moving = 1; wm.leg = wm.step = 0; }
             else wm.note = NOTE_NOROAD;
         } else {
-            u16 door = story_door();
-            if (door) return leave(door);                        // its battle
+            if (door && !STORY_SCENE(door)) return leave(door);  // its battle
             if (shop_type()) { wm.screen = SC_TOWN; wm.trow = wm.ttop = 0; return 1; }
             door = encounter();                                  // a field: a random formation
             if (door) return leave(door);
@@ -1115,6 +1122,23 @@ static void decorate_strip(u8 *dst,u16 top)
             s16 a=r==0||r==4?0:1;
             strip_span(dst,y+r-2,x-a,x+a,loc(i)[4]==1?C_BLACK:C_DGRAY);
         }
+    }
+}
+
+// The places where the story goes on (the original's red ones, wldcore_map_pulse_dot_colors)
+// pulse slowly through the four greys and back, its rhythm: about two seconds. Over the strips,
+// whose own centre (decorate_strip) stays the one of a place with nothing waiting.
+static void story_dots(s16 cx, s16 cy)
+{
+    static const u8 tone[6] = { C_WHITE, C_LGRAY, C_DGRAY, C_BLACK, C_DGRAY, C_LGRAY };
+    const u8 *s = part(4) + 1;
+    u8 n = part(4)[0], c = tone[((rt_frame / 10U) & 0xFFU) % 6U];
+    for (; n; n--, s += 6) {
+        s16 x, y;
+        if (!b16(s + 2) || story(s[0]) != s || story_over(s) || !shown(s[0])) continue;
+        x = (s16)(loc_x(s[0]) - cx); y = (s16)(loc_y(s[0]) - cy);
+        if (x < -2 || x > 161 || y < -2 || y > 101) continue;
+        draw_rect(x - 1, y - 2, 3, 5, c); draw_rect(x - 2, y - 1, 5, 3, c);
     }
 }
 
@@ -1701,6 +1725,7 @@ static void world_render(void)
     cx = (s16)((wm.moving?wm.x:wm.handx) - 80); cy = (s16)((wm.moving?wm.y:wm.handy) - 50);
     rt_clamp_cam(&map, &cx, &cy);
     map_background(cx,cy,1);
+    story_dots(cx, cy);
     ramza((s16)(wm.x - cx), (s16)(wm.y - cy));
     if (!wm.moving && !wm.menu) {
         s16 hx=wm.sel==255?wm.handx:loc_x(wm.sel),hy=wm.sel==255?wm.handy:loc_y(wm.sel);

@@ -16,7 +16,7 @@ DISC := $(ROOT)/roms/ps1/Final Fantasy Tactics (USA)/Final Fantasy Tactics (USA)
 # of them is a PICTURE, so none of them may ever ship as a drawn primitive).
 FX_BANKS := ffe017 ffe031 ffe032 ffe163 ffe164 ffe165 ffe166 ffe172 ffe173 \
 	ffe168 ffe169 ffe170 ffe171
-BANKS := ffs1 ffs2 ffs9 ffflow fftitle ffbm ffbn ffbo ffbp ffbq ffmg ffwm ffcj ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb
+BANKS := ffs1 ffs2 ffs4 ffsr ffs9 ffflow fftitle ffbm ffbn ffbo ffbp ffbq ffmg ffwm ffcj ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb
 # The battle core is five module banks (four before 2026-12-20), built by one rule.
 # Eighty-two checks asked for three of them: a change to the core rebuilt ffbm/ffbn/ffbo
 # and left ffbp from the run before, and the check then ran against a mixed set -- a TI
@@ -1581,6 +1581,10 @@ fftscn_pc fftbatflow_pc: $(ROOT)/lib/bitmap_font.c $(ROOT)/lib/bitmap_font.h
 
 data/ffs1.bin data/ffs2.bin &: ../tools/scenes.py data/ffac.bin data/academy.h
 	$(PY) ../tools/scenes.py
+# the story scenes between the battles (tools/scenes.py CHAPTER), their poses in ffsr: the stage
+# records, the looks of their people, and the common banks they borrow poses from
+data/ffs4.bin data/ffsr.bin &: ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../manifest/scenes/stages/00d.json $(SPRITE_LOOKS) ../opening/data/assets.stamp
+	$(PY) ../tools/scenes.py chapter
 # ffs9, Alazlam's introduction, before Orbonne (tools/prologue.py)
 data/ffs9.bin: ../tools/prologue.py ../tools/scenes.py ../manifest/prologue_words.json data/ffcu.bin
 	$(PY) ../tools/prologue.py "$(DISC)"

@@ -114,6 +114,12 @@
       "skip_flag": 2
     },
     {
+      "program": "scene",
+      "argument": 4,
+      "skip_flag": 4,
+      "from_map": true
+    },
+    {
       "program": "deploy",
       "argument": 1000,
       "skip_flag": 3,
@@ -132,6 +138,8 @@
     "ffsq",
     "ffs1",
     "ffs2",
+    "ffs4",
+    "ffsr",
     "ffs9",
     "ffflow",
     "ffwm",

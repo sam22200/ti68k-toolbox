@@ -874,7 +874,7 @@ static u16 status_set_id(u8 i, u8 row)
 #define HUMAN_CACHE_K 5                 // conservative warm-human saving versus UNIT_K
 #define HUMAN_MISS_K 16                 // composing new rows: charged before optional HUD work
 #define ACTOR_MISS_K 19                 // an actor pose decoded: 17.7k of ZX0 plus the cache scan
-#define ACTOR_FLIP_K 26                 // and 22.9k more when SpriteX8_MIRROR_H_R has to flip it
+#define ACTOR_FLIP_K 8                  // and ~6.5k more when actor_flip has to mirror it
 #define FX_DARK_K 55                    // the picture dimmed and the focus redrawn: 55,053 measured
                                         // end to end, of which 46,638 is the dimming loop itself
 #define DK_K 80                         // a banner's shade (ti-cycles: up to 80k, its edge rows)

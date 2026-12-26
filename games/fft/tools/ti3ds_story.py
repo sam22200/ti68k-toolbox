@@ -13,7 +13,8 @@ every battle won by setting State.end. Read on the way:
                save_types.h's offsets): Orbonne's location; Academy (flow 1), and NO slot
                written before it -- the source proposes the save only then (D3); the
                deployment (flow 2) with a party; Gariland's title (flow 3); Gariland's battle;
-               after it, Gariland's location on the world map
+               after it, Gariland's location on the world map; leaving it, the father's
+               scene, Gariland again, then Mandalia
 
 --states DIR keeps each moment as a .t3s (the 3DS verification set, ti-3ds bugs verify-push):
 orbonne, ramza-menu, b3-charging, ramza-move, academy-save, deployment, gariland, worldmap.
@@ -35,7 +36,7 @@ RAM = 256 * 1024
 HANDLES = 0x7FCE                                 # AMS: the handle table's pointer
 ARCHIVED = 0x0200
 LOC, N, MONEY, FLOW = 37, 36, 3110, 3114         # save_types.h: Save.loc, .n, .money, .flow
-ORBONNE, GARILAND = 19, 7                        # Save.loc: FFT location + 1
+ORBONNE, GARILAND, MANDALIA = 19, 7, 25                        # Save.loc: FFT location + 1
 STEPS = 400
 
 
@@ -109,6 +110,30 @@ def orbonne(story, battle):
         emu.stop()
 
 
+def father(story, emu):
+    """Leaving Gariland plays Ramza's father's death (event 00D) and comes back to Gariland; the
+    next departure reaches Mandalia (worldmap.c story_door, the original's own order)."""
+    def leave():
+        emu.frames(300)
+        for key, held in (('LEFT', 24), ('UP', 6)):       # the hand from Gariland to Mandalia
+            emu.post(f'/hold?key={key}&down=1'); emu.frames(held); emu.post(f'/hold?key={key}&down=0'); emu.frames(4)
+        emu.frames(60); emu.keys('ENTER', gap=30); emu.frames(900)
+
+    def save():
+        v = variable(emu, 'ffsave') or bytes(4096)
+        return v[LOC], v[4] >> 3 & 1                      # the place, story flag 4
+    leave()
+    story.check(save() == (GARILAND, 0), f'leaving Gariland starts the scene, no journey yet {save()}')
+    for _ in range(120):
+        emu.keys('ENTER', gap=80)
+        if save()[1]:
+            break
+    emu.frames(600)
+    story.check(save() == (GARILAND, 1), f'the scene over: its flag, the map at Gariland {save()}')
+    leave()
+    story.check(save() == (MANDALIA, 1), f'the next departure reaches Mandalia {save()}')
+
+
 def walk(story, installed, cache, key):
     emu = t3.Emu.start(installed)
     battles, ended, academy, prev = 0, True, None, None
@@ -153,6 +178,7 @@ def walk(story, installed, cache, key):
                                       f'{int.from_bytes(live[MONEY:MONEY + 4], "big")} gil)')
                     emu.frames(120)
                     story.keep(emu, 'worldmap')
+                    father(story, emu)
                     return i
                 prev = now
             emu.keys(KEYS[i % len(KEYS)], gap=30)

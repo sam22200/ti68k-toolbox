@@ -9,7 +9,7 @@ static void tap(u32 key){assert(sw_step(key));assert(sw_step(0));}
 int main(int argc,char **argv)
 {
     Save initial,back;u8 n;assert(argc==3);sw_init(0);assert(bank&&shop&&service_gates);
-    save.flags[0]|=4;                       // Mandalia's battle won: the story no longer stops the party there
+    save.flags[0]|=12;                      // the father's scene seen, Mandalia's battle won: the story no longer stops the party there
     initial=save;
     if(!strcmp(argv[1],"travel")) {
         for(n=0;n<10;n++) {

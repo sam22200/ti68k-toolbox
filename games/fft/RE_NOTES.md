@@ -1324,12 +1324,10 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   ticks), 27 (6), 31 seven times lifted 2, 6, 12, 14, 12, 6, 2 PS1 pixels (2, 2, 4, 6, 4, 2,
   2 ticks), 27 (4); facing away 16, 29, 33, 29. 38 ticks a loop. The shadow stays on the
   ground. Every frame it plays is already in each body's idle bank (`units.FRAMES`).
-- TARGET (the "hourra", 2026-12-20, the user's GIF verdict with the shadow on the ground):
+- TARGET (the "hourra", 2026-12-20, the user's GIF verdict):
   one loop from the EXP line (`CHEER_T` = `ACT_HIT` + `GAIN_T`), the action 13 frames longer
   when it levels its user up (`ACT_LVUP_END`); the blow frame lifted 1, 1, 4, 4, 7 x4, 8 x6,
-  7 x4, 4, 4, 1, 1 rows (x `units.SCALE` 0.6), the record's shadow left on the ground and
-  taken off the body by a flood from the transparent pixels (`cheer.inc`, asm; exact on 571
-  of 576 blow frames of 154 sheets, one pocket pixel left on the other five). Humans only;
+  7 x4, 4, 4, 1, 1 rows (x `units.SCALE` 0.6), no shadow since 2026-12-26. Humans only;
   in water the frames play unlifted, the source's 0x1d hop is not done. No particles, no tune.
 
 ## Blows (milestone 25)

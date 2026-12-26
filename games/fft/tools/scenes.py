@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Scene sets for the scene player (campaign/scene.c, campaign/ENGINE.md M2).
 
-usage: scenes.py
+usage: scenes.py            ffs0, ffsq, ffs1, ffs2
+       scenes.py chapter    the scenes between the battles (CHAPTER): ffs4, ffsr
 ffs0 (Orbonne's opening): the title strip (opening/data/ffost.bin, tools/opening_assets.py),
 then the chapel (PLAY) from its stage record, tools/scene_stage.py. Layout, big-endian:
   "FSC1", the pose table's variable name (6 bytes, NUL padded: logical -> bank frame),
@@ -21,6 +22,7 @@ then the chapel (PLAY) from its stage record, tools/scene_stage.py. Layout, big-
     BRANCH a = flag1..256; arg = expected0/1; b/c = next step on mismatch/match.
     WATER  a = water record (tools/igros_scene.py): the falls' ropes and the glints of the
            next step, which must be a STORY.
+    FLAG   a = flag1..256 set once the scene is over, watched or skipped: the map's `skip_flag`.
     PLAY   a STORY packed (tools/scene_pack.py): a = its picture by columns, c = its script,
            with its own pose table and poses (no table: the set's). Not before a CHOICE, nor after a WATER.
 All branch destinations move forward; step count denotes the end. Records,
@@ -33,7 +35,7 @@ import re
 import struct
 
 HERE = Path(__file__).resolve().parents[1]
-TITLE, STORY, CARD, NARRATE, OVERLAY, CHOICE, BRANCH, WATER, PLAY = 1, 2, 3, 4, 5, 6, 7, 8, 9
+TITLE, STORY, CARD, NARRATE, OVERLAY, CHOICE, BRANCH, WATER, PLAY, FLAG = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
 
 
 def beats(story):
@@ -177,6 +179,31 @@ def card():
     (HERE/'campaign/data/ffs2.bin').write_bytes(out);print('ffs2',len(out),'bytes')
 
 
+# The chapter's scenes from their stage records: set number -> (scene, the event whose lines it
+# speaks, the story flag + 1 it sets). One set each, its poses in `ffsr`.
+CHAPTER = {4: ('00d', 14, 4)}
+
+
+def chapter():
+    """ffs4... and ffsr: the story scenes between the battles (tools/scene_stage.py)."""
+    import sys
+    import scene_stage
+    sys.path.insert(0, str(HERE / 'studio'))
+    import scenestudio
+    assert len(CHAPTER) == 1, 'scene_stage.compiled makes a bank for one scene: pool them'
+    for n, (sid, event, flag) in CHAPTER.items():
+        ids = {b[5][0] for b in scene_stage.record(sid)['beats'] if b[5]}
+        pan, fields, poses = scene_stage.compiled(sid, event, {m: scenestudio.line_text(event, m) for m in ids}, 'ffsr')
+        out = scene_set('', [(PLAY, pan, fields), (FLAG, 0, [flag])])
+        (HERE / ('campaign/data/ffs%d.bin' % n)).write_bytes(out)
+        (HERE / 'campaign/data/ffsr.bin').write_bytes(poses)
+        print('ffs%d' % n, len(out), 'bytes, ffsr', len(poses), 'bytes')
+
+
 if __name__ == '__main__':
+    import sys
+    if sys.argv[1:] == ['chapter']:
+        chapter()
+        sys.exit()
     opening()
     card()

@@ -91,16 +91,11 @@ def weapon(spr, shp, frame, item, battle):
 
 
 def sprite_rows(s, inside=False):
-    """A sprite's rows: light, dark, mask, and with `inside` the shadow and the covered inside."""
+    """A sprite's rows: light, dark, mask, and with `inside` the covered inside."""
     bits = 1 << np.arange(s.shape[1] - 1, -1, -1, dtype=np.uint32)
     planes = [((s >= 0) & ((s & 1) != 0)), ((s >= 0) & ((s & 2) != 0)), s < 0]
     if inside:
         e = ndimage.binary_erosion(s >= 0, iterations=2)
-        from art import SHADOW
-        for r, row in enumerate(SHADOW.strip('\n').split('\n')):
-            for x, c in enumerate(row):
-                y = units.FOOT - 1 + r
-                if c != '.' and s[y, x] < 0: s[y, x] = 2; e[y, x] = True
         planes = [((s >= 0) & ((s & 1) != 0)), ((s >= 0) & ((s & 2) != 0)), s < 0, e]
     rows = [int((p[y] * bits).sum()) for p in planes for y in range(len(s))]
     return struct.pack('>%d%s' % (len(rows), 'H' if s.shape[1] == 16 else 'I'), *rows)

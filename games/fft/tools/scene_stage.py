@@ -44,6 +44,10 @@ def beat(event, hold, pan, vstep, actors, speaker='', text=''):
     return bytes(r + speaker.encode('ascii') + b'\0' + text.encode('ascii') + b'\0')
 
 
+def record(sid):
+    return json.loads((STAGES / (sid + '.json')).read_text())
+
+
 def compiled(sid, event, lines, bank):
     """The record's PLAY step over the pose bank `bank`, alone in it: (the first beat's pan, its
     fields, the bank's bytes). lines: {message: (speaker, text)} from the disc."""
@@ -54,7 +58,7 @@ def compiled(sid, event, lines, bank):
     import scenestudio
     import spritestudio
     import units
-    rec = json.loads((STAGES / (sid + '.json')).read_text())
+    rec = record(sid)
     w = rec['window']
     p = scenestudio.scene_picture(sid, rec['view'], trim=rec['trim'], outline=rec['outline'])
     planes = scene_picture.window(p['planes'], w['x'], w['y'], w['w'], w['h']).tobytes()

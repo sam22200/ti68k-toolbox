@@ -115,7 +115,8 @@ GARILAND, TRAVEL = 7, {10: (('LEFT', 24), ('UP', 6))}      # band: the hand's wa
 
 
 def travel(emu, band):
-    """From the world map at Gariland to a story place, once: whether the map was there."""
+    """From the world map at Gariland to a story place, once: whether the map was there. The first
+    departure plays Ramza's father's scene and comes back (story flag 4): skipped, left again."""
     from ti3ds_story import variable, LOC
     live = variable(emu, 'ffsave')
     if not live or live[LOC] != GARILAND:
@@ -124,6 +125,12 @@ def travel(emu, band):
     for key, n in TRAVEL[band]:
         emu.post(f'/hold?key={key}&down=1'); emu.frames(n); emu.post(f'/hold?key={key}&down=0'); emu.frames(4)
     emu.frames(60); emu.keys('ENTER', gap=30); emu.frames(900)
+    if not live[4] & 8 and (variable(emu, 'ffsave') or live)[LOC] == GARILAND:
+        for i in range(60):
+            emu.keys(KEYS[i % 2], gap=30)
+            if (variable(emu, 'ffsave') or live)[4] & 8:
+                return travel(emu, band)
+        raise SystemExit("ti3ds_ram: the father's scene never ended")
     return True
 
 

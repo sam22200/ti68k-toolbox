@@ -123,6 +123,23 @@ top of the record. `other_actors.frame_bytes()` writes one.
 big-endian byte pair. **Emit bytes, not `u16`**, or the PC build reads the frames
 byte-swapped.
 
+## The budget of a human body: about 5 KB, never twice
+
+There are some sixty bodies in Chapter I alone and the plan gives each **4.8 KB**
+(`campaign/BUDGET_LEDGER.md`): 30-odd pictures of about 160 bytes. The rules (the user, 2026-12-26):
+
+- **No shadow under anyone's feet**, in battle or in a scene. The original's sheets have none; our
+  engine added one from its first demo. It was lopsided by a pixel, so a picture and its mirror
+  never matched and **every body was stored twice**: 10 KB each, 20 KB for Algus and the thief.
+- **One picture serves both sides.** Anything drawn into a frame must be its own mirror, or be drawn
+  by the engine after the flip. `common_actors.py check_bodies` prints each body's pictures and
+  bytes, and stops the build on a picture stored again as its mirror or on an added body over
+  `BODY_BUDGET`.
+- **Few frames per movement**: keep the first and the last, drop those in between, and reuse a frame
+  another animation already ships (skill `fft-unit-gestures`).
+- **Give the bytes with the pictures** when a character is shown for approval, against the 4.8 KB.
+  A number twice the plan's is a bug to find, not a cost to accept.
+
 ## Traps found the hard way
 
 **Special characters' skill sets come from the job record, per chapter.** Ramza's

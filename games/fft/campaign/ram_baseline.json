@@ -2,40 +2,41 @@
  "seconds": 20,
  "maps": {
   "o (band 1)": {
-   "start_free": 11550,
-   "start_block": 11538,
-   "play_free": 334,
-   "play_block": 322,
+   "start_free": 11630,
+   "start_block": 11618,
+   "play_free": 280,
+   "play_block": 268,
    "end": "",
    "catalogue": "74abe0ffaf02",
    "effects": [
-    "29c",
-    "72"
+    "9c",
+    "25b",
+    "60b"
    ],
-   "need": 11216,
-   "hole": 11538,
+   "need": 11350,
+   "hole": 11618,
    "incomplete": 0
   },
   "g (band 2)": {
-   "start_free": 10750,
-   "start_block": 10738,
-   "play_free": 432,
-   "play_block": 420,
+   "start_free": 10830,
+   "start_block": 10818,
+   "play_free": 284,
+   "play_block": 272,
    "end": "",
    "catalogue": "74abe0ffaf02",
    "effects": [
-    "66b",
-    "65"
+    "9c",
+    "60b"
    ],
-   "need": 10318,
-   "hole": 10738,
+   "need": 10546,
+   "hole": 10818,
    "incomplete": 0
   },
   "y (band 10)": {
-   "start_free": 12224,
-   "start_block": 12212,
-   "play_free": 1870,
-   "play_block": 1858,
+   "start_free": 12304,
+   "start_block": 12292,
+   "play_free": 1950,
+   "play_block": 1938,
    "end": "",
    "catalogue": "74abe0ffaf02",
    "effects": [
@@ -44,7 +45,7 @@
     "68b"
    ],
    "need": 10354,
-   "hole": 12212,
+   "hole": 12292,
    "incomplete": 0
   }
  }
