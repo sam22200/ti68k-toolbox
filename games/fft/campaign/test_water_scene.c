@@ -63,7 +63,7 @@ int main(void)
     assert(glinted == 240 * 64);
     for (i = 0; i < 1100 && sw_step(0); i++) {}       // four 250-frame holds, then the fade
     assert(chapter_completed());
-    sw_init(3); assert(sw_step(K_B)); for (i = 0; i < 20 && sw_step(0); i++) {}
+    sw_init(3); assert(!sw_step(K_B));
     assert(chapter_completed());                      // SHIFT leaves the scene
     sw_init(1); assert(!scene_water);                 // a set without WATER: a still picture
     release();
