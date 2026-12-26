@@ -133,7 +133,8 @@ def story():
            'écran : formation', 'écran : équipement', 'écran : capacités'])
     # Mandalia Plains from the map: first Ramza's father's scene (event 00D, tune 73) and the map
     # again, then the deployment, the battle's tune under its scenes, its victory, the scene that
-    # follows at once (event 018, tune 40), the map; then Igros Castle: its office (event 01A, tune 71), the map
+    # follows at once (event 018, tune 40), the map; then Igros Castle: its office (event 01A, tune 71, then the
+    # citadel's 67 as its own script switches), the map
     import ti3ds_ram
     for _ in range(4):
         emu.keys('SHIFT', gap=400)                              # the sheet, Formation, then the map
@@ -161,7 +162,7 @@ def story():
         if tunes[-1:] == ['music 27']:
             break
         emu.keys('ENTER', gap=80); listen()
-    check('its tunes, from Igros and back to the map', tunes, ['music 71', 'music 27'])
+    check('its tunes, from Igros and back to the map', tunes, ['music 71', 'music 67', 'music 27'])
 
 
 try:
