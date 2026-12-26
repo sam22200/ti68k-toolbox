@@ -1,6 +1,6 @@
-// The black dither fade of the opening, the battle start (mapbeats.inc, campaign/scene.c) and
-// the world map's town rooms: `f` 1..8 fades out, 9..16 back in, over four ordered steps on
-// both planes. Needs base.inc (RMW16) and the runtime's planes.
+// The black dither fade of the world map's town rooms, and theirs only (the scenes: scene_fade.inc):
+// `f` 1..8 fades out, 9..16 back in, over four ordered steps on both planes. Needs base.inc (RMW16)
+// and the runtime's planes.
 static void fade_draw(u8 f)
 {
     u8 level = f < 9 ? f : 17 - f;

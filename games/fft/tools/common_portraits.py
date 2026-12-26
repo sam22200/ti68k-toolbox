@@ -88,7 +88,7 @@ def portrait(disc, files, spr_name, look=None, palette=8):
 
 # People the story's scenes show with a face of EVENT/EVTFACE.BIN (the original's message window
 # names it) or whose battle sheet no battle shipped so far needs.
-EVENT_FACES = [('Alma', 29), ('Balbanes', 0), ('Dycedarg', 3)]
+EVENT_FACES = [('Alma', 29), ('Balbanes', 0), ('Dycedarg', 3), ('Teta', 1)]
 SCENE_PORTRAITS = [('Zalbag', 'ZARU')]
 EVENT_ALIASES = {'Lord Dycedarg': 'Dycedarg'}
 

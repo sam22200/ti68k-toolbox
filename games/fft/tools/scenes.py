@@ -21,10 +21,10 @@ then the chapel (PLAY) from its stage record, tools/scene_stage.py. Layout, big-
            (0 for an unconditional choice). Resolved choices follow the saved answer.
     BRANCH a = flag1..256; arg = expected0/1; b/c = next step on mismatch/match.
     WATER  a = water record (tools/igros_scene.py): the falls' ropes and the glints of the
-           next step, which must be a STORY.
+           next step, which must be a STORY or a PLAY.
     FLAG   a = flag1..256 set once the scene is over, watched or skipped: the map's `skip_flag`.
     PLAY   a STORY packed (tools/scene_pack.py): a = its picture by columns, c = its script,
-           with its own pose table and poses (no table: the set's). Not before a CHOICE, nor after a WATER.
+           with its own pose table and poses (no table: the set's). Not before a CHOICE.
 All branch destinations move forward; step count denotes the end. Records,
 questions and pictures use the usual shared scene pool at the shipping boundary.
 The pose table's name is empty when no step draws actors.
@@ -107,7 +107,7 @@ def opening():
         title = old[at:at + 18 * 42]
     assert len(title) == 18 * 42
     lines = {b['message']: (b['speaker'], b['text']) for b in json.loads((data / 'story.json').read_text()) if b['event'] == 2}
-    pan, fields, poses = scene_stage.compiled('001', 2, lines, 'ffsq')
+    pan, fields, poses, _ = scene_stage.compiled('001', 2, lines, 'ffsq')
     out = scene_set('', [(TITLE, 0, [title]), (PLAY, pan, fields)])
     (data / 'ffs0.bin').write_bytes(out)
     (data / 'ffsq.bin').write_bytes(poses)
@@ -183,7 +183,7 @@ def card():
 # lines it speaks, the story flag + 1 it sets). The k-th is fftscn(16 + k): its set is in `ffsa`
 # ("FSCN", u16 count, count + 1 u16 offsets, the sets), their poses together in `ffsr`. One variable
 # for all: AMS keeps a folder's entries by tens, 140 bytes a battle would lose (2026-12-26).
-CHAPTER = [('00d', 14, 4), ('018', 25, 5), ('01a', 27, 6)]
+CHAPTER = [('00d', 14, 4), ('018', 25, 5), ('01a', 27, 6), ('01c', 29, 7)]
 
 
 def chapter():
@@ -197,8 +197,8 @@ def chapter():
     sets = []
     for sid, event, flag in CHAPTER:
         ids = {b[5][0] for b in scene_stage.record(sid)['beats'] if b[5]}
-        pan, fields, poses = scene_stage.compiled(sid, event, {m: scenestudio.line_text(event, m) for m in ids}, 'ffsr', pool)
-        out = scene_set('', [(PLAY, pan, fields), (FLAG, 0, [flag])])
+        pan, fields, poses, water = scene_stage.compiled(sid, event, {m: scenestudio.line_text(event, m) for m in ids}, 'ffsr', pool)
+        out = scene_set('', ([(WATER, 0, [water])] if water else []) + [(PLAY, pan, fields), (FLAG, 0, [flag])])
         sets.append(out + bytes(len(out) & 1))
         print('scene', sid, len(out), 'bytes')
     assert len(sets) <= 16, 'a second variable: ffsb'

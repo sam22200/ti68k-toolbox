@@ -22,6 +22,32 @@
    "at": "2026-12-21T16:53:20-06:00",
    "state": "answered",
    "replies": []
+  },
+  {
+   "id": 2,
+   "t": null,
+   "side": "map",
+   "x": null,
+   "y": null,
+   "line": null,
+   "text": "Consigne de l'utilisateur (2026-12-26) : aux colonnes, les cascades de la première version (cordes blanches qui ondulent, WATERFALL.md), pas celles de Zirekile ; dans les bassins, l'eau calme et claire à écailles de Lenalia, « Écailles - Light - lente » (2026-12-10) : blanche, écailles gris clair, blanc animé lentement. Remplace les reflets de la chapelle notés le 2026-12-21. À confirmer sur un aperçu animé.",
+   "author": "claude",
+   "at": "2026-12-26T07:30:53-06:00",
+   "state": "answered",
+   "replies": []
+  },
+  {
+   "id": 3,
+   "t": null,
+   "side": "map",
+   "x": null,
+   "y": null,
+   "line": null,
+   "text": "Décidé par l'utilisateur (2026-12-26), sur l'aperçu animé : version 3, décor à contours (arêtes noires), eau à écailles claires de Lenalia, lente, et cascades à cordes sur les colonnes.",
+   "author": "claude",
+   "at": "2026-12-26T07:40:14-06:00",
+   "state": "answered",
+   "replies": []
   }
  ],
  "decisions": {
