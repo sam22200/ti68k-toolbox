@@ -40,9 +40,7 @@ int main(void)
     assert(i<4000&&chapter_completed());
     sw_init(0);for(i=0;i<110;i++)assert(sw_step(0));press(K_ENTER);
     for(i=0;i<40&&st.open_stage==OPEN_TITLE;i++)assert(sw_step(0));   // the wipe
-    press(K_B);
-    for(i=0;i<20&&sw_step(0);i++){}
-    assert(chapter_completed());   // SHIFT skips the chapel
+    assert(!sw_step(K_B)&&chapter_completed());   // SHIFT skips the chapel
     // ESC asks "Skip scene?": No (default) or SHIFT/ESC resumes, Yes ends it as played through.
     sw_init(0);assert(sw_step(K_ESC)&&st.skip_ask==1);assert(sw_step(0));
     press(K_ENTER);assert(!st.skip_ask&&!chapter_completed());
@@ -51,7 +49,7 @@ int main(void)
     assert(!sw_step(K_ENTER)&&chapter_completed());
     // ffs1: narration, dark chapter/location titles, then all Academy dialogue.
     assert(!chdir("../../campaign/data"));
-    sw_init(1);assert(st.open_stage==OPEN_CHAPEL&&st.open_fade==9);
+    sw_init(1);assert(st.open_stage==OPEN_CHAPEL&&!st.open_fade);   // (the loading picture fades it in)
     assert(vbuf&&picture_bytes==6U*20*100);
     assert(st.open_pan==0); // fade-in flag must never become a camera offset
     assert(step_at(0)[0]==STEP_NARRATE&&step_at(1)[0]==STEP_OVERLAY);
@@ -86,7 +84,7 @@ int main(void)
         // letter by letter; [ENTER] completes the page, then turns it; four pictures, each replacing
         // the one before from the bottom up, never through black
         int pages=0;u8 beat,turned=0,top[20];
-        sw_init(9);assert(set&&CAPTION&&st.set_id==9&&st.open_fade);
+        sw_init(9);assert(set&&CAPTION&&st.set_id==9&&!st.open_fade);
         for(i=0;i<30;i++)assert(sw_step(0));
         assert(W->dialog_n==2&&st.open_reveal>10&&st.open_reveal<W->dialog_total);
         press(K_ENTER);assert(st.open_reveal==W->dialog_total&&!st.open_beat);
@@ -108,12 +106,13 @@ int main(void)
     fail_picture=1;game_scenario(0);assert(!set&&!vbuf&&!picture_bytes&&W&&acache);
     fail_picture=0;game_scenario(0);assert(vbuf&&picture_bytes==6U*20*180);
     game_scenario(1);assert(vbuf&&picture_bytes==6U*20*100); // shrink on same-process reuse
-    {   // A title card goes out as it came in (skill ti-art-refs): the text is there in the
-        // hold, then wiped left to right to its background before the card leaves -- read from
-        // the render's own numbers (SCENE_TEXT_HOOK), not the pixels: overlay_wipe leaves no
-        // text once its front is 6 dithered pixels past the screen's 160.
+    {   // A title card over a picture goes out as it came in (skill ti-art-refs): the text is
+        // there in the hold, then wiped left to right to its background before the card leaves --
+        // read from the render's own numbers (SCENE_TEXT_HOOK), not the pixels: overlay_wipe
+        // leaves no text once its front is 6 dithered pixels past the screen's 160.
         int last = -1;
-        sw_init(2);
+        sw_init(1);
+        for(i=0;i<1000&&st.step==0;i++)assert(sw_step(i%2?0:K_ENTER));
         for(i=0;i<110&&st.open_clock<110;i++)assert(sw_step(0));
         text_lines=text_hidden=0;assert(sw_step(0));
         assert(text_lines&&!text_hidden&&text_front==0);         // every line revealed, no wipe
@@ -124,6 +123,7 @@ int main(void)
     press(K_ENTER);assert(!chapter_completed());
     for(i=0;i<160&&sw_step(0);i++){}
     assert(i<160&&chapter_completed());
+    assert(text_front==0&&!scene_leave());      // a set that is only a name leaves it on screen
     {
         // Title/card-only sets reserve no picture; reject a narrower-than-LCD
         // picture before allocating or asking the decoder to write anything.

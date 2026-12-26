@@ -12,6 +12,15 @@ int main(void)
     remove("ffsave.sav");sw_init(0);
     assert(sizeof(SaveUnit)==176&&sizeof(Save)==4684);
     assert(save.n==7&&qlong(save.money)==2000&&dp.n==1&&deploy_where(0)==8);
+    {   // The entrance (deploy_slide): the plate comes down and the grid up, over black, in
+        // SLIDE_FRAMES frames; a row on the way is the settled picture's, 13/4 rows a frame off.
+        u8 seen[2][20],k;const u8 *l=(const u8 *)rt_light;
+        while(slide>4)assert(sw_step(0));
+        memcpy(seen[0],l+20*RT_PBYTES,20);memcpy(seen[1],l+80*RT_PBYTES,20);
+        for(k=0;k<20;k++)assert(l[38*RT_PBYTES+k]==255&&l[39*RT_PBYTES+k]==255);
+        while(slide)assert(sw_step(0));
+        assert(!memcmp(seen[0],l+33*RT_PBYTES,20)&&!memcmp(seen[1],l+67*RT_PBYTES,6));
+    }
     // A placed unit's plate portrait is the same portrait one step darker (deploy_dim_portrait):
     // Ramza, placed from the start, against Ramza taken back; nothing else of the plate moves.
     {

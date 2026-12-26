@@ -278,6 +278,12 @@ GrayOff();                                       // BEFORE freeing anything it u
 - XOR drawing = cheap erase: drawing the same sprite twice with XOR restores the background. That
   is how Puzzle Bobble moves the ball (erase, move, redraw), but XOR only works if nothing else was
   drawn over it in between.
+- `GrayOn()` copies `LCD_MEM` into the dark plane only and clears the light one: a black screen
+  turns dark gray until the program draws, with whatever AMS left on it (BUSY). Copy the dark
+  plane to the light one at once, auto-int 1 masked: the screen stays as it was, and a loading
+  picture can then be drawn in grays. A picture one gray darker is bitwise: light' = dark | ~light,
+  dark' = dark | light (three times: black). **Verified** headless on the real AMS (ti3ds-pc),
+  `RT_LOADING` in `rt_ti.c`, FFT's `campaign/loading.c`.
 - Grayscale uses auto-int 1 internally: `GrayOn()` installs its own int-1 handler, which **chains to
   whatever int-1 vector was installed before it**. That is why you redirect int 1 *before*
   `GrayOn()` (§4). `GraySetInt1Handler(h)` changes the chained handler after `GrayOn()` (restore

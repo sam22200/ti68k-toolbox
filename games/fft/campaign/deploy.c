@@ -29,6 +29,25 @@ static u8 sheet_dirty;
 // the 6 KB it draws into `cache` and the grid is redrawn. CHOICE_MENU.md rule 11's stated
 // exception: outside a battle the RAM is there, and the redraw is what the player would wait on.
 static u8 *sheet_buf;
+// The screen comes in as the original's (attack_deploy_run_screen.c): the unit's plate from above
+// and the grid from below, 156 of its 240 lines in 39 of its frames, over the black it fades from.
+#define SLIDE_FRAMES 20
+#define SLIDE_SPLIT 39                   // the plate and the title above, the grid below
+static u8 slide;                         // frames left
+static void deploy_slide(void)
+{
+    s16 off=(s16)(slide*13/4),i,to,from;u8 k,plane;
+    for(plane=0;plane<2;plane++) {
+        u8 *p=(u8 *)(plane?rt_dark:rt_light);
+        for(i=0;i<100;i++) {             // the plate's rows down, then the grid's up from the last
+            u8 top=i<SLIDE_SPLIT;u32 *q;const u32 *was;
+            to=top?i:(s16)(SLIDE_SPLIT+99-i);from=top?(s16)(to+off):(s16)(to-off);
+            q=(u32 *)(p+(u16)to*RT_PBYTES);was=(const u32 *)(p+(u16)from*RT_PBYTES);
+            if(top?from<SLIDE_SPLIT:from>=SLIDE_SPLIT)for(k=0;k<5;k++)q[k]=was[k];
+            else for(k=0;k<5;k++)q[k]=0xFFFFFFFFUL;
+        }
+    }
+}
 static void sheet_close(void)
 {
     deploy_sheet=0;
@@ -42,7 +61,7 @@ void game_init(void)
     stats_unit=255;dirty=1;deploy_sheet=0;sheet_buf=RT_NULL;
     rt_state=&dp;rt_state_size=sizeof dp;
 }
-void game_scenario(u16 n){(void)n;if(flowbank&&bank)deploy_init();}
+void game_scenario(u16 n){(void)n;slide=SLIDE_FRAMES;if(flowbank&&bank)deploy_init();}
 u8 chapter_completed(void){return dp.done;}
 #include "../../../lib/tilog.h"
 static u8 deploy_exit(void){if(sheet_buf)sheet_close();if(cache)free(cache);cache=RT_NULL;return 0;}
@@ -50,6 +69,7 @@ u8 game_update(void)
 {
     u32 key=rt_keys&~rt_prev;
     if(!flowbank||!bank||!save.n)return key&K_ESC?deploy_exit():1;
+    if(slide){slide--;return 1;}         // no key while it comes in, as in the original
     if(dp.confirm) {
         if(key&(K_B|K_ESC)){dp.confirm=0;return 1;}
         dp.confirm=choice_move(dp.confirm-1,2,key)+1;
@@ -261,4 +281,5 @@ void game_render(void)
         draw_rect(12,9,136,21,C_BLACK);draw_rect(13,10,134,19,C_WHITE);
         black(18,13,notes[dp.note]);
     }
+    if(slide)deploy_slide();
 }

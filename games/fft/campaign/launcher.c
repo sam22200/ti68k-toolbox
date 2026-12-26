@@ -2,6 +2,7 @@
 #define USE_TI89
 #define MIN_AMS 200
 #define RETURN_VALUE
+#define SAVE_SCREEN                    // for the programs it runs too (RT_LOADING, rt_ti.c)
 #include <tigcclib.h>
 #ifdef FFT_STORY_LOG                    // the supervisor's event log: a debug build only, since
 #include "../../../lib/tilog.h"         // it stays in RAM for the whole battle (586 bytes, 2026-12-13)
@@ -10,9 +11,7 @@
 #endif
 #define SAVE_OFFSETS_ONLY
 #include "save.h"
-#include "pack_story.h"
-#include "save_progress.h"
-#include "child_program.h"
+#include "pack_format.h"
 static const unsigned char *package_file(const char *name,unsigned short *size)
 {
     char sym[12];unsigned short n=(unsigned short)strlen(name);
@@ -23,6 +22,22 @@ static const unsigned char *package_file(const char *name,unsigned short *size)
     p=(const unsigned char *)HeapDeref(e->handle);*size=*(const unsigned short *)p;
     return p+2;
 }
+// ffload's two images (tools/loading.py) run from the stack: what they weigh would come out of a
+// battle's heap. The second one, the package checks, is copied for each check only.
+#define IMAGE_BYTES 1600
+static unsigned short package_check(char *bad,const unsigned char *p,unsigned short n)
+{
+    typedef unsigned short (*Check)(FpRead,char *,const unsigned char *,unsigned short) __attribute__((__stkparm__));
+    unsigned long image[IMAGE_BYTES/4];unsigned short size;const unsigned char *code=package_file("ffload",&size);
+    if(!code)return bad?FP_MISSING_CORE:0;
+    memcpy(image,code+IMAGE_BYTES,IMAGE_BYTES);
+    return ((Check)image)(package_file,bad,p,n);
+}
+#define fp_preflight(read,bad) ((unsigned char)package_check(bad,0,0))
+#define fp_size(p,n,core) package_check(0,p,n)
+#include "pack_story.h"
+#include "save_progress.h"
+#include "child_program.h"
 static void progress_read(FpProgress *state)
 {
     unsigned short n;const unsigned char *p=package_file(SAVE_NAME,&n);
@@ -33,13 +48,27 @@ static void progress_reset(void)
     SYM_ENTRY *e=SymFindPtr(SYMSTR(SAVE_NAME),0);
     if(e){if(e->flags.bits.archived)EM_moveSymFromExtMem(SYMSTR(SAVE_NAME),HS_NULL);SymDel(SYMSTR(SAVE_NAME));}
 }
+// ffload's first image, the picture between two programs, on auto-int 1 while one is launched.
+static unsigned char *loading;
+typedef void (*LoadingEnter)(unsigned short,unsigned short,const unsigned char *,unsigned short) __attribute__((__stkparm__));
 static unsigned short package_call(unsigned char program,unsigned short arg)
 {
     static const char *const names[]={"","fftscn","fftbat","fftdep","ffttitle","fftmap","fftmng"};
-    char command[24];unsigned short result;
+    char command[24];volatile unsigned short result=0;INT_HANDLER old;unsigned short n;
     sprintf(command,"%s(%u)",names[program],arg);
     tilog("story call %s free %lu max %lu",command,HeapAvail(),HeapMax());
-    result=(unsigned short)chapter(command);
+    old=GetIntVec(AUTO_INT_1);
+    {
+        char set[8];
+        sprintf(set,"ffs%u",arg);
+        ((LoadingEnter)(loading+20))(program,arg==3,package_file(set,&n),(unsigned short)FiftyMsecTick);
+    }
+    SetIntVec(AUTO_INT_1,(INT_HANDLER)(loading+4));
+    TRY                                // an error goes on to HOME, without our handler
+        result=(unsigned short)chapter(command);
+    FINALLY
+        SetIntVec(AUTO_INT_1,old);
+    ENDFINAL
     release_twin(names[program]);
     tilog("story back %s -> %u free %lu max %lu",command,result,HeapAvail(),HeapMax());
     return result;
@@ -48,7 +77,7 @@ static void package_notice(unsigned char result,const FpNotice *notice)
 {
     static const char *const messages[]={"","Install FFT core","Invalid FFT core","Install chapter pack",
         "Invalid chapter pack","Core/pack mismatch","Missing file","Damaged/mixed file",
-        "Earlier chapter needed","Next chapter needed"};
+        "Earlier chapter needed","Next chapter needed","HW3Patch required"};
     tilog("story stop %u %s",result,notice->bad);
     ClrScr();FontSetSys(F_4x6);
     printf_xy(2,25,"%s",messages[result]);
@@ -67,17 +96,18 @@ static unsigned char hw3patch_missing(void)
 }
 void _main(void)
 {
-    FpNotice notice;unsigned char result;ESI args;unsigned short arg=0;
+    FpNotice notice;unsigned char result;ESI args;unsigned short arg=0,n;
+    unsigned long image[IMAGE_BYTES/4];const unsigned char *p;
     InitArgPtr(args);if(GetArgType(args)==POSINT_TAG)arg=GetIntArg(args);
     tilog("story start %u free %lu max %lu",arg,HeapAvail(),HeapMax());
     if(hw3patch_missing()){
         tilog("story stop HW3Patch missing");
-        ClrScr();FontSetSys(F_4x6);
-        printf_xy(2,25,"HW3Patch required: run");
-        printf_xy(2,38,"hw3patch() once, see INSTALL.");
-        printf_xy(2,76,"Saves kept. ENTER to exit.");
-        GKeyFlush();ngetchx();push_shortint(0);return;
+        notice.bad[0]=0;notice.requested=FP_NONE;
+        package_notice(10,&notice);push_shortint(0);return;
     }
+    p=package_file("ffload",&n);
+    if(p)memcpy(image,p,sizeof image);     // missing: the preflight stops before any program
+    loading=(unsigned char *)image;
     result=fp_story(package_file,package_call,progress_read,progress_reset,arg,&notice);
     if(result)package_notice(result,&notice);
     tilog("story end %u",result);

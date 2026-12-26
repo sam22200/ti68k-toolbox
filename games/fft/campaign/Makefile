@@ -27,6 +27,8 @@ BANKS += ffwb ffeg ffma ffmb ffmc ffmd ffme ffsh ffsk ffid ffbr ffru ffpr ffpe f
 # an ability's effect does not belong to the chapter the battle is in -- and adding
 # one is a line in `ffex` plus its bank, here and in packages/core.json.
 BANKS += ffex $(FX_BANKS)
+# The picture between two programs (loading.c), copied by fftstory to its stack.
+BANKS += ffload
 # The surface effects' parts (SURFACE_FX.md "Base and parts"): every effect's code, the masks
 # but the water's and the battle-start draw, copied in by the door when a battle draws them.
 BANKS += ffsurf1 ffsurf2
@@ -934,7 +936,7 @@ abilities-test: probe-gar
 # What campaign_assets.py (and the chapter_desc/common_* steps it runs) reads, as an
 # empty tree showed (2026-12-04): headers it compiles, banks it pools, the scene oracle.
 # chapter_desc's water dump links rt_sw.c, which includes the local AMS fonts (2026-12-15).
-assets: data/ffcj.bin data/ffcp.bin data/slot_icons.h ../creature_art.h ../contour.h ../fftmesh.bin \
+assets: data/ffcj.bin data/ffcp.bin data/slot_icons.h data/now_loading.h ../creature_art.h ../contour.h ../fftmesh.bin \
         ../ffti.bin ../fftu.bin ../fftw.bin ../battle.h ../fftiso.bin ../x/opening/choreography/scene-06.json \
         ../opening/data/ffoa.bin $(RT)platform-sw/amsfont.h
 	$(PY) ../tools/campaign_assets.py "$(DISC)"
@@ -1050,7 +1052,7 @@ package-probe:
 .PHONY: lzsa1-data
 lzsa1-data:
 	$(PY) ../tools/lzsa1_data.py "$(DISC)"
-packed: lzsa1-data $(TI_FILES)
+packed: lzsa1-data data/now_loading.h $(TI_FILES)
 	$(MAKE) -C ../opening banks
 # THE EFFECT LAYER IS ON, AND THIS IS WHAT IT TOOK.
 #
@@ -1451,6 +1453,12 @@ data/ffcp.bin ../opening/data/ffcp.bin &: ../tools/common_portraits.py ../tools/
 	@touch data/ffcp.bin ../opening/data/ffcp.bin
 data/slot_icons.h: ../tools/slot_icons.py
 	$(PY) ../tools/slot_icons.py "$(DISC)" $@
+
+data/now_loading.h: ../tools/now_loading.py
+	$(PY) ../tools/now_loading.py "$(DISC)" $@
+
+data/ffload.bin: ../tools/loading.py ../tools/module.py loading.c pack_check.c pack_format.h data/now_loading.h
+	$(PY) ../tools/loading.py $@
 
 data/ffmg.bin: ../tools/management_data.py $(SPRITE_LOOKS) ../tools/battle.py ../tools/units.py ../tools/interface.py data/ffcp.bin
 	$(PY) ../tools/management_data.py "$(DISC)" $@

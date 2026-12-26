@@ -8,7 +8,9 @@
 // ti-cycles (--arg, --keys, --frames), zones 1 update / 2 render, the screen at the end.
 #define USE_TI89
 #define MIN_AMS 200                                // fonts read in place (OO_CondGetAttr)
-#define SAVE_SCREEN
+#ifndef RT_LOADING                                 // else the caller saves the screen and keeps
+#define SAVE_SCREEN                                // its loading picture up until the first frame
+#endif
 #include <tigcclib.h>
 #include "extgraph.h"
 #include "tilemap.h"
@@ -29,6 +31,29 @@ static volatile u16 ticks;
 static u16 bench_upd, bench_rnd;
 #endif
 DEFINE_INT_HANDLER(tick_handler) { ticks++; }
+#ifdef RT_LOADING
+// A caller may keep a loading picture up on auto-int 1 (FFT: games/fft/campaign/loading.c, copied
+// by its launcher.c): its handler then follows the long word 'FFLD' and is the first of four-byte
+// entries. While the program loads and while it leaves, the gray driver calls it after the ticks.
+#ifndef RT_LEAVE
+#define RT_LEAVE() 1                               // 0: the picture stays, 1: cut to black, 2: fade
+#endif
+static INT_HANDLER load_next;                      // the caller's handler, 0: no picture
+static u8 load_up;                                 // it is still up: no frame shown yet
+void load_handler(void);
+asm("load_handler:\n\taddq.w #1,ticks\n\tmove.l load_next,-(%sp)\n\trts");
+#ifdef RT_GRAY_COPY_PRESENT
+#define LOAD_PLANE GrayGetPlane
+#else
+#define LOAD_PLANE GrayDBufGetActivePlane
+#endif
+static __attribute__((__noinline__)) void load_call(u16 entry, const void *a, const void *b)
+{
+    typedef void (*Entry)(void *, void *, const void *, const void *) __attribute__((__stkparm__));
+    GraySetInt1Handler((INT_HANDLER)load_handler);
+    ((Entry)((u8 *)load_next + entry))(LOAD_PLANE(LIGHT_PLANE), LOAD_PLANE(DARK_PLANE), a, b);
+}
+#endif
 u16 rt_ticks(void)
 {
 #ifdef RT_CYCLES
@@ -449,6 +474,15 @@ void _main(void)
     if (!dbuf) return;
     SetIntVec(AUTO_INT_1, DUMMY_HANDLER);          // before GrayOn (KB rule)
     if (!GrayOn()) goto out;
+#ifdef RT_LOADING
+    load_next = 0; load_up = 0;
+    if (((const u32 *)old_int1)[-1] == 0x46464C44) {
+        short sr = OSSetSR(0x700);
+        load_next = old_int1; load_up = 1;
+        load_call(4, 0, 0);
+        OSSetSR(sr);
+    } else
+#endif
     GraySetInt1Handler(tick_handler);
 #if RT_DRAW_ROWS < RT_PH
     rt_dark=dbuf;rt_light=(u8 *)dbuf+RT_DRAW_BYTES;
@@ -492,6 +526,13 @@ void _main(void)
             if (!game_update()) break;
         }
         game_render();
+#ifdef RT_LOADING
+        if (load_up) {                             // the first picture: the loading one ends
+            load_up = 0;
+            load_call(8, rt_light, rt_dark);
+            GraySetInt1Handler(tick_handler);
+        }
+#endif
 #ifdef RT_MONO
         FastCopyScreen_R(scr, LCD_MEM);
 #else
@@ -524,6 +565,9 @@ void _main(void)
             if ((u16)(ticks - last) > 2 * len) last = ticks;   // too slow: no catch-up
         }
     }
+#ifdef RT_LOADING
+    if (load_next) load_call(12, (const void *)(u32)(RT_LEAVE()), 0);
+#endif
     while (_rowread(0)) ;                          // do not leak keys to AMS
 #endif
 

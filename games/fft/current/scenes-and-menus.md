@@ -77,6 +77,8 @@ TRIANGLE/SQUARE): [diamond] picks the unit on the cursor tile, [MODE]/[APPS] ope
 sheet (Status/Eqp./Abil., read only), [alpha] opens Start Battle / Return. Notes sit over
 the plate; the key that closes a note does nothing else. A placed unit's portrait is one
 step darker. Adult monsters deploy and fight; eggs are refused ("An egg cannot fight").
+The screen comes in as the original's (`attack_deploy_run_screen.c`): the plate from above, the
+grid from below, 0.65 s over black, keys ignored (`deploy_slide`).
 
 **Management** (`manage.c`, `fftmng`). Layout A (classic grid) from the `management/`
 lab ([MANAGEMENT.md](../MANAGEMENT.md)). Item, Order Unit, Formation Menu, Learn/Change
