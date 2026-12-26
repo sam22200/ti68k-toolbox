@@ -96,7 +96,7 @@ Merchant, 117 Bar owner, treatments C/D/C/D (approved 2026-11-22). WLDFACE is fo
 256x256 4bpp pages of 40 32x48 faces (faces 63..82 use the row-250 CLUT block).
 - **Shop**: Buy / Sell / Fitting room / Leave store; six category tabs (F1/F5), 8x8 icons,
   6 rows + triangles; stock = disc table `g_world_shop_item_availability` by town mask and
-  tier <= story var 0x6f (pilot: tier 1, Gariland's ten items); Buy by quantity
+  tier <= story var 0x6f (tier 1, then 2 after Igros's citadel); Buy by quantity
   (1..min(gil/price, 99 - held), digit by digit, Yes/No); Sell at half; Buy's [diamond]
   "Who can equip" bench; Fitting room = one bench (Best fit + Try it on, `unit_stats.inc`);
   Eqp./All plate beside the War Funds.

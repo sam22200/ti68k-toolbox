@@ -77,7 +77,7 @@ masks too but are never sold: 0x6f stops at 16.
 OBSERVED in `EVENT/TEST.EVT` (`chapter_census.py`): the story writes 0x6f --
 1 at event 0x00C (the end of Gariland), 2 at 0x01D, 3 at 0x02B, 4 at 0x043 in
 Chapter I. The map opens only after 0x00C, so tier 1 is open whenever it runs;
-the later tiers wait for their battles (`TIER_FLAG` in the tool).
+tier 2 opens with the citadel of Igros (0x01D, story flag 7, 2026-12-26); 3 and 4 wait for their scenes (`TIER_FLAG`).
 
 INTERPRETATION (Final Fantasy Wiki, *Warriors' Guild*): a recruit costs 1,500
 gil, 100 less for a woman. We have not found that price on the disc.
@@ -97,7 +97,7 @@ on sale by the source's rule above. The stock level stands for 0x6f: the
 highest tier whose story flag (the bank's `tierflag`, 0 from the start, 255 no
 battle of this build) is set, read once when the bank is bound -- flags only
 change in battle -- by `shop_stock_level()`, which management's propositions
-share. The pilot therefore sells tier 1 only: Gariland's ten items.
+share. Before the citadel every town sells its tier 1 (ten items at Gariland, ten others at Igros), after it tier 2 too.
 
 **Buying is the source's three steps** (`world_shop_run_item_purchase_quantity_menu`,
 `world_menu_number_entry_thread`): ENTER picks the item, a *Quantity* window

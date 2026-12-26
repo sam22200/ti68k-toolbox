@@ -142,10 +142,15 @@ int main(void)
             for (id = 1; id < 256 && strcmp(item_name((u8)id), gariland[i]); id++) ;
             assert(id < 256 && on_sale((u8)id));
         }
-        // Event 0x00C writes 0x6f = 1 before the map ever opens, so tier 1 needs no flag; the
-        // later tiers wait for battles this build does not have.
-        assert(!sh_tierflag[1]);
-        for (i = 2; i < 16; i++) assert(sh_tierflag[i] == 255);
+        // Event 0x00C writes 0x6f = 1 before the map ever opens, so tier 1 needs no flag; event
+        // 0x01D, Igros's citadel (flag 7), opens tier 2; the later ones wait for scenes this
+        // build does not have.
+        assert(!sh_tierflag[1] && sh_tierflag[2] == 7);
+        for (i = 3; i < 16; i++) assert(sh_tierflag[i] == 255);
+        {   u8 flags[32] = { 63 };
+            assert(shop_stock_level(sh_tierflag, flags) == 1);
+            flags[0] = 127; assert(shop_stock_level(sh_tierflag, flags) == 2);
+        }
     }
     assert(sw_step(K_ENTER) && wm.screen == SC_TOWN);        // its services, not its won battle
     assert(sw_step(0) && sw_step(K_ENTER) && wm.screen == SC_STORE);     // Shop
