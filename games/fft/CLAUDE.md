@@ -58,6 +58,7 @@ first heading is its entry here, so make it say what the file is for.
   - [weather.md](../../.claude/skills/fft-map-extraction/references/weather.md) -- Weather and ambient effects: what is already coded, and where
 - [fft-scenes](../../.claude/skills/fft-scenes/SKILL.md) -- FFT story scenes
   - [column-storage.md](../../.claude/skills/fft-scenes/references/column-storage.md) -- Pictures stored by columns (scenes and battle views, 2026-12-23)
+  - [story-triggers.md](../../.claude/skills/fft-scenes/references/story-triggers.md) -- When every scene and story battle starts, chapters I to IV
 - [fft-sound](../../.claude/skills/fft-sound/SKILL.md) -- FFT sound: every new screen gets its music
 - [fft-studio](../../.claude/skills/fft-studio/SKILL.md) -- fft-studio (maps, v1)
   - [3ds-client.md](../../.claude/skills/fft-studio/references/3ds-client.md) -- The 3DS client: sync, keys, pages, the Effets page, pushes, voice and QA in Azahar

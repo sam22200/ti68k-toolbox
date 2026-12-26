@@ -38,6 +38,8 @@ A picture is the last check, never the source.
   frame and camera only: no trim, no look of its own.
 - **Poses**: the base look is approved first, then Claude makes the poses the scenes really draw and
   presents one batch. No picture ships, or is drawn in a film, before the user has approved it.
+- **Few frames per movement** (2026-12-26): keep its first and last pictures, drop the ones in between, and
+  take a frame another animation already ships when it is close enough. Say what was dropped, and the bytes.
 - **Loading may be slow** (0.8 s at most today), and brief peaks near 400k cycles are accepted.
   Battles keep their budget.
 - Effects stay frozen until chapter I is done; the forced rain and snow are still missing in the
@@ -94,6 +96,22 @@ the new pictures to approve.
 | `tools/scene_picture.py`, `tools/scene_pack.py` | the picture's recipe, the shipped layout |
 | `tools/scene_stage.py`, `manifest/scenes/stages/` | a scene of the package from its stage record |
 | `campaign/scene.c`, `beats.inc` | the player on the calculator |
+
+## When a scene starts: look it up, never guess
+
+[references/story-triggers.md](references/story-triggers.md) lists the 145 scenes and story battles of the
+four chapters in order, with what starts each one and what the TI plays today. **Read its row before wiring a
+scene, and the row before and after it**: the scenes between two battles are the ones that get forgotten
+(00D, Ramza's father, was: the map went straight from Gariland to Mandalia).
+
+- **Leaving a place** (seven story steps: 00D, 094, 0A6, 0AD, 0E1, 0FE, 1AC): confirming any destination plays the
+  scene instead of the journey, and the map comes back where the party stood. **Arriving** is the common case.
+  Some start from a line of the place's own menu. The others follow the one before at once.
+- On the TI: a `from_map` step in `campaign/packages/chapter-NN.json` and a row in `tools/world_assets.py` `STORY`
+  (a place can have several, in the story's order). `worldmap.c` starts a waiting scene on leaving, a battle on
+  arriving or ENTER; its point pulses on the map until its flag is set.
+- A scene or battle that enters a package: update the `TI` table of `tools/story_triggers.py`, run it, commit
+  the table. Those marked **waiting** are the next ones owed.
 
 ## Face to face: propose, never decide
 

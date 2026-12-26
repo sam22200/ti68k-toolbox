@@ -91,6 +91,13 @@ scene for a scene -- the line runs on until the next such step.
 - The map names the place itself: `world_assets.STORY` lists (location, its state, code, flag)
   and `worldmap.c story_door()` answers the code while that flag is unset. Travelling through
   such a place stops there and starts it, as the original does; once won it is an ordinary field.
+- **A scene waits on LEAVING its place** (`wldcore_location_process_entry`): any destination
+  confirmed from there plays it first, nobody has moved, and the map is back at the same place.
+  The set's last step, `FLAG` (`tools/scenes.py`), sets its `skip_flag`, watched or skipped; the
+  sets are `scenes.py` CHAPTER. Which event starts where, for the whole game:
+  [story-triggers.md](../../../.claude/skills/fft-scenes/references/story-triggers.md).
+- The centre of the story's next place pulses slowly, white, the two grays, black and back
+  (`worldmap.c story_dots`, 2 s, the original's orange point).
 - Cancelling the deployment returns to the map with nothing lost. A lost battle goes to the
   title; Continue is back on the map, the battle still to win.
 - `completion_flag` moves with the last battle written so far (Mandalia: 3), so the handover
