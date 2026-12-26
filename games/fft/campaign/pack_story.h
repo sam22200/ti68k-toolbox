@@ -89,6 +89,10 @@ steps:
             p=read("ffpack",&n);
             if(!fp_size(p,n,0))return FP_BAD_PACK;
             if(r<100||r>=25500||!fp_letter(p,(unsigned char)(r/100-1)))saved=FP_MAP_HANDOFF;
+            else if(r%100){            /* a random battle met on the road: the party is placed, then
+                                          its band's battle; lost, the game is over, as a story's */
+                if(call(FP_DEPLOY,r)&&!call(FP_BATTLE,(unsigned short)(r-r%100))&&!arg)goto title;
+            }
             else call(FP_BATTLE,r);
         }
         progress(&state);          /* a battle entered from the map may have ended the chapter */

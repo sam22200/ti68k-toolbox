@@ -48,6 +48,6 @@ F(State,State,open_offset) F(State,State,pick) F(State,State,weather) F(Unit,Uni
 F(ModCtx,ModCtx,state) F(ModCtx,ModCtx,w) F(ModCtx,ModCtx,map_tiles) F(ModCtx,ModCtx,cdesc) F(ModCtx,ModCtx,items) F(ModCtx,ModCtx,common)
 F(ModCtx,ModCtx,igfx) F(ModCtx,ModCtx,pgfx) S(CD_UNIT_NAMES, 2 * CD_UNIT_NAMES)
 F(Work,Work,path_step) F(Work,Work,dialog) F(Work,Work,dialog_key)
-S(Item, sizeof(Item)) S(Tile, sizeof(Tile)) S(CD_SOURCE_MAP, 2 * CD_SOURCE_MAP)
+S(Item, sizeof(Item)) S(Tile, sizeof(Tile)) S(CD_SOURCE_MAP, 2 * CD_SOURCE_MAP) S(CD_PARTY, 2 * CD_PARTY)
 S(Pending__state, (char *)&st.pending[0].state - (char *)&st.pending[0])
 #endif

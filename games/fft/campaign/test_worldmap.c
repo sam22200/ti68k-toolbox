@@ -85,8 +85,30 @@ int main(void)
     assert(!wm.moving && wm.at == 2 && save.loc == 3 && wm.result == 25518);
     fresh.flags[0] |= 32; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 24);
-    // Mandalia's field: its three formation doors enter the map the Studio shipped (085, door 300)
-    assert(sw_step(0)); assert(!sw_step(K_ENTER) && wm.result == 300);
+    // Mandalia's battles are met on the road, one arrival in three (the source's own roll), never by
+    // [ENTER] there: from Gariland door 1103, from Igros 1101, once the encounter's effect is over.
+    assert(sw_step(0)); assert(sw_step(K_ENTER) && sw_step(0) && !wm.moving && !enc_door);
+    {
+        u16 went = 0, met = 0, i;
+        for (i = 0; i < 400; i++) {
+            u8 from = i & 1 ? 2 : 6, seen = 0;
+            u16 frames = 0;
+            fresh.flags[0] |= 32; fresh.loc = (u8)(from + 1); memset(fresh.world_rng, i * 7 + 1, 4); fresh.world_rng[1] = (u8)(i >> 3);
+            use_save(&fresh); sw_init(0); assert(sw_step(0) && wm.at == from);
+            point_at(24); assert(sw_step(K_ENTER) && wm.moving);
+            while (wm.moving) assert(sw_step(0));
+            assert(wm.at == 24); went++;
+            if (!enc_door) { assert(sw_step(0) && !wm.result); continue; }
+            met++; assert(enc_door == (from == 6 ? 1103 : 1101));
+            { Save kept; assert(rt_load(SAVE_NAME, &kept, sizeof kept) && kept.loc == 25); }   // saved before the effect
+            if (met > 8) continue;
+            while (sw_step(frames & 1 ? K_ENTER : K_ESC)) { seen = enc_step_n; assert(++frames < 100); }
+            assert(seen == ENC_END && wm.result == (from == 6 ? 1103 : 1101) && !enc_pic);
+        }
+        assert(met > went * 25 / 100 && met < went * 38 / 100);
+        printf("Mandalia: %u battles met in %u arrivals\n", met, went);
+    }
+    fresh.loc = 25; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 24);
     assert(sw_step(0)); assert(sw_step(K_D));assert(wm.menu);
     assert(sw_step(0));assert(sw_step(K_DOWN));assert(sw_step(0));
@@ -337,8 +359,8 @@ int main(void)
     assert(sw_step(K_ENTER) && wm.screen == SC_TOWN);         // Buy / Sell / Leave store
     assert(sw_step(0) && sw_step(K_ESC) && wm.screen == SC_MAP);
     game_scenario(0);
-    // A field answers with one of its formations: Mandalia's are the Studio's shipped map (door 300).
-    wm.at = 24; assert(encounter() == 300 && b16(sh_enc + 2 * 3 * 24) == 300);
+    // Mandalia has the disc's battles, none by its place; the doors of the others' formations.
+    wm.at = 24; assert(place_rolls(24) && !encounter()); assert(!place_rolls(25));
     remove("ffsave.sav");
     puts("World map: shown locations, routes, travel to Mandalia, its field battle, the save, menus, a battle door,\n           every town's stock from the disc, Gariland's shop (10 items, buying\n           by quantity, selling back) and its Soldier Office");
     return 0;

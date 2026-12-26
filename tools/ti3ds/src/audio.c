@@ -156,7 +156,7 @@ enum { M_WALK = 2, M_MENU = 3, M_FACE = 4, M_STATUS = 5, M_ACT = 7, M_PICK = 10,
 enum { S_GIL_ROLL = 4, S_TURN_L = 0x0B, S_TURN_R = 0x0C, S_TURN_END = 0x0D,
        S_UNARMED = 0x18, S_LAND_WATER = 0x23, S_JUMP = 0x27, S_LAND = 0x29, S_CHARGE = 0x1F, S_SUMMON = 0x21, S_WOMAN = 0x45, S_MONSTER = 0x46,
        S_STATUS = 0x71, S_CRITICAL = 0x72, S_BITE = 0x92, S_MAN = 0x9A };
-enum { T_LEVEL = 45, T_DEFEAT = 50, ACT_WIND = 5, ACT_HIT = 16, ACT_CHEER = 45, MONSTER = 0x5E,
+enum { T_VICTORY = 43, T_LEVEL = 45, T_DEFEAT = 50, ACT_WIND = 5, ACT_HIT = 16, ACT_CHEER = 45, MONSTER = 0x5E,
        SUMMONS = 0x3C, SUMMONS_END = 0x4B, BOW_CHARGE = 0x196, BOW_CHARGE_END = 0x19D, CHARGE_TIME = 90, GIL_TIME = 60, RAIN = 2, THUNDER = 3, THUNDER_FAR = 0xE };
 
 static struct {
@@ -178,10 +178,13 @@ void au_play(int tune, int fade)
 
 static void music(void)
 {
-    static const uint8_t random[4] = { 4, 5, 14, 15 };          /* a map the story never fights on */
+    static const uint8_t random[4] = { 4, 5, 14, 15 };          /* a random battle: battle_map_step_init_sequence draws one */
     const uint8_t *t = tab.map[get(desc + L_CD_SOURCE_MAP + 1, 1) & 127];
-    int s = stage(), end = B(end);
-    if (!t[0] && !t[1]) { if (s < 2) play(random[get(desc + L_CD_SOURCE_MAP + 1, 1) & 3], 60); else play(end == 2 ? T_DEFEAT : 0, 60); }
+    int s = stage(), end = B(end), i, n;
+    if (get(desc + L_CD_PARTY + 1, 1) & 8 || (!t[0] && !t[1])) {   /* met on the world map (fft.c ROAD_BATTLE), or a map the story never fights on */
+        for (n = i = 0; i < 6; i++) n += UH(i, max_hp);         /* its monsters' draw stands for the dice: the same all along */
+        if (s < 2) play(random[n & 3], 60); else play(end == 2 ? T_DEFEAT : T_VICTORY, end == 2 ? 90 : 60);
+    }
     else if (s < 2) play(t[s], 60);
     else if (end == 1) play(t[2], t[2] ? 60 : 120);  /* Orbonne: no tune, a longer fade */
     else play(end == 2 ? T_DEFEAT : 0, end == 2 ? 90 : 60);
@@ -367,6 +370,7 @@ void audio_frame(uint64_t frame)
     o.on = 1; o.tick = B(tick); o.mode = mode; o.act_t = t; o.atk = B(atk); o.tgt = B(tgt); o.abil = (int)H(abil); o.cx = B(cx); o.cz = B(cz); o.menu = B(menu); o.sub = B(sub); o.skill = B(skill);
     o.page = B(page); o.deny = B(deny); o.turn = B(turn); o.path_i = B(path_i);
     o.reveal = (int)H(open_reveal); o.ai = B(ai); o.reward = B(reward_page); o.face = B(act) < L_UNITS ? UB(B(act), face) : 0;
-    if (B(end) == 1) au_won = 1;                     /* the world map draws the way it opened (audio_screens.c) */
+    if (B(end) == 1 && !(get(desc + L_CD_PARTY + 1, 1) & 8)) au_won = 1;   /* a story battle: */
+                                                                         /* the world map draws the way it opened (audio_screens.c) */
     for (i = 0; i < L_UNITS; i++) o.hp[i] = UH(i, hp);
 }

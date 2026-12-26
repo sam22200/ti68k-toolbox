@@ -14,6 +14,7 @@
 // block lives until the program exits (final_release), never in Work, scene or cache memory.
 
 #if MOD_PART(MOD_PARTY)
+#include "field_battle.inc"
 #define save (*battle_save.view)
 // The save the battle reads, again (party_load too, as save_load did): in place, else a copy;
 // and the bag it changes, from it.
@@ -342,7 +343,7 @@ static void party_load(void)
     u8 deployed=0,used=0;
     save_view_load();
     if (!battle_save.view || !save.n) return;
-    const u8 *stage=STAGED?qstaged(flow_bank,0,(u8)CD(LOCATION),(u8)CD(WON)):RT_NULL;
+    const u8 *stage=stage_row();
     if(stage&&qword(save.deploy_battle)==QS_DOOR(stage)&&save.deploy_n&&save.deploy_n<=5) {
         u16 mask=0;u8 valid=1,has_ramza=0;
         for(i=0;i<save.deploy_n;i++) {
@@ -400,10 +401,18 @@ static u8 scenario_prepare(u8 n)
 #endif
     st.want=st.prot=st.ai_view=255;
 #endif
-    battle_units();for(i=0;i<NBAG;i++)st.bag[BAG_SLOT(i)]=bag_init[i];
+#ifndef FFT_MODULE                             // (modules: scenario_load.inc scen_party)
+    const UnitDef *source=unit_defs;UnitDef defs[UNIT_CAPACITY];const u8 *who[FIELD_SLOTS];
+    if(ROAD_BATTLE){save_view_load();field_draw(defs,who);unit_defs=defs;}
+#endif
+    battle_units();
+#ifndef FFT_MODULE
+    if(ROAD_BATTLE){unit_defs=source;field_done(who);}
+#endif
+    for(i=0;i<NBAG;i++)st.bag[BAG_SLOT(i)]=bag_init[i];
     funds_load();
     if(CD(PARTY)&2||n==70||STAGED)party_load();
-    if(STAGED){opening_story=QS_BEATS(flow_bank,qstaged(flow_bank,0,(u8)CD(LOCATION),(u8)CD(WON)));pgfx=rt_file("ffcp",RT_NULL);}
+    if(STAGED){opening_story=QS_BEATS(flow_bank,stage_row());pgfx=rt_file("ffcp",RT_NULL);}
     st.ai_all=n==16;
     if(STAGED&&!n){
         st.act=st.sel=U_RAMZA;cursor_place(UNIT_CELL(&st.unit[U_RAMZA]));st.mode=M_BROWSE;return 1;

@@ -1,5 +1,6 @@
 /* written by audio_layout.py from audio_layout.c: do not edit */
 #define L_BattleBag 594
+#define L_CD_PARTY 86
 #define L_CD_SOURCE_MAP 104
 #define L_CD_UNIT_NAMES 46
 #define L_Deploy 32

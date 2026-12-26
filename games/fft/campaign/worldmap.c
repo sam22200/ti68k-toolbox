@@ -33,7 +33,8 @@
 enum { LOC_N = 43, ROUTE_N = 48, NOTE_NONE = 0, NOTE_NOROAD, NOTE_LATER, NOTE_UNAVAILABLE, NOTE_SAVED,
        NOTE_NOGIL, NOTE_STOCK, NOTE_PARTY, NOTE_HUNT };
 enum { SC_MAP = 0, SC_TOWN, SC_STORE, SC_SHOP, SC_FIT, SC_OFFICE, SC_HIRE, SC_RENAME, SC_FUR,
-       SC_BAR, SC_RUMORS, SC_RUMOR };
+       SC_BAR, SC_RUMORS, SC_RUMOR,
+       SC_MET };                          // a random battle met: its effect (encounter_fx.inc), and its sound (ti3ds)
 enum { FIT_ROWS = 4 };               // the party rows the fitting bench shows at once
 enum { RUMOR_ROWS = 3 };             // accepted list height; keep its border above War Funds
 enum { ROOM_STORE = 0, ROOM_OFFICE, ROOM_FUR, ROOM_N };
@@ -253,14 +254,29 @@ static u16 world_draw(void *context)
     return service_world_draw(context);
 }
 
+// A road's end: a random battle there (its door), or 0, by the source's own table and rule
+// (wldcore_map_roll_random_encounter): the chance, in a hundred, and one more.
+static u16 enc_door;                     // the battle its effect leads to (encounter_fx.inc), 0: none
+static u16 road_encounter(u8 road)
+{
+    const u8 *r;
+    u8 k;
+    if (!shop) return 0;
+    for (r = shop + FSH_ROLL, k = 0; k < FSH_ROLLS; k++, r += 6) if (r[0] == wm.at && r[1] == road)
+        return r[2] >= (u8)((u32)(world_draw(&save) & 32767U) * 100 >> 15) ? b16(r + 4) : 0;
+    return 0;
+}
+
 static void travel_step(void)            // a pixel a frame along the route's points
 {
     const u8 *p = point(wm.leg, (u8)(wm.step + 1));
     s16 tx = s16v(p), ty = s16v(p + 2);
+    u8 road;
     wm.x += tx > wm.x ? 1 : tx < wm.x ? -1 : 0;
     wm.y += ty > wm.y ? 1 : ty < wm.y ? -1 : 0;
     if (wm.x != tx || wm.y != ty) return;
-    if (++wm.step + 1 < route(wm.path[wm.leg] & 0x7F)[3]) return;
+    road = (u8)(wm.path[wm.leg] & 0x7F);
+    if (++wm.step + 1 < route(road)[3]) return;
     {
         u8 result=world_party_day(&save.world,&save,breed_rules,world_draw,&save);
         const u8 *rt=route(wm.path[wm.leg]&0x7f);
@@ -271,13 +287,19 @@ static void travel_step(void)            // a pixel a frame along the route's po
     wm.step = 0;
     if (++wm.leg == wm.legs) arrive();
     else if (story_door()) { wm.legs = wm.leg; arrive(); }   // the story stops the party on its way
+    if (!story_door() && (enc_door = road_encounter(road)) != 0 && wm.moving) { wm.legs = wm.leg; arrive(); }
 }
 
-static u8 leave(u16 result);
+static u8 leave(u16 result), session_store(void);
 static u8 travel(void)                   // two points a frame; a place where the story waits starts it
 {
     travel_step(); if (wm.moving) travel_step();
-    return wm.moving || !story_door() ? 1 : leave(story_door());
+    if (wm.moving) return 1;
+    if (story_door()) return leave(story_door());
+    if (enc_door) {                      // saved first: the effect takes the map's memory
+        if (session_store()) { wm.changed = 0; wm.screen = SC_MET; } else enc_door = 0;
+    }
+    return 1;
 }
 
 // ------------------------------------------------- a town's services, a field's encounters
@@ -286,6 +308,8 @@ static u8 travel(void)                   // two points a frame; a place where th
 // field. Lists are walked over the item ids rather than materialized: 255 cheap tests cost far
 // less than the32-byte buffer a cached list would add to Wm and to every state file.
 static u16 wdraw(void) { return (u16)(world_draw(&save) & 32767U); }
+static void map_background(s16 cx, s16 cy, u8 decor);
+#include "encounter_fx.inc"
 static u32 gil(void)
 { return (u32)save.money[0] << 24 | (u32)save.money[1] << 16 | (u32)save.money[2] << 8 | save.money[3]; }
 static void gil_set(u32 v)
@@ -635,6 +659,14 @@ static const char *candidate_name(void)
     return unit_label(u);
 }
 
+static u8 place_rolls(u8 at)             // the place has the source's random battles (road_encounter)
+{
+    const u8 *r = shop + FSH_ROLL;
+    u8 k;
+    if (shop) for (k = 0; k < FSH_ROLLS; k++, r += 6) if (r[0] == at) return 1;
+    return 0;
+}
+
 // A field location: one of its three authored formations, 0 while none is ripped.
 static u16 encounter(void)
 {
@@ -664,6 +696,7 @@ void game_init(void)
     release_map();
 #endif
     wmcache=idle_sprites=RT_NULL;
+    enc_pic=RT_NULL;enc_door=0;enc_step_n=enc_wait=0;
     bank = mgb = shop = scene = help = identity = bar_art = bar_text = RT_NULL;
     strip_decor=decor_ready=fade=0;
     memset(&wm, 0, sizeof wm);
@@ -728,20 +761,26 @@ void game_scenario(u16 n)                 // the save's location (n: test doors,
 }
 
 #include "../../../lib/tilog.h"
+static u8 session_store(void);
 static u8 leave(u16 result)
 {
     tilog("map leave %u at loc %u%s", result, save.loc, wm.changed ? " (session saved)" : "");
     wm.result = result;
+    if(!session_store())return 1;
+    release_map();
+    return 0;
+}
+static u8 session_store(void)            // what the travels changed, before a program takes over
+{
     if (wm.changed) {
 #ifdef __m68k__
         u8 ok=rt_save(SAVE_NAME,&save,sizeof save);
 #else
         u8 ok=story_choice_store_file(&save);
 #endif
-        if(!ok){wm.note=NOTE_UNAVAILABLE;return 1;}
+        if(!ok){wm.note=NOTE_UNAVAILABLE;return 0;}
     }
-    release_map();
-    return 0;
+    return 1;
 }
 
 // The town's own screens. They replace the map until ESC/SHIFT walks back out, so the map's
@@ -951,6 +990,14 @@ u8 game_update(void)
     wm.tick++;
     if (fade && ++fade >= 17) fade = 0;
     if (!bank || !mgb) return !(key & K_ESC);
+    if (enc_door) {                      // the encounter's effect, no key; then its battle
+        u16 door = enc_door;
+        enc_wait++;
+        if (enc_step_n < ENC_END || enc_wait < ENC_FRAMES) return 1;
+        enc_door = 0;
+        if (enc_pic) { free(enc_pic); enc_pic = RT_NULL; }
+        return leave(door);
+    }
     if (wm.moving) return travel();
     if (wm.note) { if (key & (K_ENTER | K_A | K_B | K_ESC)) wm.note = 0; return 1; }
     if (wm.handoff) { if (key & (K_ENTER | K_A | K_B | K_ESC)) wm.handoff = 0; return 1; }
@@ -1009,6 +1056,7 @@ u8 game_update(void)
         } else {
             if (door && !STORY_SCENE(door)) return leave(door);  // its battle
             if (shop_type()) { wm.screen = SC_TOWN; wm.trow = wm.ttop = 0; return 1; }
+            if (place_rolls(wm.at)) return 1;                         // its battles are met on the way
             door = encounter();                                  // a field: a random formation
             if (door) return leave(door);
             wm.note = NOTE_LATER;
@@ -1047,17 +1095,6 @@ static void line(s16 x0, s16 y0, s16 x1, s16 y1,u8 outline) // road centre / whi
     }
 }
 
-static void marker(s16 x, s16 y, u8 town)     // circular white ring with a dark centre
-{
-    static const u8 widths[9]={3,7,7,9,9,9,7,7,3};
-    u8 r;
-    for(r=0;r<9;r++)draw_rect(x-(widths[r]>>1),y+r-4,widths[r],1,C_WHITE);
-    for(r=0;r<9;r++) {
-        pset(x-(widths[r]>>1),y+r-4,C_BLACK);pset(x+(widths[r]>>1),y+r-4,C_BLACK);
-    }
-    draw_rect(x-1,y-4,3,1,C_BLACK);draw_rect(x-1,y+4,3,1,C_BLACK);
-    for(r=0;r<5;r++)draw_rect(x-(r==0||r==4?0:1),y+r-2,r==0||r==4?1:3,1,town?C_BLACK:C_DGRAY);
-}
 #endif
 
 // Paint static roads/markers once into each decoded eight-row strip. They use
@@ -1099,9 +1136,48 @@ static void strip_line(u8 *dst,s16 top,s16 x0,s16 y0,s16 x1,s16 y1,u8 outline)
     }
 }
 
+// A place's ball, the disc's two kinds (wldcore_map_color_and_draw_dots): a big one over its
+// shadow for a castle, a town, Murond Holy Place and Bethla Garrison; a small one for the rest.
+typedef struct { s8 dy; u8 half, color; } DotSpan;
+static const DotSpan dot_big[] = {
+    {-5,2,C_WHITE},{-4,3,C_WHITE},{-3,4,C_WHITE},{-2,4,C_WHITE},{-1,4,C_WHITE},{0,4,C_WHITE},{1,4,C_WHITE},
+    {2,3,C_WHITE},{3,3,C_WHITE},{4,3,C_WHITE},{3,1,C_DGRAY},
+    {-4,1,C_BLACK},{-3,2,C_BLACK},{-2,3,C_BLACK},{-1,3,C_BLACK},{0,3,C_BLACK},{1,2,C_BLACK},{2,1,C_BLACK},
+    {-3,1,C_LGRAY},{-2,2,C_LGRAY},{-1,2,C_LGRAY},{0,2,C_LGRAY},{1,1,C_LGRAY} };
+static const DotSpan dot_small[] = {
+    {-3,0,C_WHITE},{-2,2,C_WHITE},{-1,2,C_WHITE},{0,3,C_WHITE},{1,2,C_WHITE},{2,2,C_WHITE},{3,0,C_WHITE},
+    {-2,0,C_BLACK},{-1,1,C_BLACK},{0,2,C_BLACK},{1,1,C_BLACK},{2,0,C_BLACK},
+    {-1,0,C_DGRAY},{0,1,C_DGRAY},{1,0,C_DGRAY} };
+static const DotSpan dot_story[] = {               // the small kind where the story waits: room for its colour
+    {-3,2,C_WHITE},{-2,3,C_WHITE},{-1,3,C_WHITE},{0,3,C_WHITE},{1,3,C_WHITE},{2,3,C_WHITE},{3,2,C_WHITE},
+    {-2,1,C_BLACK},{-1,2,C_BLACK},{0,2,C_BLACK},{1,2,C_BLACK},{2,1,C_BLACK},
+    {-1,1,C_LGRAY},{0,1,C_LGRAY},{1,1,C_LGRAY} };
+enum { DOT_STORY_N = sizeof dot_story / sizeof *dot_story, DOT_BIG_N = sizeof dot_big / sizeof *dot_big, DOT_SMALL_N = sizeof dot_small / sizeof *dot_small };
+
+// What a place shows: nothing, its ball, a ball whose inside moves, a sword (place_marks).
+enum { PLACE_STILL = 1, PLACE_STORY, PLACE_FIELD };
+static u8 place_kind(u8 i)
+{
+    const u8 *s;
+    if (!shown(i)) return 0;
+    s = story(i);
+    if (s && b16(s + 2) && !story_over(s)) return PLACE_STORY;
+    return place_rolls(i) ? PLACE_FIELD : PLACE_STILL;
+}
+
+#ifdef WM_REFERENCE
+static void marker(s16 x,s16 y,u8 big,u8 kind)
+{
+    const DotSpan *p=big?dot_big:kind==PLACE_STORY?dot_story:dot_small;
+    u8 n=big?DOT_BIG_N:kind==PLACE_STORY?DOT_STORY_N:DOT_SMALL_N;
+    for(;n;n--,p++)draw_rect(x-p->half,y+p->dy,2*p->half+1,1,p->color);
+    if(big)pset(x+1,y-2,C_WHITE);
+}
+#endif
+static u8 place_big(u8 i){return loc(i)[4]<2||i==16||i==21;}
+
 static void decorate_strip(u8 *dst,u16 top)
 {
-    static const u8 widths[9]={3,7,7,9,9,9,7,7,3};
     u8 pass,r,k,i;
     for(pass=0;pass<2;pass++)for(r=0;r<ROUTE_N;r++) {
         const u8 *rt=route(r),*p=bank+b16(rt+4);
@@ -1109,36 +1185,49 @@ static void decorate_strip(u8 *dst,u16 top)
         for(k=0;k+1<rt[3];k++,p+=4)
             strip_line(dst,(s16)top,s16v(p),s16v(p+2),s16v(p+4),s16v(p+6),!pass);
     }
-    for(i=0;i<LOC_N;i++)if(visible[i]) {
+    for(i=0;i<LOC_N;i++)if(visible[i]&&visible[i]!=PLACE_FIELD) {
         s16 x=loc_x(i),y=(s16)(loc_y(i)-top);
-        if(y<-4||y>11)continue;
-        for(r=0;r<9;r++)strip_span(dst,y+r-4,x-(widths[r]>>1),x+(widths[r]>>1),C_WHITE);
-        for(r=0;r<9;r++) {
-            s16 a=(s16)(widths[r]>>1);
-            strip_span(dst,y+r-4,x-a,x-a,C_BLACK);strip_span(dst,y+r-4,x+a,x+a,C_BLACK);
-        }
-        strip_span(dst,y-4,x-1,x+1,C_BLACK);strip_span(dst,y+4,x-1,x+1,C_BLACK);
-        for(r=0;r<5;r++) {
-            s16 a=r==0||r==4?0:1;
-            strip_span(dst,y+r-2,x-a,x+a,loc(i)[4]==1?C_BLACK:C_DGRAY);
-        }
+        u8 big=place_big(i),wait=visible[i]==PLACE_STORY,n=big?DOT_BIG_N:wait?DOT_STORY_N:DOT_SMALL_N;
+        const DotSpan *p=big?dot_big:wait?dot_story:dot_small;
+        if(y<-4||y>12)continue;
+        for(;n;n--,p++)strip_span(dst,y+p->dy,x-p->half,x+p->half,p->color);
+        if(big)strip_span(dst,y-2,x+1,x+1,C_WHITE);
     }
 }
 
-// The places where the story goes on (the original's red ones, wldcore_map_pulse_dot_colors)
-// pulse slowly through the four greys and back, its rhythm: about two seconds. Over the strips,
-// whose own centre (decorate_strip) stays the one of a place with nothing waiting.
-static void story_dots(s16 cx, s16 cy)
+// The marks that move, over the strips. A place where the story goes on (the original's red ones,
+// wldcore_map_pulse_dot_colors): its ball, big or small as the place's kind, whose inside goes
+// slowly through the four greys and back, about two seconds. A field whose random battles are
+// open (its green ones): a sword, point down, turning on itself: front, three-quarter, edge; light, dark, mask (1 = transparent)
+static const u16 field_icon[3][3][11]={
+    {{0x0000,0x0800,0x0800,0x7F00,0x1400,0x1400,0x1400,0x1400,0x1400,0x0800,0x0000},
+     {0x0000,0x0800,0x0800,0x7F00,0x1400,0x1400,0x1400,0x1400,0x1400,0x0800,0x0000},
+     {0xE3FF,0xE3FF,0x007F,0x007F,0x007F,0xC1FF,0xC1FF,0xC1FF,0xC1FF,0xC1FF,0xE3FF}},
+    {{0x0000,0x0800,0x0800,0x3E00,0x1C00,0x1C00,0x1C00,0x1C00,0x1C00,0x0800,0x0000},
+     {0x0000,0x0800,0x0800,0x3E00,0x1400,0x1400,0x1400,0x1400,0x1400,0x0800,0x0000},
+     {0xE3FF,0xE3FF,0x80FF,0x80FF,0x80FF,0xC1FF,0xC1FF,0xC1FF,0xC1FF,0xC1FF,0xE3FF}},
+    {{0x0000,0x0800,0x0800,0x1C00,0x0800,0x0800,0x0800,0x0800,0x0800,0x0800,0x0000},
+     {0x0000,0x0800,0x0800,0x1C00,0x0800,0x0800,0x0800,0x0800,0x0800,0x0800,0x0000},
+     {0xE3FF,0xE3FF,0xC1FF,0xC1FF,0xC1FF,0xE3FF,0xE3FF,0xE3FF,0xE3FF,0xE3FF,0xE3FF}} };
+static void place_marks(s16 cx, s16 cy)
 {
     static const u8 tone[6] = { C_WHITE, C_LGRAY, C_DGRAY, C_BLACK, C_DGRAY, C_LGRAY };
-    const u8 *s = part(4) + 1;
-    u8 n = part(4)[0], c = tone[((rt_frame / 10U) & 0xFFU) % 6U];
-    for (; n; n--, s += 6) {
+    u8 i, c = tone[((rt_frame / 10U) & 0xFFU) % 6U], frame = (u8)((rt_frame / 6U) & 3U);
+    if (frame == 3) frame = 1;
+    for (i = 0; i < LOC_N; i++) {
         s16 x, y;
-        if (!b16(s + 2) || story(s[0]) != s || story_over(s) || !shown(s[0])) continue;
-        x = (s16)(loc_x(s[0]) - cx); y = (s16)(loc_y(s[0]) - cy);
-        if (x < -2 || x > 161 || y < -2 || y > 101) continue;
-        draw_rect(x - 1, y - 2, 3, 5, c); draw_rect(x - 2, y - 1, 5, 3, c);
+        if (visible[i] < PLACE_STORY) continue;
+        x = (s16)(loc_x(i) - cx); y = (s16)(loc_y(i) - cy);
+        if (x < -4 || x > 163 || y < -5 || y > 105) continue;
+        if (visible[i] == PLACE_STORY) {
+            if (!place_big(i)) { draw_rect(x - 1, y - 1, 3, 3, c); continue; }
+            draw_rect(x - 1, y - 3, 3, 5, c); draw_rect(x - 2, y - 2, 5, 3, c);
+            if (c != C_WHITE) draw_rect(x + 1, y - 2, 1, 1, C_WHITE);
+        } else {
+            const u16 (*m)[11] = field_icon[frame];
+            RtSprite sp = { 16, 11, m[0], m[1], m[2] };
+            draw_sprite(x - 4, y - 5, &sp);
+        }
     }
 }
 
@@ -1166,7 +1255,7 @@ static void map_background(s16 cx,s16 cy,u8 decor)
     if(decor&&(!decor_ready||decor_at!=wm.at)) {
         u8 i,changed=(u8)!decor_ready;
         for(i=0;i<LOC_N;i++) {
-            u8 v=shown(i);
+            u8 v=place_kind(i);
             if(v!=visible[i])changed=1;
             visible[i]=v;
         }
@@ -1219,6 +1308,7 @@ static void map_background(s16 cx,s16 cy,u8 decor)
         }
     }
 }
+
 
 // ------------------------------------------------- the town's screens
 // The source's own arrangement: its room behind everything (ffsk, tools/shop_scene.py: the
@@ -1703,6 +1793,7 @@ static void town_render(void)
         s16 cx = (s16)(wm.x - 80), cy = (s16)(wm.y - 50);
         rt_clamp_cam(&map, &cx, &cy);
         map_background(cx, cy, 1);
+        place_marks(cx, cy);
         ramza((s16)(wm.x - cx), (s16)(wm.y - cy));
         place_plate(loc_name(wm.at));
         action_menu("Town", town_rows, 5, (u8)(fur_open() ? 255 : 2), 1);
@@ -1725,7 +1816,7 @@ static void world_render(void)
     cx = (s16)((wm.moving?wm.x:wm.handx) - 80); cy = (s16)((wm.moving?wm.y:wm.handy) - 50);
     rt_clamp_cam(&map, &cx, &cy);
     map_background(cx,cy,1);
-    story_dots(cx, cy);
+    place_marks(cx, cy);
     ramza((s16)(wm.x - cx), (s16)(wm.y - cy));
     if (!wm.moving && !wm.menu) {
         s16 hx=wm.sel==255?wm.handx:loc_x(wm.sel),hy=wm.sel==255?wm.handy:loc_y(wm.sel);
@@ -1755,6 +1846,7 @@ static void world_render(void)
 
 void game_render(void)
 {
+    if (enc_door) { encounter_draw(); return; }
     if (fade && fade < 9) {             // the screen that was left, fading out
         u8 s = wm.screen, r = wm.trow;
         wm.screen = fade_screen; wm.trow = fade_trow; world_render(); wm.screen = s; wm.trow = r;

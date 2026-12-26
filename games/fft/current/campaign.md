@@ -45,7 +45,8 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   Cellar of Sand Mouse 034 (800). A shipped map with a field (085, 072, 076, 074) becomes
   that field's random battle (`shop_assets.field_doors`, live where the world map shows the
   field); every other field door is still 0 and answers "Not ripped yet". All six are
-  provisional 6 v 6 on Gariland's actors.
+  provisional 6 v 6 on Gariland's actors. **Mandalia has the original's random battles** instead: 30 % at
+  each road's end, one formation a road (band 11, prefix `e`), its effect on the map (TOWN_SERVICES.md).
 - Service gates stay source-exact: Propositions locked until Chapter II (event 075), Fur
   Shop until Chapter III (event 0CB; Dorter, Warjilis, Zarghidas, plus an equipped/innate
   Secret Hunt 471). A chapter binds them through `service_events`; **the pilot binds

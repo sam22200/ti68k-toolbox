@@ -48,6 +48,10 @@
     {
       "band": 10,
       "prefix": "y"
+    },
+    {
+      "band": 11,
+      "prefix": "e"
     }
   ],
   "persistent_guests": [
@@ -229,6 +233,13 @@
     "ffya",
     "ffyi",
     "ffyd",
+    "ffev0",
+    "ffev1",
+    "ffev2",
+    "ffev3",
+    "ffea",
+    "ffei",
+    "ffed",
     "ffgo",
     "ffsv"
   ],

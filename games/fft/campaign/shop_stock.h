@@ -4,7 +4,7 @@
 // shared by the world map's shop and management's propositions so both read one rule.
 // Layout: "FSH3", 255, towns, price[256] u16, tier[256], kind[256], the source's own
 // availability masks [256] u16 (WORLD.BIN g_world_shop_item_availability), town[43],
-// tierflag[16], place[43], office rows, jobs[2], encounters.
+// tierflag[16], place[43], office rows, jobs[2], encounters, rolls.
 #define FSH_PRICE 6U
 #define FSH_TIER (FSH_PRICE + 512U)
 #define FSH_KIND (FSH_TIER + 256U)
@@ -13,7 +13,9 @@
 #define FSH_TIERFLAG (FSH_TOWN + 43U)
 #define FSH_PLACE (FSH_TIERFLAG + 16U)
 #define FSH_OFFICE (FSH_PLACE + 43U)
-#define FSH_BYTES 1938U
+#define FSH_ROLL 1938U               // a road's random battle: place, road, chance %, 0, u16 door
+#define FSH_ROLLS 3U
+#define FSH_BYTES (FSH_ROLL + 6U * FSH_ROLLS)
 // Story variable 0x6f: the highest stock tier whose story flag (+1) is set; 0 a flag opens
 // from the start, 255 never in this build. world_shop_build_item_list sells an item only
 // when its tier is no higher than this.

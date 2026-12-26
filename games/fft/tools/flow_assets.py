@@ -155,6 +155,15 @@ def main():
         first=next(i for i in range(25) if cells[i//5][i%5])       # as Gariland's: the first tile
         staged.append(dict(e,title='Deploy: '+e['name'],deploy=deploy_bytes(e['door'],raw[8],face,coords,first),
                            beats=scenes.beat_block(story_encounter.beats(e,evt))))
+    empty=scenes.beat_block([])                    # a field's random battles: a row per road, no beats
+    for f in story_encounter.fields(disk,files):
+        for e in f['formations']:
+            raw=disk.read(*files['EVENT/ATTACK.OUT'])[battle.SQUADS+12*e['squad']:][:12]
+            cells,coords,face,_=deploy_cells(raw)
+            if raw[9]!=story_encounter.source_map(f):raise ValueError(f"squad {e['squad']}: another map's")
+            first=next(i for i in range(25) if cells[i//5][i%5])
+            staged.append(dict(door=e['door'],location=f['location'],won=0,title='Deploy: '+f['name'],
+                               deploy=deploy_bytes(e['door'],raw[8],face,coords,first),beats=empty))
     parts=(boot,deploy,bytes(rewards),titles,prices,scenes.beat_block(beats),bytes(2+10*len(staged)))
     if not args.legacy_serif:
         from shared_font_assets import font_parts
