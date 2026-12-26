@@ -21,7 +21,7 @@ On the TI both are one `from_map` step of the chapter package (`worldmap.c` `sto
 | 009 | battle | Magic City Gariland | 0 | right after the previous one | in the game |
 | 00D | scene | Beoulve Residence Room | 1 | **leaving** Magic City Gariland: any destination starts it | in the game: on leaving Gariland |
 | 00F | battle | Mandalia Plains | 2 | arriving at Mandalia Plains | in the game |
-| 018 | scene | Mandalia Plains | 2 | follows 00F at once | **waiting**: right after Mandalia |
+| 018 | scene | Mandalia Plains | 2 | follows 00F at once | in the game |
 | 01A | scene | Office of Igros Castle | 3 | arriving at Igros Castle |  |
 | 01C | scene | Citadel of Igros Castle | 3 | follows 01A at once |  |
 | 01E | battle | Sweegy Woods | 4 | arriving at Sweegy Woods |  |

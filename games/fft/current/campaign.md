@@ -34,7 +34,8 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   "The story and the world map"). The first is a scene, Ramza's father's death (`ffs4`, event 00D):
   leaving Gariland, wherever to, plays it and comes back to Gariland. Then Mandalia: entering it runs `fftdep(1000)`, then
   `fftbat(1000)` with its lines before, during and after the battle, its choice, and Algus to
-  protect or not (FLOW.md "A staged battle"). Winning it opens Igros. Next: Igros's scenes.
+  protect or not (FLOW.md "A staged battle"), and at once the scene that follows (`ffs5`, event 018,
+  story flag 5: the chapter's `completion_flag` until the thread grows). It opens Igros. Next: Igros's scenes.
 - The world map keeps towns (Shop, Soldier Office, Bar, Propositions, Fur Shop), hiring,
   Formation and fields after the story steps. `packages/shipped.json` holds the six maps
   shipped by the Studio's Livrer (bands from 3 up, door = band x 100): Mandalia 085 (300),

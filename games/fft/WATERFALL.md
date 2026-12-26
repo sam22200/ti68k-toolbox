@@ -119,6 +119,14 @@ The scene player handles it as follows:
 - It draws the glints on the screen after the picture.
 - `game_scenario` checks every offset against the next picture's plane.
 
+## The citadel's water, as the user asks for it now (2026-12-26)
+
+Asked again for the scene 01C: the ropes above on the columns' falls (not Zirekile's cascade), and in the
+basins Lenalia's calm water, "Écailles - Light - lente" (2026-12-10): white, light-grey scales
+(`studio/look.py` `SCALES`, `scales-light`), its white glints at the slow pace. It replaces variant A there.
+White water blends into the light stone: the preview was shown on the scene's picture and on the
+C2 picture with its black edges; the user's pick is awaited.
+
 ## Next
 
 1. The scene's actors and dialogue (event 0x1D, 36 messages). Their sprites and portraits must

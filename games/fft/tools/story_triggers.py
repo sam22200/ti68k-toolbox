@@ -27,7 +27,7 @@ LOCATION, HAS_UNIT = 0x31, 4
 # What the TI plays today, by hand: update it when a scene or a battle enters a package.
 TI = {'001': 'in the game', '003': 'in the game', '007': 'in the game (fixed picture)', '009': 'in the game',
       '00F': 'in the game', '00D': 'in the game: on leaving Gariland',
-      '018': '**waiting**: right after Mandalia'}
+      '018': 'in the game'}
 
 
 def main():
