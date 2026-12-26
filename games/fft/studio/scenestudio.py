@@ -411,7 +411,11 @@ def _valid(key, v):
             if any(st not in sp.STYLES for st in objs.values()):
                 raise ValueError('outline.objects: key -> ' + ' | '.join(sp.STYLES))
             lines = dict(edges=int(v['edges']), **({'own': True} if v.get('own') else {})) if v.get('edges') else {}
-            v = dict(lines, objects=dict(sorted(objs.items()))) if objs or lines else None
+            shade = {str(k): int(n) for k, n in (v.get('shade') or {}).items() if n}
+            if any(n not in (1, 2, 3) for n in shade.values()):
+                raise ValueError('outline.shade: key -> 1 light grey | 2 dark grey | 3 black')
+            v = dict(lines, objects=dict(sorted(objs.items())), **({'shade': shade} if shade else {})) \
+                if objs or lines or shade else None
     else:
         raise ValueError('unknown decision %r (view, trim, frame, staging, weather, outline)' % key)
     return v
@@ -1218,8 +1222,12 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
         p['rip'] = m
     elif (outline or {}).get('edges'):                 # the battle maps' lines (skill fft-visual-design)
         t = dict(trim or dict(view=rot), remove=gone) if gone else trim
-        sp.repaint(p, *sp.look_greys(m, rot, t, outline['edges'], p if outline.get('own') else None),
-                   found=r[5], outlined=outline)
+        own = p['grey'] if outline.get('own') else None
+        sp.repaint(p, *sp.look_greys(m, rot, t, outline['edges'], p if outline.get('own') else None))
+        if own is not None:                            # a ringed object keeps its own drawing, no line across it
+            ringed = [i for i, o in enumerate(r[5][1]) if outline.get('objects', {}).get(o['key'])]
+            p['grey'] = np.where(np.isin(r[5][0], ringed), own, p['grey']).astype(np.uint8)
+        sp.repaint(p, p['grey'], p['canvas'][0], found=r[5], outlined=outline)
     return p
 
 

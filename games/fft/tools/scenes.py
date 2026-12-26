@@ -183,7 +183,7 @@ def card():
 # lines it speaks, the story flag + 1 it sets). The k-th is fftscn(16 + k): its set is in `ffsa`
 # ("FSCN", u16 count, count + 1 u16 offsets, the sets), their poses together in `ffsr`. One variable
 # for all: AMS keeps a folder's entries by tens, 140 bytes a battle would lose (2026-12-26).
-CHAPTER = [('00d', 14, 4), ('018', 25, 5)]
+CHAPTER = [('00d', 14, 4), ('018', 25, 5), ('01a', 27, 6)]
 
 
 def chapter():

@@ -1583,7 +1583,7 @@ data/ffs1.bin data/ffs2.bin &: ../tools/scenes.py data/ffac.bin data/academy.h
 	$(PY) ../tools/scenes.py
 # the story scenes between the battles (tools/scenes.py CHAPTER), their poses in ffsr: the stage
 # records, the looks of their people, and the common banks they borrow poses from
-data/ffsa.bin data/ffsr.bin &: ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../studio/look.py ../manifest/scenes/stages/00d.json ../manifest/scenes/stages/018.json $(SPRITE_LOOKS) ../opening/data/assets.stamp
+data/ffsa.bin data/ffsr.bin &: ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../studio/look.py ../manifest/scenes/stages/00d.json ../manifest/scenes/stages/018.json ../manifest/scenes/stages/01a.json $(SPRITE_LOOKS) ../opening/data/assets.stamp
 	$(PY) ../tools/scenes.py chapter
 # ffs9, Alazlam's introduction, before Orbonne (tools/prologue.py)
 data/ffs9.bin: ../tools/prologue.py ../tools/scenes.py ../manifest/prologue_words.json data/ffcu.bin
