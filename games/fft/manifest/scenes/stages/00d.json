@@ -2,7 +2,7 @@
 "scene":"00d",
 "view":1,
 "trim":{"view":1,"walls":[3,3],"hmax":8,"caps":true},
-"outline":null,
+"outline":{"edges":1,"objects":{"3.4":"white","4.7":"white"}},
 "window":{"x":136,"y":71,"w":160,"h":100,"sky":0},
 "poses":[
 [48,"1",true],
