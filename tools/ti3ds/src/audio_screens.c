@@ -305,6 +305,12 @@ static int is_card(uint32_t p)                       /* a scene set of titles on
 /* the scenes that are no event of the original, so whose text names no tune: theirs, by scene set */
 static const struct { uint8_t set, tune; const char *name; } own[] = { { 9, T_PROLOGUE, "introduction d'Alazlam" } };
 
+/* a scene that follows another one at once: the finished one's text stays in memory while the next loads,
+   and named its tune again (Igros's office, then its citadel, 2026-12-26) */
+static int past;
+static uint32_t past_t0;
+static void next_scene(void) { past = sy.event; past_t0 = au_now; story_reset(0); }
+
 static int skip_prompt(void)                         /* "Skip scene?": No / Yes */
 {
     if (UP(Scene__skip_ask)) return S_CONFIRM;
@@ -318,7 +324,7 @@ static int scene(void)
     int was = old[L_Scene__open_reveal] << 8 | old[L_Scene__open_reveal + 1];
     uint32_t a, v;
     unsigned k;
-    if (N(Scene__set_id) != O(Scene__set_id)) { story_reset(0); story = work = 0; fresh = 1; }   /* the next one, loaded at the same place */
+    if (N(Scene__set_id) != O(Scene__set_id)) { next_scene(); story = work = 0; fresh = 1; }   /* the next one, loaded at the same place */
     if (!fresh && N(Scene__skip_ask) != O(Scene__skip_ask)) return skip_prompt();
     for (k = 0; k < sizeof own / sizeof *own; k++)
         if (own[k].set == N(Scene__set_id)) {        /* the original's introduction types and turns in silence */
@@ -334,7 +340,7 @@ static int scene(void)
         for (a = s - 0x80; a < s + 0x100; a += 2) {              /* the program's own pointers, beside its state */
             v = au_rd32(a);
             if (v < 0x100 || v == story) continue;
-            if (is_story(v)) { int e = event_of(v); story = v; if (e > 0 && e != sy.event) enter(e); break; }
+            if (is_story(v)) { int e = event_of(v); if (e > 0 && e == past && au_now - past_t0 < GRACE) break; story = v; if (e > 0 && e != sy.event) enter(e); break; }
             if (!story && is_card(v)) { au_play(T_CARD, 30); story = v; break; }
         }
     story_frame(work ? work + L_SceneWork__dialog : 0, work + L_SceneWork__dialog_key, offset, beat);
@@ -387,7 +393,7 @@ void screens_frame(void)
     if (!prog) { if (au_now - lost == GRACE) { au_play(0, 30); still(); } return; }
     if (fresh) {
         memcpy(old, au_m + s, size[prog]);
-        if (prog == P_SCENE) story_reset(0); else still();
+        if (prog == P_SCENE) next_scene(); else { still(); sy.event = 0; }
     }
     if (prog == P_MAP) { if (!money && !(au_now % 12)) find_money(); room = au_m[s + L_Map__screen] >= SC_BAR ? T_BAR : 0; }
     sound = read[prog]();

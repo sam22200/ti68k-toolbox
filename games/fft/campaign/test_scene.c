@@ -82,9 +82,23 @@ int main(void)
     assert(i<2000&&chapter_completed());
     {   // ffsa, the chapter's stories in one variable: fftscn(16), (17)...; none past the last
         u8 k,n=0;
-        for(k=0;k<16;k++){game_scenario((u16)(16+k));if(!set)break;assert(step_at(0)[0]==STEP_PLAY&&step_at(1)[0]==STEP_FLAG);n++;}
+        for(k=0;k<16;k++){game_scenario((u16)(16+k));if(!set)break;i=step_at(0)[0]==STEP_WATER;assert(step_at((u8)i)[0]==STEP_PLAY&&step_at((u8)(i+1))[0]==STEP_FLAG&&!scene_water==!i);n++;}
         assert(n>1);for(;k<16;k++){game_scenario((u16)(16+k));assert(!set);}
         game_scenario(32);assert(!set);            // no ffsb
+    }
+    {   // A scene fades to full black through the greys, never through dots (scene_fade.inc): all the
+        // pixels of a level come out alike, darker at each step.
+        static const u8 want[3][4]={{1,2,3,3},{2,3,3,3},{3,3,3,3}};
+        u8 f;
+        for(f=1;f<17;f++){
+            u8 k=(u8)(f<9?f:17-f),r,c,b;k=k>6?2:k>3;
+            for(r=0;r<100;r++)for(c=0;c<20;c++){((u8 *)rt_light)[r*RT_PBYTES+c]=0x55;((u8 *)rt_dark)[r*RT_PBYTES+c]=0x33;}
+            scene_fade(f);
+            for(r=0;r<100;r++)for(c=0;c<20;c++)for(b=0;b<8;b++){
+                u8 l=((u8 *)rt_light)[r*RT_PBYTES+c]>>(7-b)&1,d=((u8 *)rt_dark)[r*RT_PBYTES+c]>>(7-b)&1;
+                assert(l+2*d==want[k][b&3]);
+            }
+        }
     }
     {   // ffs9, Alazlam's introduction (tools/prologue.py): a picture and its lines under it,
         // letter by letter; [ENTER] completes the page, then turns it; four pictures, each replacing

@@ -35,8 +35,9 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   leaving Gariland, wherever to, plays it and comes back to Gariland. Then Mandalia: entering it runs `fftdep(1000)`, then
   `fftbat(1000)` with its lines before, during and after the battle, its choice, and Algus to
   protect or not (FLOW.md "A staged battle"), and at once the scene that follows (`fftscn(17)`, event 018,
-  story flag 5), which opens Igros. Arriving there plays the castle's office (`fftscn(18)`, event 01A, story flag 6: the
-  chapter's `completion_flag` until the thread grows). Next: the citadel (01C), at once after it.
+  story flag 5), which opens Igros. Arriving there plays the castle's office (`fftscn(18)`, event 01A, story flag 6) and
+  at once the citadel, its water moving under the dialogue (`fftscn(19)`, event 01C, story flag 7: the chapter's
+  `completion_flag` until the thread grows). Next: Sweegy Woods (01E).
 - The world map keeps towns (Shop, Soldier Office, Bar, Propositions, Fur Shop), hiring,
   Formation and fields after the story steps. `packages/shipped.json` holds the six maps
   shipped by the Studio's Livrer (bands from 3 up, door = band x 100): Mandalia 085 (300),

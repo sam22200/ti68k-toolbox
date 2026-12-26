@@ -15,7 +15,7 @@
 #include "../route_part.h"
 #include "../identity_pool.h"
 #include "save.h"
-#include "../fade.inc"
+#include "../scene_fade.inc"
 #include "story_choice.h"
 #include "story_choice_file.h"
 #include "flow.h"
@@ -80,7 +80,7 @@ static const u8 *scene_flow;
 static Save scene_save;
 static u8 scene_save_loaded,scene_save_dirty;
 static const u8 *picture_source;
-// The water of the next STORY's picture (a WATER step, tools/igros_scene.py; WATERFALL.md): its
+// The water of the next STORY's or PLAY's picture (a WATER step, tools/igros_scene.py; WATERFALL.md): its
 // falls get swaying white ropes in the picture's light plane, its still water the battle's slow
 // glints on the screen, each at the record's own pace (a frame shift: calm or violent water, a
 // low or a high fall). RT_NULL: a still picture.
@@ -480,10 +480,11 @@ void game_scenario(u16 n)
             continue;
         }
         if(s[0]==STEP_FLAG){if(!RD16(s,1)||RD16(s,1)>FLAG_N){set=RT_NULL;return;}continue;}
-        if(s[0]==STEP_WATER){            // falls inside the next STORY's colour plane, glints on it
-            const u8 *w;u16 at=RD16(s,1),k,plane;u8 ph;
-            if(i+1>=RD16(set,5)||step_at((u8)(i+1))[0]!=STEP_STORY||(at&1)||at>asset_size-2){set=RT_NULL;return;}
-            w=scene_assets+at;plane=PIC_COLS(RD16(step_at((u8)(i+1)),2))*PIC_ROWS(RD16(step_at((u8)(i+1)),2));
+        if(s[0]==STEP_WATER){            // falls inside the next picture's colour plane, glints on it
+            const u8 *w;u16 at=RD16(s,1),k,plane,rows;u8 ph,next;
+            next=i+1<RD16(set,5)?step_at((u8)(i+1))[0]:0;
+            if((next!=STEP_STORY&&next!=STEP_PLAY)||(at&1)||at>asset_size-2){set=RT_NULL;return;}
+            w=scene_assets+at;rows=PIC_ROWS(RD16(step_at((u8)(i+1)),2));plane=PIC_COLS(RD16(step_at((u8)(i+1)),2))*rows;
             if(at>asset_size-4||w[0]>7||w[1]>7){set=RT_NULL;return;}
             w+=2;at+=2;
             if(RD16(w,0)>(asset_size-at-2-224)/4){set=RT_NULL;return;}
@@ -491,7 +492,7 @@ void game_scenario(u16 n)
             at+=2+4*RD16(w,0)+224;
             for(ph=0;ph<4;ph++){
                 if(at>asset_size-2||RD16(scene_assets+at,0)>(asset_size-at-2)/2){set=RT_NULL;return;}
-                for(k=0;k<RD16(scene_assets+at,0);k++)if(scene_assets[at+3+2*k]>=100){set=RT_NULL;return;}
+                for(k=0;k<RD16(scene_assets+at,0);k++)if(scene_assets[at+3+2*k]>=rows){set=RT_NULL;return;}
                 at+=2+2*RD16(scene_assets+at,0);
             }
             continue;
@@ -859,7 +860,7 @@ void game_render(void)
             if (W->dialog_drawn != 0xFFFF || W->actor_budget) { ZB(22); opening_dialog_draw(); ZE(22); }
         }
     }
-    if (st.open_fade && st.open_fade < DISSOLVE) fade_draw(st.open_fade);
+    if (st.open_fade && st.open_fade < DISSOLVE) scene_fade(st.open_fade);
     if(st.skip_ask)scene_skip_draw(st.skip_ask,rt_frame);
     if(st.open_stage==OPEN_CHOICE)scene_choice_draw(choice_record(),st.choice_row,st.choice_error,rt_frame);
 }

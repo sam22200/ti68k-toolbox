@@ -26,6 +26,7 @@ A picture is the last check, never the source.
 
 - **The look follows [fft-visual-design](../fft-visual-design/SKILL.md)**: edges on every view, the main objects outlined, both
   mandatory; the secondary ones are proposed. Read it before drawing a scene.
+- **Every change of shot or scene is a full fade to black in greys** (same skill, "Transitions"), never the dotted one.
 - **One view per scene**, the PS1's: the one held the longest. 001 keeps view 1.
 - **Fixed shots**: « il faut que ce soit fixe ». The window does not move around a dialogue; a box
   hiding someone at the top is an acceptable price, a small move is not. Chapter I went from 525
@@ -75,6 +76,9 @@ $PY games/fft/studio/scenebatch.py 1     # a whole chapter; --scenes 003@6,035 ;
 
 ### Into the game, once the user has approved the film
 
+**The whole order of work, the weights to announce and the traps: [references/scene-to-game.md](references/scene-to-game.md).**
+Its film beside the PS1, line by line: `tools/scene_film.py SET SID OUT_DIR`.
+
 ```sh
 $PY games/fft/studio/scenepilot_ti.py S record    # manifest/scenes/stages/S.json: numbers only, committed
 ```
@@ -97,10 +101,12 @@ the new pictures to approve.
 | `studio/scenepilot_ti.py`, `scenebatch.py` | the build for the real player, the comparison, a chapter |
 | `tools/scene_picture.py`, `tools/scene_pack.py` | the picture's recipe, the shipped layout |
 | `tools/scene_stage.py`, `manifest/scenes/stages/` | a scene of the package from its stage record |
+| `tools/scene_film.py` | a shipped scene's film from the real player, beside the PS1's |
 | `campaign/scene.c`, `beats.inc` | the player on the calculator |
 
 ## When a scene starts: look it up, never guess
 
+**A new step also ships what its event opens in the towns** (column "Opens in the towns": shop tier, rumours).
 [references/story-triggers.md](references/story-triggers.md) lists the 145 scenes and story battles of the
 four chapters in order, with what starts each one and what the TI plays today. **Read its row before wiring a
 scene, and the row before and after it**: the scenes between two battles are the ones that get forgotten
@@ -143,8 +149,8 @@ the scene player does not have it yet: say so before proposing it on a cinematic
 - The film jumps to the scenario with Ramza alone: a guest's line can be missing.
 - Do not flip the view in record 001 by hand: the shipped opening is built from it.
 
-## State (2026-12-25)
+## State (2026-12-26)
 
-001 plays its film version, descent included, from its stage record. The other scenes of chapter I
-play as films and were reviewed; they are not in the package yet.
+In the game, from their stage records: 001, 00D, 018, 01A, 01C (its water moving). The other scenes of chapter I
+play as films and were reviewed; they enter one by one, with the user.
 Scenes on battle maps show the map's pixels but still carry their own copy, about 4 KB each.

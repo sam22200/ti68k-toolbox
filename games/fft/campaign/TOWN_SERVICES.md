@@ -77,7 +77,7 @@ masks too but are never sold: 0x6f stops at 16.
 OBSERVED in `EVENT/TEST.EVT` (`chapter_census.py`): the story writes 0x6f --
 1 at event 0x00C (the end of Gariland), 2 at 0x01D, 3 at 0x02B, 4 at 0x043 in
 Chapter I. The map opens only after 0x00C, so tier 1 is open whenever it runs;
-the later tiers wait for their battles (`TIER_FLAG` in the tool).
+tier 2 opens with the citadel of Igros (0x01D, story flag 7, 2026-12-26); 3 and 4 wait for their scenes (`TIER_FLAG`).
 
 INTERPRETATION (Final Fantasy Wiki, *Warriors' Guild*): a recruit costs 1,500
 gil, 100 less for a woman. We have not found that price on the disc.
@@ -97,7 +97,7 @@ on sale by the source's rule above. The stock level stands for 0x6f: the
 highest tier whose story flag (the bank's `tierflag`, 0 from the start, 255 no
 battle of this build) is set, read once when the bank is bound -- flags only
 change in battle -- by `shop_stock_level()`, which management's propositions
-share. The pilot therefore sells tier 1 only: Gariland's ten items.
+share. Before the citadel every town sells its tier 1 (ten items at Gariland, ten others at Igros), after it tier 2 too.
 
 **Buying is the source's three steps** (`world_shop_run_item_purchase_quantity_menu`,
 `world_menu_number_entry_thread`): ENTER picks the item, a *Quantity* window
@@ -123,6 +123,26 @@ durable world stream that drives breeding. Those doors are authored, like
 0: no random battle is ripped yet, so a field still answers "Not ripped yet".
 The roll, the table and the door return are in place; what is missing is the
 battles themselves in the chapter package.
+
+**What the source does there** (`wldcore_map_roll_random_encounter`, `wldcore_map_step_route_travel`; read
+2026-12-26, for the build of Mandalia's). At each end of a road, after the place's events: 19 places x 3 roads
+(WLDCORE.BIN 0x2fa40, 24 bytes a row: road, squad, four tiers of threshold / chance / mask, 8 ENTD, map, variable).
+The tier is the first whose threshold reaches variable 0x6f (the shops' stock level); then `chance >= rand 0..99`,
+then one formation drawn among the mask's bits, the high bit being the first ENTD. Mandalia is map 85, 30 % on
+every road; **while the stock level is 1 to 3, one formation a road**:
+
+| Road | ENTD | Enemies (always there + one chance in two each) |
+|---|---|---|
+| 1, to Igros Castle | 0x9D | Goblin, Red Panther + 3 Goblins, 3 Red Panthers, 2 Chocobos |
+| 2, to Thieves Fort | 0xA1 | Goblin + 2 Goblins, 5 Chocobos, 3 Red Panthers (one of the Chocobos on the other flag, 0x40) |
+| 3, to Magic City Gariland | 0xA5 | Goblin + 2 Goblins, 3 Chocobos, 3 Red Panthers |
+
+A presence flag of 0x40 alone is left out half the time, 0x80 is always there (`battle_unit_load_entd_units`), and
+the source stops at the party's squad + 7 enemies. Level 254: the party's.
+
+**The encounter's effect on the map** (`wldcore_menu_step_event_transition_level`, mode 0, sound 0x6C): the music fades,
+the whole picture turns by 2 degrees, shrinks and drifts by a pixel a frame towards a random corner, over its own trail, an
+update every 3 frames (16 updates); it comes back turning the other way at twice the pace, flashes to half white, then goes white.
 
 ## Cost
 

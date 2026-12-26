@@ -85,14 +85,16 @@ def view(disc, files, m):
     return g, still, fall
 
 
-def glints(still):
+def glints(still, grey=None):
     """The battle's glint lattice on the still water: 2-px dashes, phase ((x/2) + 3 (y/2)) & 3,
-    at most 64 a phase (tools/opening_assets.py)."""
+    at most 64 a phase (tools/opening_assets.py). grey: the picture, all the dashes that show on
+    it (white on white is left out)."""
     h, w = still.shape; out = []
     for ph in range(4):
         pts = [(x, y) for y in range(0, h, 2) for x in range(0, w - 1, 2)
-               if ((x // 2 + 3 * (y // 2)) & 3) == ph and still[y, x] and still[y, x + 1]]
-        if len(pts) > 64:
+               if ((x // 2 + 3 * (y // 2)) & 3) == ph and still[y, x] and still[y, x + 1]
+               and (grey is None or grey[y, x] or grey[y, x + 1])]
+        if grey is None and len(pts) > 64:
             pts = [pts[i] for i in np.linspace(0, len(pts) - 1, 64).astype(int)]
         out.append(pts)
     return out
@@ -110,6 +112,27 @@ def water_record(fall, gl, speed):
     for pts in gl:
         out += struct.pack('>H', len(pts)) + b''.join(bytes((x >> 1, y)) for x, y in pts)
     return out, len(bytes_)
+
+
+def scene_water(p, m, value):
+    """A story scene's picture p (scene_picture.picture) repainted in place with map m's reviewed
+    greys and water: value = {tone: look.TONE_SCALES'}. (Still water, falls) on p's canvas."""
+    sys.path.insert(0, str(HERE / 'studio'))
+    import look
+    import scene_picture
+    import scenestudio
+    g, still, fall = view(*extract.disc_files(scenestudio.disc_path()), m)
+    off = p['canvas'][0] - SC_OY
+    a, b = max(0, off), min(len(p['grey']), off + len(g))
+    out = []
+    for mask in (still, fall):
+        w = np.zeros(p['grey'].shape, bool)
+        w[a:b] = mask[a - off:b - off]
+        out.append(w)
+    scene_picture.repaint(p, g, SC_OY)
+    look.water_surface(p['grey'], out[0], value['tone'], look.water_scale(0, *p['grey'].shape))
+    scene_picture.repaint(p, p['grey'].copy(), p['canvas'][0])
+    return out
 
 
 def main():

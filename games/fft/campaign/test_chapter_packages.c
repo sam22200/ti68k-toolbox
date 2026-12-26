@@ -83,6 +83,7 @@ static unsigned short child(unsigned char program,unsigned short arg)
     if(program==FP_SCENE&&arg==16)saved[4]|=8;
     if(program==FP_SCENE&&arg==17)saved[4]|=16;
     if(program==FP_SCENE&&arg==18)saved[4]|=32;
+    if(program==FP_SCENE&&arg==19)saved[4]|=64;
     if(program==FP_DEPLOY&&arg==200)saved[3114]=2;
     if(program==FP_SCENE&&arg==2)saved[3114]=3;
     if(program==FP_MAP){
@@ -203,11 +204,14 @@ static void trials(void)
     CHECK(calls==5&&programs[1]==FP_DEPLOY&&arguments[1]==1000&&programs[2]==FP_BATTLE&&arguments[2]==1000);
     CHECK(programs[3]==FP_SCENE&&arguments[3]==17);
     CHECK(programs[4]==FP_MAP&&arguments[4]==map_arg(saved+4,0));CHECK(saved[4]==31);
-    /* Arriving at Igros: its castle's scene (event 01A), then the map, told on that very call
-       that the chapter ended during the run. */
+    /* Arriving at Igros: its castle's scene (event 01A), the citadel at once (event 01C), then
+       the map, told on that very call that the chapter ended during the run. */
     prepare(31,4);map_door=FP_SCENE_DOOR+18;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
-    CHECK(calls==3&&programs[1]==FP_SCENE&&arguments[1]==18&&programs[2]==FP_MAP);
-    CHECK(arguments[2]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[4]==63);
+    CHECK(calls==4&&programs[1]==FP_SCENE&&arguments[1]==18&&programs[2]==FP_SCENE&&arguments[2]==19);
+    CHECK(programs[3]==FP_MAP&&arguments[3]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[4]==127);
+    /* A save made after the office, before the citadel was in the game: it plays first. */
+    prepare(63,4);CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(calls==2&&programs[0]==FP_SCENE&&arguments[0]==19&&programs[1]==FP_MAP);CHECK(saved[4]==127);
     /* A save made once Mandalia was won, before that scene was in the game: it plays first. */
     prepare(15,4);CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==2&&programs[0]==FP_SCENE&&arguments[0]==17&&programs[1]==FP_MAP);CHECK(saved[4]==31);
@@ -218,13 +222,13 @@ static void trials(void)
     prepare(11,4);map_door=1000;lose_once=1;CHECK(fp_story(read_file,child,progress,reset,0,&notice)==FP_OK);
     CHECK(calls==6&&programs[3]==FP_BATTLE&&programs[4]==FP_TITLE&&programs[5]==FP_MAP);CHECK(saved[4]==11);
     /* Won already: that door is an ordinary battle of the map. */
-    prepare(63,4);map_door=1000;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    prepare(127,4);map_door=1000;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==3&&programs[1]==FP_BATTLE&&programs[2]==FP_MAP);
     /* A direct start (Continue door 2) still stops at HOME. */
     prepare(1,3);lose_once=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==1);
     prepare(3,4);map_returns=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);CHECK(programs[1]==FP_MANAGE);
-    prepare(63,4);map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    prepare(127,4);map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(programs[1]==FP_TITLE&&arguments[1]==3);
     /* Already complete when it opened, so no announcement -- but the chapter number
        still rides the call, for the marker the map keeps. */

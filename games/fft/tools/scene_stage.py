@@ -3,8 +3,12 @@ scene pilot worked out from the PS1's own run (studio/scenepilot_ti.py SID recor
 The record holds no asset and no text: the picture, the poses and the lines come from the disc.
 
   view, trim, outline, window {x, y, w, h}: the picture (studio/scenestudio.scene_picture)
+  water {tone}: the map's reviewed greys and moving water instead (tools/igros_scene.py): a WATER step
   poses: [sheet, pose, mirrored], a beat's actors name them by their index; a fourth field, 1: the
          body alone, a piece cut off from it dropped (a seated man's foot, under his chair on the PS1)
+         or ["together", [sheet, pose, mirrored, x, y]...]: people holding each other as one picture, one
+         outline (studio/scenegroups.py), back to front, x, y each one's offset from the first in source
+         pixels; an actor in a slot of its own, its feet at the first one's + the picture's strip
   beats: [hold, bit 7, window x, 8-row step down, [[slot and group, face, x, y, pose]...], line]
          line: null, or [message, first character, last]: a page of the disc's line
 
@@ -63,6 +67,16 @@ def poses(sid):
     for k, r in enumerate(old):
         known.setdefault(r, k)
     for sheet, pose, flip, *body in record(sid)['poses']:
+        if sheet == 'together':
+            import scenegroups
+            strip, = scenegroups.strips(scenegroups.picture([
+                dict(cid=k, body=tuple(b[:3]), at=b[3:], ot=-k, slot=0, mount=0, mate=None, arms=[])
+                for k, b in enumerate([pose, flip, *body])], 0))
+            if strip[2] not in known:
+                known[strip[2]] = len(old) + len(new)
+                new.append(strip[2])
+            table.append((known[strip[2]], False))
+            continue
         s, err = spritestudio.ti_frame(sheet, pose)
         assert s is not None, (sid, sheet, pose, err)
         if body and body[0]:
@@ -80,7 +94,7 @@ def poses(sid):
 
 def compiled(sid, event, lines, bank, pool=None):
     """The record's PLAY step over the pose bank `bank`: (the first beat's pan, its fields, the
-    bank's bytes). lines: {message: (speaker, text)} from the disc. pool: the scene_pack.PoseBank
+    bank's bytes, the record of the WATER step before it or None). lines: {message: (speaker, text)} from the disc. pool: the scene_pack.PoseBank
     of all the scenes that share the bank; none: this scene is alone in it."""
     new, table, old = poses(sid)
     import scene_pack
@@ -90,6 +104,14 @@ def compiled(sid, event, lines, bank, pool=None):
     rec = record(sid)
     w = rec['window']
     p = scenestudio.scene_picture(sid, rec['view'], trim=rec['trim'], outline=rec['outline'])
+    water = None
+    if rec.get('water'):
+        import igros_scene
+        m = scenestudio.scene(sid)['map']
+        cut = np.s_[w['y']:w['y'] + w['h'], w['x']:w['x'] + w['w']]
+        still, fall = (a[cut] for a in igros_scene.scene_water(p, m, rec['water']))
+        assert still.shape == (w['h'], w['w']), 'the window leaves the canvas'
+        water = igros_scene.water_record(fall, igros_scene.glints(still, p['grey'][cut]), igros_scene.SPEED[m])[0]
     planes = scene_picture.window(p['planes'], w['x'], w['y'], w['w'], w['h']).tobytes()
     pool = pool or scene_pack.PoseBank({sid: new})
     chunks, number = pool.pick(new) if new else ([], {})
@@ -102,4 +124,4 @@ def compiled(sid, event, lines, bank, pool=None):
                          ascii_text(text)[line[1]:line[2]] if line else ''))
     script = scene_pack.script(scenes.beat_block(blob), keys, bank if new else '', chunks, len(planes))
     stride = w['w'] // 8 | (w['h'] - 100) // 8 << 8 | (w['sky'] // 8 & 7) << 13 | (w['sky'] // 8 >> 3) << 6
-    return rec['beats'][0][2] | rec['beats'][0][3] & 7, [scene_pack.picture(planes, w['w'] // 8, w['h']), stride, script], pool.pack() if new else b''
+    return rec['beats'][0][2] | rec['beats'][0][3] & 7, [scene_pack.picture(planes, w['w'] // 8, w['h']), stride, script], pool.pack() if new else b'', water

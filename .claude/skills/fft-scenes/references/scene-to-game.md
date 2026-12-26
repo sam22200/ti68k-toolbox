@@ -1,0 +1,62 @@
+# One scene, from the approved film to the game
+
+What the first scenes of chapter I taught (00D, 018, 01A, 01C, 2026-12-26). SKILL.md has the rules;
+this is the order of work, the weights to announce and the traps.
+
+## The order
+
+1. **Read its row** in [story-triggers.md](story-triggers.md): what starts it, the one before and after, and what
+   it **opens in the towns**. 01C opens the shops' tier 2: found by the user, not by us.
+2. **The picture**: edges, main objects, water. Propose variants on the real picture, next to the PS1's.
+3. **The poses**: `gates S` lists those not approved. Enlarge them, say which look alike, propose to drop them
+   (6 of Alma's became 4). A pose dropped is replaced in the record by the one kept.
+4. **Record** (`scenepilot_ti.py S`, then `record`), then `tools/scenes.py` `CHAPTER` and the Makefile rule.
+5. **The film, beside the PS1**: `tools/scene_film.py SET SID OUT_DIR`. Read every pair: places, facing, who is there.
+   Then enlarge the moments where a pose was replaced and where people touch.
+6. **The chain**: `packages/chapter-NN.json` step and `completion_flag`, the next chapter's `requires_flag`,
+   `check_chapter_packages.py`, `check_handoff.c`, `test_chapter_packages.c` (the chain, and **a save made just
+   before the scene existed: it plays first**), `world_assets.py` `STORY` if the map starts it.
+7. **What it opens**: `TIER_FLAG` (`tools/shop_assets.py`), `rumor_events` (chapter file), `TI` (`tools/story_triggers.py`).
+8. **The speakers' portraits**: `common_portraits.py` `EVENT_FACES` for a face no bank holds (Teta).
+9. **The sound**: `tools/ti3ds/test/check_audio.py --story INSTALLED.t3s`, its expected tunes extended. Skill `fft-sound`.
+10. **The real game** on ti3ds-pc, from the scene before to the map after, then the shop if it changed.
+11. **Cycles** of the scene's frames under `ti-cycles` (418k at most), packages, guard, fluidity; then the card.
+
+## What a scene weighs (bytes, packed)
+
+| | Picture | Water | Script and texts | New poses | Total |
+|---|---:|---:|---:|---:|---:|
+| 00D, father's room, 21 lines | 2,775 | - | 1,119 | 850 (10) | 4.7 KB |
+| 018, after Mandalia, 14 lines | 4,024 | - | 758 | 568 (8) | 5.4 KB |
+| 01A, office, 13 lines | 1,920 | - | 753 | 460 (8) | 3.1 KB |
+| 01C, citadel, 36 lines, moving camera | 4,427 | 1,696 | 2,678 | 3,520 (58) | 12.3 KB |
+
+- **Count about 60 bytes a new pose**, and count them from the record, not from the event poses alone: 01C was
+  announced at 40 poses, 2.3 KB, and has 58. People who never fight (Alma, Teta, Zalbag at home) bring their
+  standing and walking poses too; the next scenes with them reuse those.
+- Say the weight as **picture + water + texts + poses**: a bare total reads as poses alone.
+- A picture wider than the screen costs by its area; animated water costs as much as a small room.
+- The plan for the 17 scenes: 126 KB measured before the edges, 143 KB booked.
+
+## People who touch
+
+Two bodies drawn one over the other show two white outlines crossing in the middle. In the stage record, one
+pose replaces both:
+
+    ["together", [28, "E21:220", true, 0, 0], [4, "E21:229", false, 5, 1]]
+
+Bodies back to front; the last two numbers are each one's offset from the first in **source pixels**
+(`scenegroups.drawn`, field `at`). Its actor takes a **slot nobody uses** (a slot that changes hands glides), at the first
+body's place plus the strip's offset (`scenegroups.strips`). It must fit one 16 x 26 strip; more needs one actor
+a strip, not written yet. The moments just before and after stay two bodies.
+
+## Traps
+
+- **`fftscn_pc` does not follow the `.inc` files**: `make -B`, or the film shows yesterday's code.
+- **A film of ti3ds can show the two greys swapped for 0.3 s**: TiEmu's guess of the light and dark planes over a
+  window of 16 copies (`gscales.c`), not the game. Judge greys on `scene_film.py`'s film.
+- **A scene right after another**: the finished one's text stays in memory while the next loads; the sound
+  layer named its tune again (`audio_screens.c`, `past`). Walk the pair, not the scene alone.
+- **A cinematic's end is a fade like any other**: look at the last 10 frames too, not only the first.
+- A WATER step comes before the PLAY; its glint rows count from the picture's top, not the screen's.
+- Matching a TI box to a PS1 line by its first words must go forward only: short lines repeat (`......`).

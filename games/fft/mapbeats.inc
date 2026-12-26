@@ -9,7 +9,7 @@
 // The includer provides opening_battle (the battle starting) and opening_after (the
 // chapter's own state put back after it).
 #include "scene_skip.h"
-#include "fade.inc"
+#include "scene_fade.inc"
 
 // The parts a sequence needs once in a while -- the face to face's framing (MS_FACE), the
 // menus (the skip's, a choice's) -- are MOD_STAGE's (mapcold.inc): with modules the resident runs
@@ -336,7 +336,7 @@ static void map_render(void)
             ZB(22); opening_dialog_draw(); ZE(22);
         }
     }
-    if (st.open_fade) fade_draw(st.open_fade);
+    if (st.open_fade) scene_fade(st.open_fade);
 #if MOD_CORE
     if (map_prompt()) map_prompt_draw();
 #endif

@@ -480,7 +480,7 @@ and never committed: without the disc the game does not build. `art.h` is ours a
   equal to its C under `make rain-test`). Snow flags and storms' lightning are not decoded.
 - **Waterfalls**: swaying ropes on the falling faces and the existing glints on still water,
   found from the disc's palette animations. Milestone 1 is the Citadel of Igros as the review
-  scene set `ffs3`, without actors yet; the scene player's WATER step costs 18.8k cycles on a
+  scene set `ffs3`, and the story scene itself (01C, `fftscn(19)`); the scene player's WATER step costs 18.8k cycles on a
   rope frame. The look, the formulas, the measurements and the lit-water variant kept for later
   are in `WATERFALL.md`.
   Grounded humans in depth 1 are cropped at the projected surface: 15 of the 26 stored

@@ -126,10 +126,11 @@ basins Lenalia's calm water, "Écailles - Light - lente" (2026-12-10): white, li
 (`studio/look.py` `SCALES`, `scales-light`), its white glints at the slow pace. It replaces variant A there.
 White water blends into the light stone: the preview was shown on the scene's picture and on the
 C2 picture with its black edges. **Decided the same day: the C2 picture with its edges**, light
-scales, rope falls (Studio note 3 of 01c). Not in the game yet: 01C is not in the package.
+scales, rope falls (Studio note 3 of 01c). **In the game since 2026-12-26** as `fftscn(19)` (bank `ffsa`): the scene's
+record (`manifest/scenes/stages/01c.json`, key `water`) puts a WATER step before its PLAY step, so the falls and the
+scales move under the people and the dialogue. `ti-cycles`, 4,000 frames: falls 28.5k, scales 26.7k, worst frame 412k
+(a scene's brief peak, limit 418k).
 
 ## Next
 
-1. The scene's actors and dialogue (event 0x1D, 36 messages). Their sprites and portraits must
-   be extracted first: Alma, Zalbag, Teta and Algus. Then the staging.
-2. Its place in the campaign, after Mandalia and the Office of Igros, then the packages.
+Nothing owed for Igros: people, dialogue and its place after the office are done (above). `ffs3` stays the review scene.
