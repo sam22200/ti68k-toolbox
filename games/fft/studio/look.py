@@ -1342,6 +1342,17 @@ def render(k, params, q=None):
     return g, mask
 
 
+def edges(k, g, level):
+    """render()'s lines alone, in place on greys g that are not its own: the ledges, the decor's
+    white silhouette and the volumes knob's (a story scene keeps its greys, scene_picture.look_greys)."""
+    mask = k['ledge'].copy()
+    g[mask] = np.where(g[mask] >= 2, 0, 3)
+    if k['outline_default']:
+        g[k['outline']] = 0
+    _volumes(g, k, level, mask)
+    return g
+
+
 def block_masks(k):
     """The blocks knob's two regions: natural ground's tops and its sides (each blurred
     and voted on its own, so a cliff never bleeds into the grass above it)."""

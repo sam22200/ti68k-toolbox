@@ -410,8 +410,8 @@ def _valid(key, v):
             objs = {str(k): st for k, st in (v.get('objects') or {}).items() if st}
             if any(st not in sp.STYLES for st in objs.values()):
                 raise ValueError('outline.objects: key -> ' + ' | '.join(sp.STYLES))
-            v = dict(**({'edges': int(v['edges'])} if v.get('edges') else {}), objects=dict(sorted(objs.items()))) \
-                if objs or v.get('edges') else None
+            lines = dict(edges=int(v['edges']), **({'own': True} if v.get('own') else {})) if v.get('edges') else {}
+            v = dict(lines, objects=dict(sorted(objs.items()))) if objs or lines else None
     else:
         raise ValueError('unknown decision %r (view, trim, frame, staging, weather, outline)' % key)
     return v
@@ -1218,7 +1218,8 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
         p['rip'] = m
     elif (outline or {}).get('edges'):                 # the battle maps' lines (skill fft-visual-design)
         t = dict(trim or dict(view=rot), remove=gone) if gone else trim
-        sp.repaint(p, *sp.look_greys(m, rot, t, outline['edges']), found=r[5], outlined=outline)
+        sp.repaint(p, *sp.look_greys(m, rot, t, outline['edges'], p if outline.get('own') else None),
+                   found=r[5], outlined=outline)
     return p
 
 
