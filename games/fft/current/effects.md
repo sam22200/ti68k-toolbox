@@ -279,8 +279,8 @@ Milestone 1 built (WATERFALL.md): falls as swaying white ropes (C), tops with th
 glints (A), scenery C2. Under `ti-cycles` (`fftscn(3)`, 300 frames): ropes 18.8k on moving
 frames (9.6k mean), glints 17.5k, frame peak 121k; PC = TI at frame 300. Pace is a per-record
 speed (ropes 1 px / 2 frames, glints a phase / 16 frames at Igros). Falls mask from palette
-animation finds 927 of 980 hand-circled pixels. Next: actors and dialogue (event 0x1D),
-then its place in the campaign. Checks: `water-scene-test`.
+animation finds 927 of 980 hand-circled pixels. In the campaign since 2026-12-26 with its people
+and dialogue (01C, `fftscn(19)`). Checks: `water-scene-test`.
 
 ## Chapter I event poses (census 2026-12-11)
 

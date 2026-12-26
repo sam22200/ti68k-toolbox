@@ -26,6 +26,7 @@ A picture is the last check, never the source.
 
 - **The look follows [fft-visual-design](../fft-visual-design/SKILL.md)**: edges on every view, the main objects outlined, both
   mandatory; the secondary ones are proposed. Read it before drawing a scene.
+- **Every change of shot or scene is a full fade to black in greys** (same skill, "Transitions"), never the dotted one.
 - **One view per scene**, the PS1's: the one held the longest. 001 keeps view 1.
 - **Fixed shots**: « il faut que ce soit fixe ». The window does not move around a dialogue; a box
   hiding someone at the top is an acceptable price, a small move is not. Chapter I went from 525

@@ -49,8 +49,13 @@ People in front of a **white** object lose their white outline: darken it (`shad
   gestures as in [fft-unit-gestures](../fft-unit-gestures/SKILL.md): few frames, first and last kept.
 - A known speaker has their **portrait and name** beside the box.
 - Menus: the eleven rules of `games/fft/campaign/CHOICE_MENU.md`; a full-screen view replaces the one it opens from.
-- Transitions: down to black and up from it, in greys; "Now Loading" pulses, never beside a place's name.
-  The fades into the town's shops stay as they are.
+- **Transitions, mandatory** (the user, 2026-12-26: « la règle c'est full fade noir »): in every story scene, on a
+  fixed picture or on a battle map, between two shots, two scenes or two programs, the picture goes down to **full
+  black through the greys** and comes up the same way (`games/fft/scene_fade.inc`, `campaign/loading.c`). Never the
+  old dotted fade (`fade.inc`), never a plain cut.
+  - The dotted fade is for the **town's services only** (bar, shop, fur shop, soldier office): those stay as they are.
+  - One exception, asked by the user: Alazlam's introduction, whose pictures replace each other without black.
+  - "Now Loading" pulses on the black, never beside a place's name.
 - A story point on the world map pulses slowly through the four greys.
 - A new screen also gets its sound: [fft-sound](../fft-sound/SKILL.md).
 
@@ -69,7 +74,8 @@ People in front of a **white** object lose their white outline: darken it (`shad
 2. People outlined in white, no shadow, faces readable at 1x?
 3. Some black and some white, and no half of the screen in one flat grey or burnt white?
 4. The picture shown is what the calculator draws (160x100, enlarged by whole pixels), beside today's.
-5. Secondary objects: said as a proposal, with and without.
+5. Transitions: grey, down to full black? No dots outside the town's services?
+6. Secondary objects: said as a proposal, with and without.
 
 ## State (2026-12-26)
 
