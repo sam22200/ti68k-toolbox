@@ -331,7 +331,7 @@ static void map_render(void)
             st.camx = kx; st.camy = ky; opening_clip = 0;
         }
         ZE(21);
-        if (!b[2]) {
+        if (st.open_stage && !b[2]) {           // (not over the battle fading in: its last line is said)
             if (W->dialog_key != st.open_beat) opening_layout();
             ZB(22); opening_dialog_draw(); ZE(22);
         }
