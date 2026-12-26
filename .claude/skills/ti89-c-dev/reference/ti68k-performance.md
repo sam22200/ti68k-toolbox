@@ -1542,6 +1542,10 @@ A mirrored miss therefore reaches **45016** cycles, an eighth of a 360000-cycle
 frame. That single number is why FFT decodes at most one new pose per frame
 (`ACTOR_BUDGET 1`). Budget a run-time mirror as its own decode, not as a cheap
 post-pass.
+**A 256-byte table of mirrored bytes flips it in place in 6,438 cycles** (ti-cycles, 2026-12-26, same
+bytes out; FFT `actors.inc` `actor_flip`): two `move.b (a1,dn.w),(a0)+` a word. The table sits in the
+frames' own archive bank, read in place, so it costs no RAM. Storing one picture for both facings is
+then cheaper than storing two, provided nothing drawn into it is lopsided.
 
 Small streams decode worse per byte than large ones: the same verified decoder
 moves a 16160-byte view at 56.6 cycles/byte (section above) against 85 cycles/byte
