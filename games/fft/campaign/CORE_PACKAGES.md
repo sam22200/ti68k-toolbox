@@ -97,7 +97,7 @@ scene for a scene -- the line runs on until the next such step.
   sets are `scenes.py` CHAPTER. Which event starts where, for the whole game:
   [story-triggers.md](../../../.claude/skills/fft-scenes/references/story-triggers.md).
 - The centre of the story's next place pulses slowly, white, the two grays, black and back
-  (`worldmap.c story_dots`, 2 s, the original's orange point).
+  (`worldmap.c place_marks`, 2 s, the original's orange point; a field open to random battles has a turning sword).
 - Cancelling the deployment returns to the map with nothing lost. A lost battle goes to the
   title; Continue is back on the map, the battle still to win.
 - `completion_flag` moves with the last step written so far (Igros's citadel: 7), so the handover

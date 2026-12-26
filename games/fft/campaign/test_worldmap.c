@@ -360,7 +360,7 @@ int main(void)
     assert(sw_step(0) && sw_step(K_ESC) && wm.screen == SC_MAP);
     game_scenario(0);
     // Mandalia has the disc's battles, none by its place; the doors of the others' formations.
-    wm.at = 24; assert(field_rolls() && !encounter()); wm.at = 25; assert(!field_rolls());
+    wm.at = 24; assert(place_rolls(24) && !encounter()); assert(!place_rolls(25));
     remove("ffsave.sav");
     puts("World map: shown locations, routes, travel to Mandalia, its field battle, the save, menus, a battle door,\n           every town's stock from the disc, Gariland's shop (10 items, buying\n           by quantity, selling back) and its Soldier Office");
     return 0;
