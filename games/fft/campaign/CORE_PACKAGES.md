@@ -100,7 +100,7 @@ scene for a scene -- the line runs on until the next such step.
   (`worldmap.c story_dots`, 2 s, the original's orange point).
 - Cancelling the deployment returns to the map with nothing lost. A lost battle goes to the
   title; Continue is back on the map, the battle still to win.
-- `completion_flag` moves with the last battle written so far (Mandalia: 3), so the handover
+- `completion_flag` moves with the last step written so far (Igros's office: 6), so the handover
   panel shows after it.
 
 `make packages-check` walks these cases on the PC and on the 68000; `make story-check` and

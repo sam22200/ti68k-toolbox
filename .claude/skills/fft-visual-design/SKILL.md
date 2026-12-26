@@ -32,7 +32,8 @@ How: edges are `studio/look.py` (style `c2`, `outline`, `volumes`); objects are 
 (`objects`, names P main, S secondary, C columns, V windows, D doors, T carpets) and the scene's `outline`
 decision, whose `edges` turns the lines on: 1 heights and silhouettes, 2 the folds too. In a small room take 1:
 the folds scribble over a bed (00D). `own` keeps the scene's own greys under the lines: take it when the map
-look's harder greys lose a texture worth keeping (001's parquet). A decision by the user is recorded in the Studio; ours are proposals.
+look's harder greys lose a texture worth keeping (001's parquet); a ringed object then keeps its own drawing.
+People in front of a **white** object lose their white outline: darken it (`shade`, 01A's tablecloth, dark blue on the PS1). A decision by the user is recorded in the Studio; ours are proposals.
 
 ## Greys
 
@@ -53,6 +54,9 @@ look's harder greys lose a texture worth keeping (001's parquet). A decision by 
 - A story point on the world map pulses slowly through the four greys.
 - A new screen also gets its sound: [fft-sound](../fft-sound/SKILL.md).
 
+- A seated or kneeling pose is never replaced by a standing battle pose to save storage: 01A's put legs on the
+  table. Reuse another seated frame of the same body instead.
+
 ## Water
 
 - Still water is light and slow: Lenalia's light scales (`scales-light`). Falls: white ropes that wave.
@@ -70,5 +74,6 @@ look's harder greys lose a texture worth keeping (001's parquet). A decision by 
 ## State (2026-12-26)
 
 018, 033 and 03b have their edges, from their battle maps. 00D has them too, its bed ringed in white, no ring on the
-carpet nor the windows (approved 2026-12-26). 001 has them on its own greys (approved the same day). The other
+carpet nor the windows (approved 2026-12-26). 001 has them on its own greys (approved the same day). 01A too, its table
+and chairs ringed in black, the cloth dark grey (approved the same day). The other
 chapter I scenes do not: they are owed, with the user, as each scene is refined.

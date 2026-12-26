@@ -434,7 +434,10 @@ colours (112) or running to a wall or a stair (1b9), a door painted in the wall'
 axes, banners and half-timbering painted on a wall: a stylus marking later.
 `edges` in the decision adds the battle maps' lines to a scene map without a look of its own: 1 heights
 and silhouettes (00D), 2 the folds too (busy on a bed). With `own`, the lines go on the scene's own greys instead of the map
-look's (001: its parquet stays). Not offered on the pages yet: set in the stage record.
+look's (001: its parquet stays); an object with a ring then keeps its own drawing, no line across it.
+`shade` is `{key: 1 | 2 | 3}`: the lightest grey left on an object (01a's table, a white cloth under people outlined
+in white: 2). Not offered on the pages yet: set in the stage record. There a pose's fourth field, 1, keeps
+the body alone: a piece cut off from it goes (01a's Algus, a foot his chair hides on the PS1).
 
 The decision `outline` is None (no ring, the default) or `{objects: {key: style}}`: every
 object its own style (the user: « que les stratégies de contours primaire et secondaire
