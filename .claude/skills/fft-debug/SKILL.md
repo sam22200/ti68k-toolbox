@@ -177,6 +177,12 @@ one round what three stills had not: the user saw the rotation bug was gone.
   function's calls per frame (2026-12-15); `make resident-prof` keeps three such profiles
   (walk, AI, scroll) for `tools/resident_report.py` and `tools/placement.py functions`:
   which resident code is never called, and where it could go (`RESIDENT_BUDGET.md`).
+- **An "Illegal Instruction" or "Address Error" when a battle ends** (2026-12-26): something wrote over the
+  launcher (pstarter), which sits in RAM after the core's dark plane and only runs again at the exit. The cause then:
+  the module images (`ffbo`...) were compiled with `rt.h`'s 128 drawn rows while the core keeps planes of 100, so a tall
+  monster below the screen wrote 28 rows past them. **A module must be compiled with every size define the
+  core has** (`battle.c`, `RT_DRAW_ROWS`). `ti3ds_check.py` now counts the launcher's bytes before and after each
+  battle, so `real-check` and `ram-check` fail on it.
 - **The calculator's clock decides the AI** (2026-12-04): FFT seeds its random numbers from
   it, and ti3ds-pc started the clock at the PC's time, so Gafgarion acted differently on
   every run and "the same" keys then found another reach. `ti3ds_fft` sets `TI3DS_CLOCK`

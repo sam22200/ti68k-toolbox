@@ -174,6 +174,13 @@ def history():
     return h
 
 
+# The packed program's launcher (GCC4TI's pstarter: jsr (a4) and its return) lies in the heap
+# behind the battle's planes and is only run again when the battle ends: a draw past the last
+# row spoilt it, and the calculator crashed after the victory (2026-12-26, RT_DRAW_ROWS of the
+# module images).
+LAUNCHER = bytes.fromhex('60084e9450c06002')
+
+
 def scenario_auto(battle, seconds, out, force=None, draw=0):
     """force: a draw (fx_worst.forced) set up in place of the Settings' (None: the battle's).
     draw: the battle-start draw's part (bytes, fx_worst.pick_room): the heap is then walked on
@@ -184,6 +191,7 @@ def scenario_auto(battle, seconds, out, force=None, draw=0):
         emu.datasheet(True)
         if emu.find_state() is None:
             out['error'] = 'no battle State'; return
+        launchers = emu.mem(0, 0x40000).count(LAUNCHER)
         if force:
             fx_worst().force(emu, force)
         emu.watch_fft()
@@ -214,6 +222,8 @@ def scenario_auto(battle, seconds, out, force=None, draw=0):
             if end:
                 break
         end = emu.read('end')
+        if not launchers or emu.mem(0, 0x40000).count(LAUNCHER) != launchers:
+            out['error'] = "the program's launcher is overwritten: the exit of this battle crashes"
         out['end'] = ['', 'victory', 'defeat'][end] if end < 3 else end
         out['emulated_s'] = done / 60
         out['load'] = {k: emu.load()[k] for k in ('frames', 'fps', 'busy_max', 'period_max', 'dropped', 'over_budget')}
