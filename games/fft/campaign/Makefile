@@ -1438,6 +1438,8 @@ effects-check: $(FX_MANIFEST)
 
 data/ffgd.bin: data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin   # its SC_H and surface pool read them
 data/ffgd.bin: water_dump.c ../ring_scene.inc   # its glints and Move camera table (seen.bin)
+# (that dump compiles fft.c: the bodies' names, ../units.h, first -- the gate, 2026-12-26, a new one)
+data/ffgd.bin: ../fftu.bin ../fftw.bin
 data/ffgd.bin: ../tools/chapter_desc.py ../tools/scene_staging.py $(wildcard ../manifest/scenes/*.json) ../tools/surface_data.py ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin $(RT)platform-sw/amsfont.h | x/ffgv0-tail
 	$(PY) ../tools/chapter_desc.py campaign
 
