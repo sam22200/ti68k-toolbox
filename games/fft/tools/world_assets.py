@@ -42,7 +42,7 @@ TILES_MAX = 255
 # step of campaign/packages/chapter-01.json: a deployment's or a battle's argument, 25500 + a
 # scene's number; 0 none) and the flag + 1 that story sets (then the location is a town or a
 # field again). A place's entries in the story's order.
-STORY = [(6, 2, 200, 2), (6, 2, 25504, 4), (24, 2, 1000, 3), (2, 5, 0, 0)]
+STORY = [(6, 2, 200, 2), (6, 2, 25516, 4), (24, 2, 1000, 3), (2, 5, 0, 0)]
 SCALES = {'100': (1, 1), '75': (3, 4), '67': (2, 3)}
 MAP_SCALE = SCALES['67']
 

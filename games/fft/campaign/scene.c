@@ -423,8 +423,17 @@ void game_scenario(u16 n)
     memset(&st, 0, sizeof st); st.set_id = (u8)n;
     if(!scene_save_dirty)scene_save_loaded=0;
     picture_source=RT_NULL;scene_water=RT_NULL;
-    name[3] = (char)('0' + n);
-    set = resource_file(name, &size);asset_size=size;
+    // 16 and more: story number n & 15 of ffsa, ffsb... ("FSCN", u16 count, count + 1 u16 offsets)
+    name[3] = (char)(n < 16 ? '0' + n : 'a' - 1 + (n >> 4));
+    set = resource_file(name, &size);
+    if (set && n > 15) {
+        u16 k = n & 15, at, end;
+        if (size < 6 || RD32(set, 0) != 0x4653434EUL || k >= RD16(set, 2) || size < 10 + 2 * k) { set = RT_NULL; return; }
+        at = RD16(set, 3 + k); end = RD16(set, 4 + k);
+        if (at & 1 || end > size || at > end) { set = RT_NULL; return; }
+        set += at; size = (u16)(end - at);
+    }
+    asset_size=size;
     if (!W || !set || size<12 || !pgfx || !cgfx || !contour_gfx || !abank[0] || !abank[1] ||
         RD16(set,0)!=0x4653||(RD16(set,1)!=0x4331&&RD16(set,1)!=0x4332)) { set = RT_NULL; return; }
     scene_assets=set;scene_steps=set+12;

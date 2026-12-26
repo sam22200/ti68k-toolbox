@@ -31,10 +31,10 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   required), `fftscn(2)`, `fftbat(200)`, then `fp_story`'s world-map loop. Details:
   [FLOW.md](../campaign/FLOW.md).
 - **The story goes on from the map**: a step marked `from_map` waits there (CORE_PACKAGES.md,
-  "The story and the world map"). The first is a scene, Ramza's father's death (`ffs4`, event 00D):
+  "The story and the world map"). The first is a scene, Ramza's father's death (`fftscn(16)`, event 00D):
   leaving Gariland, wherever to, plays it and comes back to Gariland. Then Mandalia: entering it runs `fftdep(1000)`, then
   `fftbat(1000)` with its lines before, during and after the battle, its choice, and Algus to
-  protect or not (FLOW.md "A staged battle"), and at once the scene that follows (`ffs5`, event 018,
+  protect or not (FLOW.md "A staged battle"), and at once the scene that follows (`fftscn(17)`, event 018,
   story flag 5: the chapter's `completion_flag` until the thread grows). It opens Igros. Next: Igros's scenes.
 - The world map keeps towns (Shop, Soldier Office, Bar, Propositions, Fur Shop), hiring,
   Formation and fields after the story steps. `packages/shipped.json` holds the six maps

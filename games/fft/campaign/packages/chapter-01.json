@@ -115,7 +115,7 @@
     },
     {
       "program": "scene",
-      "argument": 4,
+      "argument": 16,
       "skip_flag": 4,
       "from_map": true
     },
@@ -132,7 +132,7 @@
     },
     {
       "program": "scene",
-      "argument": 5,
+      "argument": 17,
       "skip_flag": 5
     }
   ],
@@ -143,8 +143,7 @@
     "ffsq",
     "ffs1",
     "ffs2",
-    "ffs4",
-    "ffs5",
+    "ffsa",
     "ffsr",
     "ffs9",
     "ffflow",

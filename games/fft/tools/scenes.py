@@ -2,7 +2,7 @@
 """Scene sets for the scene player (campaign/scene.c, campaign/ENGINE.md M2).
 
 usage: scenes.py            ffs0, ffsq, ffs1, ffs2
-       scenes.py chapter    the scenes between the battles (CHAPTER): ffs4, ffs5, ffsr
+       scenes.py chapter    the scenes between the battles (CHAPTER): ffsa, ffsr
 ffs0 (Orbonne's opening): the title strip (opening/data/ffost.bin, tools/opening_assets.py),
 then the chapel (PLAY) from its stage record, tools/scene_stage.py. Layout, big-endian:
   "FSC1", the pose table's variable name (6 bytes, NUL padded: logical -> bank frame),
@@ -179,26 +179,36 @@ def card():
     (HERE/'campaign/data/ffs2.bin').write_bytes(out);print('ffs2',len(out),'bytes')
 
 
-# The chapter's scenes from their stage records: set number -> (scene, the event whose lines it
-# speaks, the story flag + 1 it sets). One set each, their poses together in `ffsr`.
-CHAPTER = {4: ('00d', 14, 4), 5: ('018', 25, 5)}
+# The chapter's scenes from their stage records, in the story's order: (scene, the event whose
+# lines it speaks, the story flag + 1 it sets). The k-th is fftscn(16 + k): its set is in `ffsa`
+# ("FSCN", u16 count, count + 1 u16 offsets, the sets), their poses together in `ffsr`. One variable
+# for all: AMS keeps a folder's entries by tens, 140 bytes a battle would lose (2026-12-26).
+CHAPTER = [('00d', 14, 4), ('018', 25, 5)]
 
 
 def chapter():
-    """ffs4... and ffsr: the story scenes between the battles (tools/scene_stage.py)."""
+    """ffsa and ffsr: the story scenes between the battles (tools/scene_stage.py)."""
     import sys
     import scene_stage
     sys.path.insert(0, str(HERE / 'studio'))
     import scene_pack
     import scenestudio
-    pool = scene_pack.PoseBank({sid: scene_stage.poses(sid)[0] for sid, _, _ in CHAPTER.values()})
-    for n, (sid, event, flag) in CHAPTER.items():
+    pool = scene_pack.PoseBank({sid: scene_stage.poses(sid)[0] for sid, _, _ in CHAPTER})
+    sets = []
+    for sid, event, flag in CHAPTER:
         ids = {b[5][0] for b in scene_stage.record(sid)['beats'] if b[5]}
         pan, fields, poses = scene_stage.compiled(sid, event, {m: scenestudio.line_text(event, m) for m in ids}, 'ffsr', pool)
         out = scene_set('', [(PLAY, pan, fields), (FLAG, 0, [flag])])
-        (HERE / ('campaign/data/ffs%d.bin' % n)).write_bytes(out)
-        (HERE / 'campaign/data/ffsr.bin').write_bytes(poses)
-        print('ffs%d' % n, len(out), 'bytes, ffsr', len(poses), 'bytes')
+        sets.append(out + bytes(len(out) & 1))
+        print('scene', sid, len(out), 'bytes')
+    assert len(sets) <= 16, 'a second variable: ffsb'
+    at = [6 + 2 * (len(sets) + 1)]
+    for s in sets:
+        at.append(at[-1] + len(s))
+    out = b'FSCN' + struct.pack('>%dH' % (len(at) + 1), len(sets), *at) + b''.join(sets)
+    (HERE / 'campaign/data/ffsa.bin').write_bytes(out)
+    (HERE / 'campaign/data/ffsr.bin').write_bytes(poses)
+    print('ffsa', len(out), 'bytes, ffsr', len(poses), 'bytes')
 
 
 if __name__ == '__main__':

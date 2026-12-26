@@ -56,13 +56,14 @@ void tick(void)
 }
 __attribute__((__interrupt_handler__)) void interrupt(void){tick();}
 
-// The next program, before its launch. set: the scene's, its steps from 12 or 20 (scene.c).
+// The next program, before its launch. set: the scene's, its steps from 12 or 20 (scene.c); none:
+// one of a chapter's stories, kept together in one variable (scenes.py CHAPTER).
 API void enter(u16 program,u16 save,const u8 *set,u16 chance)
 {
     u8 was=held;u16 n;
     held=0;mode=BLACK;
-    if(program==P_SCENE&&set){
-        u8 step=set[set[3]=='2'?20:12];
+    if(program==P_SCENE){
+        u8 step=set?set[set[3]=='2'?20:12]:0;
         if(step!=STEP_TITLE&&step!=STEP_OVERLAY)mode=PULSE;
         else held=step==STEP_OVERLAY&&set[11]==1;   // only a name: it stays up while the next loads
     }else if(program==P_BATTLE)mode=was?NAME:PULSE;
