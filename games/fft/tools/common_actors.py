@@ -7,7 +7,8 @@ LZSA1 stream (twice ZX0's decoding speed for 14 % more bytes; the banks before w
 told apart by LZSA1_MARK in opening/data/units.h); a frame that is another one mirrored is not stored (bit 15 of a mapping entry:
 fft.c actor_frame() flips it after decoding). Frames are numbered across the two
 variables (one variable holds at most 65,512 bytes). Layout of each: u16 count, u16
-stream offsets (from the end of that table), the streams.
+stream offsets (from the end of that table), the streams; in ffca the 256 mirrored bytes (REV)
+sit between the two, for actors.inc actor_flip.
 Per chapter, only the logical frame table (u16 per logical frame) remains:
 - Orbonne, opening/data/ffoa.bin (its records move out; ACTOR_DIR/ACTOR_DATA dropped);
 - Gariland, campaign/data/ffga.bin + actors.h: root fftu's 6 x 44 frames, its objects at
@@ -86,9 +87,9 @@ def read_common(folder):
 
 def split(streams):
     """Consecutive frames into BANKS variables, each within one archive variable."""
-    banks = [[]]
+    banks = [[]]; first = len(REV)         # REV ahead of ffca's streams
     for s in streams:
-        size = 2 + sum(2 + len(x) for x in banks[-1]) + 2 + len(s)
+        size = 2 + first * (len(banks) == 1) + sum(2 + len(x) for x in banks[-1]) + 2 + len(s)
         if size > 65000:
             banks.append([])
         banks[-1].append(s)
@@ -96,7 +97,7 @@ def split(streams):
     banks += [[] for _ in range(2 - len(banks))]          # ffca and ffcb always exist
     out = []
     for frames in banks:
-        table = bytearray(struct.pack('>H', len(frames))); data = bytearray()
+        table = bytearray(struct.pack('>H', len(frames))); data = bytearray(b'' if out else REV)
         for s in frames:
             table += struct.pack('>H', len(data)); data += s
         out.append(bytes(table + data))
