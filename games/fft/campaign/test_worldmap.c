@@ -50,6 +50,23 @@ int main(void)
     assert(find_path(24) && wm.legs == 1);                   // one route: Gariland - Mandalia
     point_at(24);assert(!wm.moving&&wm.at==6); // hover must never travel
     point_at(6);point_at(24);
+    // Ramza's father (event 00D) waits at Gariland: leaving it, wherever to, plays the scene
+    // instead of the journey (wldcore_location_process_entry); staying keeps the town open
+    assert(!sw_step(K_ENTER) && !wm.moving && wm.at == 6 && wm.result == FP_SCENE_DOOR + 4);
+    sw_init(0); assert(sw_step(0) && sw_step(K_ENTER) && wm.screen == SC_TOWN);
+    won.flags[0] |= 8; use_save(&won);                       // seen: the map is back at Gariland
+    sw_init(0); assert(sw_step(0) && wm.at == 6 && !story_door());
+    {   // Mandalia waits: its point runs through the four greys and back; Gariland's is still
+        u8 tones = 0, still = 0;
+        for (f = 0; f < 60; f++) {
+            s16 cx = (s16)(wm.handx - 80), cy = (s16)(wm.handy - 50);
+            assert(sw_step(0)); rt_clamp_cam(&map, &cx, &cy);
+            tones |= (u8)(1 << sw_level((s16)(loc_x(24) - cx), (s16)(loc_y(24) - cy + 1)));
+            still |= (u8)(1 << sw_level((s16)(loc_x(6) - cx + 1), (s16)(loc_y(6) - cy + 1)));
+        }
+        assert(tones == 15); assert(!(still & (still - 1)) || wm.at == 6);
+    }
+    point_at(24);
     assert(sw_step(K_ENTER)); assert(wm.moving);
     // the story waits there: the party's arrival starts it (chapter-01.json, from_map), as on
     // the original's map; coming back to it starts it too, until its flag is set
