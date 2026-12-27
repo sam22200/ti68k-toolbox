@@ -28,6 +28,7 @@ import json
 import os
 import re
 import struct
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -1611,16 +1612,81 @@ def opened():
 
 
 def maps():
-    out = []
+    """The maps' list, a row each: the one kept on the disk while nothing it reads changed."""
+    return [_kept(m)[0] or keep_row(m) for m in opened()]
+
+
+# A row is its map's whole verdict, four views read or rendered: 39 s for 25 maps, before
+# every map sent to the 3DS (2026-12-27). Kept in WORK/rows/NNN.json with the key of what it
+# was made from; the 3DS list takes a stale light (lights) and has it made again beside the
+# server (warm_later), never while a map waits.
+_ROWS_CODE = [hashlib.sha256(b''.join(p.read_bytes() for p in sorted((FFT / 'studio').glob('*.py'))
+                                      if not p.name.startswith('test_'))).hexdigest() + _code_key()]   # as loaded
+
+
+def _row_key(m):
+    """What map m's row is made from: the code, its record, the golden, its shipped banks, the
+    scenes' records for a scene map."""
+    files = [RECORDS / ('%03d.json' % m), FFT / 'manifest/golden.json']
+    if m in SHIPPED:
+        files += [FFT / SHIPPED[m]['banks'].format(r) for r in range(4)]
+    if scene_views(m):
+        files += sorted((FFT / 'manifest/scenes').glob('*.json'))
+    h = hashlib.sha256(_ROWS_CODE[0].encode())
+    for p in files:
+        h.update(p.read_bytes() if p.exists() else b'-')
+    return h.hexdigest()
+
+
+def _kept(m):
+    """(map m's row or None when what it was made from changed, the last row known or None)."""
+    try:
+        d = json.loads((WORK / 'rows' / ('%03d.json' % m)).read_text())
+    except (OSError, ValueError):
+        return None, None
+    return (d['row'] if d['key'] == _row_key(m) else None), d['row']
+
+
+def keep_row(m):
+    """Map m's row, made and kept."""
+    key = _row_key(m)                               # before: a change meanwhile leaves it stale
+    try:
+        v = verdict(m)
+        row = dict(map=m, name=v['name'], light=v['light'], spare=v['spare'],
+                   problems=sum(p['level'] in LIGHTS for p in v['problems']),
+                   open_notes=sum(a['state'] == 'open' for a in record(m)['annotations']))
+    except Exception as e:                          # a missing bank is a red, not a crash
+        row = dict(map=m, name=info(m)['name'], light='red', error=str(e))
+    path = WORK / 'rows' / ('%03d.json' % m)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name('%s.%d.%d.tmp' % (path.stem, os.getpid(), threading.get_ident()))
+    tmp.write_text(json.dumps(dict(key=key, row=row), ensure_ascii=False))
+    tmp.replace(path)
+    return row
+
+
+def lights():
+    """{map: light} of the rows kept, stale or not, at once; the stale ones made again beside."""
+    out, stale = {}, False
     for m in opened():
-        try:
-            v = verdict(m)
-            out.append(dict(map=m, name=v['name'], light=v['light'], spare=v['spare'],
-                            problems=sum(p['level'] in LIGHTS for p in v['problems']),
-                            open_notes=sum(a['state'] == 'open' for a in record(m)['annotations'])))
-        except Exception as e:                      # a missing bank is a red, not a crash
-            out.append(dict(map=m, name=info(m)['name'], light='red', error=str(e)))
+        fresh, last = _kept(m)
+        stale |= fresh is None
+        if last:
+            out[m] = last['light']
+    if stale:
+        warm_later()
     return out
+
+
+WARM = [False, None]          # [the server's: it may start one, the warming process]
+
+
+def warm_later():
+    """warm.py in a process of its own, at the lowest priority: in the server its renders took
+    the one Python core from the 3DS sync."""
+    with _lock:
+        if WARM[0] and (WARM[1] is None or WARM[1].poll() is not None):
+            WARM[1] = subprocess.Popen([sys.executable, str(FFT / 'studio/warm.py')])
 
 
 # ---------------------------------------------------------------- the check

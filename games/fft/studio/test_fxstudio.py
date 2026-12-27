@@ -379,6 +379,50 @@ def test_console_sync_cycles():
     assert any('E019 x cycles: carrier: boom' in m for m in logs), logs
 
 
+def test_console_push_only_changes():
+    """The loop's whole push (10 s of encoding) runs again only when a film or a record changed,
+    or when the console's index has to be read again."""
+    import tempfile
+    import fxdecide as D
+    import fxtds
+    import tds
+    root = Path(tempfile.mkdtemp(prefix='efx-'))
+    for d in ('out/E017/frames', 'rec'):
+        (root / d).mkdir(parents=True)
+    film = root / 'out/E017/ti.fxa'
+    film.write_bytes(b'one')
+    calls = []
+    keep = fxtds.pull, F.push_3ds, fxtds.tell_claude, F.OUT, D.records_dir, tds.target, fxtds.PUSH_EVERY, list(fxtds._pushed)
+
+    def push(keys, host=None, **k):
+        calls.append(keys)
+        tds.INDEX[('h', 'studio/efx')] = {}
+        return 0
+    fxtds.pull, F.push_3ds, fxtds.tell_claude = lambda host=None: dict(done=[], errors=[]), push, lambda host=None: None
+    F.OUT, D.records_dir, tds.target, fxtds.PUSH_EVERY = root / 'out', lambda: root / 'rec', lambda h=None: ('h', 't'), 0
+
+    def rounds():
+        n = len(calls)
+        for _ in range(4):
+            fxtds.sync_once()
+        return len(calls) - n
+    try:
+        fxtds._pushed[:] = [0.0, None]
+        assert rounds() == 2 and rounds() == 0, calls       # the first ones: before the index is known
+        (root / 'out/E017/frames/0001.png').write_bytes(b'x')
+        assert rounds() == 0, 'a frame is not a film'
+        film.write_bytes(b'three')
+        assert rounds() == 1 and rounds() == 0, 'a film made again'
+        (root / 'rec/E017.json').write_text('{}')
+        assert rounds() == 1, 'a record'
+        tds.INDEX.pop(('h', 'studio/efx'))
+        assert rounds() == 2 and rounds() == 0, 'the console back from sleep'
+    finally:
+        (fxtds.pull, F.push_3ds, fxtds.tell_claude, F.OUT, D.records_dir, tds.target, fxtds.PUSH_EVERY) = keep[:7]
+        fxtds._pushed[:] = keep[7]
+        tds.INDEX.pop(('h', 'studio/efx'), None)
+
+
 def test_carrier_cache():
     """The battle-fx carrier is built once per ability and defines (18 s of a variant's 27.5 s,
     Fire 2): the bank is data, every variant is filmed by the same binary."""

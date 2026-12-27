@@ -12,6 +12,7 @@ The loop (pull, then push what changed) runs in the hub (`fft-studio serve --3ds
 of its own; `fft-effects sync` runs it alone, never beside the hub's. The console reads « PC
 relié » from its requests (api.c api_efx_t) and « Claude écoute » from claude.txt."""
 import json
+import os
 import time
 
 import core
@@ -124,15 +125,32 @@ def tell_claude(host=None):
         _told[host] = v
 
 
-_pushed = [0.0]
-PUSH_EVERY = 5.0                                       # s: push_3ds hashes every film (~250 MB)
+_pushed = [0.0, None]                                  # when, and the stamp of what was pushed
+PUSH_EVERY = 5.0                                       # s: push_3ds encodes and hashes every film (~250 MB, 10 s)
+
+
+def stamp(host):
+    """What a whole push is made from: every record and film file's date and size (the frames'
+    PNGs aside: 0.2 s for 127,000 files). None while the console's index is to be read again."""
+    if (tds.target(host)[0], 'studio/efx') not in tds.INDEX:
+        return None
+    out, dirs = [], [str(F.OUT), str(D.records_dir())]
+    while dirs:
+        for e in os.scandir(dirs.pop()):
+            if e.is_dir():
+                dirs.append(e.path)
+            elif not e.name.endswith('.png'):
+                s = e.stat()
+                out.append((e.path, s.st_mtime_ns, s.st_size))
+    out += [(str(p), p.stat().st_mtime_ns) for p in (F.PLAN, F.SHIPPED)]
+    return hash(tuple(sorted(out)))
 
 
 def sync_once(host=None, log=print):
     """Pull the console's requests (each POLL seconds), push at once the effects they named
     when one was applied (push_3ds(keys): ~0.3 s, not the ~2 s of hashing every film), and
-    everything every PUSH_EVERY seconds (the cycles measured in the background, the combos
-    filmed)."""
+    everything every PUSH_EVERY seconds when a film or a record changed (the cycles measured in
+    the background, the combos filmed)."""
     p = pull(host)
     tell_claude(host)
     if p.get('made'):
@@ -141,7 +159,10 @@ def sync_once(host=None, log=print):
     if (p['done'] or p['errors']) and p.get('keys'):
         sent = F.push_3ds(p['keys'], host, log=lambda m: None)
     elif p['done'] or p['errors'] or time.time() - _pushed[0] >= PUSH_EVERY:
-        sent = F.push_3ds(None, host, log=lambda m: None)
+        now = stamp(host)                              # before: a film made meanwhile goes next time
+        if now is None or now != _pushed[1]:
+            sent = F.push_3ds(None, host, log=lambda m: None)
+            _pushed[1] = now
         _pushed[0] = time.time()
     if p['done'] or p['errors'] or sent:
         log('3ds: %s%s%s' % (', '.join(p['done']) or '-', ' / %d o envoyés' % sent if sent else '',

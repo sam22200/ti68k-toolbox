@@ -10,6 +10,7 @@ writes, what a second push leaves out, what a pull applies and deletes, a map as
 usage: test_mapstudio.py        (make -C games/fft studio-test)
 """
 import json
+import re
 import sys
 import struct
 import tempfile
@@ -603,6 +604,26 @@ def main():
         r = tds.sync_once()                                           # the sheet comes back updated
         assert r['pushed'] and 'info.txt' in r['pushed']['files'] and 'ti-0.bin' not in r['pushed']['files']
 
+        # the list's lights: kept on the disk, taken as last known while a map waits, made again
+        # by a process beside the server (only the server's), never twice at once
+        rows = ms.maps()
+        real, ms.verdict = ms.verdict, lambda m_: 1 // 0
+        started, popen = [], ms.subprocess.Popen
+        ms.subprocess.Popen = lambda cmd: started.append(cmd) or type('P', (), {'poll': lambda s: None})()
+        try:
+            assert ms.maps() == rows and ms.lights() == {r_['map']: r_['light'] for r_ in rows}, 'no verdict made again'
+            ms.WARM[0] = True
+            ms.lights()
+            assert not started, 'nothing changed: no process'
+            ms.annotate(22, 'ti:1', None, None, 'une question', 'question', 'user')
+            assert ms.lights()[22] == [r_ for r_ in rows if r_['map'] == 22][0]['light'], 'its last light'
+            ms.lights()
+            assert len(started) == 1 and started[0][-1].endswith('studio/warm.py') and Path(started[0][-1]).exists()
+        finally:
+            ms.verdict, ms.subprocess.Popen, ms.WARM[:] = real, popen, [False, None]
+        assert [r_ for r_ in ms.maps() if r_['map'] == 22][0]['open_notes'] == \
+            [r_ for r_ in rows if r_['map'] == 22][0]['open_notes'] + 1, 'the changed one is made again'
+
         # a map asked for on the console while the link cuts (2026-12-27: Windmill Shed read, its
         # file deleted, the push timed out, never sent): sent once the console answers again
         shown_, state_ = con.fs['studio/map.txt'], tds.state
@@ -825,6 +846,12 @@ def main():
         assert (ms.decision(56, 'water'), ms.decision(56, 'water_tone')) == ('rapid', 'light')
         tds.push(56)
         assert b'\nwater=rapid\nwatertone=light\n' in con.fs['studio/map.txt']
+        def fxkey():                       # the state the console's water film must be of (user
+            return re.search(rb'\nfxkey=(\w+)\n', con.fs['studio/map.txt'])[1]   # 2026-12-27: grey after the scales)
+        was = fxkey()
+        con.write('w2.json', dict(type='water', map=56, value='scales-light/rapid'))
+        tds.pull(); tds.push(56)
+        assert fxkey() != was, 'another water: the films of the old one are dropped'
 
         # Livrer (studio/ship.py): a route of its own, the spec edited and restored exactly, the
         # make rule from the record, the field's doors, the console's state; on scratch files

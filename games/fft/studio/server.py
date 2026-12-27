@@ -320,15 +320,8 @@ def lan_ip():
 def start(three_ds=False, host=None, loop=True):
     """What runs beside the web client: the renders warmed, the 3DS sync thread (loop=False:
     the hub runs the Studios' one loop, sync3ds.py, and this only names the console)."""
-    def warm():                     # the renders are cached; the first visit should not wait
-        for m in ms.opened():
-            for rot in range(4):
-                try:
-                    ms.source_view(m, rot)
-                    ms.ti_view(m, rot)  # the verdicts' views: the 3DS list asks every map's
-                except Exception as e:
-                    print('warm %d/%d: %s' % (m, rot, e), flush=True)
-    threading.Thread(target=warm, daemon=True).start()
+    ms.WARM[0] = True
+    ms.lights()                     # the renders are cached; the first visit should not wait
     if three_ds:
         import tds
         SYNC['host'] = tds.target(host)[0]

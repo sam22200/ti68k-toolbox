@@ -59,6 +59,9 @@ static const char *reason(int st)
 }
 
 static void (*dispatch)(const HttpReq *, HttpResp *) = api_handle;
+/* how long a body may stay silent: on a poor Wi-Fi TCP waits several seconds before it sends a
+   lost packet again, and 5 s cut a 3 MB state four times out of five (2026-12-27) */
+#define BODY_QUIET_MS 20000
 
 /* deadlines without poll(): on the real 3DS poll() waited its whole timeout although the data
    was there (every API request took ~15 s, 2026-12-03); non-blocking calls + 1 ms naps instead */
@@ -224,7 +227,7 @@ static void serve(int c)
         if (have > clen) have = clen;
         memcpy(req.body, end + 4, have);
         while (have < clen) {
-            ssize_t k = recv_until(c, req.body + have, clen - have, now_ms() + 5000);
+            ssize_t k = recv_until(c, req.body + have, clen - have, now_ms() + BODY_QUIET_MS);
             if (k <= 0) { free(req.body); return; }
             have += (size_t)k;
         }

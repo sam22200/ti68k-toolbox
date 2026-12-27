@@ -298,6 +298,35 @@ static void st_fxp_key_of(const signed char *sel, char *k, int n) { st_fxp_key_r
    swaps the calculator): 1 asked. A choice made while a film runs waits for it (st_fxl_want). */
 static signed char st_fxl_want[FX_MAX], st_fxl_sel[FX_MAX];   /* (st_fxl_sel: the film's choice) */
 static int st_fxl_wanted;
+static int st_fxl_void;                       /* the film under way is of a map since changed: thrown away */
+/* what the films must be of (map.txt fxkey=, fxprev._key: the map's look, water, units...), "?"
+   from a change made here until the PC's push names it, "" with an older Studio. A film or a
+   battle of another route shows the map as it was (user 2026-12-27: Lenalia's water stayed grey
+   after its scales were approved, the console filming the battle it held) */
+static char st_fxp_route[24];
+static unsigned st_fxp_gen = ~0u;             /* fxprev.txt's writes when it was read */
+static void st_fxp_route_set(const char *route)
+{
+    int i, same = !strcmp(route, st_fxp_route), named = st_fxp_route[0] == '?' && strcmp(route, "?");
+    snprintf(st_fxp_route, sizeof st_fxp_route, "%s", route);
+    if (same || named) return;                /* named: the films were dropped when it changed */
+    st_fxp_release();
+    for (i = 0; i < 4; i++) { free(st_fxpc[i].a.fr); free(st_fxpc[i].a.cov); memset(&st_fxpc[i], 0, sizeof st_fxpc[i]); }
+    st_fxp_key[0] = st_fxp_asked[0] = 0; st_fxp_gen = ~0u;
+    st_fxl_wanted = 0;
+    if (fl.state != FL_IDLE) { st_fxl_void = 1; fl.cancel = 1; }
+    st_dirty_top = 1;
+}
+static int st_fxl_fresh(const char *path)     /* the console's plan is of the route in force */
+{
+    char line[96], key[24] = "";
+    FILE *f;
+    if (!st_fxp_route[0]) return 1;
+    if (!(f = fopen(path, "r"))) return 0;
+    while (!key[0] && fgets(line, sizeof line, f)) sscanf(line, "key %23s", key);
+    fclose(f);
+    return !strcmp(key, st_fxp_route);
+}
 /* rot: the view to film; bg: ahead of time (the other kept views, user 2026-12-18: "tu peux
    pas le mettre en cache"), the view shown left as it is */
 static int st_fxl_ask(const signed char *sel, const char *k, int rot, int bg)
@@ -306,7 +335,7 @@ static int st_fxl_ask(const signed char *sel, const char *k, int rot, int bg)
     struct stat sb;
     snprintf(plan, sizeof plan, "studio/fxprev/%03d/plan.txt", st_map);
     snprintf(path, sizeof path, ROOT "/%s", plan);
-    if (stat(path, &sb) || session_recording()) return 0;
+    if (stat(path, &sb) || session_recording() || !st_fxl_fresh(path)) return 0;
     if (fl.state == FL_ASKED || fl.state == FL_RUN) {
         if (bg) return 0;
         memcpy(st_fxl_want, sel, sizeof st_fxl_want); st_fxl_wanted = 1;
@@ -335,7 +364,8 @@ static void st_fxl_poll(void)
     int st = fl.state;
     if (st != FL_DONE && st != FL_FAILED) return;
     LightLock_Lock(&emu_lock);
-    if (fl.state == FL_DONE && fl.film) {
+    if (st_fxl_void) st = FL_FAILED;
+    else if (fl.state == FL_DONE && fl.film) {
         FxFilm *f = fl.film;
         StFxpSlot *c = &st_fxpc[fl.rot & 3];
         StFxAnim *a = &c->a;
@@ -365,7 +395,7 @@ static void st_fxl_poll(void)
         st_fxp_asked[0] = 0;                     /* the PC is asked next time (st_fxp_ask) */
         st_fxl_off = 1;
     }
-    fl.state = FL_IDLE;
+    fl.state = FL_IDLE; st_fxl_void = 0;
     LightLock_Unlock(&emu_lock);
     st_dirty_top = 1;
     /* the choice made while that film ran: st_fxl_ask named it asked, so it must be forgotten
@@ -418,15 +448,14 @@ static void st_fxp_ask(const signed char *sel)
 /* studio/fxprev.fxa when it is new; 1 when it is the film of this choice */
 static int st_fxp_ready(const signed char *sel)
 {
-    static unsigned gen = ~0u;
     unsigned g = api_fs_gen("studio/fxprev.txt");
     char k[400];
     st_fxl_poll();
-    if (g != gen) {
+    if (g != st_fxp_gen) {
         FILE *f = fopen(ROOT "/studio/fxprev.txt", "r");
         u32 n;
         u8 *b;
-        gen = g;
+        st_fxp_gen = g;
         st_fxp_key[0] = 0;
         st_fxp_release();
         if (f) {
@@ -443,6 +472,12 @@ static int st_fxp_ready(const signed char *sel)
                     st_fxp_key[0] = 0;
                 } else sscanf(c, "%d %d %d %d %d %d", &st_fxp_x, &st_fxp_y,
                               &st_fxp_r[0], &st_fxp_r[1], &st_fxp_r[2], &st_fxp_r[3]);
+            }
+            if (st_fxp_route[0] && st_fxp_route[0] != '?') {   /* the third line: its route */
+                char *e;
+                if (!fgets(c, sizeof c, f)) c[0] = 0;
+                if ((e = strpbrk(c, "\r\n"))) *e = 0;
+                if (strcmp(c, st_fxp_route)) st_fxp_key[0] = 0;
             }
             fclose(f);
         }
