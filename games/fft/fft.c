@@ -2637,6 +2637,7 @@ static __attribute__((noinline)) void dot_under_units(const Marker *mk, u8 i)
     s16 mx = mk->x, my = mk->y;
     u8 k = W->dov_n, fl = 0, n = ring_inv, c = NUNIT;
     typeof(W->dov[0]) *d = W->dov, *e = d + k;
+    if (my < 0) { my += (mk->rows >> 1) - 2; fl = 1; }   // above the scene: always listed (ensure_scene)
     if (k >= DOV_N || unit_at_cell(i)) return;
     for (; c; c--, u++, f++) {                  // the dot's 8 x 4 against the unit's boxes
         s16 x = mx + 8 - f->x, y = my - f->y;
@@ -2756,10 +2757,14 @@ rings:
         if (!ring_marker(rot, (u8)i, &mk)) continue;
 #ifdef FFT_REACH_CONTOUR
         ring_inv = (u8)(ring_whole && !st.over && !HIDDEN_WHOLE() && ring_most_hidden(&mk));
-        if (ring_whole) dot_under_units(&mk, (u8)i);
+        // On the rows the view's window cuts (copy_view) the scene has none: a tile there is one of
+        // the dots drawn over the screen, whatever the style, black for an aim.
+        if (mk.y < 0 && AIMING(st.mode)) ring_inv = 1;
+        if (ring_whole || mk.y < 0) dot_under_units(&mk, (u8)i);
+        if (mk.y < 0) continue;
 #endif
         W->left -= RING_K * mk.rows / 12;
-        if (mk.y < W->ring_y0) W->ring_y0 = mk.y < 0 ? 0 : mk.y;     // (first: the backup never
+        if (mk.y < W->ring_y0) W->ring_y0 = mk.y;
         if (mk.y + mk.rows > W->ring_y1) W->ring_y1 = mk.y + mk.rows > SC_H ? SC_H : mk.y + mk.rows;
 #if defined(FFT_VIEW_SPLIT) && !defined(FFT_ARCHIVE_COLOURS)
         { s16 y; for (y = W->ring_y0 > mk.y ? W->ring_y0 : mk.y; y < mk.y + mk.rows && y < SC_H; y++) if (!bk_save(y)) W->bk_over = 1; }

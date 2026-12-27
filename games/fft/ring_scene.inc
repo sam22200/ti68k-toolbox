@@ -111,7 +111,8 @@ typedef char ring_marker_layout[(__builtin_offsetof(Marker, m) == 8 && __builtin
 
 // The rows of one marker, exactly as the C version: per word, the scenery's two depth pairs
 // decide which ring pixels it hides (dashed by hp), the rest take the ring's colour in both
-// planes. The rows above and below the scene are settled once, before the loop; a row's
+// planes. The rows below the scene are settled once, before the loop (none is above it:
+// ensure_scene draws those tiles as dots over the screen); a row's
 // pointers come and go with one movem; the four depth planes are pointers (a0, a3-a5) and
 // the row's six words wait on the stack: the 68000 has no register left for them. Word loop registers:
 // a1/a2 the scene word in both planes, d2/d4 its mask and colour, d3 dd, d5 bx, d6 dw.
@@ -195,22 +196,7 @@ static void __attribute__((noinline)) ring_into_scene(const Marker *mk)
 	"	or.w	%%d7,%%d5\n"
 	"	move.w	#0x7F7F,%%d3\n"
 	"	sub.w	%%d5,%%d3\n"
-	"3:	tst.w	%%d1\n"		/* rows above the scene: passed as the C does */
-	"	jbpl	4f\n"
-	"	addq.l	#4,(%%a6)\n"
-	"	addq.l	#4,4(%%a6)\n"
-	"	tst.l	8(%%a6)\n"
-	"	jbeq	5f\n"
-	"	moveq	#16,%%d5\n"
-	"	add.l	%%d5,8(%%a6)\n"
-	"5:	not.w	54(%%a6)\n"
-	"	move.w	50(%%a6),%%d5\n"
-	"	add.w	%%d5,52(%%a6)\n"
-	"	addq.w	#1,%%d1\n"
-	"	subq.w	#1,%%d0\n"
-	"	jbne	3b\n"
-	"	jbra	0f\n"
-	"4:	move.w	48(%%a6),%%d5\n"		/* the rows on it: at most SC_H - yy */
+	"	move.w	48(%%a6),%%d5\n"		/* the rows on it: at most SC_H - yy (yy >= 0: ensure_scene) */
 	"	sub.w	%%d1,%%d5\n"
 	"	jble	0f\n"
 	"	cmp.w	%%d5,%%d0\n"
