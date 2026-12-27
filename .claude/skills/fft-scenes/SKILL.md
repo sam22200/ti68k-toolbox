@@ -86,7 +86,7 @@ $PY games/fft/studio/scenepilot_ti.py S record    # manifest/scenes/stages/S.jso
 Then its set in `tools/scenes.py` (001's `opening()` is the model: `scene_stage.compiled`), its rule in the
 Makefile, its variables and step in `campaign/packages/chapter-NN.json`, `test_scene.c`. No picture
 or text goes in git: they come from the disc at build time. Several scenes share one pose bank
-(`ffsr`) and one variable (`ffsa`): add the scene to `scenes.py` `CHAPTER`, its record to the Makefile rule; its step is 16 + its rank.
+(`ffsr`) and one variable (`ffsa`): add the scene to `scenes.py` `CHAPTER` (the Makefile finds its record); its step is 16 + its rank.
 A film nobody has put in the package is not in the game: say so when showing it.
 
 `003@6` is event 6 of scene 003, played as a scene of its own. Output goes to `x/studio/scenes/`:
