@@ -569,6 +569,33 @@ def outline(g, labels, objs, value):
     return g
 
 
+def rug(p, corners, light=False):
+    """A worn carpet whose colours carpets() cannot join (025: half of it under the window's light), drawn
+    in place on a picture(): light grey, ringed in black along its frayed edge; light: the sun's panes
+    on it stay white. corners: its rectangle of tiles on the canvas, [(x, y)...] in turn."""
+    from PIL import Image, ImageDraw
+    from scipy import ndimage
+    area = Image.new('1', p['grey'].shape[::-1])
+    ImageDraw.Draw(area).polygon([(round(x), round(y)) for x, y in corners], fill=1)
+    area = np.array(area)
+    r, g, b = p['rgb'].astype(int).transpose(2, 0, 1)
+    dyed, lit = (r > 75) & (r - g > 25), (r > 100) & (g > 90)
+    m = ndimage.binary_closing(np.pad(area & (dyed | lit), 8), iterations=4)[8:-8, 8:-8] & area
+    lab, n = ndimage.label(m)
+    m = lab == 1 + np.argmax(ndimage.sum(m, lab, range(1, n + 1)))
+    m = ndimage.binary_fill_holes(ndimage.binary_opening(m, iterations=2))
+    out = p['grey'].copy()
+    out[ndimage.binary_dilation(m) & ~m & area] = 3
+    out[m] = 1
+    if light:
+        lab, n = ndimage.label(m & (np.minimum(np.minimum(r, g), b) >= 100))
+        out[np.isin(lab, 1 + np.flatnonzero(ndimage.sum(lab > 0, lab, range(1, n + 1)) >= RUG_PANE))] = 0
+    repaint(p, out, p['canvas'][0])
+
+
+RUG_PANE = 12             # a pane of light under this many pixels is a speck
+
+
 def picture(lum, diag, cidx, pal, canvas, found=None, outlined=None):
     """The whole canvas: grey levels (0 white .. 3 black), the source colours unlit (the PS1
     reference the Studio shows), and the six planes; outlined (an outline decision) draws the
