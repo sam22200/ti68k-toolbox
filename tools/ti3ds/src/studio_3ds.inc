@@ -133,11 +133,11 @@ static int st_tone_of(const char *v)
     for (i = 1; i < ST_TONES; i++) if (!strcmp(v, ST_TONE_ID[i])) return i;
     return 0;
 }
-/* the Look page's tone button: claire <-> sombre (texture and scales retired; the baked bottoms
-   too, user 2026-12-18: each effect brings its own base) */
+/* the Look page's tone button: claire, sombre, écailles claires, foncées (the scales back
+   2026-12-27; the texture and the baked bottoms retired 2026-12-18) */
 static int st_tone_next(int t)
 {
-    return t == 1 ? 2 : 1;
+    return t >= 1 && t < ST_TONES - 1 ? t + 1 : 1;
 }
 static LookParams st_lp_force;             /* the look in force, back after a proposed look's preview */
 static LookParams st_lp, st_lp_seed;        /* the look in force (map.txt lookp=), the map's starting one */
@@ -330,6 +330,9 @@ static int st_parse_look(const char *v, LookParams *p)
     if (*v == ';') p->blocks = atoi(++v);
     while (*v && *v != '\n' && *v != ';') v++;
     if (*v == ';') p->trees = atoi(++v);
+    /* the map's outer edge: 0 no line beside water, 1 a line everywhere (2026-12-27) */
+    while (*v && *v != '\n' && *v != ';') v++;
+    if (*v == ';') p->edge = atoi(++v);
     return local;
 }
 
@@ -364,7 +367,7 @@ static int st_lp_same(const LookParams *a, const LookParams *b)
 #define ST_D(f) (fabs(a->f - b->f) > 0.005)
     if (a->style != b->style || a->rim != b->rim || a->outline != b->outline || a->seams != b->seams
         || a->features != b->features || a->volumes != b->volumes || a->fold != b->fold || a->relight_view != b->relight_view
-        || a->under != b->under || a->thresholds != b->thresholds || a->blocks != b->blocks || a->trees != b->trees
+        || a->under != b->under || a->thresholds != b->thresholds || a->blocks != b->blocks || a->trees != b->trees || a->edge != b->edge
         || ST_D(unify) || ST_D(contrast) || ST_D(brightness) || ST_D(shadow) || ST_D(colour) || ST_D(matter) || ST_D(crisp) || ST_D(light) || ST_D(relight)
         || a->noff != b->noff || a->nel != b->nel) return 0;
 #undef ST_D
@@ -1506,7 +1509,7 @@ static void st_ask(int m)
 /* the decor's white silhouette in force: the look's own, else the kits' default (on for a
    map not shipped) */
 static int st_outline_on(void) { return st_lp.outline >= 0 ? st_lp.outline : st_kit[st_rot].outline; }
-/* st_look_more: 0 base, 1 Plus, 2 Éléments; on that page the elements picked (the target),
+/* st_look_more: 0 base, 1 Plus, 2 Éléments, 3 the proposed looks, 4 Traits; on that page the elements picked (the target),
    else the group (0 every element, 1 P, 2 F, 3 C), and the first cell shown */
 static unsigned char st_el_pick[256];
 static int st_el_npick, st_el_grp, st_el_top;
@@ -1611,12 +1614,88 @@ static void studio_draw_elements(void)
     text_wrap(&font_small, 10, 225, 300, 1, "P porte · F fenêtre · C colombage. Touche-les, puis un traitement.", C_MUTED);
 }
 
+/* the Look page's three tabs, and the value each knob stands at beside its buttons (user
+   2026-12-27: « mettre le chiffre sur lequel on a réglé juste à côté ») */
+static const struct { int more, x, w; const char *t; } st_look_tabs[3] = {
+    { 0, 66, 40, "Base" }, { 1, 109, 40, "Plus" }, { 4, 152, 46, "Traits" } };
+static void st_value(int y, const char *t, int set)
+{
+    text(&font_bold, 144 - text_w(&font_bold, t), y, t, set ? C_ACCENT : C_MUTED);
+}
+static void st_steps(int y, double v)                /* a knob in steps, 0 its rest; + raises it */
+{
+    char t[12];
+    int n = (int)floor(v + .5);
+    snprintf(t, sizeof t, n > 0 ? "+%d" : n < 0 ? "−%d" : "%d", n < 0 ? -n : n);
+    st_value(y, t, n != 0);
+}
+static void st_percent(int y, double v)
+{
+    char t[12];
+    snprintf(t, sizeof t, "%d %%", (int)floor(v * 100 + .5));
+    st_value(y, t, v > .005);
+}
+
+/* the « Traits » tab: the knobs the user turns most, one row each, spaced, every choice its
+   own button with the one in force lit (user 2026-12-27: they stood too close, a missed tap
+   moved the neighbour). Row r's cell i of n; the same rectangles are drawn and hit. */
+enum { ST_TR_SEAMS, ST_TR_EDGE, ST_TR_VOLUMES, ST_TR_SCOPE, ST_TR_LIGHT, ST_TR_MASTER };
+static int st_tr_x(int i, int n) { return 94 + i * 220 / n; }
+static int st_tr_w(int n) { return 220 / n - 4; }
+static int st_tr_y(int r) { return 28 + r * 32; }
+#define ST_TR_H 26
+static int st_tr_hit(int x, int y, int r, int n)     /* the cell touched, -1 none */
+{
+    int i;
+    for (i = 0; i < n; i++) if (hit(x, y, st_tr_x(i, n), st_tr_y(r), st_tr_w(n), ST_TR_H)) return i;
+    return -1;
+}
+static void st_tr_row(int r, const char *label, int n, const char *const *t, int on)
+{
+    int i;
+    text(&font_bold, 8, st_tr_y(r) + 5, label, C_TXT);
+    for (i = 0; i < n; i++) button(st_tr_x(i, n), st_tr_y(r), st_tr_w(n), ST_TR_H, t[i], i == on);
+}
+static void studio_draw_traits(void)
+{
+    static const char *const seams[4] = { "sans", "eau", "+ 50 %", "tout" };
+    static const char *const vol[5] = { "non", "silh.", "1 gris", "2 gris", "plein" };
+    static const char *const master[5] = { "—", "0", "1", "2", "3" };
+    static const unsigned char seam_at[4] = { 0, 3, 1, 2 };   /* look.SEAMS: off, all, water, water-half */
+    const char *edge[4];
+    char v0[20], pc[12];
+    const char *scope[3];
+    int own = st_lit_one && st_lp.vset[st_rot];
+    double rl = own ? st_lp.vrelight[st_rot] : st_lp.relight;
+    int rv = own ? st_lp.vview[st_rot] : st_lp.relight_view;
+    st_tr_row(ST_TR_SEAMS, "Traits", 4, seams, seam_at[st_lp.seams & 3]);
+    edge[0] = st_outline_on() ? "✓ décor" : "✕ décor";        /* the decor's white silhouette */
+    edge[1] = st_lp.edge ? "bord : partout" : "bord : sauf eau";   /* the map's outer edge (look edge) */
+    st_tr_row(ST_TR_EDGE, "Contour", 2, edge, -1);
+    st_tr_row(ST_TR_VOLUMES, "Volumes", 5, vol, st_lp.volumes == 2 ? 1 + st_lp.fold : st_lp.volumes);
+    snprintf(v0, sizeof v0, "vue %d%s", st_rot, st_lp.vset[st_rot] ? " ●" : "");
+    scope[0] = "toutes"; scope[1] = v0; scope[2] = "✕ commun";
+    st_tr_row(ST_TR_SCOPE, "Éclairage", own ? 3 : 2, scope, st_lit_one ? 1 : 0);
+    text(&font_bold, 8, st_tr_y(ST_TR_LIGHT) + 5, "PS1 / égal", C_TXT);
+    button(st_tr_x(0, 3), st_tr_y(ST_TR_LIGHT), st_tr_w(3), ST_TR_H, "− PS1", 0);
+    button(st_tr_x(2, 3), st_tr_y(ST_TR_LIGHT), st_tr_w(3), ST_TR_H, "+ égal", 0);
+    snprintf(pc, sizeof pc, "%d %%", (int)floor(rl * 100 + .5));
+    text(&font_bold, st_tr_x(1, 3) + (st_tr_w(3) - text_w(&font_bold, pc)) / 2, st_tr_y(ST_TR_LIGHT) + 5, pc, C_ACCENT);
+    st_tr_row(ST_TR_MASTER, "Vue maître", 5, master, rv + 1);
+    text_wrap(&font_small, 8, 222, 304, 1, st_look_line("réglage en vigueur"), C_MUTED);
+}
+
 static void studio_draw_look(void)
 {
-    header("Look TI", C_ACCENT);
-    button(124, 3, 70, 20, st_look_more == 2 ? "◀ Plus" : st_look_more ? "◀ Base" : "Plus ▶", 0);
-    button(198, 3, 60, 20, "Défaut", 0); button(262, 3, 54, 20, "Retour", 0);
+    int tab;
+    header("Look", C_ACCENT);
+    for (tab = 0; tab < 3; tab++)
+        button(st_look_tabs[tab].x, 3, st_look_tabs[tab].w, 20, st_look_tabs[tab].t, st_look_tabs[tab].more == st_look_more);
+    if (st_look_more == 4) { button(202, 3, 27, 20, "↶", 0); button(232, 3, 27, 20, "↷", 0); }
+    else button(202, 3, 57, 20, "Défaut", 0);
+    button(262, 3, 54, 20, "Retour", 0);
     if (st_look_more == 2) { studio_draw_elements(); return; }
+    if (st_look_more == 4) { studio_draw_traits(); return; }
     if (st_look_more == 3) {                 /* the looks proposed (look.propose): preview, then pick */
         int i;
         if (!st_nalts) {
@@ -1645,33 +1724,20 @@ static void studio_draw_look(void)
         return;
     }
     if (st_look_more) {                      /* the PS1-side transforms (look.py: crisp, light, seams, features, relight) */
-        text(&font_bold, 10, 31, "Aplats", C_TXT);
-        button(150, 26, 78, 24, "− moins", 0); button(234, 26, 78, 24, "+ plus", 0);
-        text(&font_bold, 10, 57, "Lumière", C_TXT);
-        button(150, 52, 78, 24, "◀ gauche", 0); button(234, 52, 78, 24, "droite ▶", 0);
-        text(&font_bold, 10, 83, "Traits · contour", C_TXT);   /* seams, the decor's white silhouette */
-        button(150, 78, 78, 24, st_lp.seams == 1 ? "traits tout" : st_lp.seams == 2 ? "traits eau" : st_lp.seams == 3 ? "eau+50 %" : "sans traits", 0);
-        button(234, 78, 78, 24, st_outline_on() ? "✓ contour" : "✕ contour", 0);
-        text(&font_bold, 10, 109, "Éléments", C_TXT);          /* doors, windows, timber: their own page */
-        button(150, 104, 78, 24, "Régler ▶", 0);
-        button(234, 104, 78, 24, st_lp.under == 3 ? "sous : noir" : st_lp.under == 2 ? "sous : foncé"   /* look under */
-                                 : st_lp.under == 1 ? "sous : clair" : "sous : —", 0);
-        {                                                      /* look relight: the wall facings evened out, */
-            char t[32];                                        /* for every view or the one shown (user 2026-12-11) */
-            int own = st_lit_one && st_lp.vset[st_rot];
-            double rl = own ? st_lp.vrelight[st_rot] : st_lp.relight;
-            int rv = own ? st_lp.vview[st_rot] : st_lp.relight_view;
-            if (st_lit_one) snprintf(t, sizeof t, "Vue %d%s %d %%", st_rot, own ? " ●" : "", (int)(rl * 100 + .5));
-            else snprintf(t, sizeof t, "Toutes %d %%", (int)(rl * 100 + .5));
-            button(8, 130, own ? 96 : 138, 24, t, st_lit_one ? 3 : 0);
-            if (own) button(108, 130, 38, 24, "✕", 0);       /* back to the common lighting */
-            button(150, 130, 50, 24, "− PS1", 0); button(204, 130, 50, 24, "+ égal", 0);
-            snprintf(t, sizeof t, rv < 0 ? "vue —" : "vue %d", rv);   /* the master view: none, 0-3 */
-            button(258, 130, 54, 24, t, 0);
+        text(&font_bold, 10, 35, "Aplats", C_TXT); st_percent(35, st_lp.crisp);
+        button(150, 28, 78, 28, "− moins", 0); button(234, 28, 78, 28, "+ plus", 0);
+        text(&font_bold, 10, 71, "Lumière", C_TXT);          /* + from the left */
+        {
+            char t[12];
+            int n = (int)floor(fabs(st_lp.light) + .5);
+            snprintf(t, sizeof t, !n ? "0" : st_lp.light > 0 ? "◀ %d" : "%d ▶", n);
+            st_value(71, t, n != 0);
         }
-        text(&font_bold, 10, 161, "Volumes · plis", C_TXT);    /* look.VOLUMES: 3D lines where the greys fuse */
-        button(150, 156, 100, 24, st_lp.volumes == 2 ? "+ plis" : st_lp.volumes ? "silhouettes" : "✕ non", 0);
-        button(254, 156, 58, 24, st_lp.fold == 1 ? "1 gris" : st_lp.fold == 2 ? "2 gris" : "plein", 0);   /* look fold */
+        button(150, 64, 78, 28, "◀ gauche", 0); button(234, 64, 78, 28, "droite ▶", 0);
+        text(&font_bold, 10, 107, "Dessous de la carte", C_TXT);    /* look under */
+        button(150, 100, 162, 28, st_lp.under == 3 ? "noir" : st_lp.under == 2 ? "gris foncé" : st_lp.under == 1 ? "gris clair" : "absent", 0);
+        text(&font_bold, 10, 143, "Éléments", C_TXT);          /* doors, windows, timber: their own page */
+        button(150, 136, 162, 28, "Portes, fenêtres… ▶", 0);
         button(8, 184, 70, 24, "↶", 0); button(82, 184, 70, 24, "↷", 0);
         if (st_wtiles) {                     /* the water's animation: its tone, then its pace */
             button(156, 184, 100, 24, ST_TONE_FR[st_water_tone], 0);
@@ -1682,18 +1748,18 @@ static void studio_draw_look(void)
         text_wrap(&font_small, 10, 225, 300, 1, "Transformations du PS1 avant les 4 gris : calculées ici.", C_MUTED);
         return;
     }
-    text(&font_bold, 10, 31, "Contraste", C_TXT);
+    text(&font_bold, 10, 31, "Contraste", C_TXT); st_steps(31, (0.65 - st_lp.contrast) * 10);
     button(150, 26, 78, 24, "− moins", 0); button(234, 26, 78, 24, "+ plus", 0);
-    text(&font_bold, 10, 57, "Luminosité", C_TXT);
+    text(&font_bold, 10, 57, "Luminosité", C_TXT); st_steps(57, st_lp.brightness);
     button(150, 52, 78, 24, "− sombre", 0); button(234, 52, 78, 24, "+ clair", 0);
-    text(&font_bold, 10, 83, "Ombres (murs)", C_TXT);
+    text(&font_bold, 10, 83, "Ombres", C_TXT); st_steps(83, st_lp.shadow);
     button(150, 78, 78, 24, "− noires", 0); button(234, 78, 78, 24, "+ claires", 0);
-    text(&font_bold, 10, 109, "Couleurs", C_TXT);
+    text(&font_bold, 10, 109, "Couleurs", C_TXT); st_steps(109, st_lp.colour);
     button(150, 104, 78, 24, "− fondues", 0); button(234, 104, 78, 24, "+ séparées", 0);
-    text(&font_bold, 10, 135, "Matières", C_TXT);             /* look.materials: doors, roofs, timber */
+    text(&font_bold, 10, 135, "Matières", C_TXT); st_percent(135, st_lp.matter);             /* look.materials: doors, roofs, timber */
     button(150, 130, 78, 24, "− fondues", 0); button(234, 130, 78, 24, "+ séparées", 0);
     text(&font_bold, 10, 161, "Style", C_TXT);
-    button(84, 156, 74, 24, "C2", 0); button(162, 156, 74, 24, "C2 clair", 0); button(240, 156, 74, 24, "Plat", 0);
+    button(84, 156, 74, 24, "C2", st_lp.style == LK_C2); button(162, 156, 74, 24, "C2 clair", st_lp.style == LK_C2_LIGHT); button(240, 156, 74, 24, "Plat", st_lp.style == LK_FLAT);
     button(8, 184, 98, 24, "↶ Annuler", 0); button(110, 184, 98, 24, "↷ Rétablir", 0);
     { char t[24]; snprintf(t, sizeof t, "Proposés (%d)", st_nalts); button(212, 184, 100, 24, t, st_nalts ? 1 : 0); }
     text_wrap(&font_small, 10, 212, 300, 1, st_look_line("réglage en vigueur : renvoie la carte depuis le PC"), C_MUTED);
@@ -1971,8 +2037,8 @@ static void st_decide(int i, const char *state)
     }
 }
 
-/* the Look page's water setting (user 2026-12-10): the tone cycles claire <-> sombre
-   (st_tone_next; the scales, the PS1 texture and the baked bottoms retired 2026-12-18),
+/* the Look page's water setting (user 2026-12-10): the tone goes round the four
+   (st_tone_next; the PS1 texture and the baked bottoms retired 2026-12-18),
    the pace lente <-> rapide; played here at once, the PC records both (decisions water_tone,
    water) */
 static void st_water_set(int tone, int pace)
@@ -2053,10 +2119,16 @@ static void studio_touch(int x, int y, int down_edge)
     }
     if (st_page == 5) {
         if (hit(x, y, 262, 3, 54, 20)) { st_page = 0; st_dirty_top = 1; }
-        else if (hit(x, y, 198, 3, 60, 20)) st_look_step("reset", "Tout par défaut");
-        else if (hit(x, y, 124, 3, 70, 20)) {
-            if (st_look_more == 3 && st_alt_on >= 0) { st_lp = st_lp_force; st_alt_on = -1; st_local_look(); st_describe(); }
-            st_look_more = st_look_more == 2 ? 1 : st_look_more == 3 ? 0 : !st_look_more; st_dirty_top = 1;
+        else if (st_look_more == 4 ? hit(x, y, 202, 3, 27, 20) : 0) { if (!st_out("undo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Annulé : le PC renvoie la carte"); }
+        else if (st_look_more == 4 ? hit(x, y, 232, 3, 27, 20) : 0) { if (!st_out("redo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Rétabli : le PC renvoie la carte"); }
+        else if (st_look_more != 4 && hit(x, y, 202, 3, 57, 20)) st_look_step("reset", "Tout par défaut");
+        else if (y < 26) {
+            int i;
+            for (i = 0; i < 3; i++)
+                if (hit(x, y, st_look_tabs[i].x, 3, st_look_tabs[i].w, 20)) {
+                    if (st_look_more == 3 && st_alt_on >= 0) { st_lp = st_lp_force; st_alt_on = -1; st_local_look(); st_describe(); }
+                    st_look_more = st_look_tabs[i].more; st_dirty_top = 1;
+                }
         }
         else if (st_look_more == 3) {
             int i;
@@ -2138,64 +2210,61 @@ static void studio_touch(int x, int y, int down_edge)
             if (hit(x, y, 108, 184, 100, 24)) { if (!st_out("undo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Annulé : le PC renvoie la carte"); }
             if (hit(x, y, 212, 184, 100, 24)) { if (!st_out("redo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Rétabli : le PC renvoie la carte"); }
         }
-        else if (st_look_more) {
-            if (hit(x, y, 150, 26, 78, 24)) st_look_step("crisp-", "Moins d'aplats");
-            else if (hit(x, y, 234, 26, 78, 24)) st_look_step("crisp+", "Plus d'aplats (textures moins grises)");
-            else if (hit(x, y, 150, 52, 78, 24)) st_look_step("light+", "Lumière vers la gauche");
-            else if (hit(x, y, 234, 52, 78, 24)) st_look_step("light-", "Lumière vers la droite");
-            else if (hit(x, y, 150, 78, 78, 24))
-                st_look_step(st_lp.seams == 2 ? "seams=water-half" : st_lp.seams == 3 ? "seams=all" : st_lp.seams == 1 ? "seams=off" : "seams=water",
-                             st_lp.seams == 2 ? "Traits : eau + autres à 50 %" : st_lp.seams == 3 ? "Traits partout (100 %)"   /* eau -> eau+50 -> tout -> sans */
-                             : st_lp.seams == 1 ? "Sans traits de matières" : "Traits sur l'eau uniquement");
-            else if (hit(x, y, 234, 78, 78, 24))
+        else if (st_look_more == 4) {
+            static const char *const seams[4] = { "seams=off", "seams=water", "seams=water-half", "seams=all" };
+            static const char *const seams_fr[4] = { "Sans traits de matières", "Traits sur l'eau uniquement", "Traits : eau + autres à 50 %", "Traits partout (100 %)" };
+            static const char *const vol_fr[5] = { "Sans traits de volumes", "Volumes : silhouettes", "Volumes + plis, 1 gris", "Volumes + plis, 2 gris", "Volumes + plis, plein" };
+            int own = st_lit_one && st_lp.vset[st_rot], c;
+            char w[16], said[96];
+            if ((c = st_tr_hit(x, y, ST_TR_SEAMS, 4)) >= 0) st_look_step(seams[c], seams_fr[c]);
+            else if ((c = st_tr_hit(x, y, ST_TR_EDGE, 2)) == 0)
                 st_look_step(st_outline_on() ? "outline=off" : "outline=on",
                              st_outline_on() ? "Sans contour blanc du décor" : "Contour blanc du décor (arbustes, cactus)");
-            else if (hit(x, y, 150, 104, 78, 24)) { st_look_more = 2; st_dirty_top = 1; }
-            else if (hit(x, y, 234, 104, 78, 24)) {         /* the underside's grey: noir -> foncé -> clair -> absent */
+            else if (c == 1) st_look_step(st_lp.edge ? "edge=0" : "edge=1", st_lp.edge ? "Bord : sans trait côté eau" : "Bord : trait partout");
+            else if ((c = st_tr_hit(x, y, ST_TR_VOLUMES, 5)) >= 0) {
+                if (c >= 2) { snprintf(w, sizeof w, "fold=%d", c - 1); st_look_step(w, vol_fr[c]); }
+                st_look_step(c == 0 ? "volumes=off" : c == 1 ? "volumes=sil" : "volumes=folds", vol_fr[c]);
+            }
+            else if ((c = st_tr_hit(x, y, ST_TR_SCOPE, own ? 3 : 2)) >= 0) {
+                if (c == 2) {                       /* the shown view back to the common lighting */
+                    snprintf(w, sizeof w, "common@%d", st_rot);
+                    snprintf(said, sizeof said, "Vue %d : l'éclairage commun", st_rot);
+                    st_look_step(w, said);
+                } else {
+                    st_lit_one = c;
+                    if (c) snprintf(said, sizeof said, "Éclairage de la vue %d seule (L/R : une autre vue)", st_rot);
+                    else snprintf(said, sizeof said, "Éclairage de toutes les vues");
+                    st_say(said);
+                }
+            }
+            else if ((c = st_tr_hit(x, y, ST_TR_LIGHT, 3)) == 0 || c == 2) {
+                if (st_lit_one) snprintf(w, sizeof w, "relight@%d%c", st_rot, c ? '+' : '-');
+                else snprintf(w, sizeof w, c ? "relight+" : "relight-");
+                snprintf(said, sizeof said, "%s%s", st_lit_one ? "Cette vue : " : "",
+                         c ? "murs à l'ombre éclaircis (égalisé)" : "éclairage plus proche du PS1");
+                st_look_step(w, said);
+            }
+            else if ((c = st_tr_hit(x, y, ST_TR_MASTER, 5)) >= 0) {     /* the master view: none, 0-3 */
+                if (st_lit_one) snprintf(w, sizeof w, "master@%d=%d", st_rot, c - 1);
+                else snprintf(w, sizeof w, "master=%d", c - 1);
+                if (!c) snprintf(said, sizeof said, "%sPlus de vue maîtresse : éclairage par orientation", st_lit_one ? "Cette vue : " : "");
+                else snprintf(said, sizeof said, "%sVue %d maîtresse", st_lit_one ? "Cette vue : " : "", c - 1);
+                st_look_step(w, said);
+            }
+        }
+        else if (st_look_more) {
+            if (hit(x, y, 150, 28, 78, 28)) st_look_step("crisp-", "Moins d'aplats");
+            else if (hit(x, y, 234, 28, 78, 28)) st_look_step("crisp+", "Plus d'aplats (textures moins grises)");
+            else if (hit(x, y, 150, 64, 78, 28)) st_look_step("light+", "Lumière vers la gauche");
+            else if (hit(x, y, 234, 64, 78, 28)) st_look_step("light-", "Lumière vers la droite");
+            else if (hit(x, y, 150, 100, 162, 28)) {        /* the underside's grey: noir -> foncé -> clair -> absent */
                 static const char *fr[4] = { "Dessous absent", "Dessous gris clair", "Dessous gris foncé", "Dessous noir" };
                 char w[12];
                 int nu = st_lp.under == 0 ? 3 : st_lp.under - 1;
                 snprintf(w, sizeof w, "under=%d", nu);
                 st_look_step(w, fr[nu]);
             }
-            else if (st_lit_one && st_lp.vset[st_rot] && hit(x, y, 108, 130, 38, 24)) {
-                char w[16], said[64];
-                snprintf(w, sizeof w, "common@%d", st_rot);
-                snprintf(said, sizeof said, "Vue %d : l'éclairage commun", st_rot);
-                st_look_step(w, said);
-            }
-            else if (hit(x, y, 8, 130, st_lit_one && st_lp.vset[st_rot] ? 96 : 138, 24)) {   /* every view <-> the one shown */
-                char said[80];
-                st_lit_one = !st_lit_one; bot_dirty = 1;
-                if (st_lit_one) snprintf(said, sizeof said, "Éclairage de la vue %d seule (L/R : une autre vue)", st_rot);
-                else snprintf(said, sizeof said, "Éclairage de toutes les vues");
-                st_say(said);
-            }
-            else if (hit(x, y, 150, 130, 50, 24) || hit(x, y, 204, 130, 50, 24)) {
-                int up = hit(x, y, 204, 130, 50, 24);
-                char w[16], said[64];
-                if (st_lit_one) snprintf(w, sizeof w, "relight@%d%c", st_rot, up ? '+' : '-');
-                else snprintf(w, sizeof w, up ? "relight+" : "relight-");
-                snprintf(said, sizeof said, "%s%s", st_lit_one ? "Cette vue : " : "",
-                         up ? "murs à l'ombre éclaircis (égalisé)" : "éclairage plus proche du PS1");
-                st_look_step(w, said);
-            }
-            else if (hit(x, y, 258, 130, 54, 24)) {        /* the master view: — -> 0 -> 1 -> 2 -> 3 -> — */
-                int own = st_lit_one && st_lp.vset[st_rot], rv = own ? st_lp.vview[st_rot] : st_lp.relight_view;
-                char w[16], said[80];
-                int nv = rv == 3 ? -1 : rv + 1;
-                if (st_lit_one) snprintf(w, sizeof w, "master@%d=%d", st_rot, nv);
-                else snprintf(w, sizeof w, "master=%d", nv);
-                if (nv < 0) snprintf(said, sizeof said, "%sPlus de vue maîtresse : éclairage par orientation", st_lit_one ? "Cette vue : " : "");
-                else snprintf(said, sizeof said, "%sVue %d maîtresse", st_lit_one ? "Cette vue : " : "", nv);
-                st_look_step(w, said);
-            }
-            else if (hit(x, y, 254, 156, 58, 24))          /* a fold's line: plein -> 2 gris -> 1 gris -> plein */
-                st_look_step(st_lp.fold == 3 ? "fold=2" : st_lp.fold == 2 ? "fold=1" : "fold=3",
-                             st_lp.fold == 3 ? "Plis : 2 gris" : st_lp.fold == 2 ? "Plis : 1 gris" : "Plis : plein");
-            else if (hit(x, y, 150, 156, 100, 24))         /* non -> silhouettes -> + plis -> non */
-                st_look_step(st_lp.volumes == 0 ? "volumes=sil" : st_lp.volumes == 1 ? "volumes=folds" : "volumes=off",
-                             st_lp.volumes == 0 ? "Volumes : silhouettes" : st_lp.volumes == 1 ? "Volumes : silhouettes + plis" : "Sans traits de volumes");
+            else if (hit(x, y, 150, 136, 162, 28)) { st_look_more = 2; st_dirty_top = 1; }
             else if (hit(x, y, 8, 184, 70, 24)) { if (!st_out("undo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Annulé : le PC renvoie la carte"); }
             else if (hit(x, y, 82, 184, 70, 24)) { if (!st_out("redo", NULL, NULL, NULL, NULL, 0, NULL)) st_say("Rétabli : le PC renvoie la carte"); }
             else if (st_wtiles && hit(x, y, 156, 184, 100, 24)) st_water_set(st_tone_next(st_water_tone), st_water == 2 ? 2 : 1);
@@ -2368,6 +2437,7 @@ static int st_look_apply(const char *what)
     if (!strncmp(what, "fold=", 5)) { st_lp.fold = atoi(what + 5); return 1; }
     if (!strncmp(what, "master=", 7)) { st_lp.relight_view = atoi(what + 7); return 1; }   /* look relight_view */
     if (!strncmp(what, "under=", 6)) { st_lp.under = atoi(what + 6); return 1; }   /* look under */
+    if (!strncmp(what, "edge=", 5)) { st_lp.edge = atoi(what + 5); return 1; }     /* look edge */
     if ((!strncmp(what, "relight@", 8) || !strncmp(what, "master@", 7) || !strncmp(what, "common@", 7))) {
         const char *at = strchr(what, '@');               /* one view's own lighting (look.step) */
         int r = at[1] - '0';

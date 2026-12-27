@@ -307,7 +307,7 @@ def _key(v):
 
 
 def _valid_now(studio, key, value):
-    """A value the Studio still offers (water_tone 'scales-light' was retired 2026-12-18)."""
+    """A value the Studio still offers (water_tone 'texture' was retired 2026-12-18)."""
     if studio == 'maps':
         import mapstudio as ms
         allowed = ms.DECISIONS.get(key)

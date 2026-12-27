@@ -26,7 +26,11 @@ taste of ours. A picture that breaks a **mandatory** line is not shown as finish
 - Trees and other thin props already have the maps' white outline: do not draw a second one over it.
 - **The greys are cut on what the scene shows** (its trimmed view), not on the whole map: with the whole map's
   thresholds, a small room turns white (00D, 035, 044).
-- The map's outer edge is one solid black line, above every option.
+- **The map's outer edge (its four sides) is one solid line, never dots**, whatever the look's knobs say: black at the
+  back, white beside the black underside. **Beside water it has no line at all**: the surface runs to the picture's end
+  (the user's choice B on Lenalia, 2026-12-27). Look's `edge` knob (`--edge 1`, web « Bord de la map », 3DS Look ▸ Traits)
+  puts the line there too; the default is B, on every map. The wall under the water keeps its own tone: no light pixel
+  every other row along it (`look._shore_wall`).
 - Every scene is refined **with the user**, one by one: show today's picture beside the proposal.
 
 How: edges are `studio/look.py` (style `c2`, `outline`, `volumes`); objects are `tools/scene_picture.py`
@@ -75,13 +79,14 @@ camera that climbs to them. How, the maps concerned, the limits to tell the user
 
 ## Water
 
-- Still water is light and slow: Lenalia's light scales (`scales-light`). Falls: white ropes that wave.
+- Still water is light and slow: Lenalia's light scales (`scales-light`, a choice of the Look page again since
+  2026-12-27; one flat grey is the default). Falls: white ropes that wave.
 - Igros's citadel (01C), decided 2026-12-26: scenery with edges, light scales, rope falls on the columns
   (`games/fft/WATERFALL.md`).
 
 ## Before showing a picture
 
-1. Edges on? Main objects outlined, and does each outline stand out from its background?
+1. Edges on? The map's four sides without one dot, no line beside water? Main objects outlined, and does each outline stand out from its background?
 2. People outlined in white, no shadow, faces readable at 1x?
 3. Some black and some white, and no half of the screen in one flat grey or burnt white?
 4. The picture shown is what the calculator draws (160x100, enlarged by whole pixels), beside today's.

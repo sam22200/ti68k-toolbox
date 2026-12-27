@@ -44,6 +44,13 @@ These bullets were the second half of the skill's "Limits" section.
   Sweegy's trees from the grass, Gariland's roofs go solid dark and its doors stand out
   (its west grass turns black at 0.5); a cliff of one material (Nelveska) barely moves.
   In the kit (v2: u16 materials in the header, mean/target tables and a u8 material plane).
+- Look's **edge** knob (user 2026-12-27, Lenalia): the map's outer edge, its four sides, is
+  one solid line on every look (`look._border`: one answer a tile side); 0, the default on
+  every map, draws none where the border tile is water, 1 draws it there too. The wire's
+  26th field, step `edge=N`, `--edge`; web « Bord de la map », 3DS Look ▸ Traits « bord ». The
+  kit carries those pixels after `q_top` (`shore`); a client older than the field draws the
+  default. With 1, the animated water of the preview and of the battle still paints over the
+  front sides' line.
 - Look's **under** knob (user 2026-12-11: "the underside must be black"): the untextured
   skirt under the terrain (`extract.shipped_polygons`' `q[1] is None`, kept by the map's
   `underside` decision) painted one grey whatever its colours, 0 absent (the background's

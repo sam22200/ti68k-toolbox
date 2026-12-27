@@ -394,6 +394,10 @@ class Keeper(unittest.TestCase):
         for root, text in ((g.TREE, 'new'), (server, 'old')):
             (root / 'games/fft/campaign/data').mkdir(parents=True, exist_ok=True)
             (root / 'games/fft/campaign/data/ffx.bin').write_text(text)
+            (root / 'games/fft/campaign/x/build-packages').mkdir(parents=True, exist_ok=True)
+            for f in ('units.h', 'art.inc', 'campaign/x/build-packages/fft-core.89g', 'campaign/x/other.txt', 'mine.c'):
+                (root / 'games/fft' / f).write_text(text)
+        (g.TREE / 'games/fft/.gitignore').write_text('*.bin\nunits.h\nart.inc\nx/\n')
         g.server_tree_update(type('A', (), {'port': 1})())
         self.assertEqual(sh(server, 'git', 'rev-parse', 'HEAD'), sh(self.work, 'git', 'rev-parse', 'origin/main'))
         self.assertEqual((sm / 'scenes/001.json').read_text(), '{"live": 1}')
@@ -403,6 +407,10 @@ class Keeper(unittest.TestCase):
         self.assertEqual((sm / 'maps/022.json').read_text(), '{"live": 4}')
         self.assertEqual((sm / 'maps/catalog.json').read_text(), '{"main": 1}')      # built, no record
         self.assertEqual((server / 'games/fft/campaign/data/ffx.bin').read_text(), 'new')
+        for f in ('units.h', 'art.inc', 'campaign/x/build-packages/fft-core.89g'):    # generated: the films need them
+            self.assertEqual((server / 'games/fft' / f).read_text(), 'new', f)
+        for f in ('campaign/x/other.txt', 'mine.c'):                                  # not generated data
+            self.assertEqual((server / 'games/fft' / f).read_text(), 'old', f)
 
     def test_main_moved_shipping(self):
         self.assertFalse(self.moved_main('games/fft/fft.c'))     # the gate must run again

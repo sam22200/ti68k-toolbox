@@ -336,7 +336,7 @@ try:
     assert scenetds.prerender() == 0, 'no crop page open'
     scenetds.HOT[0] = time.time() + 60
     while scenetds.prerender():
-        pass
+        scenetds.HOT[0] = time.time() + 60    # the page stays open: a cold cache on a loaded machine is slow
     assert len(renders) == 12 and all(scenetds.prerender() == 0 for _ in '12'), len(renders)
     scenetds.crop_files('001', 7, dict(o, walls=[3, 3]))
     assert len(renders) == 12, 'a step answered without rendering'

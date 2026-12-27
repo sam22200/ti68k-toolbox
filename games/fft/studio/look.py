@@ -62,8 +62,9 @@ depth byte for byte; the knobs then move away from it on purpose:
     ledges; only there, so the picture is not a colouring book, and on every map with no
     setting of its own (_breaks, _volumes; St. Murond, Mandalia, Gariland: +18 to +170
     archive bytes a view, no depth byte; user 2026-12-10);
-  (above every knob, the map's outer edge: a relief line there is solid black, never dotted,
-    _drawn, user 2026-12-25);
+  - edge: the map's outer edge is one solid line, never dotted (user 2026-12-25, then the front
+    sides 2026-12-27, _border), and has none where the border tile is water, whose surface
+    runs to the picture's end; 1: the line there too;
   - fold: how far a fold's line moves from the grey it fused into (1 or 2 greys, 3 full:
     black on light, white on dark, as a silhouette's); a map of many facets (Mandalia's
     rocks) keeps its volume with softer folds (user 2026-12-10);
@@ -98,7 +99,9 @@ DEFAULT = dict(style='c2', percentiles=[25, 55, 82], contrast=.65, brightness=0.
                thresholds=0,     # 0 the grey thresholds over the whole geometry, 1 without the underside (2026-12-22)
                unify=0.0,        # each material's tone in a view moved towards its four views' (user 2026-12-22)
                blocks=0,         # natural ground in blocks of colour: blur radius 1-3 + a majority pass (user 2026-12-22)
-               trees=0)          # 1: each tree material one grey (user 2026-12-22: « jamais noir et blanc »)
+               trees=0,          # 1: each tree material one grey (user 2026-12-22: « jamais noir et blanc »)
+               edge=0)           # the map's outer edge: 0 a solid line, none beside water (user 2026-12-27), 1 the line everywhere
+EDGE_FR = ('sans trait côté eau', 'trait partout')   # the edge knob
 THRESH_FR = ('géométrie entière', 'sans le dessous')   # the thresholds knob
 BLOCKS_MAX = 3
 BLOCKS_FR = ('non', 'fins', 'moyens', 'larges')   # blocks: off, blur radius 1, 2, 3
@@ -158,6 +161,9 @@ def normal(params):
     if not 0 <= p['blocks'] <= BLOCKS_MAX:
         raise ValueError('look: blocks %r: 0 off, 1-%d the blur radius on natural ground' % (p['blocks'], BLOCKS_MAX))
     p['trees'] = int(bool(p['trees']))
+    p['edge'] = int(p['edge'])
+    if p['edge'] not in (0, 1):
+        raise ValueError('look: edge %r: 0 no line beside water, 1 a line everywhere' % p['edge'])
     p['seams'] = int(p['seams'])
     if not 0 <= p['seams'] < len(SEAMS):
         raise ValueError('look: seams %r: 0 off, 1 everywhere, 2 on the water, 3 the water and half the others' % p['seams'])
@@ -276,6 +282,9 @@ def step(m, what, author='user'):
                 el[n] = v
             cur['elements'] = el
             labels.append('%s %s' % (n, 'auto' if v == 'auto' else TREAT_FR[TREATMENTS.index(v)]))
+        elif w in ('edge=0', 'edge=1'):       # the outer edge's line beside water
+            cur['edge'] = int(w[-1])
+            labels.append('bord : ' + EDGE_FR[cur['edge']])
         elif re.fullmatch(r'under=[0-3]', w):   # the underside's grey (user 2026-12-11: black)
             cur['under'] = int(w[6])
             labels.append('dessous ' + UNDER_FR[cur['under']])
@@ -377,6 +386,7 @@ def describe(p, m=None):
                                                                                 (' · ton commun %d %%' % round(100 * p['unify']), p['unify']),
                                                                                 (' · sol en blocs ' + BLOCKS_FR[p['blocks']], p['blocks']),
                                                                                 (' · arbres d\'un ton', p['trees']),
+                                                                                (' · bord : ' + EDGE_FR[1], p['edge']),
                                                                                 (' · volumes ' + VOLUMES_FR[p['volumes']], p['volumes']),
                                                                                 (' · plis ' + FOLD_FR[p['fold']], p['volumes'] == 2 and p['fold'] < 3),
                                                                                 (' · éléments ' + TREAT_FR[p['features']], p['features']),
@@ -982,12 +992,6 @@ def kit(m, rot):
         water |= np.isin(b['pal'], ms.water_palettes(m)) & ~bg
     water &= ~water_stones(water, b['mat'])
 
-    def ledges():
-        import isometric_style
-        with ms.canvas(gm):
-            return dict(ledge=isometric_style.outline(np.zeros(bg.shape, np.uint8), b['zb'], _edges(m, rot), rot,
-                                                      gm['nx'], gm['nz'])[1])
-    ledge = ms._cached('look-ledge|%d|%d|%s|%s' % (m, rot, _polyset(m), _code()), ledges)['ledge']
     top, rows = window(m, rot)
     mats = materials(m)
     mat = np.searchsorted(mats['ids'], b['mat']).astype(np.int16)    # an index into the table
@@ -1003,6 +1007,8 @@ def kit(m, rot):
                          lambda: dict(outline=outline_mask(m, rot)))['outline']
     untex = np.array([q[1] is None for q in gm['polys']] + [False])   # the untextured skirt under the terrain
     under = untex[np.where(b['pidc'] >= 0, b['pidc'], -1)] & ~bg
+    lines = ms._cached('look-border|%d|%d|%s|%s' % (m, rot, _polyset(m), _code()),
+                       lambda: _border(gm, b, rot, _edges(m, rot), water, under))
     grain = _grain(gm, b['face'], bg | under | water)
     kmatv = np.fliplr(mat)
     on = (kmatv >= 0) & ~np.fliplr(bg | under)
@@ -1011,7 +1017,8 @@ def kit(m, rot):
     matV = np.where(cnt > 0, np.bincount(kmatv[on], weights=np.fliplr(b['small'])[on], minlength=n)
                     / np.maximum(cnt, 1), mats['M'])     # this view's mean of each material (unify)
     out = dict(small=np.fliplr(b['small']), sat=np.fliplr(b['sat']), bg=np.fliplr(bg), wall=np.fliplr(wall),
-               water=np.fliplr(water), falls=np.fliplr(falls), ledge=np.fliplr(ledge), pal=np.fliplr(b['pal']),
+               water=np.fliplr(water), falls=np.fliplr(falls), ledge=np.fliplr(lines['ledge']), border=np.fliplr(lines['border']),
+               shore=np.fliplr(lines['shore']), pal=np.fliplr(b['pal']),
                rimd=np.fliplr(_rim_distance(b['ground'], bg)),
                q=np.asarray(thresholds(m, DEFAULT['percentiles']), float),
                q_top=np.asarray(thresholds(m, DEFAULT['percentiles'], 1), float),
@@ -1023,6 +1030,7 @@ def kit(m, rot):
                brk=_breaks(m, b), facing=np.fliplr(facing).astype(np.uint8), relight=np.nan_to_num(rq),
                wside=wside, master=np.concatenate([mt[rot:rot + 1], mt]),
                under=np.fliplr(under), top=top, rows=rows, rim=rim_px(m, DEFAULT), rot=rot)
+    _shore_wall(out)
     if shipped:
         s = ms.shipped_view(m, rot)
         out['bank'] = s['grey']
@@ -1037,25 +1045,78 @@ def kit(m, rot):
     return out
 
 
-def _drawn(k):
-    """The map's outer edge is one solid black line whatever the knobs (user 2026-12-25,
-    Mandalia: « pas de pointillés sur les bords, même si l'option est ON »). A relief line
-    on the silhouette falls by turns on the background (black) and on the terrain's own
-    border pixel, darkened by the background it is averaged with, hence white: one pixel in
-    two. Those border pixels join the background, where every renderer (render(), lookkit.js,
-    lookkit.h) draws a relief line black, and lose what could repaint them before it.
-    Without relief lines (flat) they are white: a clean edge too. The masks as drawn, kept
-    apart (k['drawn']): the kit's own water and background, which the effects' masks and
-    costs read, keep their pixels, and so do coverage and depth."""
+def _shore_wall(k):
+    """The wall under the water's side of the map (k['shore']): its first pixels, averaged
+    with the lit water above them, came out one grey lighter every other row, dots again; they
+    take the wall's own tone, the first pixel below that is clear of the water, and no seam."""
     from scipy import ndimage
-    rim = k['ledge'] & ~k['bg'] & ndimage.binary_dilation(k['bg'])     # beside the background, not across a corner
-    out = dict(bg=k['bg'] | rim)
-    edge = k['ledge'] & out['bg']
+    sea = k['shore'] > 0
+    wall = k['wall'] & ~sea
+    near = wall & ndimage.binary_dilation(sea, iterations=3)
+    y, x = np.nonzero(near)
+    to = y.copy()
+    for _ in range(6):
+        to = np.where(near[to, x], np.minimum(to + 1, len(near) - 1), to)
+    clear = wall[to, x] & ~near[to, x]
+    for name in ('small', 'sat', 'mode'):
+        k[name] = k[name].copy()
+        k[name][y[clear], x[clear]] = k[name][to[clear], x[clear]]
+    k['seam'] = k['seam'] & ~near
+
+
+def _border(gm, b, rot, edges, water, under):
+    """The relief lines, those of the map's outer edge apart (the four sides of its rectangle;
+    source-handed): ledge, every line drawn by default; border, the outer edge's own pixels, 1 a
+    black line, 2 a white one (beside the black underside, where a dark ground's black line
+    would be lost); shore, the same for the sides that are water: no line there unless the edge
+    knob asks for it. One answer a tile side, by the majority of its visible pixels, so a line
+    never starts and stops along it (user 2026-12-27, Lenalia: « pas de pointillés sur les
+    4 bords », then no line on the water's sides)."""
+    from scipy import ndimage
+    import isometric_style
+    nx, nz = gm['nx'], gm['nz']
+    blank = np.zeros(b['bg'].shape, np.uint8)
+    side = lambda e: any(np.all(np.abs(e[:, i] / 28 - v) < .01) for i, v in ((0, 0), (0, nx), (2, 0), (2, nz)))
+    beside = lambda mask: ndimage.binary_dilation(mask, np.ones((3, 3)))   # noqa: E731
+    wet, low = beside(water), beside(under)
+    border, shore = blank.copy(), blank.copy()
+    with ms.canvas(gm):
+        draw = lambda es: isometric_style.outline(blank, b['zb'], es, rot, nx, nz)[1]   # noqa: E731
+        ledge = draw([e for e in edges if not side(e)])
+        for e in edges:
+            if side(e) and (on := draw([e])).any():
+                out = shore if wet[on].mean() > .5 else border
+                out[on] = np.maximum(out[on], 2 if low[on].mean() > .5 else 1)
+    shore[(border > 0) | ledge] = 0
+    return dict(ledge=ledge | (border > 0), border=border, shore=shore)
+
+
+def _drawn(k):
+    """The kit's masks as drawn, kept apart (k['drawn']): the kit's own water and background,
+    which the effects' masks and costs read, keep their pixels, and so do coverage and depth.
+    The map's outer edge (_border) is solid whatever the knobs: its black pixels join the
+    background and its white ones the underside, where every renderer (render(), lookkit.js,
+    lookkit.h) draws a relief line in that one colour, and lose what could repaint them before
+    it. The same for any other line on the silhouette, beside the background: it fell by turns
+    on the background (black) and on the terrain's own border pixel, darkened by the background
+    it is averaged with, hence white (user 2026-12-25, Mandalia: « pas de pointillés sur les
+    bords, même si l'option est ON »). Without relief lines (flat) the back edges are white, the
+    front ones a thin line. No volumes line on the outer edge, water or not."""
+    from scipy import ndimage
+    rim = k['ledge'] & ~k['bg'] & (k['border'] == 0) & ndimage.binary_dilation(k['bg'])   # beside, not across a corner
+    out = dict(bg=(k['bg'] | rim | (k['border'] == 1)) & (k['border'] != 2), under=k['under'])
+    edge = k['ledge'] & out['bg'] | (k['border'] > 0)
     for name in ('water', 'under', 'seam', 'elem', 'ring'):
         out[name] = np.where(edge, 0, k[name]).astype(k[name].dtype)
+    out['under'] = out['under'] | (k['border'] == 2)
+    sea = (k['shore'] > 0) & ~out['bg']      # no line beside water: its pixels are the surface's, whole
+    out['water'] = out['water'] | sea
+    for name in ('under', 'seam', 'elem', 'ring'):
+        out[name] = np.where(sea, 0, out[name]).astype(out[name].dtype)
+    off = edge | ndimage.binary_dilation((k['border'] > 0) | (k['shore'] > 0), np.ones((3, 3)))
     brk = k['brk'].copy()                  # and no volumes line on them (its bridges cross the relief lines)
     for sh, a, c in ((0, np.s_[:, :-1], np.s_[:, 1:]), (3, np.s_[:-1, :], np.s_[1:, :])):
-        line = np.where((brk[a] >> sh & 4) > 0, edge[c], edge[a])      # the pair's pixel the line goes on
+        line = np.where((brk[a] >> sh & 4) > 0, off[c], off[a])      # the pair's pixel the line goes on
         brk[a] &= np.where(line, 0xFF & ~(3 << sh), 0xFF).astype(brk.dtype)
     return dict(out, brk=brk)
 
@@ -1340,6 +1401,10 @@ def render(k, params, q=None):
         g[(k['rimd'] > 0) & (k['rimd'] <= r)] = 3
     if p['volumes']:
         _volumes(g, k, p['volumes'], mask, p['fold'])
+    if p['edge'] and p['style'] in ('c2', 'c2-light'):     # the outer edge's line beside water too
+        on = (k['shore'] > 0) & ~(k['outline'] & bool(k['outline_default'] if p['outline'] is None else p['outline']))
+        g[on] = np.where((k['shore'][on] == 2) & (p['under'] >= (1 if p['style'] == 'c2-light' else 2)), 0, 3)
+        mask = mask | on
     return g, mask
 
 
@@ -1348,6 +1413,8 @@ def edges(k, g, level):
     white silhouette and the volumes knob's (a story scene keeps its greys, scene_picture.look_greys)."""
     mask = k['ledge'].copy()
     g[mask] = np.where(g[mask] >= 2, 0, 3)
+    g[k['border'] == 1] = 3                   # the map's outer edge in one colour, as drawn (_border)
+    g[k['border'] == 2] = 0
     if k['outline_default']:
         g[k['outline']] = 0
     _volumes(g, k, level, mask)
@@ -1576,7 +1643,8 @@ def kit_bytes(m, rot, units=True):
         ground, the blocks knob; 2 a tree, the trees knob; 0 the rest) -- these two since 8.
     After the stream, outside it (2026-12-22, no version change: a client that does not know
     it reads up to the stream's end and stops), f64 q_top q1 q2: the thresholds without the
-    underside (the look's `thresholds` knob 1).
+    underside (the look's `thresholds` knob 1); then (2026-12-27) u32 length and a zlib stream,
+    u8 shore[H*W]: the outer edge beside water, 1 a black line, 2 a white one (the `edge` knob 1).
     Bank planes and the units live on the window's rows of the canvas."""
     import struct
     import zlib
@@ -1619,7 +1687,8 @@ def kit_bytes(m, rot, units=True):
     z = zlib.compress(body, 6)
     head = b'T3LK' + struct.pack('<HHHHHBBI4dIHH', KIT_VERSION, W, H, top, rows, ('bank' in k) | 2 * wide | 4 * k['outline_default'],
                                  k['rim'], len(pairs), *k['q'], k['med'], len(z), len(k['matM']), len(k['elnames']))
-    out = head + z + struct.pack('<3d', *k['q_top'])
+    shore = zlib.compress(k['shore'].tobytes(), 6)
+    out = head + z + struct.pack('<3d', *k['q_top']) + struct.pack('<I', len(shore)) + shore
     with _mem_lock:
         _mem[mk] = out
     return out
@@ -1634,16 +1703,16 @@ def wire(params):
     the PS1's lighting .. 1 the wall facings equalised);relight_view (-1 by facing, 0-3 the
     master view);a view's own lighting R:relight:relight_view,...;under (the underside's grey
     0-3);thresholds (0 the whole geometry, 1 without the underside);unify (0..1);blocks (0-3);
-    trees (0, 1) -- floats in repr, read back exactly."""
+    trees (0, 1);edge (0, 1) -- floats in repr, read back exactly."""
     p = normal(params)
-    return '%d;%r;%r;%r;%r;%d;%d;%r;%r;%r;%d;%d;%d;%s;%s;%d;%d;%r;%d;%s;%d;%d;%r;%d;%d' % (
+    return '%d;%r;%r;%r;%r;%d;%d;%r;%r;%r;%d;%d;%d;%s;%s;%d;%d;%r;%d;%s;%d;%d;%r;%d;%d;%d' % (
         STYLES.index(p['style']), p['contrast'], p['brightness'], p['shadow'], p['colour'],
         -1 if p['rim'] is None else p['rim'], -1 if p['outline'] is None else p['outline'], p['matter'],
         p['crisp'], p['light'], p['seams'], p['features'], local(p),
         ','.join('%s:%d' % kv for kv in sorted(p['offsets'].items())),
         ','.join('%s=%d' % (n, TREATMENTS.index(t)) for n, t in p['elements'].items()), p['volumes'], p['fold'], p['relight'], p['relight_view'],
         ','.join('%s:%r:%d' % (r, v['relight'], v['relight_view']) for r, v in p['views'].items()), p['under'],
-        p['thresholds'], p['unify'], p['blocks'], p['trees'])
+        p['thresholds'], p['unify'], p['blocks'], p['trees'], p['edge'])
 
 
 def from_wire(line):
@@ -1651,8 +1720,8 @@ def from_wire(line):
     Look taps of a minute sent as one state, not step by step). Only a local look travels so
     (the kit computes it), so the percentiles are the default ones."""
     f = line.strip().split(';')
-    if len(f) not in (19, 20, 21, 22, 25):
-        raise ValueError('look wire: %d fields, 25 expected' % len(f))
+    if len(f) not in (19, 20, 21, 22, 25, 26):
+        raise ValueError('look wire: %d fields, 26 expected' % len(f))
     if f[12] != '1':
         raise ValueError('look wire: not a local look (its percentiles do not travel)')
     num = lambda v: int(v) if int(v) >= 0 else None
@@ -1669,7 +1738,8 @@ def from_wire(line):
         thresholds=int(f[21]) if len(f) > 21 else DEFAULT['thresholds'],
         unify=float(f[22]) if len(f) > 22 else DEFAULT['unify'],
         blocks=int(f[23]) if len(f) > 22 else DEFAULT['blocks'],
-        trees=int(f[24]) if len(f) > 22 else DEFAULT['trees']))
+        trees=int(f[24]) if len(f) > 22 else DEFAULT['trees'],
+        edge=int(f[25]) if len(f) > 25 else DEFAULT['edge']))
 
 
 def snapshot(m, line, taps=0, author='user'):
@@ -1682,6 +1752,8 @@ def snapshot(m, line, taps=0, author='user'):
     new['percentiles'] = normal(ms.decision(m, 'look'))['percentiles']
     if len(line.strip().split(';')) < 22:   # a console built before the thresholds knob keeps the PC's
         new['thresholds'] = normal(ms.decision(m, 'look'))['thresholds']
+    if len(line.strip().split(';')) < 26:   # nor the edge knob
+        new['edge'] = normal(ms.decision(m, 'look'))['edge']
     if new == normal(ms.decision(m, 'look')):
         return None
     ms.decide(m, 'look', {k: v for k, v in new.items() if v != DEFAULT[k]}, author,

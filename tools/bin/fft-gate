@@ -782,7 +782,7 @@ def server_tree_update(a):
     8091 listens; the records are set aside (kept in ~/workspace/.fft-gate/aside/DATE), the
     tree checked out (-f: its modified records are in the copy), the records copied back over
     main's (live wins; the ledger as a union; the built map catalogue stays main's: the live
-    one had kept its sizes of 2026-12-09), and the generated data taken from the gate's tree (its
+    one had kept its sizes of 2026-12-09), and the generated data, headers and packages taken from the gate's tree (its
     own, never rebuilt, dated from 2026-12-20: the effect films crashed on it, 2026-12-25).
     Holds the snapshot lock meanwhile."""
     import socket
@@ -817,14 +817,20 @@ def server_tree_update(a):
             if not dst.exists() or dst.read_bytes() != data:
                 dst.write_bytes(data)
                 n += 1
+    # the generated files alone (git ignores them): the headers too, and the built packages the
+    # effect films install (2026-12-27: a week behind, chapter_packages.py refused every film)
     data = 0
-    for d in ('', 'campaign/data', 'opening/data'):
-        for f in sorted((TREE / 'games/fft' / d).glob('*' if d else '*.bin')):
-            dst = SERVER_TREE / 'games/fft' / d / f.name
-            if f.is_file() and not f.is_symlink() and (not dst.exists() or dst.read_bytes() != f.read_bytes()):
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(f, dst)
-                data += 1
+    made = git('ls-files', '-o', '-i', '--exclude-standard', '--', 'games/fft', cwd=TREE).splitlines()
+    for f in (Path(x) for x in made):
+        d = str(f.parent.relative_to('games/fft'))
+        if not (f.suffix in ('.bin', '.h', '.inc') and d in ('.', 'campaign/data', 'opening/data')
+                or d.startswith('campaign/x/build-packages')):
+            continue
+        src, dst = TREE / f, SERVER_TREE / f
+        if src.is_file() and not src.is_symlink() and (not dst.exists() or dst.read_bytes() != src.read_bytes()):
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+            data += 1
     lk.release()
     print('fft-gate: %d generated data files taken from the gate\'s tree' % data)
     print('fft-gate: server tree %s -> %s; %d live records copied back over main (%d differed before, %d now); '
