@@ -224,9 +224,9 @@ layer's cleared rows) is one `movem.l` of five zero registers a row: 9,360 -> 3,
 cycles a call, ~10k a pan frame at Orbonne's moat before. `unit_at_cell` (asked by
 every Move dot) and `unit_picto` (five status bytes per unit drawn) walk a pointer
 instead of indexing `st.unit[i]`, whose multiply by `sizeof(Unit)` cost ~70 cycles
-each time: ~5.8k a scrolling frame for the dots. Cursor (`blit24`, ~2.3k a frame)
-and an asm `arc_trace` (4,337 cycles a call against C's 4,202) were tried and left
-in C.
+each time: ~5.8k a scrolling frame for the dots. An
+asm `arc_trace` (4,337 cycles a call against C's 4,202) was tried and left in C. The
+cursor's tile is in asm since 2026-12-27 (`tile_blit.inc`, for the resident's bytes).
 
 **Spending RAM on the scroll.** Copying the view in one pass (both loop variants
 kept) saves ~12k on the frames that keep the view, for ~150 resident bytes; caching

@@ -104,7 +104,7 @@ def sprite_rows(s, inside=False):
 def body_records(name, typ, body, shp):
     """The block of sheet `name` (units.body_block order): (record, picture) per frame."""
     shapes = units.shp_frames(shp)
-    poses = [units.sprite(units.page(body, shp, k), shapes[k], look=units.approved_look(name, k)) for k in units.ARMED[typ]]
+    poses = [units.sprite(units.page(body, shp, k), shapes[k], look=units.approved_look(name, k)) for k in units.armed_frames(name, typ)]
     still = [units.sprite(units.page(body, shp, k), shapes[k], units.LIFT.get(k, 0), units.approved_look(name, k))
              for k in units.STILL]
     gestures = [units.sprite(units.page(body, shp, k), shapes[k], units.LIFT.get(k, 0), units.approved_look(name, k))

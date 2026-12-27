@@ -11,7 +11,8 @@ int main(void)
     for(n=0;n<13;n++)assert(!core_view_rows(p,n,202));
     assert(!core_view_rows(p,9010,202));assert(core_view_rows(p,9011,202)==202);
     word(p+10,16);assert(!core_view_rows(p,32000,202));word(p+10,32);      // the former bands
-    word(p+4,1);assert(!core_view_rows(p,32000,202));word(p+4,0);
+    word(p+4,1);assert(!core_view_rows(p,32000,202));                      // the rows above the window: even, whole
+    word(p+4,26880);assert(core_view_rows(p,32000,202)==202);word(p+4,26882);assert(!core_view_rows(p,32000,202));word(p+4,0);
     word(p+8,0);assert(!core_view_rows(p,32000,202));word(p+8,9000);
     for(n='4';n<='B';n++){p[1]=(u8)n;assert(!core_view_rows(p,32000,202));} // by rows: refused
     p[1]='D';word(p+2,16544);assert(core_view_rows(p,32000,202)==188);

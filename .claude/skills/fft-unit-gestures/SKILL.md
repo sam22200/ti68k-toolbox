@@ -121,6 +121,8 @@ Mediator, Oracle, Geomancer, Samurai, Calculator and Bard; J2 for Archer, Chemis
 (gun); L1 for Thief; nothing for Knight, Lancer, Ninja, Dancer (without the Dance) and Mime.
 A generic with a second command outside its job (a Knight who steals) then falls back on
 pictures every body has: a spell on C8's arms up, a bow on F1, a theft on the kneel.
+**Shipped in Chapter I** (Dorter, 2026-12-27): KNIGHT_M (none, 5,169 bytes of LZSA1), ARCHER_M (J2, 5,367),
+WIZARD_M (K4, 5,472; its rod drawn on frame 84). The first two wear the disc's palette 2 (`units.PALETTE`), as at Orbonne.
 
 Whole game, that way: about 46 KB (generic 20, played 13, the other named humans 12). Chapter I:
 about 25 KB (generic 20; Ramza, Delita, Algus, Wiegraf, Agrias and Gafgarion 5). The Lucavi and

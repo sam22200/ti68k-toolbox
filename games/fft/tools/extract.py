@@ -340,7 +340,7 @@ KEEP_UNDERSIDE = {
 MAP_CROP = {
     16:  (176, 33),   # Inside of Limberry Castle: 18,480, nothing lost
     26:  (195, 62),   # Weapon storage of Yardow: 18,404, nothing lost
-    32:  (194, 60),   # Slums in Dorter: 18,480, 26 head rows, no ground
+    32:  (194, 60),   # Slums in Dorter: 18,480, 60 head rows of view 2 drawn from the archive (build.HEADS)
     62:  (180, 74),   # Chapel of Orbonne: 18,432, the empty vault above the room
     88:  (198, 32),   # Finath River: 18,464, 6 head rows
     100: (164, 58),   # Public Cemetery: 18,472, 16 head rows
@@ -917,6 +917,8 @@ def view_info(bank, max_rows=202, color_max=16544, depth_max=18488):
     rows,remainder=divmod(colors,2*stride)
     if banded:
         packed,=struct.unpack_from('>H',bank,8)
+        if mask and bank[:2]==b'RC' and not mask&1 and mask+5120<=len(bank):
+            mask=0                       # the rows above the window (band_views.with_head)
         if not packed or 10+packed>=len(bank) or mask:
             raise ValueError('Banded section leaves the bank, or a width mask remains')
     if (not rows or rows>max_rows or remainder or colors>color_max or

@@ -54,6 +54,7 @@ first heading is its entry here, so make it say what the file is for.
 - [fft-debug](../../.claude/skills/fft-debug/SKILL.md) -- FFT debugging — find why the calculator shows something the PC does not
 - [fft-map-extraction](../../.claude/skills/fft-map-extraction/SKILL.md) -- FFT map extraction
   - [c2-pipeline.md](../../.claude/skills/fft-map-extraction/references/c2-pipeline.md) -- C2 recipe and measured Zeklaus control
+  - [tall-maps.md](../../.claude/skills/fft-map-extraction/references/tall-maps.md) -- Maps too tall for the engine: what to do when some heights do not fit
   - [water-and-falls.md](../../.claude/skills/fft-map-extraction/references/water-and-falls.md) -- Water, still or falling: detecting it on a map and the approved looks
   - [weather.md](../../.claude/skills/fft-map-extraction/references/weather.md) -- Weather and ambient effects: what is already coded, and where
 - [fft-monsters](../../.claude/skills/fft-monsters/SKILL.md) -- FFT monsters: sizes, cost, and how to keep them fast

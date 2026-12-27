@@ -36,7 +36,11 @@ CHARS = [('RAMZA', 'RAMUZA', 'TYPE1'), ('DELITA', 'DILY', 'TYPE1'), ('SQUIRE_M',
          ('SQUIRE_F', 'MINA_W', 'TYPE1'), ('CHEMIST_M', 'ITEM_M', 'TYPE2'), ('CHEMIST_F', 'ITEM_W', 'TYPE2')]
 # The bodies the campaign's battles add after those six (tools/common_actors.py), in the chapters'
 # order: a guest keeps his number (UG_*, save.gfx) from one battle to the next, so append only.
-EXTRAS = [('ALGUS', 'ARU', 'TYPE1'), ('THIEF_M', 'THIEF_M', 'TYPE1')]
+EXTRAS = [('ALGUS', 'ARU', 'TYPE1'), ('THIEF_M', 'THIEF_M', 'TYPE1'), ('KNIGHT_M', 'KNIGHT_M', 'TYPE1'),
+          ('ARCHER_M', 'YUMI_M', 'TYPE1'), ('WIZARD_M', 'KURO_M', 'TYPE2')]
+# Their palette of the sheet when it is not the first: Orbonne's enemies' (opening_assets.py), whose
+# pictures are already in the banks (the user, 2026-12-27, rather than Dorter's own green, 3)
+PALETTE = {'KNIGHT_M': 2, 'ARCHER_M': 2}
 # TYPE1 and TYPE2 alike: the idle 9-13 front, 14-18 back; then each pose front, back (TYPE1.SEQ:
 # hit 19 / 20 (animations 66-69), the swing's wind-up 27 / 29 and its blow 31 / 33 (52-57),
 # kneeling 21 / 22 (HP low), lying KO 23 / 24 (the end of 102-105), the throw 28 / 30 after the
@@ -60,9 +64,13 @@ ARMED = {'TYPE1': (86, 87, 89, 90, 135, 136, 138, 139),
 STILL = (25, 26)
 # The gestures' own pictures (skill fft-unit-gestures), front then back: K4's sway (two), J2's
 # aim, L1's half crouch. The gestures' other pictures are the poses above (the user, 2026-12-25).
-# A sheet not ripped yet (GESTURE_SHEETS) stands in with pictures it already has: no new record.
+# A sheet stands in for those it does not rip (GESTURE_SHEETS) with pictures it already has: no new
+# record. The Wizard sways from the front alone, as the original's charge does (0x2b).
 GESTURES = (35, 36, 121, 19, 37, 38, 170, 20)
-GESTURE_SHEETS = ('RAMUZA', 'RAMUZA2')           # TYPE1; Ramza at the Academy, at Orbonne
+# An armed picture another one of the sheet stands for: 8 pixels apart, the body under BODY_BUDGET
+ARMED_AS = {'KURO_M': {79: 84}}
+GESTURE_SHEETS = {'RAMUZA': GESTURES, 'RAMUZA2': GESTURES,   # Ramza at the Academy, at Orbonne
+                  'YUMI_M': (121, 170), 'KURO_M': (35, 36, 37)}
 STAND_IN = {'TYPE1': (27, 27, 87, 21, 29, 29, 136, 22),
             'TYPE2': (27, 27, 79, 21, 29, 29, 144, 22)}
 FACING_N = 4 + len(STILL) // 2 + len(GESTURES) // 2   # per facing: 4 armed, DEFEND, 4 gestures
@@ -71,7 +79,20 @@ BODY_N = 4 * FACING_N            # front, back, then both mirrored
 
 def gesture_frames(name, typ):
     """The 8 SHP frames of sheet BATTLE/<name>.SPR's gestures, in GESTURES order."""
-    return GESTURES if name in GESTURE_SHEETS else STAND_IN[typ]
+    own = GESTURE_SHEETS.get(name, ())
+    same = ARMED_AS.get(name, {})
+    return tuple(k if k in own else k - 1 if k in (36, 38) and k - 1 in own else same.get(s, s)
+                 for k, s in zip(GESTURES, STAND_IN[typ]))
+
+
+def armed_frames(name, typ):
+    return [ARMED_AS.get(name, {}).get(k, k) for k in ARMED[typ]]
+
+
+def recolour(name, spr):
+    """The sheet of body `name` (EXTRAS) with its palette first, the one sprite() reads."""
+    at = 32 * PALETTE.get(name, 0)
+    return spr[at:at + 32] + spr[32:]
 
 
 def body_block(armed, still, gestures, mirror):

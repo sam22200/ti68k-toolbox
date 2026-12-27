@@ -314,6 +314,8 @@ static void __attribute__((noinline)) surf_want(Surf *s, u8 k)
 #ifndef SURF_AC_LEND
 #define SURF_AC_LEND 12                  // entries at most (Gariland's 38 tiles: 12)
 #endif
+#define SURF_AC_BOTH 17                  // ...and with a part under the tiles (op 8): 15 stay live,
+                                         // more than the 13 actors a frame draws
 #if MOD_CORE
 #define SURF_AC acache
 #define SURF_AK ac_key
@@ -1550,6 +1552,8 @@ static void __attribute__((noinline)) surf_link(void)
                 used = 1;
         }
         if (used) continue;
+        if ((u8 *)s->wt > surf_box.blk[k] && (u8 *)s->wt < surf_box.blk[k] + AC_N * UNIT_FB
+            && surf_box.blk[k] == (u8 *)SURF_AC[SURF_AL]) continue;   // under the tiles (op 8): it stays
         if (surf_box.ent[k]) surf_box.ent[k](1, s, &M);
         surf_give(surf_box.blk[k]);
         surf_box.blk[k] = RT_NULL; surf_box.ent[k] = RT_NULL;
@@ -1576,6 +1580,13 @@ static u16 surf_setup_op(u8 op, u8 a)
         // bit 7: the battle-start draw's part, given back within its frame (op 6), so it may
         // take any of the cache but one entry, tiles lent or not (2026-12-21: band 2's 4,784-
         // byte draw part no longer needs a heap block of its own)
+        if (surf_lend && surf && surf->lent && SURF_AL == AC_N - surf->lent && a + surf->lent <= SURF_AC_BOTH) {
+            // under the tiles (Dorter's 29c + 9c, 408 bytes short, 2026-12-27). They stay where
+            // they are for good (lent 0: no view gives entries back), so the part is the tail's
+            // first entry and surf_give, unchanged, returns the whole of it
+            a += surf->lent; surf->lent = surf->lmax = 0;
+            return surf_take(a);
+        }
         return SURF_AL == AC_N && (a & 128 ? (u8)(a & 127) < AC_N
                                            : surf_lend && a <= SURF_AC_LEND) ? surf_take(a & 127) : 0;
     case 5:                              // (the layout the checks read in RAM: module.py)

@@ -30,6 +30,7 @@
 // 2026-12-14 a battle starts with 14,112 / 13,112 free at Orbonne / Gariland,
 // campaign/RESIDENT_BUDGET.md; Zeklaus not re-measured.)
 #define FFT_CORE_DEPTH_MAX 18520U
+#define VIEW_HEAD 64                       // rows of scenery above a view's window (view_format.h)
 // The companion image's block (campaign/COMPANION.md), reserved at battle start whatever its
 // current size: tools/module.py refuses a bigger image, fft.c a bigger loaded one. Raise it
 // with the image (a core change); the battle's RAM requirement counts it.

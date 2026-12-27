@@ -17,6 +17,7 @@ taste of ours. A picture that breaks a **mandatory** line is not shown as finish
 | **Secondary objects outlined** (chair, crate, stool) | scenes | proposed scene by scene; the user decides |
 | Windows, doors, carpets, wall panels | scenes | proposed only when it helps |
 | **White outline around every character** | everywhere | **mandatory** |
+| **No scenery cut to white**: what a view's window leaves out above is still drawn, at least its edges (below) | battle maps | **mandatory** (2026-12-27) |
 
 - A scene on a battle map takes that map's rip, edges included. A scene on its own map gets the
   same edges: a raw extraction (« mal rippée », 11C, 2026-12-22) is never a finished scene.
@@ -34,6 +35,14 @@ decision, whose `edges` turns the lines on: 1 heights and silhouettes, 2 the fol
 the folds scribble over a bed (00D). `own` keeps the scene's own greys under the lines: take it when the map
 look's harder greys lose a texture worth keeping (001's parquet); a ringed object then keeps its own drawing.
 People in front of a **white** object lose their white outline: darken it (`shade`, 01A's tablecloth, dark blue on the PS1). A decision by the user is recorded in the Studio; ours are proposals.
+
+### A map too tall for the engine
+
+A view holds 202 rows; above its window the screen is white, a unit on a high roof floats (Dorter, 32). **Look for it
+at every rip**, and never leave it white: the missing rows are drawn whole from the archive (the user took the whole
+picture over the edges alone, 2026-12-27; same cost), with their top edge, their Move and attack squares, and a
+camera that climbs to them. How, the maps concerned, the limits to tell the user:
+[tall-maps.md](../fft-map-extraction/references/tall-maps.md).
 
 ## Greys
 

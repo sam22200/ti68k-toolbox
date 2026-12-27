@@ -150,7 +150,10 @@ static int stage(void)
     if (s == 0 || s == 7) return B(end) ? 2 : 1;     /* OPEN_PLAY, OPEN_BEGIN */
     if (s == 4 || s == 5) return 2;                  /* OPEN_AFTER, OPEN_DONE */
     for (n = script ? get(desc + script + 1, 1) : 0, i = 0; i < n; i++)
-        if (get(desc + script + 2 + 8 * i, 1) == s) return get(desc + script + 4 + 8 * i, 1) & 1 ? 2 : 0;
+        if (get(desc + script + 2 + 8 * i, 1) == s) {
+            unsigned f = get(desc + script + 4 + 8 * i, 1);
+            return f & 1 ? 2 : f & 64 ? 1 : 0;       /* MS_AFTER; MS_CUE: lines during the battle, its tune goes on */
+        }
     return 0;
 }
 

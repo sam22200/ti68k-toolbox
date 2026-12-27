@@ -96,7 +96,7 @@ void _main(void)
             }
             mk.l = lrows; mk.d = lrows; mk.m = mrows;
             mk.x = (s16)(rnd() % (sc_bytes * 8 + 48));
-            mk.y = (s16)(rnd() % (sc_h + 40)) - 30;
+            mk.y = (s16)(rnd() % (sc_h + 10));   // never above the scene (ensure_scene)
             mk.rows = (s16)(rnd() % (ROWS + 1));
             mk.depth = (u8)rnd();
             mk.edges = rnd() % 3 ? 0 : (u8)(rnd() & 15);

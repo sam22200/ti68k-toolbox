@@ -112,13 +112,15 @@ def seed_file(cache):
 
 # The story battles the player travels to (their deployment step is `from_map`): from the world map
 # the walk moves the hand onto each place, enters it, and the cycle of KEYS goes on from there.
-GARILAND, MANDALIA, IGROS, SWEEGY = 7, 25, 3, 27          # the save's location: the map's place + 1
+GARILAND, MANDALIA, IGROS, SWEEGY, DORTER = 7, 25, 3, 27, 10          # the save's location: the map's place + 1
 HAND = {(GARILAND, MANDALIA): (('LEFT', 24), ('UP', 6)), (MANDALIA, IGROS): (('UP', 26), ('LEFT', 12)),
-        (IGROS, SWEEGY): (('RIGHT', 58), ('DOWN', 20)), (MANDALIA, SWEEGY): (('RIGHT', 50), ('UP', 2))}
+        (IGROS, SWEEGY): (('RIGHT', 58), ('DOWN', 20)), (MANDALIA, SWEEGY): (('RIGHT', 50), ('UP', 2)),
+        (SWEEGY, DORTER): (('RIGHT', 20), ('DOWN', 13))}
 # band: where the party stands when it may leave and the story flag set by then, then its trips: the
 # place, the flag its scenes set (on leaving or on arriving; 0: the battle waits there)
 TRAVEL = {10: (GARILAND, 2, ((MANDALIA, 8), (MANDALIA, 0))),       # (Ramza's father's scene keeps it at Gariland)
-          12: (MANDALIA, 16, ((IGROS, 64), (SWEEGY, 0)))}
+          12: (MANDALIA, 16, ((IGROS, 64), (SWEEGY, 0))),
+          14: (SWEEGY, 128, ((DORTER, 0),))}
 
 
 def travel(emu, band):
@@ -228,7 +230,8 @@ def main():
     res, never = [r for r in res if 'force' in r], [r for r in res if 'force' not in r]
     for r in res:                        # (a draw part the heap cannot take goes into the pose cache:
         # no heap block of its size to walk)
-        r['draw'] = r['pick'][0] if r['force']['ids'] and r['pick'][0] <= r['pick'][1] else 0
+        r['draw'] = r['pick'][0] if r['force']['ids'] and r['pick'][0] <= r['pick'][1] and r['draws'] > 1 else 0
+        # (one draw: the map's own set alone, no part to draw it)
     th = [threading.Thread(target=scenario_auto, args=(state, a.seconds, r.setdefault('play', {}), r['force'], r['draw']))
           for r, (state, _) in zip(res, starts)]
     for t in th: t.start()

@@ -44,6 +44,14 @@ static void bn_draw(void)
 {
     const u8 *bank = UI_SHARED(BANNERS);
     u8 line;
+    if (st.banner_t >= W->bn_end - DK_N) {   // read: the shade leaves
+#ifdef FFT_CHAPTER
+        if (st.open_next) {              // ...or the cue it held (banner_setup.inc), as map_cue set it
+            st.open_stage = st.open_next; st.open_next = st.banner = W->status_i = 0; st.open_beat = CUE_NEW;
+        }
+#endif
+        return;
+    }
     for (line = 0; line < (st.banner == BN_START ? 2 : 1); line++) {
         u8 k = bn_line(st.banner, line), r;
         const u8 *g;u8 width=bn_width[k];
@@ -59,17 +67,17 @@ static void bn_draw(void)
         const u8 *d = l + size, *m = d + size;
         s16 c = (s16)(st.banner_t - W->bn_t0[line]) * BN_SPEED + ((RT_W - width) >> 1);
         u8 full;
-        u16 tail = 0;
-        if (st.banner_t <= W->bn_t0[line] || st.banner_t >= W->bn_end - DK_N) continue;
+        u16 tail = 0, o;
+        if (st.banner_t <= W->bn_t0[line]) continue;
         if (c > RT_W) c = RT_W;
         c -= g[0];
         if (c <= 0) continue;
         full = (u8)(c >> 4);
         if (full >= g[3] / 2) full = g[3] / 2;
         else if (c & 15) tail = (u16)(0xFFFFU << (16 - (c & 15)));
-        for (r = 0; r < g[2]; r++, l += g[3], d += g[3], m += g[3]) {
-            u8 *sl = (u8 *)rt_light + (BN_Y + g[1] + r) * RT_PBYTES + (g[0] >> 3);
-            u8 *sd = (u8 *)rt_dark + (BN_Y + g[1] + r) * RT_PBYTES + (g[0] >> 3);
+        o = (u16)((BN_Y + g[1]) * RT_PBYTES + (g[0] >> 3));
+        for (r = g[2]; r; r--, l += g[3], d += g[3], m += g[3], o += RT_PBYTES) {
+            u8 *sl = (u8 *)rt_light + o, *sd = (u8 *)rt_dark + o;
             s16 w;
             mask_words(l, d, m, sl, sd, full);  // screen & ~mask | picture & mask
             w = full;

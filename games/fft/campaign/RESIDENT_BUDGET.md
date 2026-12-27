@@ -31,6 +31,10 @@ when a bank reached 65,284 bytes for 65,000 -- were found by reading the numbers
   ttpack reads (its `-v`: last byte - 600 + 1), and ld-tigcc refuses the program when that
   size minus its size word and tag passes `MAX_TIOS_FILE_SIZE` (0xFFEA): 65,517, tighter
   than the patched ttpack's 65,535 below. Margins here are against 65,517.
+  **The calculator stops earlier** (2026-12-27, ti3ds-pc, installed packages): 65,385 bytes start, 65,425 end in AMS
+  error 670 (memory) as the battle is launched, with 148 KB free. The build says nothing: `ram-check` does ("the battle
+  never started"). Count about 130 bytes less than the printed margin until the exact wall is found. Same day: `blit24`
+  (516 bytes of C, a general clip for two screen-only callers) became `tile_blit.inc` in asm, resident 65,389 -> 65,163.
 - **`module.py` fails with the banks and the cure**: the bank sizes, which is over, and the
   `placement.py banks` line to run. The Makefile names its special images (`--companion
   MOD_COMPANION`, `--own MOD_SURF,MOD_SCENARIO`), so an image's id lives in `fft.h` alone.

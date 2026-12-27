@@ -134,10 +134,7 @@ static void trials(void)
         st.camx=0;st.camy=100;cam_target(&st.camx,&st.camy);hl_seq++;render();
         shot("cursor-masked");
         // Same image and tile, deliberately replay the prior full-marker fallback.
-        {Marker mk;marker(0,best,0,&mk);dst_screen(st.camx,st.camy);
-            PlaneWord inverse[24];u8 row;
-            for(row=0;row<mk.rows;row++)inverse[row]=mk.m[row]&~mk.l[row];
-            blit24(mk.x,mk.y,mk.rows,inverse,inverse,mk.m);}
+        {Marker mk;marker(0,best,0,&mk);dst_screen(st.camx,st.camy);tile_blit(&mk,mk.m,1);}
         shot("cursor-prior-full-fallback");
     }
 #endif

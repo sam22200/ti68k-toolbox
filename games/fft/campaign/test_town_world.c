@@ -9,7 +9,7 @@ static void tap(u32 key){assert(sw_step(key));assert(sw_step(0));}
 int main(int argc,char **argv)
 {
     Save initial,back;u8 n;assert(argc==3);sw_init(0);assert(bank&&shop&&service_gates);
-    save.flags[0]|=12;                      // the father's scene seen, Mandalia's battle won: the story no longer stops the party there
+    save.flags[0]|=12;save.flags[1]|=1;     // the father's scene seen, Mandalia's and Dorter's battles won: the story no longer stops the party there
     for(n=0;n<FSH_ROLLS;n++)((u8 *)shop)[FSH_ROLL+6*n]=255;   // no random battle on these journeys (test_worldmap.c has them)
     initial=save;
     if(!strcmp(argv[1],"travel")) {
