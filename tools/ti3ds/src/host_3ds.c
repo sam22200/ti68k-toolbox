@@ -1737,6 +1737,7 @@ static u8 *fl_user, *fl_ready;                        /* the user's machine whil
 static size_t fl_user_n;
 static u32 fl_ready_n;
 static char fl_ready_path[200];
+static unsigned fl_ready_gen;                        /* its writes when it was read: the PC may send a newer one */
 
 static void fl_end(int state, const char *why)
 {
@@ -1757,16 +1758,19 @@ static void fl_end(int state, const char *why)
 static int fl_service(void)
 {
     char err[96], path[200];
+    unsigned gen;
     if (fl.state == FL_ASKED) {
         fl.t0 = osGetTime(); fl.err[0] = 0; fl.pct = 0;
         if (!emu_booted()) { fl_end(FL_FAILED, "no calculator"); return 0; }
         snprintf(path, sizeof path, ROOT "/%s", fl.plan);
         if (!(fl_plan = fxfilm_plan_load(path, err, sizeof err))) { fl_end(FL_FAILED, err); return 0; }
         snprintf(path, sizeof path, ROOT "/%s", fxfilm_plan_state(fl_plan));
-        if (strcmp(path, fl_ready_path)) {               /* the map's battle, kept for its next choice */
+        gen = api_fs_gen(fxfilm_plan_state(fl_plan));
+        if (strcmp(path, fl_ready_path) || gen != fl_ready_gen) {   /* the map's battle, kept for its next choice */
             free(fl_ready); fl_ready_path[0] = 0;
             if (!(fl_ready = slurp(path, &fl_ready_n))) { fl_end(FL_FAILED, "no battle state"); return 0; }
             snprintf(fl_ready_path, sizeof fl_ready_path, "%s", path);
+            fl_ready_gen = gen;
         }
         if (!(fl_user_n = t3s_save(&fl_user))) { fl_end(FL_FAILED, "the calculator not saved"); return 0; }
         if (t3s_load(fl_ready, fl_ready_n, err, sizeof err)) { fl_end(FL_FAILED, err); return 1; }

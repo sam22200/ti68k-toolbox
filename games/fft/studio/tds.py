@@ -181,11 +181,11 @@ def maps_list(shown=None, v=None):
     (map TAB light TAB name TAB rip state TAB pack TAB pictos); the pictos: L looks proposed,
     P decisions proposed, T the last Rip + test passed / X failed, R really ripped, then the
     original's forced weather W rain, O storm, N snow (mapstudio.FORCED_PICTO); the light is the Studio's verdict for the
-    maps it has open (and the one being sent, `shown` with its verdict `v`), else the
-    inventory's."""
+    maps it has open (the one being sent, `shown`, with its verdict `v`; the others' as last
+    known, mapstudio.lights), else the inventory's."""
     import catalog as cat
     c = cat.catalog()
-    light = {x['map']: x['light'] for x in ms.maps()}
+    light = ms.lights()                      # as last known: never made while a map waits
     if shown is not None:
         light[shown] = v['light']
     order = {p: k for k, (p, _) in enumerate(cat.PACKS)}
@@ -338,11 +338,13 @@ def payload(m, pictures=True):
     files['maps.txt'] = maps_list(m, v)
     files['scenes.txt'] = scenes_list()
     files['info.txt'] = info(m, v, rec)
+    import fxprev
     import look
-    files['map.txt'] = ('map=%d\nname=%s\nlight=%s\nhead=%s\nwater=%s\nwatertone=%s\nwtiles=%d\nkeep=%s\nlook=%s\nlookp=%s\nlookseed=%s\n' % (   # last: the console reads it first
+    files['map.txt'] = ('map=%d\nname=%s\nlight=%s\nhead=%s\nwater=%s\nwatertone=%s\nwtiles=%d\nfxkey=%s\nkeep=%s\nlook=%s\nlookp=%s\nlookseed=%s\n' % (   # last: the console reads it first
         m, _flat(rec['name']), ms.LIGHT_FR[v['light']], _flat(head)[:190],
         ms.decision(m, 'water') or 'none', ms.decision(m, 'water_tone') or 'light',   # played over the TI view
         ms.water_tiles(m),                     # the Look page's water setting shows only with water
+        fxprev._key(m),                        # the console drops the films of another state of the map
         ','.join(map(str, ms.decision(m, 'orientations') or (0, 1, 2, 3))),   # Décis.' kept views
         _flat(look.describe(ms.decision(m, 'look'), m))[:120], look.wire(ms.decision(m, 'look')),
         look.wire(ms.seeded(m)['decisions']['look']['value']))).encode()
@@ -501,7 +503,8 @@ def fxprev_ask(host, token, m, rot, water, weather):
     background: studio/fxprev.fxa, then studio/fxprev.txt naming it with the console's own key
     (map:rot:water:weather as it sent them), so a film for an older choice is never shown, and
     the window's place in the view on its second line (x y: 0 0, the whole view), then what
-    the battle's camera reaches of it (x0 y0 x1 y1: the rest is greyed). Then the
+    the battle's camera reaches of it (x0 y0 x1 y1: the rest is greyed), and on its third the
+    route it was filmed on (map.txt's fxkey: the console ignores another's). Then the
     map's battle and plan (fxprev.push): the console films its next choices itself."""
     import threading
     key = '%03d:%d:%s:%s' % (m, rot, water, weather)
@@ -521,18 +524,19 @@ def fxprev_ask(host, token, m, rot, water, weather):
                 for tok in filter(None, t_.split(',')):
                     i, _, z = tok.partition(':')
                     ts.append(dict(id=i, tiles=fx_tiles(m_, i)) if fx_kind(i) == 'spot' else dict(id=i, zone=z or 'all'))
+                route = fxprev._key(m_)              # (before: a change meanwhile makes it an old film)
                 try:
                     data, cam = fxprev.film(m_, rot_, ws, ts)
                 except Exception as x:               # said on the PC and on the console (a "!" line:
                     ms.event('fxprev-error', map=m_, error=str(x)[:300])   # user 2026-12-20, never
                     if not st.get('want'):           # a wait that cannot end)
                         why = (str(x).strip().splitlines() or [type(x).__name__])[-1][:90]
-                        req(host, token, 'PUT', '/fs/studio/fxprev.txt', ('%s\n!%s\n' % (key_, why)).encode())
+                        req(host, token, 'PUT', '/fs/studio/fxprev.txt', ('%s\n!%s\n%s\n' % (key_, why, route)).encode())
                     continue
                 if st.get('want'):                   # already stale: the next one
                     continue
                 req(host, token, 'PUT', '/fs/studio/fxprev.fxa', data)
-                req(host, token, 'PUT', '/fs/studio/fxprev.txt', ('%s\n%s\n' % (key_, ' '.join(map(str, cam)))).encode())   # the film's place, the camera's reach
+                req(host, token, 'PUT', '/fs/studio/fxprev.txt', ('%s\n%s\n%s\n' % (key_, ' '.join(map(str, cam)), route)).encode())   # the film's place, the camera's reach
                 try:                                 # the next choices: filmed by the console itself
                     fxprev.push(m_, host, token)
                 except Exception as x:

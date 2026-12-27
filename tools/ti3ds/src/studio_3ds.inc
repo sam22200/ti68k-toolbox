@@ -168,6 +168,7 @@ static int st_fx_live_px(int ix, int iy, int f);
 static int st_fx_unseen(int ix, int iy);
 static int st_fxp_r[4];
 static void st_fx_main_keys(void);
+static void st_fxp_route_set(const char *route);
 static int st_live_f = -1;               /* st_picture: the film's frame drawn on the TI picture, -1 none */
 static void st_fx_top(void);
 static void st_look_step(const char *what, const char *said);
@@ -432,7 +433,7 @@ static char *st_field(char **p)
 static const char *studio_load(void)
 {
     static const char *kinds[2] = { "ps1", "ti" };
-    char path[200], line[400];
+    char path[200], line[400], route[24] = "";
     FILE *f;
     int k, r, held;
     int keep = st_lp_dirty, prev_map = st_map, ok_was = st_lp_ok;   /* taps not sent yet (or sent and */
@@ -461,6 +462,7 @@ static const char *studio_load(void)
         }
         else if (!strcmp(line, "watertone")) st_water_tone = st_tone_of(v);
         else if (!strcmp(line, "wtiles")) st_wtiles = atoi(v);
+        else if (!strcmp(line, "fxkey")) snprintf(route, sizeof route, "%s", v);
         else if (!strcmp(line, "keep")) {
             const char *c;
             for (st_keep = 0, c = v; *c; c++) if (*c >= '0' && *c <= '3') st_keep |= 1 << (*c - '0');
@@ -469,6 +471,7 @@ static const char *studio_load(void)
         else if (!strcmp(line, "lookseed")) st_lp_seed_ok = st_parse_look(v, &st_lp_seed);
     }
     fclose(f);
+    st_fxp_route_set(route);
     if (st_map != prev_map) st_lp_flying = 0;
     else if (st_lp_flying && st_lp_ok && st_lp_same(&st_lp, &st_lp_flight)) st_lp_flying = 0;   /* the PC has it */
     held = (keep || st_lp_flying) && st_map == prev_map;
@@ -2048,6 +2051,7 @@ static void st_water_set(int tone, int pace)
     if (st_out("water", "value", v, NULL, NULL, 0, NULL)) { st_say("écriture SD impossible"); return; }
     st_saving++;                                 /* the animation is the console's: the PC only saves it */
     st_water = pace; st_water_tone = tone; st_water_key = -1; st_dirty_top = 1;
+    st_fxp_route_set("?");
     snprintf(said, sizeof said, "%s, %s", ST_TONE_FR[tone], pace == 2 ? "rapide" : "lente");
     st_say(said);
 }
@@ -2537,6 +2541,7 @@ static void st_look_snap(void)
     st_saving++;                                 /* the picture is the console's: the PC only saves it */
     st_lp_sent = st_lp_flight = *cur; st_lp_taps = 0;
     st_lp_flying = 1; st_lp_flying_at = st_tick;
+    st_fxp_route_set("?");
 }
 
 static void st_look_flush(void)
