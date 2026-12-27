@@ -98,7 +98,11 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
   join without a seam; only the windows where the choice can draw are filmed (wet tiles,
   zone bits, spot cells). Lenalia: 1.3-2.2 s a view in Azahar (380-620 emulated frames,
   4 windows); the real console is not measured yet. `fxprev.push` (from `tds.fxprev_ask`)
-  sends the state and the plan once per route (`x/fxprev/NNN/ti/`, ~40 s to build), the
+  sends the state and the plan once per route (`x/fxprev/NNN/ti/`, ~40 s to build; the
+  route is every decision in force but the effects: `map.txt`'s `fxkey=`, the plan's `key`,
+  `fxprev.txt`'s third line. The console drops the films of another route and asks the PC
+  again: before 2026-12-27 it filmed the battle it held, and Lenalia's water stayed grey
+  after its scales were approved), the
   emulator's idle loop is skipped while filming (patch 0008, ~25 %). Without a plan
   (`st_fxl_off`) the console falls back on the PC's film: `studio/fxprev.fxa` then
   `fxprev.txt` = `MMM:rot:water:weather`, filmed by the same `fxfilm.c` on ti3ds-pc
@@ -197,3 +201,12 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
   `nand`, `sysdata` and OS image copied into a scratch dir), its own Xvfb display and
   `port=` in its `ti3ds.cfg` (`--host 127.0.0.1:PORT`); kill only its pid. The effects'
   pulls then go to `FFT_EFFECT_SANDBOX` records.
+- What a push costs the PC (2026-12-27): the maps list takes each map's light from the rows
+  kept on the disk (`mapstudio.lights`, `keep_row`), a stale one shown as last known while
+  `studio/warm.py` (a process of its own, nice 19, started by the server only) makes it
+  again with the views and kits; the effects' films are read again only when a film or a
+  record changed (`fxtds.stamp`). Before, both were redone inside the server: 39 s for the
+  first map asked after a start, 10 s of every 15 for the effects.
+- The console gives a request's body 20 s of silence (`http.c BODY_QUIET_MS`; 5 s until
+  2026-12-27 cut a 3 MB battle four times out of five on a poor Wi-Fi). "Connection reset
+  by peer" during a push: `ping` the console first (40 % of the packets were lost).
