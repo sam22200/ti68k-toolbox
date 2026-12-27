@@ -62,11 +62,17 @@ frames a second, average of the four views, slowest case in brackets):
 | **29c + 9c** | 30.1 (28.3) | 24.8 (21.6) | 284 |
 | 29c + 9c, rain | 30.2 (28.3) | 25.0 (20.4) | 284 |
 
-**To settle when the real battle is built**: 29c + 9c takes 11,212 bytes, the water tiles already in
-the pose cache's tail, and must leave 256. A real battle has ~420 bytes less than its trial
-(Gariland: 10,636 against 11,056), so Dorter should have ~11,080: about 400 short, and the layer
-then drops the rings without a word (the mirror alone fits). Lending the pose cache to a part as
-well as to the tiles (`surf_part_in`, op 8) is the first thing to try.
+**In the real battle** (door 1400, 9 units, 2026-12-27) it holds: 32 frames a second with the camera
+still, 24 to 32 moving, 706 bytes of heap left. The set needs 11,212 bytes and 256 of air where the
+heap has 11,052, so the pose cache lends twice: its tail to the water tiles, then to a part under them
+(`surface.inc` op 8, `SURF_AC_BOTH` 17: 15 entries stay live, more than the 13 actors a frame draws).
+`fx_worst.fits` follows the same order. Two things to know:
+
+- **A battle normally draws its water at random** from the map's pool; the user's picks only weigh more.
+  `own_effects` in `manifest/encounters.json` makes a story battle play the map's own set, always.
+- **The layer is given back before the pose cache** (`fft.c` `release`): the other way round, a lent part
+  was freed as a block, an Address Error after the rewards. `ram-check` now wins and leaves every
+  battle with its layer in; before, it left them before the layer came.
 
 ## Redoing one
 

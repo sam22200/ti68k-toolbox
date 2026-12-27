@@ -43,6 +43,7 @@ SPEC = HERE / 'packages/chapter-01.json'
 OUT = HERE / 'x/fx-worst'
 KEEP = 256                       # surface_door.inc SURF_DOOR_KEEP: the air a part must leave
 KEEP_HEAP = 4                    # MOD_SURF's base copy's heap header
+AC_ENTRY, AC_LEND, AC_BOTH = 208, 12, 17   # surface.inc: a pose entry, SURF_AC_LEND, SURF_AC_BOTH
 # What the base copy takes from the hole as surf_begin's HeapMax() sees it: its header AND the
 # 6 bytes HeapMax() leaves below the block size ti-mem reads (measured 2026-12-15 on ti3ds-pc:
 # hole - avail = heap + 10 on Orbonne, 11432 -> 6696, and Gariland, 10632 -> 5896). With 4 the
@@ -192,7 +193,8 @@ def priced(b, ds):
         if t not in rams:                # (the same set under another weather or moment)
             ents = [dict(fx=f, zone=zone.get(f, 0)) for f in t]
             rams[t] = dict(need=lay['heap'] + KEEP_HEAP + fxpick.ram_bytes(ents, r, zbits) if t else 0,
-                           parts=sorted({r['part'][f] for f in t if r['part'][f]}))
+                           parts=sorted({r['part'][f] for f in t if r['part'][f]}), sizes=sizes(t, r),
+                           lent=min(AC_LEND, -(-b['nw'] * r['tile'] // AC_ENTRY)))
         d['ram'] = rams[t]
     return ds
 
@@ -214,10 +216,37 @@ def pick_room(hole):
 PICK_CACHE = (32 - 1) * 208
 
 
+def sizes(fx, r):
+    """The parts of a set without a mask's part, in the order the door copies them (surface.inc
+    surf_begin: each effect's, then the sprites' when it draws with them); None with a mask's."""
+    out = []
+    for f in fx:
+        if r['needs'][f] & (2 | 4 | 8 | 32):
+            return None
+        out += [p for p in (r['part'][f], r['p_spr'] if r['spr'][f] else 0) if p and p not in out]
+    return [r['psize'][p] for p in out]
+
+
 def fits(d, hole):
     """The set installs whole in a free block of `hole` bytes before the layer: the last part
-    leaves KEEP bytes (surface_door.inc)."""
-    return not d['fx'] or d['ram']['need'] + KEEP <= hole
+    leaves KEEP bytes (surface_door.inc), or one part goes into the pose cache under the lent
+    tiles (surface.inc op 8). The engine's own draw does not count on the latter."""
+    ram = d['ram']
+    if not d['fx'] or ram['need'] + KEEP <= hole:
+        return True
+    if not d.get('own') or not ram['sizes'] or not ram['lent']:
+        return False
+    free, under = hole - ram['need'] + sum(s + KEEP_HEAP for s in ram['sizes']), False
+    if free < KEEP:
+        return False
+    for s in ram['sizes']:
+        if free >= s + KEEP:
+            free -= s + KEEP_HEAP
+        elif not under and ram['lent'] - (-s // AC_ENTRY) <= AC_BOTH:
+            under = True
+        else:
+            return False
+    return True
 
 
 def name(d):
@@ -293,9 +322,16 @@ def hole(emu, strict=True):
 
 def force(emu, f):
     """The Settings that make draw f (forced()), written in State before the layer is set up."""
-    emu.post('/mem?addr=%d' % emu.addr('fx_opt'), bytes([f['fx_opt']]))
-    sc = emu.read('scenery')
-    emu.post('/mem?addr=%d' % emu.addr('scenery'), bytes([(sc & 0x1F) | f['design'] << 5]))
+    for _ in range(10):                  # (a state caught inside the game's own write of `scenery`
+        # lost it, and a new draw was measured in its place: Sweegy, 2026-12-27; the layer comes
+        # some 8 game frames later)
+        emu.post('/mem?addr=%d' % emu.addr('fx_opt'), bytes([f['fx_opt']]))
+        sc = emu.read('scenery')
+        emu.post('/mem?addr=%d' % emu.addr('scenery'), bytes([(sc & 0x1F) | f['design'] << 5]))
+        emu.frames(1)
+        if emu.read('scenery') >> 5 == f['design'] and emu.read('fx_opt') == f['fx_opt']:
+            return
+    raise SystemExit('fx_worst: the battle does not keep the forced Settings')
 
 
 def stale(target, now, what='target'):
