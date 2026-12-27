@@ -8,7 +8,11 @@ The record holds no asset and no text: the picture, the poses and the lines come
          body alone, a piece cut off from it dropped (a seated man's foot, under his chair on the PS1)
          or ["together", [sheet, pose, mirrored, x, y]...]: people holding each other as one picture, one
          outline (studio/scenegroups.py), back to front, x, y each one's offset from the first in source
-         pixels; an actor in a slot of its own, its feet at the first one's + the picture's strip
+         pixels; an actor in a slot of its own, its feet at the first one's + the picture's strip.
+         ['together', N, ...]: its strip N, for a picture wider or taller than one 16 x 26 strip (an actor
+         a strip); a body's sixth field [x0, y0, x1, y1]: its sword's blade redrawn white, from its feet
+  speakers {name of the disc: name shown}: whose portrait it is ('Knight ', common_portraits.py)
+  rain: the first beat under the rain
   beats: [hold, bit 7, window x, 8-row step down, [[slot and group, face, x, y, pose]...], line]
          line: null, or [message, first character, last]: a page of the disc's line
 
@@ -69,9 +73,10 @@ def poses(sid):
     for sheet, pose, flip, *body in record(sid)['poses']:
         if sheet == 'together':
             import scenegroups
-            strip, = scenegroups.strips(scenegroups.picture([
-                dict(cid=k, body=tuple(b[:3]), at=b[3:], ot=-k, slot=0, mount=0, mate=None, arms=[])
-                for k, b in enumerate([pose, flip, *body])], 0))
+            n, bodies = (pose, [flip, *body]) if isinstance(pose, int) else (0, [pose, flip, *body])
+            cut = scenegroups.strips(scenegroups.together(bodies))
+            assert isinstance(pose, int) or len(cut) == 1, (sid, bodies, 'one strip only: name it')
+            strip = cut[n]
             if strip[2] not in known:
                 known[strip[2]] = len(old) + len(new)
                 new.append(strip[2])
@@ -90,6 +95,32 @@ def poses(sid):
             new.append(r)
         table.append((known[r], flip))
     return new, table, len(old)
+
+
+def battle_view(sid):
+    """(view, route letter, first row, first byte column): the scene's window in the bank of the
+    battle fought on its map, or None when no battle of the chapter is fought there. The scene
+    player reads it there (scenes.py VIEW). A bank that does not show the same greys stops the
+    build: a second copy of a map never goes in a package (user 2026-12-27)."""
+    import band_views
+    import scene_picture
+    import scenestudio
+    rec, m = record(sid), scenestudio.battle_map(sid)
+    route = next((s['prefix'] for s in json.loads((HERE / 'campaign/packages/shipped.json').read_text())['maps']
+                  if s['map'] == m), None)
+    route = route or {56: 'o', 22: 'g'}.get(m)         # (the first two, shipped before shipped.json)
+    if not route:
+        return None
+    w = rec['window']
+    cols, rows = w['w'] // 8, w['h']
+    want = scene_picture.window(scenestudio.scene_picture(sid, rec['view'], trim=rec['trim'], outline=rec['outline'])['planes'][:2],
+                                w['x'], w['y'], w['w'], rows)
+    stride, planes, _ = band_views.read_view((HERE / ('campaign/data/ff%sv%d.bin' % (route, rec['view']))).read_bytes())
+    x = w['x'] // 8
+    y = next((y for y in range(planes.shape[1] - rows + 1) if stride == 40 and w['sky'] == 0 and x + cols <= 40
+              and (planes[:, y:y + rows, x:x + cols] == want).all()), None)
+    assert y is not None, 'scene %s: map %d is fought on, and view %d of ff%s does not hold its window %s' % (sid, m, rec['view'], route, w)
+    return rec['view'], ord(route), y, x
 
 
 def compiled(sid, event, lines, bank, pool=None):
@@ -120,8 +151,10 @@ def compiled(sid, event, lines, bank, pool=None):
     blob = []
     for hold, top, x, vstep, actors, line in rec['beats']:
         speaker, text = lines[line[0]] if line else ('', '')
+        speaker = rec.get('speakers', {}).get(speaker, speaker)
         blob.append(beat(event | (0x80 if top else 0), hold, x, vstep, actors, ascii_text(speaker),
                          ascii_text(text)[line[1]:line[2]] if line else ''))
     script = scene_pack.script(scenes.beat_block(blob), keys, bank if new else '', chunks, len(planes))
     stride = w['w'] // 8 | (w['h'] - 100) // 8 << 8 | (w['sky'] // 8 & 7) << 13 | (w['sky'] // 8 >> 3) << 6
-    return rec['beats'][0][2] | rec['beats'][0][3] & 7, [scene_pack.picture(planes, w['w'] // 8, w['h']), stride, script], pool.pack() if new else b'', water
+    picture = 0 if battle_view(sid) else scene_pack.picture(planes, w['w'] // 8, w['h'])
+    return rec['beats'][0][2] | rec['beats'][0][3] & 7, [picture, stride, script], pool.pack() if new else b'', water
