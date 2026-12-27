@@ -603,6 +603,35 @@ def main():
         r = tds.sync_once()                                           # the sheet comes back updated
         assert r['pushed'] and 'info.txt' in r['pushed']['files'] and 'ti-0.bin' not in r['pushed']['files']
 
+        # a map asked for on the console while the link cuts (2026-12-27: Windmill Shed read, its
+        # file deleted, the push timed out, never sent): sent once the console answers again
+        shown_, state_ = con.fs['studio/map.txt'], tds.state
+        other = 56 if shown_.startswith(b'map=22') else 22
+        con.write('022-9-0.json', dict(type='open', map=22, want=other))
+
+        def cut(*a, **k):
+            raise tds.Unreachable('timed out')
+        tds.state = cut
+        for _ in '12':
+            try:
+                tds.sync_once(); raise AssertionError('the cut was not said')
+            except tds.Unreachable:
+                pass
+        assert con.fs['studio/map.txt'] == shown_ and not [k for k in con.fs if k.startswith('studio/out/')]
+        tds.state = state_
+        r = tds.sync_once()
+        assert r['pushed'] and r['pushed']['map'] == other and tds.sync_once()['pushed'] is None, 'the ask kept, sent once'
+        # one that cannot be made is dropped, not tried every round
+        payload_, tds.payload = tds.payload, lambda *a, **k: 1 // 0
+        con.write('022-9-1.json', dict(type='open', map=22, want=74))
+        try:
+            tds.sync_once(); raise AssertionError('the failure was not said')
+        except ZeroDivisionError:
+            pass
+        tds.payload = payload_
+        assert not tds.WANT
+        tds.sync_once('console', 22)             # back on the map the checks below follow
+
         # a map the web client asks for while a sync round is running (seconds on the real
         # console) is shown in the next round, not dropped with the round's own request
         class Stop(BaseException):

@@ -609,6 +609,9 @@ def push(m, host=None, open_=True, pull_first=True, force=True):
                 pulled=pulled, state=state)
 
 
+WANT = {}            # host -> (map, whole re-send): asked for on the console, not shown there yet
+
+
 def _apply(o, host, token, ctx):
     """One request the console wrote in studio/out/, applied as the user's own; ctx takes
     the map asked for (want) and a whole re-send (refresh)."""
@@ -628,9 +631,11 @@ def _apply(o, host, token, ctx):
         return 'note #%d on %03d (%s)' % (a['id'], m, kind)
     elif o['type'] == 'open':
         ctx['want'] = int(o['want'])
+        WANT[host] = (ctx['want'], False)
         return 'map %03d asked for' % ctx['want']
     elif o['type'] == 'refresh':               # the Cartes page's "Recevoir du PC": everything again
         ctx['want'], ctx['refresh'] = m, True
+        WANT[host] = (m, True)
         return 'map %03d re-sent whole' % m
     elif o['type'] == 'decision':
         ms.set_state(m, o['key'], o['state'], 'user')
@@ -726,8 +731,23 @@ def sync_once(host=None, follow=None):
     one already open."""
     host, token = target(host)
     p = pull(host)
+    ask = WANT.get(host)                     # its file is gone from the console: kept here until
+    try:                                     # the map is shown, through the rounds a link cut stops
+        r = _bring(host, token, p, ask or (None, False), follow)
+    except Unreachable:
+        raise
+    except Exception:                        # a map that cannot be made: said once, not every round
+        WANT.pop(host, None)
+        raise
+    if WANT.get(host) == ask:
+        WANT.pop(host, None)
+    return r
+
+
+def _bring(host, token, p, ask, follow):
+    """sync_once's second half: the map to show, sent when the console does not hold it."""
+    want, force = ask
     st = state(host)
-    force = p.get('refresh', False)
     shown = st.get('map') if st.get('open') and st.get('map', -1) >= 0 else None
     if host not in SENT:
         code, raw = req(host, token, 'GET', '/fs/studio/sent.json')
@@ -736,7 +756,7 @@ def sync_once(host=None, follow=None):
         except ValueError:
             SENT[host] = {}
     held = SENT.get(host, {})
-    asked = p['want'] if p['want'] is not None else follow
+    asked = want if want is not None else follow
     m = asked if asked is not None else shown if shown is not None else held.get('map')
     if m is None:
         return dict(pulled=p, pushed=None)
