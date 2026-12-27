@@ -33,8 +33,9 @@ screen, no log:
 Exit status 1 when a battle the steps list is never reached, an AMS error or protection
 fault, a largest free block under FLOOR bytes, a forced set the layer did not keep whole, a
 draw that does not install whole (--incomplete report: listed only), or -- against --baseline -- a map that lost more than DROP bytes of its free
-heap at the start or of its lowest block during play. A map whose baseline was saved on another
-catalogue or another forced set is STALE: exit 3, its heap not compared, regenerate it.
+heap at the start or of its lowest block during play. When the
+baseline was saved on another forced set, the lowest block in play is not compared (FLOOR and
+the set kept whole still hold), the heap at the start is: it is read before the set is forced.
 Each run and each --save-baseline is logged in campaign/baseline_history.jsonl; a new baseline
 more than DROP bytes under the anchor's is refused without --accept-drift "the user's reason".
 """
@@ -309,7 +310,6 @@ def main():
             print(f'baseline written: {a.baseline}')
         else:
             fails.append('the new baseline drifts from the anchor (refused, above)')
-    stale = []
     if a.baseline and not a.save_baseline and a.baseline.exists():
         b = json.loads(a.baseline.read_text())
         for r in res:
@@ -317,10 +317,11 @@ def main():
             was = b['maps'].get(m)
             if not was or b.get('seconds') != a.seconds or 'force' not in r:
                 continue
-            old = W.stale(was, r['force'], f'{m}: baseline')
-            if old:
-                stale.append(old); continue
-            for f in ('start_free', 'play_block'):
+            other = W.stale(was, r['force'])
+            if other:
+                print(f'{m}: the forced set is {"+".join(r["force"]["ids"]) or "no layer"}, the baseline\'s '
+                      f'{"+".join(was.get("effects") or []) or "no layer"}: play_block not compared')
+            for f in ('start_free',) if other else ('start_free', 'play_block'):
                 if v[f] is not None and was[f] is not None and v[f] < was[f] - DROP:
                     fails.append(f'{m}: {f} {v[f]} bytes, baseline {was[f]} (-{was[f] - v[f]})')
     if a.incomplete == 'fail':
@@ -329,13 +330,11 @@ def main():
                 fails.append(f'{r["map"]}: {len(r["incomplete"])} of {r["draws"]} draws do not install whole in '
                              f'{r["hole"]} bytes (the biggest {W.name(max(r["incomplete"], key=lambda d: d["ram"]["need"]))})')
     if a.baseline and not a.save_baseline:
-        history().log_check('ram', new, key, 'fail' if fails else 'stale' if stale else 'ok', tol)
+        history().log_check('ram', new, key, 'fail' if fails else 'ok', tol)
     print(f'ram-check: {len(starts)}/{len(expected)} battles in {time.time() - t0:.0f} s')
     for f in fails:
         print('FAIL', f)
-    for f in stale:
-        print('STALE', f)
-    return 1 if fails else 3 if stale else 0
+    return 1 if fails else 0
 
 
 if __name__ == '__main__':

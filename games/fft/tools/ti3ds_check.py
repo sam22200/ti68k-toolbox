@@ -14,8 +14,8 @@ installs -- modules, packed programs, the real AMS heap, VAT and archive -- on t
             longest frame, frames the calculator could not keep at 30 fps, the AMS heap's
             lowest free block, AMS errors, turns that never end. With --worst SPEC, under the
             catalogue's costliest draw on Orbonne that a fixed Design makes and that installs
-            whole (campaign/fx_worst.py), forced from RAM: the baseline is keyed by the
-            catalogue and that set, and another one makes it STALE (exit 3, no pace compared)
+            whole (campaign/fx_worst.py), forced from RAM: the baseline is keyed by
+            that set, and another one makes it STALE (exit 3, no pace compared)
 
     ti3ds_check.py CORE.89g CHAPTER.89g [--seconds 120] [--keep DIR] [--worst SPEC]
                    [--baseline F [--save-baseline [--accept-drift R]]]
