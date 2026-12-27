@@ -1,6 +1,6 @@
 ---
 name: fft-map-extraction
-description: Extract and adapt Final Fantasy Tactics PS1 battle maps to the TI project's four-grey scenery, using the approved C2 material and prop contours. Use for new arena views, map framing, source-color references and chapter map banks; combat rules and campaign scripting are separate work.
+description: Extract and adapt Final Fantasy Tactics PS1 battle maps to the TI project's four-grey scenery, using the approved C2 material and prop contours. Use for new arena views, map framing, source-color references and chapter map banks, and for a map too tall for the engine (a roof or heights cut from a view, a unit floating on white); combat rules and campaign scripting are separate work.
 ---
 
 # FFT map extraction
@@ -84,8 +84,8 @@ resource ownership rules are `games/fft/campaign/CORE_RESOURCES.md`.
   projection helpers. Extract only the requested map; use the existing chapter
   census for selection rather than rerunning every map.
 - Retain source geometry, per-pixel coverage/depth and source camera handedness
-  together. Keep full views before deciding any crop. What a window cuts above is still drawn
-  (picture only, from the archive): [fft-visual-design](../fft-visual-design/SKILL.md), "A map too tall for the engine". Check every stoppable
+  together. Keep full views before deciding any crop. **A map too tall for the engine** (heights
+  that do not fit): the missing roof, its squares and the camera, [tall-maps.md](references/tall-maps.md). Check every stoppable
   tile center, full actor extents and marker extents in all four orientations.
   A matching PC/TI checksum cannot detect a mirror or crop error shared by both.
 - Start from unquantized source luminance and explicit opacity, then quantize

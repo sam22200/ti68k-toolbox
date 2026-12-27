@@ -38,23 +38,11 @@ People in front of a **white** object lose their white outline: darken it (`shad
 
 ### A map too tall for the engine
 
-A view holds **202 rows** (`SC_HMAX`) and 18,520 bytes of depth; every view of a map has the same window
-(`extract.MAP_CROP`). Above it the screen is white, and a unit standing there floats: Dorter (32), an
-archer on the high roof, 60 rows missing in view 2 (« on pourrait pas au moins avoir les edges de la partie coupée ? »).
-
-1. **Look for it at every rip**: compare the four views' whole canvas with the window, `look.base(m, rot)['diag'][:top] >= 0`.
-   Usually one or two views lose something, and little of it.
-2. **Draw the missing rows** (`band_views.with_head`, `studio/build.py` `HEADS`): 64 rows at most, read in place from the
-   archive by `copy_view`. 5 KB of archive a view, no RAM of its own, nothing lost in fluidity (Dorter: 32 frames a
-   second still, 24 to 31 moving). Edges alone and the whole picture cost the same; for Dorter the user took the **whole picture**
-   (2026-12-27): propose it first, beside today's.
-   The picture is `look.render` with the kit's window opened to the whole canvas, or its lines miss the folds.
-   Then look at the highest edge: a pale roof on the white screen has none (`build.bank` blackens it).
-3. **The reach squares need nothing stored**: a tile above the window is computed and drawn on the
-   screen each frame, before the units (`tiles_above`, `tile_blit.inc`, ~3k cycles a tile), in the style of the others
-   (a contour shows as full tiles). Check the Move's **and an attack's**, a unit put on the roof. The camera climbs `CAM_HEAD` rows more on such a view: check a unit on the highest tile, head included.
-4. Limits, to say to the user: no depth there (a unit behind that roof is drawn in front of it), more than 64 rows does not fit, and nothing replaces rows cut at the **bottom**.
-5. Skipping the view, or cropping its street, comes after that: it takes something from the player.
+A view holds 202 rows; above its window the screen is white, a unit on a high roof floats (Dorter, 32). **Look for it
+at every rip**, and never leave it white: the missing rows are drawn whole from the archive (the user took the whole
+picture over the edges alone, 2026-12-27; same cost), with their top edge, their Move and attack squares, and a
+camera that climbs to them. How, the maps concerned, the limits to tell the user:
+[tall-maps.md](../fft-map-extraction/references/tall-maps.md).
 
 ## Greys
 
