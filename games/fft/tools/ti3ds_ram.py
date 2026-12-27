@@ -268,6 +268,9 @@ def main():
             fails.append(f'{m}: the draw\'s part ({r["pick"][0]} bytes) does not fit what the base leaves '
                          f'({r["pick"][1]}): the battle draws no effect at all'); continue
         kept, want = (p.get('layer') or {}).get('kept', []), r['force']['ids']
+        if not r['force']['ram']['parts']:
+            want = []                     # baked bottoms alone (already in the view): the base gives
+                                          # it all back (surf_link; check_fx_limits.py's same rule)
         if 'error' not in p and kept != want:
             fails.append(f'{m}: the layer keeps {"+".join(kept) or "nothing"}, the forced draw is '
                          f'{"+".join(want) or "no layer"} ({r["force"]["ram"]["need"]} bytes): the model said it fits')
