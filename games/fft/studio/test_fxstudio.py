@@ -2,6 +2,7 @@
 its 70 assets to rip, every one in a category, the console's FXC1 film round-trips, the x1
 clock, the console's list format; E3's verdicts, notes and coverage family on scratch
 records, E5's plan refusing anything the user has not approved."""
+import json
 import sys
 from pathlib import Path
 
@@ -172,7 +173,10 @@ def test_family_and_cover():
 def test_ship_refuses_without_the_user():
     import fxdecide as D
     import fxship
-    _sandbox()
+    # a manifest with nothing shipped: the abilities below are made up, the real file ships 0x001
+    empty = Path(_sandbox(), 'effects.json')
+    empty.write_text(json.dumps(dict(json.loads(F.SHIPPED.read_text()), effects=[])))
+    keep, F.SHIPPED = F.SHIPPED, empty
     t = dict(effect=[5, 5, -1], names=['Potion', 'Hi-Potion', ''])
     rows = [dict(id='E005', ability=0, shipped=None)]
     assert fxship.plan('E005', rows, t)['refused']                  # no verdict
@@ -198,6 +202,7 @@ def test_ship_refuses_without_the_user():
         assert 'gelée' in str(e), e
     ch = fxship.choices_with('x\n| Ability | Effect | Retenu |\n|---|\n| a |\n\nafter\n', '| new |')
     assert ch == 'x\n| Ability | Effect | Retenu |\n|---|\n| a |\n| new |\n\nafter\n', ch
+    F.SHIPPED = keep
 
 
 def test_render_time_ceiling():
