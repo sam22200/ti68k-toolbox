@@ -17,6 +17,46 @@
   },
   "effects": [
     {
+      "ability": "0x001",
+      "name": "Cure",
+      "effect": 1,
+      "kind": "shared",
+      "bank": "ffe002",
+      "of": "0x002",
+      "head": 36,
+      "why": "joue Cure 2 (utilisateur, 2026-12-27)"
+    },
+    {
+      "ability": "0x002",
+      "name": "Cure 2",
+      "effect": 2,
+      "kind": "bank",
+      "bank": "ffe002",
+      "args": [
+        "--keep",
+        "2,3,4",
+        "--exact",
+        "--rim",
+        "black",
+        "--halo",
+        "60",
+        "--factor",
+        "1.3",
+        "--scale",
+        "0.70"
+      ],
+      "pool": "fx",
+      "head": 36,
+      "why": "rendu B, verdict de l'utilisateur 2026-12-27: les calques du disque, halo gris fin et tetes blanches",
+      "sha256": "13d306343f8ae86e829d9941bf8207679fc2f2f8a0329bfaf89a5176836cbf50",
+      "bytes": 3965,
+      "images": 22,
+      "images_total": 22,
+      "ticks": 44,
+      "box": "41x32",
+      "real_head": 36
+    },
+    {
       "ability": "0x00f",
       "name": "Holy",
       "kind": "native",
@@ -27,6 +67,16 @@
       "why": "128 px au-dessus des pieds pour une camera qui atteint 82: ne peut pas etre cuit",
       "sha256": "e9ac3d0874f7c3c5f0862c859b19166a6898de18563e0457f29d9162918cc950",
       "bytes": 1629
+    },
+    {
+      "ability": "0x010",
+      "name": "Fire",
+      "effect": 16,
+      "kind": "shared",
+      "bank": "ffe017",
+      "of": "0x011",
+      "head": 40,
+      "why": "joue Fire 2 (utilisateur, 2026-12-27)"
     },
     {
       "ability": "0x011",
@@ -341,6 +391,156 @@
       "ticks": 64,
       "box": "44x80",
       "real_head": 78
+    },
+    {
+      "ability": "0x170",
+      "name": "Potion",
+      "effect": 260,
+      "kind": "bank",
+      "bank": "ffe260",
+      "args": [
+        "--keep",
+        "0,1,5,6",
+        "--exact",
+        "--rim",
+        "black",
+        "--halo",
+        "60",
+        "--factor",
+        "1.3",
+        "--scale",
+        "0.70"
+      ],
+      "pool": "fx",
+      "head": 46,
+      "why": "rendu B, verdict de l'utilisateur 2026-12-27: les calques du disque, halo gris fin et tetes blanches",
+      "sha256": "77e9ad4fe9ca24a7de29cecd001e1f65d5b5e480ef6bdc5e4da5115cad2465c7",
+      "bytes": 1588,
+      "images": 16,
+      "images_total": 16,
+      "ticks": 32,
+      "box": "29x42",
+      "real_head": 46
+    },
+    {
+      "ability": "0x171",
+      "name": "Hi-Potion",
+      "effect": 263,
+      "kind": "shared",
+      "bank": "ffe260",
+      "of": "0x170",
+      "head": 46,
+      "why": "joue Potion: tous les consommables sauf Phoenix Down (utilisateur, 2026-12-27)"
+    },
+    {
+      "ability": "0x172",
+      "name": "X-Potion",
+      "effect": 266,
+      "kind": "shared",
+      "bank": "ffe260",
+      "of": "0x170",
+      "head": 46,
+      "why": "joue Potion: tous les consommables sauf Phoenix Down (utilisateur, 2026-12-27)"
+    },
+    {
+      "ability": "0x173",
+      "name": "Ether",
+      "effect": 269,
+      "kind": "shared",
+      "bank": "ffe260",
+      "of": "0x170",
+      "head": 46,
+      "why": "joue Potion: tous les consommables sauf Phoenix Down (utilisateur, 2026-12-27)"
+    },
+    {
+      "ability": "0x174",
+      "name": "Hi-Ether",
+      "effect": 272,
+      "kind": "shared",
+      "bank": "ffe260",
+      "of": "0x170",
+      "head": 46,
+      "why": "joue Potion: tous les consommables sauf Phoenix Down (utilisateur, 2026-12-27)"
+    },
+    {
+      "ability": "0x175",
+      "name": "Elixir",
+      "effect": 273,
+      "kind": "shared",
+      "bank": "ffe260",
+      "of": "0x170",
+      "head": 46,
+      "why": "joue Potion: tous les consommables sauf Phoenix Down (utilisateur, 2026-12-27)"
+    },
+    {
+      "ability": "0x176",
+      "name": "Antidote",
+      "effect": 261,
+      "kind": "shared",
+      "bank": "ffe260",
+      "of": "0x170",
+      "head": 46,
+      "why": "joue Potion: tous les consommables sauf Phoenix Down (utilisateur, 2026-12-27)"
+    },
+    {
+      "ability": "0x177",
+      "name": "Eye Drop",
+      "effect": 262,
+      "kind": "shared",
+      "bank": "ffe260",
+      "of": "0x170",
+      "head": 46,
+      "why": "joue Potion: tous les consommables sauf Phoenix Down (utilisateur, 2026-12-27)"
+    },
+    {
+      "ability": "0x178",
+      "name": "Echo Grass",
+      "effect": 265,
+      "kind": "shared",
+      "bank": "ffe260",
+      "of": "0x170",
+      "head": 46,
+      "why": "joue Potion: tous les consommables sauf Phoenix Down (utilisateur, 2026-12-27)"
+    },
+    {
+      "ability": "0x179",
+      "name": "Maiden's Kiss",
+      "effect": 271,
+      "kind": "shared",
+      "bank": "ffe260",
+      "of": "0x170",
+      "head": 46,
+      "why": "joue Potion: tous les consommables sauf Phoenix Down (utilisateur, 2026-12-27)"
+    },
+    {
+      "ability": "0x17a",
+      "name": "Soft",
+      "effect": 267,
+      "kind": "shared",
+      "bank": "ffe260",
+      "of": "0x170",
+      "head": 46,
+      "why": "joue Potion: tous les consommables sauf Phoenix Down (utilisateur, 2026-12-27)"
+    },
+    {
+      "ability": "0x17b",
+      "name": "Holy Water",
+      "effect": 270,
+      "kind": "shared",
+      "bank": "ffe260",
+      "of": "0x170",
+      "head": 46,
+      "why": "joue Potion: tous les consommables sauf Phoenix Down (utilisateur, 2026-12-27)"
+    },
+    {
+      "ability": "0x17c",
+      "name": "Remedy",
+      "effect": 264,
+      "kind": "shared",
+      "bank": "ffe260",
+      "of": "0x170",
+      "head": 46,
+      "why": "joue Potion: tous les consommables sauf Phoenix Down (utilisateur, 2026-12-27)"
     }
   ]
 }
