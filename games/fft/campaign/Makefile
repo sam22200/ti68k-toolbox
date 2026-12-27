@@ -899,6 +899,11 @@ scene-test: data/ffs1.bin data/ffs9.bin data/ffsa.bin
 scene-pack-test: data/ffs1.bin ../tools/scene_pack.py
 	$(PY) check_scene_pack.py
 test: scene-pack-test
+# no scene stores a pose a few cells from one already stored, nor one it never draws, ~5 s
+.PHONY: pose-doubles-test
+pose-doubles-test: data/ffsa.bin
+	$(PY) ../tools/pose_doubles.py
+test: pose-doubles-test
 .PHONY: actor-cache-test
 actor-cache-test:
 	@mkdir -p x/qa
@@ -1586,7 +1591,8 @@ data/ffs1.bin data/ffs2.bin &: ../tools/scenes.py data/ffac.bin data/academy.h
 # the story scenes between the battles (tools/scenes.py CHAPTER), their poses in ffsr: the stage
 # records, the looks of their people, and the common banks they borrow poses from; a scene on a map
 # that is fought on reads that battle's views (scene_stage.battle_view)
-data/ffsa.bin data/ffsr.bin &: ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../tools/band_views.py packages/shipped.json $(STORY_MAPS) ../studio/look.py ../manifest/scenes/stages/00d.json ../manifest/scenes/stages/018.json ../manifest/scenes/stages/01a.json ../manifest/scenes/stages/01c.json ../manifest/scenes/stages/021.json ../manifest/scenes/stages/025.json ../tools/igros_scene.py $(SPRITE_LOOKS) ../opening/data/assets.stamp
+STAGES := $(filter-out ../manifest/scenes/stages/001.json,$(wildcard ../manifest/scenes/stages/*.json))   # (001: the opening's)
+data/ffsa.bin data/ffsr.bin &: ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../tools/band_views.py packages/shipped.json $(STORY_MAPS) ../studio/look.py $(STAGES) ../tools/igros_scene.py $(SPRITE_LOOKS) ../opening/data/assets.stamp
 	$(PY) ../tools/scenes.py chapter
 # ffs9, Alazlam's introduction, before Orbonne (tools/prologue.py)
 data/ffs9.bin: ../tools/prologue.py ../tools/scenes.py ../manifest/prologue_words.json data/ffcu.bin

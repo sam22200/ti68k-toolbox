@@ -45,21 +45,13 @@ audio:
 # (0.4 s, no render), and its pictures against the shipped banks: coverage = handedness and
 # window, banks = golden, records = extract.py's decisions (~20 s cold, then cached).
 .PHONY: studio-test studio-check lookkit-test sprite-studio-test
+STUDIO_TESTS := test_mapstudio test_scenes test_fxstudio test_ledger test_packprep test_batch test_lookposes test_chantier test_learn test_allocator test_items test_hub test_core test_sync3ds
+# (each on its own scratch records, so all at once: 80 s, 200 s one after the other)
 studio-test:
-	$(PY) studio/test_mapstudio.py
-	$(PY) studio/test_scenes.py
-	$(PY) studio/test_fxstudio.py
-	$(PY) studio/test_ledger.py
-	$(PY) studio/test_packprep.py
-	$(PY) studio/test_batch.py
-	$(PY) studio/test_lookposes.py
-	$(PY) studio/test_chantier.py
-	$(PY) studio/test_learn.py
-	$(PY) studio/test_allocator.py
-	$(PY) studio/test_items.py
-	$(PY) studio/test_hub.py
-	$(PY) studio/test_core.py
-	$(PY) studio/test_sync3ds.py
+	$(MAKE) --no-print-directory -j8 -Otarget $(STUDIO_TESTS)
+.PHONY: $(STUDIO_TESTS)
+$(STUDIO_TESTS):
+	$(PY) studio/$@.py
 # the Sprite Studio (studio/SPRITE_STUDIO.md): SEQ timing, TI frames = fftu.bin, Chapter I's
 # scene census, TI clusters, verdict rules, on scratch records (~2 s, the local disc)
 sprite-studio-test:

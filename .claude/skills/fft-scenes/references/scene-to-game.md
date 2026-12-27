@@ -11,7 +11,12 @@ this is the order of work, the weights to announce and the traps.
    scene shows the battle's view, read in place ("A map already in the game" below). No: edges, main objects, water. Propose variants on the real picture, next to the PS1's.
 3. **The poses**: `gates S` lists those not approved. Enlarge them, say which look alike, propose to drop them
    (6 of Alma's became 4). A pose dropped is replaced in the record by the one kept.
-4. **Record** (`scenepilot_ti.py S`, then `record`), then `tools/scenes.py` `CHAPTER` and the Makefile rule.
+   **Then the doubles pass** (the user, 2026-12-27), once the record exists: `tools/pose_doubles.py [--png F]` names every stored
+   pose that is **the same gesture** as another one, the battle's included, and those never drawn. Write the kept pose in the
+   record, the battle's first (0 byte), and mind its `mirrored`. A head that turns or an arm that rises is another gesture (01C:
+   Zalbag E6:240, Algus E6:211): it differs by a few cells here and stays. The tool compares the PS1's two frames from the head to
+   the hips; the merge gate runs it (`pose-doubles-test`).
+4. **Record** (`scenepilot_ti.py S`, then `record`), then `tools/scenes.py` `CHAPTER` (the Makefile finds the record).
 5. **The film, beside the PS1**: `tools/scene_film.py SET SID OUT_DIR`. Read every pair: places, facing, who is there.
    Then enlarge the moments where a pose was replaced and where people touch.
 6. **The chain**: `packages/chapter-NN.json` step and `completion_flag`, the next chapter's `requires_flag`,
@@ -21,7 +26,9 @@ this is the order of work, the weights to announce and the traps.
 8. **The speakers' portraits**: `common_portraits.py` `EVENT_FACES` for a face no bank holds (Teta).
 9. **The sound**: `tools/ti3ds/test/check_audio.py --story INSTALLED.t3s`, its expected tunes extended. Skill `fft-sound`.
 10. **The real game** on ti3ds-pc, from the scene before to the map after, then the shop if it changed.
-11. **Cycles** of the scene's frames under `ti-cycles` (418k at most), packages, guard, fluidity; then the card.
+11. **Cycles** of the scene's frames under `ti-cycles` (418k at most), `packages`, `scene-test`, `scene-pack-test`, `pose-doubles-test` and the scene's
+    audio; then the card. No guard, fluidity or golden-refresh by hand: a record-only change takes the gate's fast lane, which
+    runs what a scene reaches (`campaign/MERGE_GATE.md`).
 
 ## What a scene weighs (bytes, packed)
 

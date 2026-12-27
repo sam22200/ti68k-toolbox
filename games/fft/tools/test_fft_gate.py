@@ -39,6 +39,17 @@ class Classify(unittest.TestCase):
         self.assertEqual(self.lane('games/fft/manifest/sprites/ramza.json', 'games/fft/manifest/scenes/001.json',
                                    'games/fft/manifest/effects/E034.json', 'games/fft/studio/SCENE_STUDIO.md'), 'fast')
 
+    def test_story_scene(self):
+        # the hut's scene (65516963), its Makefile line aside: a scene is content, the engine is not
+        hut = ['games/fft/manifest/scenes/stages/025.json', 'games/fft/manifest/scene_poses.json',
+               'games/fft/tools/scenes.py', 'games/fft/tools/common_portraits.py', 'games/fft/tools/story_triggers.py',
+               'games/fft/campaign/packages/chapter-01.json', 'games/fft/campaign/check_handoff.c',
+               'games/fft/campaign/baseline_history.jsonl', 'tools/ti3ds/test/check_audio.py']
+        c = gc.classify(hut)
+        self.assertEqual((c['lane'], 'story' in c['kinds'], c['full']), ('fast', True, []))
+        self.assertEqual(gc.records_only(hut[:1]), hut[:1])          # never a snapshot without a card
+        self.assertEqual(self.lane(*hut, 'games/fft/campaign/scene.c'), 'full')
+
     def test_full(self):
         for f in ('games/fft/fft.c', 'games/fft/campaign/Makefile', 'games/fft/tools/extract.py',
                   'runtime/core/rt.h', 'lib/unpack68k.s', 'tools/ti3ds/src/emu.c', 'games/fft/surface.inc',

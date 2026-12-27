@@ -179,7 +179,10 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
      rebuilt, the rebuilt files against golden, then effect-pool, packages, routing, core
      banks, `ram-check`, `real-check` when a core bank moved, and per shipped map touched its
      depth budget and the Studio's 6 v 6 trial on the merged record (every shipped map's
-     when `studio/trial.py` or `tools/ti3ds_fft|ram|check.py` moved). No fluidity;
+     when `studio/trial.py` or `tools/ti3ds_fft|ram|check.py` moved). No fluidity. **A story
+     scene** (its record, `scene_poses.json`, the scene tools: kind `story`) is in this lane too,
+     with the scene checks (`STORY_CHECKS` in `ship_gate.py`): run no guard, fluidity or
+     golden-refresh by hand for it;
    - **full** (~6 min warm): anything else -- game C/asm, Makefiles, build flags, generators
      (`games/fft/tools/`), `runtime/`, `lib/`, `ti3ds-pc`:
      the doc index, the inputs, golden, `run_checks.py test guard` beside every shipped
