@@ -91,7 +91,7 @@ def portrait(disc, files, spr_name, look=None, palette=8):
 EVENT_FACES = [('Alma', 29), ('Balbanes', 0), ('Dycedarg', 3), ('Fencer', 48), ('Teta', 1)]
 # ('Knight ', with a space: Wiegraf while the event only calls him a knight; a stage record's `speakers`)
 SCENE_PORTRAITS = [('Zalbag', 'ZARU'), ('Knight ', 'WIGU')]
-EVENT_ALIASES = {'Lord Dycedarg': 'Dycedarg'}
+EVENT_ALIASES = {'Lord Dycedarg': 'Dycedarg', 'Fencer of Death Corps': 'Fencer'}
 
 
 def evtface(disc, files, k, look=None):
