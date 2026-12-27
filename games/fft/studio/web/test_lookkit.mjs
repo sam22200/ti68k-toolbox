@@ -45,6 +45,7 @@ for (const line of readFileSync(process.argv[2], 'utf8').split('\n')) {
     look.unify = Number(f[22 + 2 * n + 2 * ne + 3 * nv]);
     look.blocks = Number(f[23 + 2 * n + 2 * ne + 3 * nv]);
     look.trees = Number(f[24 + 2 * n + 2 * ne + 3 * nv]);
+    look.edge = Number(f[25 + 2 * n + 2 * ne + 3 * nv]);
     const g = render(kit, look), px = g && rgba(kit, g), size = kit.W * kit.rows;
     let diff = g ? 0 : -1;
     if (g) for (let i = 0; i < size; i++) if (px[4 * i] !== exp[li * size + i]) diff++;

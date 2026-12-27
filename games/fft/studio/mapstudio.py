@@ -897,7 +897,7 @@ def record(m):
                      author=fresh[k]['author'])                        # its effect, until the user picks
         if k == 'orientations' and d.get('author') == SCENES_BY:
             d['value'] = scene_views(m) or [0, 1, 2, 3]      # a scene's view changed in its Studio
-        if k == 'water_tone' and d.get('value') not in DECISIONS['water_tone']:   # scales and texture retired
+        if k == 'water_tone' and d.get('value') not in DECISIONS['water_tone']:   # the texture retired
             d.update(value=fresh[k]['value'], note=fresh[k]['note'])   # (user 2026-12-18: no underlayer)
         d['applied'] = m in SHIPPED and d.get('value') == fresh[k]['value']
         d['built'] = k in built and built[k] == d.get('value')
@@ -1184,8 +1184,9 @@ DECISIONS = {
     'underside': ('keep', 'drop'),
     'orientations': None,          # a list of kept views
     'water': ('still', 'rapid', 'falls', 'static', 'none'),   # calm, twice as fast, ropes, frozen, none
-    'water_tone': ('light', 'dark'),   # one flat grey under the water's effects (user 2026-12-18: the PS1
-                                       # texture and the scales retired, no underlayer)
+    'water_tone': ('light', 'dark',        # one flat grey under the water's effects (user 2026-12-18: the
+                   'scales-light', 'scales-dark'),   # PS1 texture retired), or the scales, retired the same day
+                                       # and back as a choice, never the default (user 2026-12-27, Lenalia)
     'crop': None, 'props_dropped': None,
     'look': None,                  # studio/look.py knobs: style, percentiles, contrast, brightness, offsets
     'weather': WEATHERS,           # the original's forced weather; its effect is fx_weather's default (FORCED_FX)

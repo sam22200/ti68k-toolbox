@@ -42,8 +42,8 @@ def synthetic():
         lg.write('maps', m, 'progress', 'progress', dict(value='shipped'), at='2026-12-1%dT11:00:00-06:00' % i,
                  context=CTX[str(m)])
     look_line(5, dict(style='flat', contrast=1.0), '2026-12-15T10:00:00-06:00')   # in progress: half a choice
-    # a ship snapshot: water_tone 'light' set by the default (a weak yes), 'scales-light' retired
-    for m, tone in ((1, 'light'), (2, 'light'), (3, 'scales-light')):
+    # a ship snapshot: water_tone 'light' set by the default (a weak yes), 'texture' retired
+    for m, tone in ((1, 'light'), (2, 'light'), (3, 'texture')):
         lg.write('maps', m, 'ship', 'ship', dict(value='ok'), at='2026-12-16T10:0%d:00-06:00' % m,
                  context=dict(CTX[str(m)], decisions=dict(water_tone=dict(value=tone, author='default'))))
 
@@ -74,7 +74,7 @@ def test_learning(tmp):
     assert t['fold']['value'] == 2 and t['fold']['down'] == 4 and t['fold']['confidence'] == 'high'
     assert t['style']['value'] == 'c2', 'the in-progress flat map weighs half'
     tone = lg.finals('maps', 'water_tone')
-    assert set(tone) == {'1', '2'} and tone['1']['weight'] == lg.WEAK, 'scales-light retired: skipped'
+    assert set(tone) == {'1', '2'} and tone['1']['weight'] == lg.WEAK, 'texture retired: skipped'
     k = lg.key_taste('maps', 'water_tone')
     assert k['field'] == 'water' and k['buckets']['still']['value'] == 'light'
     assert k['buckets']['still']['confidence'] == 'low', 'weak yeses alone never reach high'

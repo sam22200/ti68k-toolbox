@@ -63,7 +63,8 @@ LOOKS = [{}, dict(contrast=.35), dict(brightness=-2), dict(brightness=3, contras
          dict(unify=1), dict(unify=.5, matter=.5, crisp=.5), dict(blocks=1), dict(blocks=3, shadow=1, seams=3),
          dict(blocks=2, seams=1, style='flat', colour=1), dict(trees=1), dict(trees=1, matter=1, volumes=1),
          dict(unify=1, blocks=1, trees=1, relight_view=0, contrast=1.05, brightness=1, thresholds=1),
-         dict(unify=.25, blocks=3, trees=1, relight=.25, relight_view=1, contrast=.75, brightness=.5, volumes=1)]
+         dict(unify=.25, blocks=3, trees=1, relight=.25, relight_view=1, contrast=.75, brightness=.5, volumes=1),
+         dict(edge=1), dict(edge=1, under=0, volumes=1), dict(edge=1, style='c2-light', under=1), dict(edge=1, style='flat', rim=2)]
 # every knob that draws a line or moves a grey near the edge, at once
 EDGE_LOOKS = [{}, dict(style='c2-light', seams=1, volumes=2, fold=1, features=1, under=2, brightness=-2),
               dict(seams=3, volumes=2, features=2, under=0, contrast=.2, shadow=-2, blocks=3, trees=1)]
@@ -72,7 +73,7 @@ WATERS = [('still', 'dark', 0), ('still', 'texture', 9), ('rapid', 'light', 4), 
           ('falls', 'light', 51), ('falls', 'texture', 2), ('none', 'dark', 3), ('still', 'scales-light', 17),
           ('rapid', 'scales-dark', 6)]   # mode, tone, frame
 TONES = ('texture', 'light', 'dark', 'scales-light', 'scales-dark')   # the clients' tone numbers (lookkit_water)
-CASES = [(22, 0), (22, 1), (22, 2), (22, 3), (56, 0), (56, 1), (74, 0), (83, 1), (28, 2), (76, 0), (50, 2)]
+CASES = [(22, 0), (22, 1), (22, 2), (22, 3), (56, 0), (56, 1), (74, 0), (83, 1), (28, 2), (76, 0), (50, 2), (77, 2)]
 
 
 def line(p):
@@ -80,14 +81,14 @@ def line(p):
     offs = sorted(p['offsets'].items())
     els = list(p['elements'].items())
     vw = sorted(p['views'].items())
-    return 'L %d %r %r %r %r %d %d %r %r %r %d %d %d%s %d%s %d %d %r %d %d%s %d %d %r %d %d\n' % (
+    return 'L %d %r %r %r %r %d %d %r %r %r %d %d %d%s %d%s %d %d %r %d %d%s %d %d %r %d %d %d\n' % (
         STYLES.index(p['style']), p['contrast'], p['brightness'], p['shadow'], p['colour'],
         -1 if p['rim'] is None else p['rim'], -1 if p['outline'] is None else p['outline'], p['matter'],
         p['crisp'], p['light'], p['seams'], p['features'], len(offs),
         ''.join(' %s %d' % kv for kv in offs), len(els), ''.join(' %s %d' % (n, look.TREATMENTS.index(t)) for n, t in els),
         p['volumes'], p['fold'], p['relight'], p['relight_view'], len(vw),
         ''.join(' %s %r %d' % (r, v['relight'], v['relight_view']) for r, v in vw), p['under'], p['thresholds'],
-        p['unify'], p['blocks'], p['trees'])
+        p['unify'], p['blocks'], p['trees'], p['edge'])
 
 
 def main():
@@ -108,11 +109,20 @@ def main():
             exp = tmp / ('%03d-%d.exp' % (m, rot))
             exp.write_bytes(b''.join(ms.picture(m, 'ti', rot, params=p).tobytes() for p in looks))
             manifest.append('K %s %s %d %d\n' % (kit, exp, len(looks), rot) + ''.join(line(p) for p in looks))
-            # the map's outer edge: a relief line there is solid black in every look (user 2026-12-25),
-            # the decor's own white silhouette aside
+            # the map's outer edge: a relief line there is solid in every look, back and front (user
+            # 2026-12-25 and 12-27), the decor's own white silhouette aside; beside water none, or
+            # solid too with the edge knob
             k = look.kit(m, rot)
+            for p in EDGE_LOOKS:
+                g, _ = look.render(k, dict(p, edge=1))
+                white = 0 if look.normal(p)['under'] >= (1 if p.get('style') == 'c2-light' else 2) else 3
+                for side in (k['border'], k['shore']):
+                    for v, want in ((1, 3), (2, white)):
+                        holes = (g[(side == v) & ~k['outline']] != want).sum()
+                        assert not holes, 'map %d view %d: %d dots on the outer edge with %r' % (m, rot, holes, p)
+                assert not (look.render(k, p)[1] & (k['shore'] > 0)).any(), 'a line beside water: map %d view %d' % (m, rot)
             bg = np.fliplr(look.base(m, rot)['bg'])
-            edge = k['ledge'] & ndimage.binary_dilation(bg) & ~k['outline']
+            edge = k['ledge'] & ndimage.binary_dilation(bg) & ~k['outline'] & (k['border'] != 2)
             for p in EDGE_LOOKS:
                 holes = (look.render(k, p)[0][edge] != 3).sum()
                 assert not holes, 'map %d view %d: %d dots on the edge with %r' % (m, rot, holes, p)

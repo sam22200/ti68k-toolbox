@@ -30,6 +30,9 @@ export async function parse(buf, inflate) {
   // `thresholds` knob 1, look.kit_bytes 2026-12-22); absent from an older kit
   k.qtop = buf.byteLength >= start + zlen + 24
     ? [0, 8, 16].map(d => dv.getFloat64(start + zlen + d, true)) : null;
+  // then the outer edge beside water (the `edge` knob 1, look.kit_bytes 2026-12-27): 1 a black line, 2 a white one
+  const ze = start + zlen + 24, zn = buf.byteLength >= ze + 4 ? dv.getUint32(ze, true) : 0;
+  k.shore = zn ? await inflate(new Uint8Array(buf, ze + 4, zn)) : new Uint8Array(k.W * k.H);
   const body = await inflate(new Uint8Array(buf, start, zlen));
   const b = body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength);
   const n = k.W * k.H;
@@ -115,7 +118,7 @@ const quant = (s, q0, q1, q2) => s > q2 ? 0 : s > q1 ? 1 : s > q0 ? 2 : 3;
 // window's greys 0..3 (rows x W), or null when the kit cannot compute it (other percentiles)
 export function render(k, look) {
   const W = k.W, top = k.top, rows = k.rows;
-  const p = {contrast: 0.65, brightness: 0, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, relight: 0.5, relight_view: -1, under: 3, thresholds: 0, unify: 0, blocks: 0, trees: 0, seams: 3, features: 0, elements: {}, volumes: 2, fold: 3, style: 'c2', offsets: {}, rim: null, outline: null, ...look};
+  const p = {contrast: 0.65, brightness: 0, shadow: 0, colour: 0, matter: 0, crisp: 0, light: 0, relight: 0.5, relight_view: -1, under: 3, thresholds: 0, unify: 0, blocks: 0, trees: 0, edge: 0, seams: 3, features: 0, elements: {}, volumes: 2, fold: 3, style: 'c2', offsets: {}, rim: null, outline: null, ...look};
   const vo = (look.views || {})[String(k.rot)];   // this view's own lighting (look.render, user 2026-12-11)
   if (vo) Object.assign(p, {relight: vo.relight, relight_view: vo.relight_view});
   if (p.percentiles && String(p.percentiles.map(Number)) !== '25,55,82') return null;
@@ -255,6 +258,8 @@ export function render(k, look) {
     out[y * W + x] = g;
   }
   if (Number(p.volumes)) volumes(k, out, Number(p.volumes), ledges, Number(p.fold));
+  if (Number(p.edge) && ledges) for (let j = 0, i = top * W; j < rows * W; j++, i++)   // the outer edge's line beside water too
+    if (k.shore[i] && !(outline && k.bits[i] & 32)) out[j] = k.shore[i] === 2 && under >= lt ? 0 : 3;
   return out;
 }
 

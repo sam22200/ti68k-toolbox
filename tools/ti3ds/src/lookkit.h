@@ -21,6 +21,7 @@ typedef struct {
     unsigned nmat;
     double *matM, *matT;               /* each material's mean luminance and target (look.materials) */
     double *matV;                      /* and its mean in this view (the unify knob, kit v8; NULL before) */
+    unsigned char *shore;              /* the outer edge beside water: 1 a black line, 2 a white one (the edge knob) */
     unsigned char *grain;              /* each pixel's ground kind (look._grain, kit v8): 1 natural, 2 a tree */
     unsigned char *mat;                /* each canvas pixel's material, 0 none else 1 + index */
     unsigned char *marks;              /* 1 wall facing left, 2 right, 4 seam, 8 an element's edge */
@@ -62,6 +63,7 @@ typedef struct {
     double unify;                      /* 0..1: each material's tone in this view moved to its four views' */
     int blocks;                        /* 0 off, 1-3 natural ground in blocks (blur radius + a majority vote) */
     int trees;                         /* 1: each tree material one grey */
+    int edge;                          /* the map's outer edge: 0 no line beside water, 1 a line everywhere */
 } LookParams;
 
 /* a look on one line, as look.wire writes it (look.from_wire reads it back): the console's
@@ -83,7 +85,7 @@ static int lookkit_wire(const LookParams *p, char *out, size_t n)
     }
     LK_PUT(";%d;%d;%.6g;%d;", p->volumes, p->fold, p->relight, p->relight_view);
     for (i = 0, o2 = 0; i < 4; i++) if (p->vset[i]) LK_PUT("%s%d:%.6g:%d", o2++ ? "," : "", i, p->vrelight[i], p->vview[i]);
-    LK_PUT(";%d;%d;%.6g;%d;%d", p->under, p->thresholds, p->unify, p->blocks, p->trees);
+    LK_PUT(";%d;%d;%.6g;%d;%d;%d", p->under, p->thresholds, p->unify, p->blocks, p->trees, p->edge);
 #undef LK_PUT
     return 0;
 }
@@ -93,7 +95,7 @@ static void lookkit_free(LookKit *k)
     free(k->lum); free(k->sat); free(k->idx); free(k->bits); free(k->rimd); free(k->extra); free(k->pal);
     free(k->matM); free(k->matT); free(k->mat); free(k->mode); free(k->marks);
     free(k->elkind); free(k->elnum); free(k->elem); free(k->ring); free(k->brk); free(k->facing); free(k->relight); free(k->master);
-    free(k->matV); free(k->grain);
+    free(k->matV); free(k->grain); free(k->shore);
     memset(k, 0, sizeof *k);
 }
 
@@ -211,6 +213,14 @@ static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
     }
     free(body);
     for (i = 0; i < px; i++) if (k->idx[i] >= np) { lookkit_free(k); return "kit corrompu"; }
+    if (!(k->shore = calloc(px, 1))) { lookkit_free(k); return "mémoire"; }
+    if (n >= start + zlen + 28) {       /* the outer edge beside water (look.kit_bytes, 2026-12-27) */
+        unsigned sn = lk_u32(b + start + zlen + 24);
+        len = px;
+        if (sn > n - (start + zlen + 28) || uncompress(k->shore, &len, b + start + zlen + 28, sn) != Z_OK || len != px) {
+            lookkit_free(k); return "kit corrompu";
+        }
+    }
     return 0;
 }
 
@@ -506,7 +516,13 @@ static int lookkit_render(const LookKit *k, const LookParams *p, unsigned char *
         }
 #undef LK_SMALL
     free(small); free(reg); free(voted);
-    return p->volumes ? lk_volumes(k, out, p->volumes, ledges, p->fold >= 1 && p->fold <= 3 ? p->fold : 3) : 0;
+    if (p->volumes && lk_volumes(k, out, p->volumes, ledges, p->fold >= 1 && p->fold <= 3 ? p->fold : 3)) return -1;
+    if (p->edge && ledges)              /* the outer edge's line beside water too (look.render) */
+        for (i = 0; i < (unsigned)k->rows * W; i++) {
+            unsigned j = (unsigned)k->top * W + i;
+            if (k->shore[j] && !(outline && (k->bits[j] & 32))) out[i] = k->shore[j] == 2 && p->under >= lt ? 0 : 3;
+        }
+    return 0;
 }
 
 /* the grey (0..3) a pixel shows: a preview unit's when one stands there */
