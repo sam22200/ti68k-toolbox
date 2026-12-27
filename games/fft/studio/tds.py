@@ -489,7 +489,7 @@ def fx_apply(m, water, weather, author='user'):
         if v != (ms.decision(m, key) or []):
             ms.decide(m, key, v, author, note='3DS : page Effets')
             out.append(key)
-    if base_shown(m) and not any(map(no_glints, w)) and base != (ms.decision(m, 'fx_base') is not False):
+    if base_shown(m) and not ms.scales(m) and not any(map(no_glints, w)) and base != (ms.decision(m, 'fx_base') is not False):
         ms.decide(m, 'fx_base', base, author, note='3DS : page Effets')
         out.append('fx_base')
     return out

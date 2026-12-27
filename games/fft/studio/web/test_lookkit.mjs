@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {inflateSync} from 'node:zlib';
 import {parse, render, rgba, water, GREYS, TREATMENTS} from './lookkit.js';
 
-const MODES = ['none', 'still', 'rapid', 'static', 'falls'];
+const MODES = ['none', 'still', 'rapid', 'static', 'falls', 'plain'];
 
 const STYLES = ['c2', 'c2-light', 'flat', 'bank'];
 let kit = null, exp = null, li = 0, looks = 0, bad = 0, kp = '';

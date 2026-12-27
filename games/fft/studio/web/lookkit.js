@@ -380,7 +380,7 @@ const SCALES = [8392243, 409730, 14731009, 15212289, 2051076, 131296, 14891008, 
 const md = (a, n) => ((a % n) + n) % n;
 export function water(k, greys, t, mode, tone) {
   const out = Uint8Array.from(greys);
-  if (!['still', 'rapid', 'static', 'falls'].includes(mode)) return out;
+  if (!['still', 'rapid', 'static', 'falls', 'plain'].includes(mode)) return out;
   const W = k.W, rows = k.rows, ph = mode === 'static' ? 0 : (t >> (mode === 'rapid' ? 2 : 3)) & 3;
   const at = (x, y) => (k.top + y) * W + x;
   const fall = (x, y) => mode === 'falls' && (k.bits[at(x, y)] & 64) && !(k.extra[at(x, y)] >> 4);
@@ -390,7 +390,7 @@ export function water(k, greys, t, mode, tone) {
     const flat = {light: 1, dark: 2}[tone], sc = {'scales-light': [0, 1], 'scales-dark': [1, 2]}[tone];
     if (flat !== undefined) for (let x = 0; x < W; x++) if (wet(x, y)) out[y * W + x] = flat;   // one flat grey
     if (sc) for (let x = 0; x < W; x++) if (wet(x, y)) out[y * W + x] = sc[(SCALES[cy % 12] >> (x % 24)) & 1];   // the scales
-    if (!(cy & 1)) for (let x = 0; x + 1 < W; x += 2) {
+    if (mode !== 'plain' && !(cy & 1)) for (let x = 0; x + 1 < W; x += 2) {   // plain: the glints off, the surface alone
       if ((((x >> 1) + 3 * (cy >> 1)) & 7) !== ph || !wet(x, y) || !wet(x + 1, y)) continue;
       out[y * W + x] = out[y * W + x + 1] = 0;
     }

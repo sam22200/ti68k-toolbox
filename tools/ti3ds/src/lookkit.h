@@ -533,7 +533,8 @@ static int lookkit_pixel(const LookKit *k, const unsigned char *greys, int x, in
 }
 
 /* look.water_frame for one pixel: the grey g of the final picture at (x, y) on frame t (the
-   TI's 30 fps) of the battle's water -- mode 0 none, 1 still, 2 rapid, 3 static, 4 falls;
+   TI's 30 fps) of the battle's water -- mode 0 none, 1 still, 2 rapid, 3 static, 4 falls,
+   5 plain (the surface alone, no glint: decision fx_base off);
    tone 0 texture (the look's greys, the shipped water), 1 light grey, 2 dark grey (the
    surface one flat grey), 3 / 4 the scales: white / light grey, Lenalia's constant tile
    a light / dark grey scale (look.water_scale, lk_scales); white glints on every tone. draw_glints' 2-px dashes on
@@ -549,7 +550,7 @@ static int lookkit_water(const LookKit *k, int g, int x, int y, int t, int mode,
     static const signed char wob[16] = { 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, -1, -1, -1, -1, -1 };
     unsigned i = (unsigned)(k->top + y) * k->W + x;
     int cy = k->top + y, x0 = x & ~1, ph;
-    if (mode < 1 || mode > 4 || (k->extra[i] >> 4)) return g;
+    if (mode < 1 || mode > 5 || (k->extra[i] >> 4)) return g;
     if (mode == 4 && (k->bits[i] & 64)) {
         int j = cy - (t >> 1) + 5 * (x >> 3), u;
         u = ((x + wob[((j % 16) + 16) % 16]) % 8 + 8) % 8;
@@ -558,7 +559,7 @@ static int lookkit_water(const LookKit *k, int g, int x, int y, int t, int mode,
     if (tone && lookkit_wet(k, x, y, mode))
         g = tone < 3 ? tone : (tone - 3) + (int)(lk_scales[cy % 12] >> (x % 24) & 1);   /* flat light / dark grey, or the scales */
     ph = mode == 3 ? 0 : (t >> (mode == 2 ? 2 : 3)) & 3;
-    if ((cy & 1) || x0 + 1 >= k->W || (((x0 >> 1) + 3 * (cy >> 1)) & 7) != ph
+    if (mode == 5 || (cy & 1) || x0 + 1 >= k->W || (((x0 >> 1) + 3 * (cy >> 1)) & 7) != ph
         || !lookkit_wet(k, x0, y, mode) || !lookkit_wet(k, x0 + 1, y, mode)) return g;
     return 0;                                              /* a glint: white on both tones */
 }

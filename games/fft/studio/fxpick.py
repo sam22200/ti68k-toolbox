@@ -203,6 +203,8 @@ def pool(m):
         if menu == 'fx_water':
             if not (anim and s['water'] > 0) or not fx.core_ok(m, i):   # a core: its wide water
                 continue
+            if fx.glintless(i) and i not in mine and ms.scales(m):   # the scales keep their glints
+                continue                     # (user 2026-12-27): no drawn effect takes them off
             c, place = fx.cost(m, [i], [], True)['total'], None
         else:
             place = mine.get(i) or placed(m, i, where)
