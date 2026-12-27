@@ -926,9 +926,9 @@ leaves 256 bytes. The draw stays random among the sets that fit, fixed Designs i
   13,608 and 6,825 distinct draws fits. The lowest free block in play is 276 and 312 bytes.
 
 **The checks force the worst case.** Each forces its set from RAM (`fx_opt`, the Design bits) and
-saves its target under the catalogue key (`fx_worst.key`: the chapter's blocks and the pick
-tables) and that set. After a catalogue change the check says the target is STALE (exit 3), and
-compares no pace or heap measured on another draw. A deliberate change regenerates the target
+saves its target under that set. When a catalogue change makes the forced set another one,
+`fluidity-check` and `real-check` say the target is STALE (exit 3) and compare no pace measured
+on another draw; the same set is compared as usual (2026-12-27). A deliberate change regenerates the target
 with `--save-baseline`, the before and after shown in the ti-card.
 - `fluidity-check`: Gariland under the costliest set a fixed Design draws.
 - `real-check` (`ti3ds_check.py --worst`): Orbonne's AI battle under its costliest set.
