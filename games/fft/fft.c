@@ -2727,7 +2727,7 @@ rings:
         if (mk.y < 0) continue;         // on the rows the view's window cuts: tiles_above draws it
 #endif
         W->left -= RING_K * mk.rows / 12;
-        if (mk.y < W->ring_y0) W->ring_y0 = mk.y;
+        if (mk.y < W->ring_y0) W->ring_y0 = mk.y < 0 ? 0 : mk.y;
         if (mk.y + mk.rows > W->ring_y1) W->ring_y1 = mk.y + mk.rows > SC_H ? SC_H : mk.y + mk.rows;
 #if defined(FFT_VIEW_SPLIT) && !defined(FFT_ARCHIVE_COLOURS)
         { s16 y; for (y = W->ring_y0 > mk.y ? W->ring_y0 : mk.y; y < mk.y + mk.rows && y < SC_H; y++) if (!bk_save(y)) W->bk_over = 1; }
@@ -2750,9 +2750,8 @@ patch:
     ZE(10);
 }
 
-#ifdef FFT_REACH_CONTOUR
 #include "tile_blit.inc"
-
+#ifdef FFT_REACH_CONTOUR
 // The reach's tiles on the rows a view's window cuts (copy_view): the scene has no row for them,
 // so they go on the screen, each frame, before the units.
 static void tiles_above(void)
