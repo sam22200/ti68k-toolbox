@@ -10,7 +10,7 @@ here each time one is redone.
 
 | Effect | What the user saw (2026-12-27) | Cause | Redone | State |
 |---|---|---|---|---|
-| base, Reflets | "mal rendu" | the scales under the glints went on 2026-12-18 (one flat grey) | `water_tone` `scales-light` gives them back | look OK; not taken at Sweegy, so the value stays retired in `mapstudio.DECISIONS` |
+| base, Reflets | "mal rendu" | the scales under the glints went on 2026-12-18 (one flat grey) | `water_tone` `scales-light` gives them back | look OK; a choice again since 2026-12-27 (Lenalia, the user prefers them), never the default |
 | 1 Écailles vivantes (and 11, dithered) | "mal rendu" | one word repeated on every row: vertical stripes | Lenalia's 24 x 12 tile, `SURF_SCALES`, `k_scales` / `surf_tscales` in asm | engine done, look OK |
 | 2 Galets (and 30, 32) | "mal rendu" | nothing drew the pebbles any more | baked in the view, `studio/bottoms.py` | done, look OK |
 | 8 Profondeur (and 30) | - | same | same file | done, not shown to the user |

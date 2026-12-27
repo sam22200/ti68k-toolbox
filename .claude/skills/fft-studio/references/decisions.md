@@ -43,7 +43,8 @@ Context: the precedence rule and the commands are in `../SKILL.md`, "The record 
   vigueur" / "Après : KEY proposé", the water playing; leaving the page or deciding ends
   the preview (`st_prop_show` / `st_prop_off`).
 - Water animation (Look page, both clients): claire/sombre x lente/rapide = the decisions
-  `water` (still/rapid) and `water_tone` (light/dark), set together (console `type=water`,
+  `water` (still/rapid) and `water_tone` (light/dark, or scales-light/scales-dark, back as a
+  choice on 2026-12-27), set together (console `type=water`,
   `dark/rapid`; shown only when `map.txt` `wtiles=` > 0). **The surface is one flat grey
   whatever the look gives the PS1 texture** (user 2026-12-10: "gris clair avec des vagues
   blanches", a constant; Orbonne's look made it white, so the glints vanished): light =

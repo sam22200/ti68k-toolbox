@@ -45,9 +45,14 @@ x4 around the middle of the view (Y cycles); L/R turn the view (L forward, R bac
 previous/next map of the catalogue; X swaps the screens (the bottom picture is the side a
 note is about); SELECT shows the whole map (four PS1 views on top, four TI below, a touch
 opens one; X swaps them, C-stick/Y zoom all eight on one centre, the circle pad pans
-them together, START recentres); START recentres; A opens the Look page, always at zoom x1 (A on the Effets page does nothing) (contrast,
-brightness, wall shadows, colours, materials, style, Contour = the decor's white silhouette, Défaut =
-every knob back, undo/redo; each tap redraws the four TI views on the console at once, from
+them together, START recentres); START recentres; A opens the Look page, always at zoom x1 (A on the Effets page does nothing), in three tabs, every
+knob with the value it stands at beside its buttons, blue once off its rest (user 2026-12-27): **Base**
+(contrast, brightness, wall shadows, colours, materials, style, undo/redo, the proposed looks), **Plus**
+(aplats, light, underside, the elements' page, the water's tone and pace) and **Traits**, the user's most
+used knobs spaced out, one button a choice with the one in force lit (`st_tr_row`; 6 px between rows do
+nothing: a missed tap no longer moves the neighbour): material seams, Contour = the decor's white
+silhouette and the map's edge, volumes and folds in one row, the lighting's scope (all views / this one),
+PS1 / égal, the master view. Défaut = every knob back; each tap redraws the four TI views on the console at once, from
 the views' look kits, then goes to the PC; its top screen shows the view in force large and the
 three others small in the right column, X held shows the PS1 views instead (X swaps no
 screens there), Y held the four views large, 2x2, x2 on their middle (user 2026-12-18; the

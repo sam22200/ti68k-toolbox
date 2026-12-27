@@ -94,8 +94,9 @@ resource ownership rules are `games/fft/campaign/CORE_RESOURCES.md`.
 - Draw height edges where top/sloping geometry meets a wall. Draw material
   edges only where different source materials meet; ignore same-material seams
   and triangulation diagonals. Use the existing visibility-tested1px treatment.
-- **The map's outer edge is one solid black line, above every option** (user
-  2026-12-25, Mandalia). A height edge on the silhouette falls by turns on the
+- **The map's outer edge is one solid line, above every option, and none beside
+  water** (user 2026-12-25, Mandalia; 2026-12-27, Lenalia: `look._border`, the `edge`
+  knob, `fft-visual-design`). A height edge on the silhouette falls by turns on the
   background (black) and on the terrain's border pixel (white, darkened by the
   background it is averaged with): dots all along the back of the map. No knob
   asks for them (`seams` 3, one pixel in two, is not the cause) and none may bring
