@@ -17,6 +17,7 @@ taste of ours. A picture that breaks a **mandatory** line is not shown as finish
 | **Secondary objects outlined** (chair, crate, stool) | scenes | proposed scene by scene; the user decides |
 | Windows, doors, carpets, wall panels | scenes | proposed only when it helps |
 | **White outline around every character** | everywhere | **mandatory** |
+| **No scenery cut to white**: what a view's window leaves out above is still drawn, at least its edges (below) | battle maps | **mandatory** (2026-12-27) |
 
 - A scene on a battle map takes that map's rip, edges included. A scene on its own map gets the
   same edges: a raw extraction (« mal rippée », 11C, 2026-12-22) is never a finished scene.
@@ -34,6 +35,22 @@ decision, whose `edges` turns the lines on: 1 heights and silhouettes, 2 the fol
 the folds scribble over a bed (00D). `own` keeps the scene's own greys under the lines: take it when the map
 look's harder greys lose a texture worth keeping (001's parquet); a ringed object then keeps its own drawing.
 People in front of a **white** object lose their white outline: darken it (`shade`, 01A's tablecloth, dark blue on the PS1). A decision by the user is recorded in the Studio; ours are proposals.
+
+### A map too tall for the engine
+
+A view holds **202 rows** (`SC_HMAX`) and 18,520 bytes of depth; every view of a map has the same window
+(`extract.MAP_CROP`). Above it the screen is white, and a unit standing there floats: Dorter (32), an
+archer on the high roof, 60 rows missing in view 2 (« on pourrait pas au moins avoir les edges de la partie coupée ? »).
+
+1. **Look for it at every rip**: compare the four views' whole canvas with the window, `look.base(m, rot)['diag'][:top] >= 0`.
+   Usually one or two views lose something, and little of it.
+2. **Draw the missing rows** (`band_views.with_head`, `studio/build.py` `HEADS`): 64 rows at most, read in place from the
+   archive by `copy_view`. 5 KB of archive a view, no RAM of its own, nothing lost in fluidity (Dorter: 32 frames a
+   second still, 24 to 31 moving). Edges alone and the whole picture cost the same: show both beside today's.
+   The picture is `look.render` with the kit's window opened to the whole canvas, or its lines miss the folds.
+3. Limits, to say to the user: no depth there (a unit behind that roof is drawn in front of it), no reach
+   squares on it, more than 64 rows does not fit, and nothing replaces rows cut at the **bottom**.
+4. Skipping the view, or cropping its street, comes after that: it takes something from the player.
 
 ## Greys
 
