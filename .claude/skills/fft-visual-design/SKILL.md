@@ -49,9 +49,12 @@ archer on the high roof, 60 rows missing in view 2 (« on pourrait pas au moins 
    second still, 24 to 31 moving). Edges alone and the whole picture cost the same; for Dorter the user took the **whole picture**
    (2026-12-27): propose it first, beside today's.
    The picture is `look.render` with the kit's window opened to the whole canvas, or its lines miss the folds.
-3. Limits, to say to the user: no depth there (a unit behind that roof is drawn in front of it), no reach
-   squares on it, more than 64 rows does not fit, and nothing replaces rows cut at the **bottom**.
-4. Skipping the view, or cropping its street, comes after that: it takes something from the player.
+   Then look at the highest edge: a pale roof on the white screen has none (`build.bank` blackens it).
+3. **The reach squares need nothing stored**: a tile above the window is a dot computed and drawn over the
+   screen, like the dots behind a unit (`ensure_scene`, `dot_under_units`; always a dot, whatever the Move
+   style). The camera climbs `CAM_HEAD` rows more on such a view: check a unit on the highest tile, head included.
+4. Limits, to say to the user: no depth there (a unit behind that roof is drawn in front of it), more than 64 rows does not fit, and nothing replaces rows cut at the **bottom**.
+5. Skipping the view, or cropping its street, comes after that: it takes something from the player.
 
 ## Greys
 
