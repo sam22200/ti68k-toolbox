@@ -640,6 +640,19 @@ def _tint(rec, cur, n):
     return tuple(out)
 
 
+# The particle motion as the decompilation has it (2026-12-27). It differs from the reading
+# the shipped effects were approved on in five points, all of them seen on E002 and E260:
+#   * `RotMatrix` is Rx.Ry.Rz (src/psyq/libgte/RotMatrix.c): Z turns the vector FIRST. Applied
+#     last, Cure 2's two emitters throw every star along one line instead of round a ring;
+#   * a child is born where its parent IS, and stays (`spawn.vx += transform->position`): it
+#     does not follow it. Potion's dust was carried down to 50 px under the feet;
+#   * a death child (`flags & 3`) is spawned: Cure 2's trailing dust, Potion's bursts;
+#   * the homing target is compared with the particle's own position, not its displacement;
+#   * an animation-driven particle ends on its sequence's frozen frame, not with its phase.
+# Opt-in (`effect_export.py --exact`), so that the approved banks keep their bytes.
+EXACT = False
+
+
 def _velocity(rec, key, cur=None, step=0):
     """One particle's world displacement per frame, from its emitter's motion.
 
@@ -691,6 +704,11 @@ def _velocity(rec, key, cur=None, step=0):
     ph = (a[1] + r[1] * s[1]) / 4096.0 * 2 * math.pi
     ps = (a[2] + rz * s[2]) / 4096.0 * 2 * math.pi
     speed = (lo + (hi - lo) * (r[2] + 1) / 2.0) / 512.0
+    if EXACT:                                                 # Rx.Ry.Rz on (0, speed, 0)
+        x, y = -math.sin(ps), math.cos(ps)
+        x, z = x * math.cos(ph), -x * math.sin(ph)
+        return (speed * x, speed * (y * math.cos(th) - z * math.sin(th)),
+                speed * (y * math.sin(th) + z * math.cos(th)))
     vx = speed * math.sin(th) * math.sin(ph)
     vy = speed * math.cos(th)
     vz = speed * math.sin(th) * math.cos(ph)
@@ -727,7 +745,7 @@ def _spawn_offset(spread, box, key):
     return v[0] / n * sx, v[1] / n * sy, v[2] / n * sz
 
 
-def _motion(rec, key, n, cur=None, step=0, physics=None):
+def _motion(rec, key, n, cur=None, step=0, physics=None, start=(0.0, 0.0, 0.0)):
     """A particle's world offset after `n` frames.
 
     `battle_effect_integrate_particle_motion`, to the letter:
@@ -770,6 +788,8 @@ def _motion(rec, key, n, cur=None, step=0, physics=None):
     step = [struct.unpack_from('<2h', rec, 0x7c + 4 * k)[0] / 4096.0 for k in range(3)]
     homing = struct.unpack_from('<2h', rec, 0xb8)[0] / 4096.0
     target = [v / 1.0 for v in struct.unpack_from('<3h', rec, 0x9c)]
+    if EXACT:
+        target = [target[k] - start[k] for k in range(3)]
     pos = [0.0, 0.0, 0.0]
     for _ in range(min(n, 600)):
         for k in range(3):
@@ -888,6 +908,9 @@ def _emit(out, fr, seqs, cs, e, base, frm, to, span, cur, scatter, project,
     kid = rec[0xc1] if flags & MID_LIFE_CHILD_MASK else None
     if kid is not None and (kid >= len(cs) or depth >= CHILD_DEPTH_LIMIT):
         kid = None
+    heir = rec[0xc0] if EXACT and flags & DEATH_CHILD_MASK else None
+    if heir is not None and (heir >= len(cs) or depth >= CHILD_DEPTH_LIMIT):
+        heir = None
 
     # A keyframe's `to` can run far past its phase -- Holy's reach 600 against a
     # 229-frame timeline -- because `battle_effect_step_emitter_timeline` only
@@ -919,6 +942,12 @@ def _emit(out, fr, seqs, cs, e, base, frm, to, span, cur, scatter, project,
         # phase stays the bound until that is found.
         die = (born + life) if life >= 0 else span
         t0, t1 = (base + born) * 2, (base + die) * 2
+        if EXACT and life < 0:                  # to its frozen frame, if it has one
+            held = [o for o in seqs[seq] if o[0] in ('loop', 'frame') and (o[0] == 'loop' or o[2] == 0)]
+            if held and held[0][0] == 'frame':
+                d = play_window(seqs[seq], len(fr), t0, t0 + 1200, True)
+                t1 = d[-1]['t'] + d[-1]['ticks'] if d else t0
+                die = t1 // 2 - base
         for i in range(count):
             key = (e, born, i, depth)
             j = _spawn_offset(sw, box, key) if scatter else (0, 0, 0)
@@ -926,8 +955,10 @@ def _emit(out, fr, seqs, cs, e, base, frm, to, span, cur, scatter, project,
 
             def at(age, _pw=pw, _j=j, _key=key, _step=step, _born=born):
                 """The particle's world point `age` frames after it was born."""
-                m = _motion(rec, _key, age, cur, _step, phys)
-                root = origin(base + _born + age) if origin else (0.0, 0.0, 0.0)
+                root = (origin(base + _born + (0 if EXACT else age)) if origin
+                        else (0.0, 0.0, 0.0))
+                m = _motion(rec, _key, age, cur, _step, phys,
+                            [_pw[q] + _j[q] + root[q] for q in range(3)])
                 return [_pw[q] + _j[q] + m[q] + home[q] + root[q] for q in range(3)]
 
             for d0 in play_window(seqs[seq], len(fr), t0, t1, life < 0):
@@ -969,6 +1000,11 @@ def _emit(out, fr, seqs, cs, e, base, frm, to, span, cur, scatter, project,
             if kid is not None:
                 # One spawn attempt a frame for as long as this particle lives.
                 _emit(out, fr, seqs, cs, kid, base, born, die, span, cur, scatter,
+                      project, centre, chan, origin=at_of(at, base, born),
+                      step0=0, depth=depth + 1, cam=cam, phys=phys)
+            if heir is not None and (base + die) % max(1, struct.unpack_from(
+                    '<h', cs[heir]['raw'], 0xb4)[0]) == 0:
+                _emit(out, fr, seqs, cs, heir, base, die, die + 1, die + 1, cur, scatter,
                       project, centre, chan, origin=at_of(at, base, born),
                       step0=0, depth=depth + 1, cam=cam, phys=phys)
         born += interval

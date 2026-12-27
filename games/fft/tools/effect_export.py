@@ -229,6 +229,13 @@ def main():
                          " luminance a step), C spreads the luminance around the middle of"
                          " the halo and core cuts (+15%% a step); the cuts themselves are"
                          " measured as before. None or 0,0: unchanged")
+    ap.add_argument('--exact', action='store_true',
+                    help="the particles' motion as the decompilation has it (effect_anim.EXACT):"
+                         " needed by an effect that spins or sheds dust. Off, the reading the"
+                         " first banks were approved on")
+    ap.add_argument('--rim', choices=('all', 'black'), default='all',
+                    help="the outline: the opposite of what it covers (all), or black on any"
+                         " map (black: an effect of small stars)")
     ap.add_argument('--layers', type=Path, default=None, metavar='DIR',
                     help="the Effects Studio's layers: every emitter rendered alone at the"
                          " export's scale and thresholds (layers.npz, sheet.png); the bank"
@@ -236,6 +243,7 @@ def main():
     ap.add_argument('--map-centre', dest='centre', default=None)
     ap.add_argument('--out', type=Path, default=None)
     a = ap.parse_args()
+    A.EXACT = a.exact
 
     disc, files = extract.disc_files(str(core_audit.DEFAULT_DISC))
     raw = disc.read(*files['EFFECT/E%03d.BIN' % a.id])
@@ -287,7 +295,7 @@ def main():
             level[l > core] = WHITE
             rim = dilate(hm) & ~hm
             drawn = hm | rim
-            body = None
+            body = rim if a.rim == 'black' else None   # black whatever it covers
             if ink:                            # a black body, light edges, a white outline
                 body = l > core
                 level[rim] = WHITE
