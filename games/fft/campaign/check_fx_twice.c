@@ -62,6 +62,7 @@ static int cast(unsigned entry)
 {
     const Unit *t;
     int g;
+    for (g = 0; g < BAG_MAX; g++) st.bag[g] = 9;   // Orbonne's bag holds one Eye Drop: the second cast had none
     press(K_CATALOG); press(K_D); press(K_DOWN); press(K_DOWN); press(K_ENTER); press(K_DOWN);
     while (st.config == 4 && st.dbg_row != entry && st.dbg_row < 60) press(K_RIGHT);
     if (st.config != 4 || st.dbg_row != entry) { while (st.config) press(K_ESC); return -1; }

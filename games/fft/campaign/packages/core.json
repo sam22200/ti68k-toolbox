@@ -70,6 +70,7 @@
   "ffpt",
   "ffload",
   "ffex",
+  "ffe002",
   "ffe017",
   "ffe031",
   "ffe032",
@@ -82,7 +83,8 @@
   "ffe168",
   "ffe169",
   "ffe170",
-  "ffe171"
+  "ffe171",
+  "ffe260"
  ],
  "proposition_format": "FPR1/FPE1/FPT1",
  "service_format": "FSV1",

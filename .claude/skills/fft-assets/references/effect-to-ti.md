@@ -2153,6 +2153,12 @@ comes back like this the answers are, in order:
 This is exactly what §0a exists to catch, and a contact sheet on a flat
 background would have passed it.
 
+**A cloud of small stars is one of these, and Cure 2 and Potion passed (2026-12-27).** With
+`--exact` first (the motion was wrong, `effects.md` §13), then `--rim black --halo 60
+--factor 1.3 --scale 0.70`: a thin light-grey halo, white heads, black round it whatever the
+map. Refused on the way: stars redrawn by hand (all one grey, "trop voyant"), a wide halo (the
+spiral becomes a lump), points without a halo.
+
 ## 11i. AN AREA CAST HAS SEVERAL VICTIMS AND ONE CLOCK  (2026-11-30)
 
 The engine had **one** impact tick for the whole batch: `batch_commit` applied

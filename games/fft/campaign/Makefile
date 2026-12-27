@@ -14,8 +14,8 @@ PACKAGE_CORE ?= $(PILOT_PACKAGE_DIR)/fft-core.89g
 DISC := $(ROOT)/roms/ps1/Final Fantasy Tactics (USA)/Final Fantasy Tactics (USA).cue
 # The nine ripped abilities, one decoded bank each (effect-catalog.md: every one
 # of them is a PICTURE, so none of them may ever ship as a drawn primitive).
-FX_BANKS := ffe017 ffe031 ffe032 ffe163 ffe164 ffe165 ffe166 ffe172 ffe173 \
-	ffe168 ffe169 ffe170 ffe171
+FX_BANKS := ffe002 ffe017 ffe031 ffe032 ffe163 ffe164 ffe165 ffe166 ffe172 ffe173 \
+	ffe168 ffe169 ffe170 ffe171 ffe260
 BANKS := ffs1 ffs2 ffsa ffsr ffs9 ffflow fftitle ffbm ffbn ffbo ffbp ffbq ffmg ffwm ffcj ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb
 # The battle core is five module banks (four before 2026-12-20), built by one rule.
 # Eighty-two checks asked for three of them: a change to the core rebuilt ffbm/ffbn/ffbo
@@ -1300,6 +1300,14 @@ data/ffe031.bin data/ffe031.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../t
 # data could have said so.
 data/ffe032.bin data/ffe032.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 	$(PY) ../tools/effect_manifest.py build 0x020 --out data/ffe032.bin
+
+# Cure 2, also played by Cure; Potion, also played by every consumable but Phoenix Down
+# (`shared` rows of effects.json: an index line, no second bank).
+data/ffe002.bin data/ffe002.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_manifest.py build 0x002 --out data/ffe002.bin
+
+data/ffe260.bin data/ffe260.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_manifest.py build 0x170 --out data/ffe260.bin
 
 data/ffe017.bin data/ffe017.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 # ...and --speed, because 76 ticks is 2.53 s and the sword arts run 26 to 44.

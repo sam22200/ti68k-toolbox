@@ -31,16 +31,18 @@ skill `fft-combat-checks` (proving an effect fires); `fft-studio` `references/ef
 
 The battle program `fftbat` is built with `-DFFT_SURFACE -DFFT_COMBAT_FX -DFFT_FX_KEEP
 -DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE` (campaign Makefile): the layer is on and the
-battle starts with it on. 16 abilities have an effect (`effects.json`, measured bytes):
+battle starts with it on. 32 abilities have an effect: 18 of
+their own, 14 playing another's bank (`shared` rows of `effects.json`; measured bytes):
 
 | ability | kind | bytes | images kept | ticks |
 |---|---|---:|---|---:|
 | 0x00f Holy | native program `ffpz_holy` | 1,629 | -- | 77 |
 | 0x02c Meteor | native program `ffpz_meteor` | 1,301 | -- | 150 |
 | 0x09f Holy Explosion | native program `ffpz_ring` (ring stack) | 241 | -- | 41 |
+| 0x002 Cure 2 (also Cure) | bank ffe002 | 3,965 | 22/22 | 44 |
 | 0x011 Fire 2 (also Fire) | bank ffe017, gain pool | 2,666 | 17/38 | 42 |
 | 0x01f Flare | bank ffe031, gain pool | 1,612 | 6/36 | 72 |
-| 0x020 Haste (also Haste 2) | bank ffe032 | 4,857 | 28/28 | 56 |
+| 0x020 Haste | bank ffe032 | 4,857 | 28/28 | 56 |
 | 0x09b Stasis Sword | ffe163 | 4,736 | 22/26 | 52 |
 | 0x09c Split Punch | ffe164 | 5,189 | 21/32 | 64 |
 | 0x09d Crush Punch | ffe165 | 3,988 | 21/21 | 42 |
@@ -51,8 +53,9 @@ battle starts with it on. 16 abilities have an effect (`effects.json`, measured 
 | 0x0a3 Icewolf Bite | ffe171 | 1,756 | 9/9 | 18 |
 | 0x0a4 Dark Sword | ffe172 | 3,008 | 22/22 | 44 |
 | 0x0a5 Night Sword | ffe173 | 4,032 | 18/32 | 64 |
+| 0x170 Potion (also 0x171-0x17c: every consumable but Phoenix Down) | ffe260 | 1,588 | 16/16 | 32 |
 
-Total 50,378 bytes: 13 banks 47,207 (3.6 KB mean), 3 recorded programs 3,171. All are core
+Total 55,931 bytes: 15 banks 52,760 (3.5 KB mean), 3 recorded programs 3,171. All are core
 resources (`FX_BANKS`, `packages/core.json`, index `ffex`), not chapter data.
 
 **How it works** (code: `fx_focus.inc`, `fx_play.inc`, `fx_baked.inc`, `fx_keep.h`, `fxdark.s`):

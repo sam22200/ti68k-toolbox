@@ -352,6 +352,18 @@ tint's x1.19 average. The model is right; the remaining error is exposure, and
 comparing a clean render against a photograph of a television is at the edge of
 what the measurement can settle.
 
+**Five corrections behind `--exact`** (`effect_anim.EXACT`, 2026-12-27, seen on Cure 2 and
+Potion against their PS1 films). Use it for any new effect whose stars spin or shed dust;
+the earlier banks keep the first reading, and their approved bytes:
+
+* `RotMatrix` is Rx.Ry.Rz, so **Z turns the vector first**. Applied last, Cure 2's stars
+  leave along a line instead of drawing a ring;
+* a child is born where its parent **is** and stays there; following it carried Potion's
+  dust 50 px under the feet;
+* a **death child** (`flags & 3`, record 0xc0) is spawned: Cure 2's trail, Potion's bursts;
+* the homing target is compared with the particle's own position, not its displacement;
+* an animation-driven particle ends on its sequence's frozen frame, not with its phase.
+
 **Not modelled**: gravity (a global an opcode sets), and the bloom the console
 spreads over a lit scene -- which is most of what still separates the two
 pictures.

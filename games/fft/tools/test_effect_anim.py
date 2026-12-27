@@ -611,6 +611,31 @@ class EmitterMotion(unittest.TestCase):
         self.assertAlmostEqual(at1[1], 1.0, places=5)          # a whole turn later
         self.assertAlmostEqual(at0[0], at1[0], places=5)
 
+    def test_exact_turns_the_velocity_by_z_first(self):
+        """`RotMatrix` is Rx.Ry.Rz: Z sends +y to -x, then Y sends that -x to +z. Cure 2's
+        ring of stars is this order; the other one throws them along a line."""
+        rec = self.entry(speed=(512, 512), angle=(0, 1024, 1024))
+        try:
+            A.EXACT = True
+            v = A._velocity(rec, (0, 0, 0))
+        finally:
+            A.EXACT = False
+        for got, want in zip(v, (0.0, 0.0, 1.0)):
+            self.assertAlmostEqual(got, want, places=5)
+
+    def test_exact_homes_on_the_target_from_the_particle_s_own_place(self):
+        """Born on its target, a homing particle is pulled nowhere; the first reading
+        measured the target from the displacement and pulled it away."""
+        rec = bytearray(self.entry())
+        struct.pack_into('<h', rec, 0xb8, 4096)
+        struct.pack_into('<3h', rec, 0x9c, 40, 0, 0)
+        self.assertNotEqual(A._motion(bytes(rec), (0, 0, 0), 8, start=(40, 0, 0))[0], 0.0)
+        try:
+            A.EXACT = True
+            self.assertEqual(A._motion(bytes(rec), (0, 0, 0), 8, start=(40, 0, 0)), (0.0, 0.0, 0.0))
+        finally:
+            A.EXACT = False
+
 
 class TiPlan(unittest.TestCase):
     """The port's reading of an effect: routine per quad, and the budget."""
