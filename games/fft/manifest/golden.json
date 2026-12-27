@@ -1404,10 +1404,6 @@
    "bytes": 70,
    "sha256": "dab27c2dda3481a5fcc03d06eb58080043ecc489601fe77ab9243a21185ab13b"
   },
-  "games/fft/opening/data/storage.json": {
-   "bytes": 949,
-   "sha256": "86692b90d97a74e9c43946698472b2329c0785da6972d00a2522083da5e9dd29"
-  },
   "games/fft/opening/data/story.h": {
    "bytes": 92,
    "sha256": "d37ab5ff10c2becd68121247702fcacaa5d7c82706535de2575bbf5f5736cf00"

@@ -33,9 +33,12 @@ SCHEMA = 'FFT_GOLDEN_1'
 # build products, not extraction outputs: the battle's module images (ffbm..ffbq and their
 # modules.h) are fft.c compiled by gcc4ti, so every TI code change moved them -- they were
 # hashed by mistake until 2026-12-06 and went stale on each merge that touched the game
+# storage.json: the opening's report of its own sizes, read by nothing. A build that remakes one of
+# its banks alone does not write it again: a fresh clone's never matched (2026-12-27, a red gate)
 SKIP = re.compile(r'(^|/)x/|\.(89z|9xz|v2z|log|sav|stamp|o|s)$|_(test|pc)$|(^|/)-$'
                   r'|^games/fft/campaign/ff[a-z]*core\.89y$'
-                  r'|^games/fft/campaign/data/(ffb[m-q]\.(bin|89y)|modules\.h)$')
+                  r'|^games/fft/campaign/data/(ffb[m-q]\.(bin|89y)|modules\.h)$'
+                  r'|^games/fft/opening/data/storage\.json$')
 TOOLS = ('tools/bin/lzsa', 'tools/bin/zx0', 'tools/gcc4ti-bin/bin/ttbin2oth')
 
 
