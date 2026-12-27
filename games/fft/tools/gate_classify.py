@@ -13,7 +13,7 @@ full gate (unsure = full):
            ti-commit docs-only, test-flow-only and web/server Studio-only rules. Also the
            paths main may move by while a green gate waits to push: the gate stays valid.
   fast     besides those, only CONTENT: the Studios' records (maps, scenes, sprites,
-           effects), the files `fft-studio ship` writes (shipped.mk, the packages' specs,
+           effects), a story scene (its stage record, its poses, the scene generators), the files `fft-studio ship` writes (shipped.mk, the packages' specs,
            progress.json), golden.json, and the Studios' own code (studio/*.py: ti-commit's
            Studio-only rule, which skipped the gate; it feeds the rips, so it is rebuilt). ship_gate.py's fast lane rebuilds what make
            finds stale and runs the checks that content reaches.
@@ -40,6 +40,7 @@ NON_SHIPPING = re.compile('|'.join([
     r'^games/fft/campaign/checks_outside\.txt$',
     r'^tools/bin/fft-(studio|effects|sprites|scenes)$',
     r'^tools/ti3ds/src/(studio_[a-z0-9_]+\.inc|host_3ds\.c)$',
+    r'^tools/ti3ds/test/[a-z0-9_]+\.py$',
 ]))
 # What main may have moved by while a green gate waits to push, and the gate stays valid:
 # the light class plus all of the Studios' code -- the rule the orchestrator applied by hand
@@ -50,6 +51,14 @@ MAIN_MOVED_OK = re.compile('|'.join([NON_SHIPPING.pattern, r'^games/fft/studio/'
 CONTENT = {
     'maps': re.compile(r'^games/fft/manifest/maps/[0-9]{3}\.json$'),
     'scenes': re.compile(r'^games/fft/manifest/scenes/[^/]+\.json$'),
+    # a story scene added or refined: its stage record, its poses, the tables that place it and
+    # compile it (they write the scene and portrait banks only; what a rebuilt bank reaches is
+    # checked from the banks that moved). ship_gate.py adds the scene player's checks (STORY_CHECKS)
+    'story': re.compile(r'^games/fft/(manifest/(scenes/stages/[^/]+\.json|scene_poses\.json)|'
+                        r'tools/(scenes|scene_pack|scene_stage|scene_picture|scene_film|igros_scene|'
+                        r'common_portraits|story_triggers)\.py)$'),
+    # each run of the speed and RAM checks, one line (campaign/baseline_history.py)
+    'history': re.compile(r'^games/fft/campaign/baseline_history\.jsonl$'),
     'sprites': re.compile(r'^games/fft/manifest/sprites/[^/]+\.json$'),
     'effects': re.compile(r'^games/fft/manifest/effects/[^/]+\.json$'),
     # what `fft-studio ship N` writes beside the record (studio/ship.py)

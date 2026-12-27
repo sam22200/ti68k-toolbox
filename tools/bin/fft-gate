@@ -531,7 +531,8 @@ def nightly(a):
     day.mkdir(parents=True, exist_ok=True)
     git('worktree', 'add', '--detach', '--quiet', str(tree), head, cwd=MAIN)
     link_local(tree)
-    env = dict(os.environ, PATH='%s:%s' % (tree / 'tools/bin', os.environ['PATH']))
+    # (no packer cache, lib/zx0pack.py: the night proves the disc and the tools alone)
+    env = dict(os.environ, PATH='%s:%s' % (tree / 'tools/bin', os.environ['PATH']), TI_PACK_CACHE='0')
     t0, steps = time.time(), []
     for name, cmd in (('from-iso + golden', ['make', '-C', 'games/fft', 'from-iso']),
                       ('full gate', ['make', '-C', 'games/fft/campaign', 'ship-gate', 'GATE_BASE=HEAD',

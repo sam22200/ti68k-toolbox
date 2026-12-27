@@ -14,7 +14,8 @@ diff against the base (tools/gate_classify.py; unsure = full):
           calculator's RAM), studio-test; for each shipped map touched, its depth against
           FFT_CORE_DEPTH_MAX and the Studio's trial (the shipped core, its banks rebuilt
           from the merged record, a 6 v 6 battle started and played on ti3ds-pc: RAM,
-          rotations, AI); real-check when a core bank moved (scenes, sprites, effects).
+          rotations, AI); real-check when a core bank moved (scenes, sprites, effects); the
+          scene player's checks when a story scene moved (STORY_CHECKS).
           Every shipped map's trial when the trial's own tools changed (TRIAL_TOOLS).
           No fluidity: no engine code changed. Target 2-4 min on a warm tree.
   full    anything else: the doc index, the inputs (golden compared as above), both suites
@@ -64,6 +65,9 @@ MAKEFILES = [FFT / 'Makefile', CAMPAIGN / 'Makefile', FFT / 'opening/Makefile']
 # The checks a content merge reaches (the module docstring); every one runs in the full gate.
 CONTENT_CHECKS = ['effect-pool-test', 'packages-check', 'packages-routing-check', 'core-banks-check',
                   'ram-check']
+# ... and those a story scene reaches: its beats, its picture, its dialogue, its water and rain.
+STORY_CHECKS = ['scene-staging-test', 'scene-test', 'scene-pack-test', 'dialogue-test', 'water-scene-test',
+                'actor-cache-test', 'view-columns-test', 'rain-check-test']
 # Banks a map ship writes (ship.py: ff{p}v0..3 a i d, and the shop's ffsh): moving only these
 # leaves the core and the story battles' banks as they were, so no real-check.
 SHIP_BANK = re.compile(r'^games/fft/campaign/data/ff(sh|[dhjklnquvxy](v[0-3]|[aid]))\.(bin|89y)$')
@@ -296,7 +300,7 @@ def fast(g, cls, rebuilt, jobs, every=False):
         if k and k.group(1) in by_prefix:
             maps.add(by_prefix[k.group(1)])
     core = [n for n in rebuilt if not SHIP_BANK.search(n)]
-    checks = list(CONTENT_CHECKS) + (['real-check'] if core else [])
+    checks = CONTENT_CHECKS + (STORY_CHECKS if 'story' in cls['kinds'] else []) + (['real-check'] if core else [])
     _, ins = suite_inputs()
     keep = [o for d in ins for o in ('-o', d)]
     jobs = jobs + [(g.run, ('checks: ' + ' '.join(checks),
