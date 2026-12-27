@@ -13,6 +13,8 @@
 #include "../base.inc"
 #include "../resource_file.h"
 #include "../route_part.h"
+#include "../view_format.h"
+#include "../view_window.inc"
 #include "../identity_pool.h"
 #include "save.h"
 #include "../scene_fade.inc"
@@ -31,7 +33,7 @@
 #define ZE(n)
 #endif
 
-enum { STEP_TITLE = 1, STEP_STORY, STEP_CARD, STEP_NARRATE, STEP_OVERLAY, STEP_CHOICE, STEP_BRANCH, STEP_WATER, STEP_PLAY, STEP_FLAG };
+enum { STEP_TITLE = 1, STEP_STORY, STEP_CARD, STEP_NARRATE, STEP_OVERLAY, STEP_CHOICE, STEP_BRANCH, STEP_WATER, STEP_PLAY, STEP_FLAG, STEP_RAIN, STEP_VIEW };
 enum { OPEN_PLAY, OPEN_TITLE, OPEN_CHAPEL, OPEN_GATE, OPEN_AFTER, OPEN_DONE, OPEN_BANTER, OPEN_CHOICE };
 #define NUNIT FFT_CORE_UNIT_MAX         // scripted role capacity; beats carry their own counts
 #define COVER_H UNIT_SH
@@ -85,6 +87,7 @@ static const u8 *picture_source;
 // glints on the screen, each at the record's own pace (a frame shift: calm or violent water, a
 // low or a high fall). RT_NULL: a still picture.
 static const u8 *scene_water;
+static u16 rain_from;                   // the PLAY's first beat under the rain (a RAIN step before it), 65535: none
 static u8 water_ph;                     // the rope phase last written into the picture (255: none)
 #define PIC_STRIDE_MAX 40                // a picture is 320 pixels wide at most
 static u16 pic_stride, pic_plane, picture_bytes, pic_word, pic_rows;
@@ -145,6 +148,7 @@ static u8 scene_text_width(const char *s){u8 n=0;while(*s)n+=UI_SHARED(ADV)[(u8)
 #define CHOICE_WIDTH(s) scene_text_width(s)
 #include "../choice_menu.inc"
 #include "../scene_skip.h"
+#include "../rain.inc"
 #include "story_choice_draw.inc"
 static void opening_actor(u8 gfx,u8 slot,s16 x,s16 y,u8 face,u16 logical);
 #define BEATS_PICTURE
@@ -258,11 +262,19 @@ static u8 play_picture(const u8 *s)
     free(t);
     return 1;
 }
+// The picture of a map that is also fought on: the battle's own view, not a copy (VIEW step)
+static u8 battle_picture(const u8 *s)
+{
+    u16 size;
+    const u8 *v = route_part((char)s[3], s[1], &size);
+    return v && view_window(v, core_view_banded_rows(v, size, 255, 'C'), RD16(s, 2), RD16(s, 3), vbuf, pic_stride, pic_rows);
+}
 
 // A step begins (the battle engine's opening_stage for the chapel).
 static void step_start(void)
 {
-    const u8 *s;
+    const u8 *s, *water = RT_NULL, *view = RT_NULL;
+    u16 rain = 65535;
     for (;;) {
         if (st.step >= RD16(set, 5)) { st.done = 1;scene_progress();tilog("scene done");return; }
         s = step_at(st.step);
@@ -292,7 +304,10 @@ static void step_start(void)
             st.open_stage=OPEN_CHOICE;st.open_fade=0;st.choice_row=st.choice_error=0;
             st.choice_armed=!(rt_keys&(K_A|K_ENTER));return;
         }
-        if (s[0] == STEP_WATER) { scene_water = scene_assets + RD16(s, 1); st.step++; continue; }
+        // what goes with the next picture
+        if (s[0] == STEP_RAIN) { rain = RD16(s, 1); st.step++; continue; }
+        if (s[0] == STEP_VIEW) { view = s; st.step++; continue; }
+        if (s[0] == STEP_WATER) { water = scene_assets + RD16(s, 1); st.step++; continue; }
         st.open_clock = 0; st.open_seen = 0;
         memset(W->actor_key, 255, sizeof W->actor_key);
         W->dialog_key = 0xFFFF;
@@ -302,7 +317,7 @@ static void step_start(void)
             pic_shape(RD16(s, 2));
             if(s[0]==STEP_PLAY){
                 u8 ok;
-                ZB(25);ok=play_script(opening_story)&&play_picture(scene_assets+RD16(s,1));ZE(25);
+                ZB(25);ok=play_script(opening_story)&&(view?battle_picture(view):play_picture(scene_assets+RD16(s,1)));ZE(25);
                 if(!ok){set=RT_NULL;return;}
                 // (no table of its own: the set's, Orbonne's ffoa, shared with its battle)
                 amap=RD16(opening_story,2)<RD16(opening_story,0)?play+RD16(opening_story,2):set_amap;opening_story=play;picture_source=RT_NULL;
@@ -312,7 +327,7 @@ static void step_start(void)
                 zx0_unpack(scene_assets + RD16(s, 1), vbuf);
                 picture_source=scene_assets+RD16(s,1);
             }
-            if (!st.step || step_at((u8)(st.step - 1))[0] != STEP_WATER) scene_water = RT_NULL;
+            scene_water = water; rain_from = rain;
             water_ph = 255;
             st.open_stage = OPEN_CHAPEL;
             if(s[0]!=STEP_OVERLAY){opening_find(opening_story[RD16(opening_story, 1)]);st.open_top=opening_beat()[0]>>7;}
@@ -480,6 +495,8 @@ void game_scenario(u16 n)
             continue;
         }
         if(s[0]==STEP_FLAG){if(!RD16(s,1)||RD16(s,1)>FLAG_N){set=RT_NULL;return;}continue;}
+        if(s[0]==STEP_RAIN||s[0]==STEP_VIEW){u8 next=i+1<RD16(set,5)?step_at((u8)(i+1))[0]:0;
+            if(next!=STEP_PLAY&&(s[0]!=STEP_RAIN||next!=STEP_VIEW)){set=RT_NULL;return;}continue;}
         if(s[0]==STEP_WATER){            // falls inside the next picture's colour plane, glints on it
             const u8 *w;u16 at=RD16(s,1),k,plane,rows;u8 ph,next;
             next=i+1<RD16(set,5)?step_at((u8)(i+1))[0]:0;
@@ -851,6 +868,7 @@ void game_render(void)
         if(!b[2])tilog("box %u %u %u %u",(unsigned)rt_frame,(unsigned)st.open_top,(unsigned)W->dialog_h,(unsigned)W->dialog_w);
 #endif
         ZE(21);
+        if (st.open_beat >= rain_from) { ZB(26); rain_draw(st.tick); ZE(26); }
         if(step_at(st.step)[0]==STEP_NARRATE){if(!CAPTION)qshade();draw_narration();}
         else if (!b[2]) {
             if (W->dialog_key != st.open_beat) opening_layout();

@@ -200,6 +200,11 @@
       "from_map": true
     },
     {
+      "program": "scene",
+      "argument": 20,
+      "skip_flag": 9
+    },
+    {
       "program": "battle",
       "argument": 1400,
       "skip_flag": 9

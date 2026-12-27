@@ -232,6 +232,31 @@ def picture(bodies, lead, seam=False):
     return out
 
 
+def together(bodies):
+    """The picture of a stage record's ["together", ...] pose: [sheet, pose, mirrored, x, y, blade?]
+    back to front, x, y from the first one's feet in source pixels."""
+    g = picture([dict(cid=k, body=tuple(b[:3]), at=b[3:5], ot=-k, slot=0, mount=0, mate=None, arms=[])
+                 for k, b in enumerate(bodies)], 0)
+    for b in bodies:
+        if len(b) > 5:
+            g = bright(g, *b[5])
+    return g
+
+
+def bright(g, x0, y0, x1, y1):
+    """A sword drawn in its bearer's body, a black line once converted: its blade again, white, two
+    pixels wide, ringed in black, and the white outline around it. From the feet, in TI pixels."""
+    on = np.zeros(g.shape, bool)
+    for t in np.linspace(0, 1, 41):
+        x, y = int(x0 + (x1 - x0) * t + SIZE // 2), int(y0 + (y1 - y0) * t + FOOT)
+        on[y, x:x + 2] = True
+    ring = ndimage.binary_dilation(on) & ~on
+    out = g.copy()
+    out[ring], out[on] = 3, 0
+    out[ndimage.binary_dilation(on | ring) & (out < 0)] = 0
+    return out
+
+
 def blows(st, shots, times, found):
     """The moments one person alone wields a weapon the PS1 draws beside its body (035: Zalbag's
     sword and its trail): episodes of one, five pictures at most (the wind-up and the pose it

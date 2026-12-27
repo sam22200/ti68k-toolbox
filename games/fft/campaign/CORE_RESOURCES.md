@@ -174,7 +174,8 @@ boundaries are now accepted planning; no new packs/reader have been released.
 2. Pool chapter resources across **all** battles and scenes before serializing
    them. A character has one physical frame bank; per-encounter pose tables
    contain IDs/mirror bits. A backdrop, title, beat block or arena view reused
-   elsewhere has one physical payload. Different unit definitions, objectives
+   elsewhere has one physical payload; a scene on a map that is fought on reads the
+   battle's view (`view_window.inc`, the build stops on a copy). Different unit definitions, objectives
    and dialogue remain encounter/scene data; reuse their shared art directly.
 3. Refer to shared resources with bank names, IDs and even byte offsets. Never
    copy them into an arena bank merely to simplify its loader. Resolve references

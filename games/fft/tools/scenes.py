@@ -23,6 +23,10 @@ then the chapel (PLAY) from its stage record, tools/scene_stage.py. Layout, big-
     WATER  a = water record (tools/igros_scene.py): the falls' ropes and the glints of the
            next step, which must be a STORY or a PLAY.
     FLAG   a = flag1..256 set once the scene is over, watched or skipped: the map's `skip_flag`.
+    RAIN   a = the first beat of the next step, a PLAY, on which it rains (rain.inc, the battle's).
+    VIEW   arg = a view, a = the letter of a battle's route, b = the first row, c = the first byte
+           column: the next PLAY's picture is that window of the battle's own bank (view_window.inc);
+           its a is not read. Never a second copy of a battle's map in the archive.
     PLAY   a STORY packed (tools/scene_pack.py): a = its picture by columns, c = its script,
            with its own pose table and poses (no table: the set's). Not before a CHOICE.
 All branch destinations move forward; step count denotes the end. Records,
@@ -35,7 +39,7 @@ import re
 import struct
 
 HERE = Path(__file__).resolve().parents[1]
-TITLE, STORY, CARD, NARRATE, OVERLAY, CHOICE, BRANCH, WATER, PLAY, FLAG = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+TITLE, STORY, CARD, NARRATE, OVERLAY, CHOICE, BRANCH, WATER, PLAY, FLAG, RAIN, VIEW = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 
 
 def beats(story):
@@ -183,7 +187,7 @@ def card():
 # lines it speaks, the story flag + 1 it sets). The k-th is fftscn(16 + k): its set is in `ffsa`
 # ("FSCN", u16 count, count + 1 u16 offsets, the sets), their poses together in `ffsr`. One variable
 # for all: AMS keeps a folder's entries by tens, 140 bytes a battle would lose (2026-12-26).
-CHAPTER = [('00d', 14, 4), ('018', 25, 5), ('01a', 27, 6), ('01c', 29, 7)]
+CHAPTER = [('00d', 14, 4), ('018', 25, 5), ('01a', 27, 6), ('01c', 29, 7), ('021', 34, 0)]
 
 
 def chapter():
@@ -198,7 +202,9 @@ def chapter():
     for sid, event, flag in CHAPTER:
         ids = {b[5][0] for b in scene_stage.record(sid)['beats'] if b[5]}
         pan, fields, poses, water = scene_stage.compiled(sid, event, {m: scenestudio.line_text(event, m) for m in ids}, 'ffsr', pool)
-        out = scene_set('', ([(WATER, 0, [water])] if water else []) + [(PLAY, pan, fields), (FLAG, 0, [flag])])
+        rain, view = scene_stage.record(sid).get('rain'), scene_stage.battle_view(sid)
+        out = scene_set('', ([(WATER, 0, [water])] if water else []) + ([(RAIN, 0, [rain])] if rain else []) +
+                        ([(VIEW, view[0], view[1:])] if view else []) + [(PLAY, pan, fields)] + ([(FLAG, 0, [flag])] if flag else []))
         sets.append(out + bytes(len(out) & 1))
         print('scene', sid, len(out), 'bytes')
     assert len(sets) <= 16, 'a second variable: ffsb'

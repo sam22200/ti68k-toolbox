@@ -188,23 +188,27 @@ def story():
     check('its tunes', ['music random' if t in ('music 4', 'music 5', 'music 14', 'music 15') else t for t in tunes],
           ['music 42', 'music random', 'music 43', 'music 27'])
     check('no path opens after it', [f"{noises.count('sfx 118')}"], ['0'])
-    # Sweegy Woods, the story's: the deployment, tune 2 under its lines and its battle, the victory, the map
-    for _ in range(4):
-        emu.keys('SHIFT', gap=200)
-    emu.frames(400); listen(); del tunes[:]
-    check('the way to Sweegy Woods', [str(ti3ds_ram.travel(emu, 12))], ['True'])
-    won = False
-    for i in range(1, 160):
-        emu.state = None
-        if emu.find_state() is None:
-            won = False
-        elif not won and emu.read('open_stage') == 0 and emu.read('banner') and not emu.read('end'):
-            emu.frames(120); poke('end', 1); won = True
-        emu.keys(ti3ds_story.KEYS[i % 4], gap=30); listen()
-        if tunes[-1:] == ['music 27']:
-            break
-    check('its tunes', tunes[-4:], ['music 42', 'music 2', 'music 43', 'music 27'])
-
+    # Sweegy Woods, the story's: the deployment, tune 2 under its lines and its battle, the victory, the
+    # map. Dorter: Wiegraf's scene between the two, played whole ([ENTER] alone once its text is there)
+    for place, band, want in (('Sweegy Woods', 12, ['music 42', 'music 2', 'music 43', 'music 27']),
+                              ('Dorter', 14, ['music 42', 'music 59', 'music 7', 'music 43', 'music 27'])):
+        for _ in range(4):
+            emu.keys('SHIFT', gap=200)
+        emu.frames(400); listen(); del tunes[:], noises[:]
+        check(f'the way to {place}', [str(ti3ds_ram.travel(emu, band))], ['True'])
+        won = False
+        for i in range(1, 260):
+            emu.state = None
+            if emu.find_state() is None:
+                won = False
+            elif not won and emu.read('open_stage') == 0 and emu.read('banner') and not emu.read('end'):
+                emu.frames(120); poke('end', 1); won = True
+            emu.keys(ti3ds_story.KEYS[i % 4] if tunes[-1:] != ['music 59'] else 'ENTER', gap=30); listen()
+            if tunes[-1:] == ['music 27']:
+                break
+        check('its tunes', tunes[-len(want):], want)
+    check("Wiegraf's scene: the grip, the shove, the sword", [e for e in noises if e in ('sfx 82', 'sfx 59', 'sfx 24', 'sfx 35', 'sfx 27', 'sfx 101', 'sfx 61')],
+          ['sfx 82', 'sfx 59', 'sfx 24', 'sfx 35', 'sfx 27', 'sfx 101', 'sfx 61'])
 
 try:
     if a.story:

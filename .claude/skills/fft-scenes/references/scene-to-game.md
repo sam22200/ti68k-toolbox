@@ -7,7 +7,8 @@ this is the order of work, the weights to announce and the traps.
 
 1. **Read its row** in [story-triggers.md](story-triggers.md): what starts it, the one before and after, and what
    it **opens in the towns**. 01C opens the shops' tier 2: found by the user, not by us.
-2. **The picture**: edges, main objects, water. Propose variants on the real picture, next to the PS1's.
+2. **The picture: is the map fought on?** (`scenestudio.battle_map(sid)`). Yes: nothing to draw or store, the
+   scene shows the battle's view, read in place ("A map already in the game" below). No: edges, main objects, water. Propose variants on the real picture, next to the PS1's.
 3. **The poses**: `gates S` lists those not approved. Enlarge them, say which look alike, propose to drop them
    (6 of Alma's became 4). A pose dropped is replaced in the record by the one kept.
 4. **Record** (`scenepilot_ti.py S`, then `record`), then `tools/scenes.py` `CHAPTER` and the Makefile rule.
@@ -27,9 +28,10 @@ this is the order of work, the weights to announce and the traps.
 | | Picture | Water | Script and texts | New poses | Total |
 |---|---:|---:|---:|---:|---:|
 | 00D, father's room, 21 lines | 2,775 | - | 1,119 | 850 (10) | 4.7 KB |
-| 018, after Mandalia, 14 lines | 4,024 | - | 758 | 568 (8) | 5.4 KB |
+| 018, after Mandalia, 14 lines | **0** (the battle's; 4,024 before) | - | 758 | 568 (8) | 1.4 KB |
 | 01A, office, 13 lines | 1,920 | - | 753 | 460 (8) | 3.1 KB |
 | 01C, citadel, 36 lines, moving camera | 4,427 | 1,696 | 2,678 | 3,520 (58) | 12.3 KB |
+| 021, Wiegraf in Dorter, 9 lines, rain | **0** (the battle's) | - | 703 | 1,612 (27 strips and poses) | 2.3 KB (and 0.7 of portraits) |
 
 - **Count about 60 bytes a new pose**, and count them from the record, not from the event poses alone: 01C was
   announced at 40 poses, 2.3 KB, and has 58. People who never fight (Alma, Teta, Zalbag at home) bring their
@@ -37,6 +39,21 @@ this is the order of work, the weights to announce and the traps.
 - Say the weight as **picture + water + texts + poses**: a bare total reads as poses alone.
 - A picture wider than the screen costs by its area; animated water costs as much as a small room.
 - The plan for the 17 scenes: 126 KB measured before the edges, 143 KB booked.
+
+## A map already in the game
+
+- `scene_stage.battle_view(sid)` finds the battle's bank of the map (`packages/shipped.json`) and the window in it;
+  `scenes.py` then writes a **VIEW** step instead of a picture; `view_window.inc` unpacks that window, colours and
+  depth, from the bank in the archive. **0 byte stored**, 3.5 to 3.8 M cycles once, in the dark, 16 KB of RAM for that time.
+- The greys must be the same, pixel for pixel: **the build stops** when the bank does not hold the window (a look
+  changed on one side only, a window past the battle's rows). Fix the window or the look, never add a copy.
+- Checked by `view-columns-test` (PC and 68000). 018 and 021: the films with and without the copy are identical.
+- Two battles on one map already share their banks (Mandalia y/d, Sweegy 4/k, Dorter 5/l): the package's duplicate audit.
+
+## Rain
+
+`"rain": N` in the stage record: it rains from beat N (`rain.inc`, the battle's, 6,000 cycles a frame, no storage). The
+event's `WEATHER` instruction says when.
 
 ## People who touch
 
@@ -47,8 +64,11 @@ pose replaces both:
 
 Bodies back to front; the last two numbers are each one's offset from the first in **source pixels**
 (`scenegroups.drawn`, field `at`). Its actor takes a **slot nobody uses** (a slot that changes hands glides), at the first
-body's place plus the strip's offset (`scenegroups.strips`). It must fit one 16 x 26 strip; more needs one actor
-a strip, not written yet. The moments just before and after stay two bodies.
+body's place plus the strip's offset (`scenegroups.strips`). A picture wider or taller than one 16 x 26 strip takes **one actor a
+strip**: `["together", N, body, body...]` is its strip N (021's grip and shove: 3 strips each). The moments just before and after stay two bodies.
+
+A sword drawn in its bearer's body turns into a black line: a sixth field `[x0, y0, x1, y1]` on that body redraws its
+blade white, two pixels wide, ringed in black (from the feet, in TI pixels; 021's raised and pointed sword).
 
 ## Traps
 

@@ -82,7 +82,8 @@ int main(void)
     assert(i<2000&&chapter_completed());
     {   // ffsa, the chapter's stories in one variable: fftscn(16), (17)...; none past the last
         u8 k,n=0;
-        for(k=0;k<16;k++){game_scenario((u16)(16+k));if(!set)break;i=step_at(0)[0]==STEP_WATER;assert(step_at((u8)i)[0]==STEP_PLAY&&step_at((u8)(i+1))[0]==STEP_FLAG&&!scene_water==!i);n++;}
+        for(k=0;k<16;k++){game_scenario((u16)(16+k));if(!set)break;assert(st.step<RD16(set,5)&&step_at(st.step)[0]==STEP_PLAY&&!scene_water==(step_at(0)[0]!=STEP_WATER));
+            i=(int)st.step+1;assert(i==RD16(set,5)||step_at((u8)i)[0]==STEP_FLAG);n++;}   // (Wiegraf's sets no flag)
         assert(n>1);for(;k<16;k++){game_scenario((u16)(16+k));assert(!set);}
         game_scenario(32);assert(!set);            // no ffsb
     }

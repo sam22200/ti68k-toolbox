@@ -997,7 +997,7 @@ fftdep_pc fftmng_pc: ../job_mastery.h ../job_mastery.inc
 fftbatflow_pc fftdep_pc fftmng_pc fftgar_pc fftintro_pc fftmap_pc: ../unit_card.h ../unit_card.inc ../portrait32.inc ../choice_menu.h ../choice_menu.inc
 fftbatflow_pc fftdep_pc fftmng_pc fftgar_pc fftintro_pc fftmap_pc: save.h save_slots.h
 fftbatflow_pc fftdep_pc fftmng_pc fftgar_pc fftintro_pc fftmap_pc ffttitle_pc fftscn_pc: save_types.h
-fftscn_pc: flow.h flow_draw.inc save.h
+fftscn_pc: flow.h flow_draw.inc save.h ../route_part.h ../view_window.inc ../rain.inc
 fftmap_pc fftscn_pc fftgar_pc fftintro_pc fftbatflow_pc: ../dialogue_box.inc
 fftscn_pc fftgar_pc fftintro_pc: ../beats.inc
 fftgar_pc fftintro_pc: ../stats.inc ../unit_setup.inc ../formula.inc
@@ -1584,8 +1584,9 @@ fftscn_pc fftbatflow_pc: $(ROOT)/lib/bitmap_font.c $(ROOT)/lib/bitmap_font.h
 data/ffs1.bin data/ffs2.bin &: ../tools/scenes.py data/ffac.bin data/academy.h
 	$(PY) ../tools/scenes.py
 # the story scenes between the battles (tools/scenes.py CHAPTER), their poses in ffsr: the stage
-# records, the looks of their people, and the common banks they borrow poses from
-data/ffsa.bin data/ffsr.bin &: ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../studio/look.py ../manifest/scenes/stages/00d.json ../manifest/scenes/stages/018.json ../manifest/scenes/stages/01a.json ../manifest/scenes/stages/01c.json ../tools/igros_scene.py $(SPRITE_LOOKS) ../opening/data/assets.stamp
+# records, the looks of their people, and the common banks they borrow poses from; a scene on a map
+# that is fought on reads that battle's views (scene_stage.battle_view)
+data/ffsa.bin data/ffsr.bin &: ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../tools/band_views.py packages/shipped.json $(STORY_MAPS) ../studio/look.py ../manifest/scenes/stages/00d.json ../manifest/scenes/stages/018.json ../manifest/scenes/stages/01a.json ../manifest/scenes/stages/01c.json ../manifest/scenes/stages/021.json ../tools/igros_scene.py $(SPRITE_LOOKS) ../opening/data/assets.stamp
 	$(PY) ../tools/scenes.py chapter
 # ffs9, Alazlam's introduction, before Orbonne (tools/prologue.py)
 data/ffs9.bin: ../tools/prologue.py ../tools/scenes.py ../manifest/prologue_words.json data/ffcu.bin
