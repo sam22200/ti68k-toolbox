@@ -21,7 +21,7 @@ cover()). Two depths per byte are exact for 97.5 % of the bytes (Gariland, all v
 The same pass gives each tile's top and four walls a shade for the rotation frames (tiles.bin):
 the mean grey of its pixels over the four views, rounded.
 """
-import os, struct, sys
+import functools, os, struct, sys
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../../.claude/skills/ti-port-ps1/scripts'))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../../lib'))
@@ -883,8 +883,13 @@ def lzsa1pack(data):
     return _lzsa1(data)
 
 
-def unlzsa1(stream):
+@functools.lru_cache(4096)
+def _unlzsa1(stream):
     return _lzsa1(stream, '-d')
+
+
+def unlzsa1(stream):
+    return _unlzsa1(bytes(stream))             # (the same pose banks, thousands of times a scene)
 
 
 def read_view(bank, row_bytes=None):

@@ -7,7 +7,11 @@ From a shell: python3 lib/zx0pack.py IN.bin OUT.h NAME
               -> OUT.h with NAME[] and #define NAME_RAW_LEN (the size of the unpack buffer)
 Every stream is decoded back with dzx0 and compared before it is returned. Uses the host
 compressor built from einar-saukas/ZX0: tools/bin/zx0 and tools/bin/dzx0 ($ZX0, $DZX0).
+The optimal packer takes seconds a picture, so a checked stream is kept in ~/.cache/ti-zx0 by the
+hash of the packer and of its input ($TI_PACK_CACHE: another folder, 0: none).
 """
+import functools
+import hashlib
 import os
 import subprocess
 import sys
@@ -16,9 +20,32 @@ import tempfile
 BIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'bin')
 ZX0 = os.environ.get('ZX0', os.path.join(BIN, 'zx0'))
 DZX0 = os.environ.get('DZX0', os.path.join(BIN, 'dzx0'))
+CACHE = os.environ.get('TI_PACK_CACHE', os.path.join(os.path.expanduser('~'), '.cache', 'ti-zx0'))
+
+
+@functools.lru_cache(1)
+def _packer():
+    return hashlib.sha256(open(ZX0, 'rb').read()).digest()
 
 
 def pack(raw):
+    raw = bytes(raw)
+    if CACHE == '0':
+        return _pack(raw)
+    kept = os.path.join(CACHE, hashlib.sha256(_packer() + raw).hexdigest())
+    try:
+        with open(kept, 'rb') as f:
+            return f.read()
+    except FileNotFoundError:
+        packed = _pack(raw)
+    os.makedirs(CACHE, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=CACHE, delete=False) as f:     # whole or absent, whoever else packs it
+        f.write(packed)
+    os.replace(f.name, kept)
+    return packed
+
+
+def _pack(raw):
     with tempfile.TemporaryDirectory() as t:
         open(os.path.join(t, 'in'), 'wb').write(raw)
         subprocess.run([ZX0, '-f', 'in', 'out'], check=True, capture_output=True, cwd=t)
