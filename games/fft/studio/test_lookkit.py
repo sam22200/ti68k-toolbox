@@ -68,10 +68,10 @@ LOOKS = [{}, dict(contrast=.35), dict(brightness=-2), dict(brightness=3, contras
 # every knob that draws a line or moves a grey near the edge, at once
 EDGE_LOOKS = [{}, dict(style='c2-light', seams=1, volumes=2, fold=1, features=1, under=2, brightness=-2),
               dict(seams=3, volumes=2, features=2, under=0, contrast=.2, shadow=-2, blocks=3, trees=1)]
-WATER_MODES = ('none', 'still', 'rapid', 'static', 'falls')
+WATER_MODES = ('none', 'still', 'rapid', 'static', 'falls', 'plain')
 WATERS = [('still', 'dark', 0), ('still', 'texture', 9), ('rapid', 'light', 4), ('static', 'dark', 37),
           ('falls', 'light', 51), ('falls', 'texture', 2), ('none', 'dark', 3), ('still', 'scales-light', 17),
-          ('rapid', 'scales-dark', 6)]   # mode, tone, frame
+          ('rapid', 'scales-dark', 6), ('plain', 'scales-light', 17)]   # mode, tone, frame
 TONES = ('texture', 'light', 'dark', 'scales-light', 'scales-dark')   # the clients' tone numbers (lookkit_water)
 CASES = [(22, 0), (22, 1), (22, 2), (22, 3), (56, 0), (56, 1), (74, 0), (83, 1), (28, 2), (76, 0), (50, 2), (77, 2)]
 

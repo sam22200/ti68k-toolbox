@@ -48,7 +48,10 @@ Context: the precedence rule and the commands are in `../SKILL.md`, "The record 
   `dark/rapid`; shown only when `map.txt` `wtiles=` > 0). **The surface is one flat grey
   whatever the look gives the PS1 texture** (user 2026-12-10: "gris clair avec des vagues
   blanches", a constant; Orbonne's look made it white, so the glints vanished): light =
-  light grey, dark = dark grey; glints white on every tone. **No underlayer** (user
+  light grey, dark = dark grey; glints white on every tone. **The scales always keep their
+  glints** (user 2026-12-27), `fx_base` False or not (`mapstudio.scales`; a water layer
+  the user picks still takes their place, the battle's draw leaves out what would: `fxpick.pool`); on a grey, `fx_base` False leaves the surface still: the clients then
+  play the mode `plain`, never the glints while the engine's film comes. **No underlayer** (user
   2026-12-18: "les cases d'eau ... remplacées exclusivement par des effets d'eau"): the
   water tiles show their flat grey and the water effects, never the PS1 texture; `texture`
   and the scales were retired (a record holding one reads as the seed). The stones and sand

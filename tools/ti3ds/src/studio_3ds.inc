@@ -163,6 +163,7 @@ static int st_ask_fx;                        /* the Effets page (studio_fx.inc, 
 static void st_fx_load(void);
 static void st_fx_reminder(int x, int y, int w);
 static void studio_draw_fx(void);
+static int st_wmode(void);              /* studio_fx.inc: the water's mode drawn here, 5 without its glints */
 static int st_fx_live(void);             /* studio_fx.inc: the frame of the engine's film of the choice in force, -1 */
 static int st_fx_live_px(int ix, int iy, int f);
 static int st_fx_unseen(int ix, int iy);
@@ -922,7 +923,7 @@ static int st_duel_draw(void)
 /* one of the round's pictures at x1 (0 the top screen's, 1 the bottom's), the water playing */
 static void st_duel_pic(int s, int x0, int y0, int area_w, int area_h)
 {
-    int k = (int)strlen(st_dv), rot = st_drrot[k < st_ndr ? k : 0], x, y, r0;
+    int k = (int)strlen(st_dv), rot = st_drrot[k < st_ndr ? k : 0], x, y, r0, wm = st_wmode();
     const LookKit *kt = &st_kit[rot];
     char t[48];
     if (!st_duel_draw()) { text_c(&font_body, x0, y0 + area_h / 2 - 8, area_w, "vue pas encore reçue du PC", C_MUTED); return; }
@@ -934,7 +935,7 @@ static void st_duel_pic(int s, int x0, int y0, int area_w, int area_h)
             int ix = x - st_ox[rot], g;
             if (ix < 0 || ix >= kt->W) { pset(x0 + x, y0 + y, RGB(255, 255, 255)); continue; }
             g = st_dg[s][iy * kt->W + ix];
-            if (st_water) g = lookkit_water(kt, g, ix, iy, st_tick >> 1, st_water, st_water_tone);
+            if (wm) g = lookkit_water(kt, g, ix, iy, st_tick >> 1, wm, st_water_tone);
             pset(x0 + x, y0 + y, st_c565[g]);
         }
     }
@@ -997,13 +998,14 @@ static void studio_draw_duel(void)
 
 /* the water's frame (lookkit_water, the TI's 30 fps from the console's 60) on a TI pixel */
 static const LookKit *st_wkit;
+static int st_wkit_mode;                 /* st_wmode, taken once a picture */
 static u16 st_wpx(const u16 *px, int w, int ix, int iy)
 {
     u16 c = px[iy * w + ix];
     int g;
     if (!st_wkit) return c;
     for (g = 0; g < 3 && st_c565[g] != c; g++) ;
-    return st_c565[lookkit_water(st_wkit, g, ix, iy, st_tick >> 1, st_water, st_water_tone)];
+    return st_c565[lookkit_water(st_wkit, g, ix, iy, st_tick >> 1, st_wkit_mode, st_water_tone)];
 }
 static u16 st_px_live(const u16 *px, int w, int ix, int iy)
 {
@@ -1019,6 +1021,7 @@ static void st_picture(int k, int x0, int y0, int area_w, int area_h)
     const u16 *px = st_img[k][st_rot];
     int w = st_w[k][st_rot], h = st_h[k][st_rot], x, y, i;
     const LookKit *wk = &st_kit[st_rot];
+    st_wkit_mode = st_wmode();
     st_wkit = k == 1 && st_water && wk->W == w && wk->rows == h ? wk : NULL;
     /* the main page: the effects in force, drawn by the engine (user 2026-12-14), in place of the
        Studio's own water animation, the film's window laid where the engine's camera stood */
@@ -2590,7 +2593,7 @@ static void studio_keys(u32 down, u32 held)
     if (api_studio_rx != st_rx_seen) { st_rx_seen = api_studio_rx; st_rx_until = st_tick + 60; bot_dirty = 1; }   /* ▼ */
     else if (st_tick == st_rx_until) bot_dirty = 1;
     if (st_water && st_kit[st_rot].W) {                               /* the water's next frame */
-        int t = st_tick >> 1, key = st_water == 4 ? t >> 1 : st_water == 3 ? 0 : t >> (st_water == 2 ? 2 : 3);
+        int t = st_tick >> 1, wm = st_wmode(), key = wm == 4 ? t >> 1 : wm == 3 || wm == 5 ? 0 : t >> (wm == 2 ? 2 : 3);
         if (key != st_water_key) {                                     /* the screen the TI view is on */
             st_water_key = key;
             if (st_page == 6) { st_dirty_top = 1; bot_dirty = 1; }

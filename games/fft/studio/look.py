@@ -1576,7 +1576,7 @@ def water_frame(bits, unit, top, g, t, mode='still', tone='light'):
     dark grey, or the look's own texture ('texture', the shipped water). falls also
     pours the ropes of WATERFALL.md on the falling faces, one pixel down every 2 frames."""
     g = g.copy()
-    if mode not in ('still', 'rapid', 'static', 'falls'):
+    if mode not in ('still', 'rapid', 'static', 'falls', 'plain'):
         return g
     rows, W = g.shape
     b = bits[top:top + rows].astype(np.int32)
@@ -1593,7 +1593,8 @@ def water_frame(bits, unit, top, g, t, mode='still', tone='light'):
     dash[:, 1:] |= start[:, :-1]
     scale = water_scale(top, rows, W) if tone in TONE_SCALES else None
     water_surface(g, wet, tone, scale)
-    g[dash] = 0
+    if mode != 'plain':                      # plain: the glints off (decision fx_base), the surface alone
+        g[dash] = 0
     if fall.any():
         i = y - (t >> 1) + 5 * (x >> 3)
         u = (x + WOB[i % 16]) % 8

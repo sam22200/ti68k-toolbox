@@ -80,7 +80,7 @@ camera that climbs to them. How, the maps concerned, the limits to tell the user
 ## Water
 
 - Still water is light and slow: Lenalia's light scales (`scales-light`, a choice of the Look page again since
-  2026-12-27; one flat grey is the default). Falls: white ropes that wave.
+  2026-12-27; one flat grey is the default), always with at least the base glints moving over them. Falls: white ropes that wave.
 - Igros's citadel (01C), decided 2026-12-26: scenery with edges, light scales, rope falls on the columns
   (`games/fft/WATERFALL.md`).
 

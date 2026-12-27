@@ -506,6 +506,14 @@ def main():
             assert ms.decision(56, 'fx_base') is False and tds.base_on(56, []) == 0, 'Vider: no glints'
             E9 = {e[2]: e[10] for e in (x.split('\t') for x in tds.fx_text(56).decode().splitlines() if x[0] == 'E')}
             assert E9['base'] == '0', 'and fx.txt says so'
+            ms.decide(56, 'water_tone', 'scales-light', 'user')   # the scales always keep theirs (user 2026-12-27)
+            assert ms.decision(56, 'fx_base') is True and tds.base_on(56, []) == 1, 'the scales without glints'
+            import fxpick
+            assert not [e for e in fxpick.pool(56) if fx.glintless(e['id'])], 'a draw takes them off'
+            con.write('056-2-12.json', dict(type='fx', map=56, water='', weather='', **{'from': '3ds'}))
+            tds.pull()
+            ms.decide(56, 'water_tone', 'light', 'user')
+            assert ms.decision(56, 'fx_base') is False, 'a grey water: the choice made before, again'
             con.write('056-2-10.json', dict(type='fx', map=56, water='base', weather='', **{'from': '3ds'}))
             tds.pull()
             assert ms.decision(56, 'fx_base') is True and tds.base_on(56, []) == 1, 'the glints back'

@@ -239,13 +239,13 @@ static signed char st_fx_next(int i)
 /* the map's glints ('base'): a water layer replaces them (surface.inc surf_dark, user
    2026-12-14), so a layer takes them off; without one they stay as chosen (user 2026-12-16:
    Vider and a tap take them off too, tds.fx_apply: fx_base), back: they come back (the last
-   layer just went) */
+   layer just went); the scales always keep them (mapstudio.scales, user 2026-12-27) */
 static void st_fx_base_fix(signed char *sel, int back)
 {
     int i, layer = 0;
     for (i = 0; i < st_nfx; i++) layer |= st_fx[i].lay == 1 && sel[i] > 0;
     for (i = 0; i < st_nfx; i++)
-        if (st_fx[i].lay == 2 && (layer || back)) sel[i] = (signed char)!layer;
+        if (st_fx[i].lay == 2 && (layer || back || st_water_tone >= 3)) sel[i] = (signed char)!layer;
 }
 /* the choice with effect i at state v: over the budget? */
 static int st_fx_over(int i, signed char v)
@@ -646,6 +646,7 @@ static int st_fx_footer_touch(int x, int y, int *pg, int pages)
     if (hit(x, y, 46, 225, 62, 15)) { st_fx_all ^= 1; st_fx_pg[0] = st_fx_pg[1] = st_fx_cpg = 0; return 1; }
     if (hit(x, y, 111, 225, 44, 15)) {        /* everything off at once, the glints too */
         for (i = 0; i < st_nfx; i++) st_fx_sel[i] = 0;
+        st_fx_base_fix(st_fx_sel, 0);
         st_fx_dirty = 1; st_dirty_top = 1;
         st_fxp_due = osGetTime() + 600;
         st_say("Tous les effets retirés, reflets compris");
@@ -781,6 +782,16 @@ static void studio_draw_fx(void)
 
 /* the main page's reminder (user 2026-12-16): the effects in force on this map, in one line
    over the TI picture's foot -- the glints too, or that they are off */
+/* the glints off (« reflets non »: decision fx_base, or a layer in their place): the surface
+   alone, but on the scales (tone 3, 4), which always keep them (mapstudio.scales). The wait before the engine's film moved them two seconds (user 2026-12-27) */
+static int st_wmode(void)
+{
+    int i;
+    if ((st_water == 1 || st_water == 2) && st_water_tone < 3)
+        for (i = 0; i < st_nfx; i++)
+            if (st_fx[i].lay == 2) return (st_page == 8 ? st_fx_sel[i] : st_fx[i].pc) > 0 ? st_water : 5;
+    return st_water;
+}
 static void st_fx_reminder(int x, int y, int w)
 {
     char t[240];
@@ -1011,6 +1022,7 @@ static void studio_touch_fx(int x, int y)
         signed char v;
         if (e < 0) return;
         if (st_fx[e].lay == 2) {              /* the glints: on takes the layers off; off, the map ships without */
+            if (st_fx_sel[e] > 0 && st_water_tone >= 3) { st_say("Les écailles gardent toujours leurs reflets"); return; }
             if (st_fx_sel[e] > 0) st_fx_sel[e] = 0;
             else {
                 for (i = 0; i < st_nfx; i++) if (st_fx[i].lay == 1) st_fx_sel[i] = 0;

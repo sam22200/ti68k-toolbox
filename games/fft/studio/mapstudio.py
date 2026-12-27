@@ -916,7 +916,15 @@ def decision(m, key):
     if key in ('fx_water', 'fx_weather') and v:    # a removed effect (29, 29b: 2026-12-18) keeps the
         import effects                             # rest of its set, as the extractor does
         v = [x for x in v if (x['id'] if isinstance(x, dict) else x) in effects.BY_ID[key]]
+    if key == 'fx_base' and scales(m):
+        return True
     return v
+
+
+def scales(m):
+    """Map m's water is the scales: its glints always play, fx_base False or not (user
+    2026-12-27: "sur des écailles il faut toujours qu'il y ait les reflets de base")"""
+    return str(decision(m, 'water_tone') or '').startswith('scales')
 
 
 def save(rec):
@@ -1196,7 +1204,8 @@ DECISIONS = {
     'fx_water': None,              # effects.py: the Eau menu, effect ids
     'fx_weather': None,            # effects.py: the Météo menu, {id, zone | tiles}
     'fx_base': (False, True),      # the Eau menu's 'base' (tds.BASE_FX): False ships the map without
-                                   # its glints (trial.route: a dry WATER block; user 2026-12-16, Vider)
+                                   # its glints (trial.route: a dry WATER block; user 2026-12-16, Vider),
+                                   # but never on the scales (scales())
 }
 FX = ('fx_water', 'fx_weather')    # not coded on the TI yet: never "not applied"
 GEOMETRY = ('underside', 'crop', 'props_dropped')    # what extract.decision() reads (P1.1)
