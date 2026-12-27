@@ -101,7 +101,11 @@ def bank(m, rot, params):
         g = look.render(dict(k, top=0, rows=len(k['small'])), params,
                         look.thresholds(m, params['percentiles'], params['thresholds']))[0]
         lit = look.base(m, rot)['diag'][:, ::-1] >= 0
-        out = band_views.with_head(out, np.where(lit, g, 0)[:v['top']])
+        g = np.where(lit, g, 0)
+        # (a pale roof against the white screen gets its edge in black: rot 2's highest)
+        top = lit[1:-1] & (g[1:-1] < 2) & (g[2:] < 2) & ~lit[:-2]
+        g[1:-1][top] = 3
+        out = band_views.with_head(out, g[:v['top']])
     return out, v
 
 
