@@ -27,7 +27,7 @@ ships the event ships it too: `TIER_FLAG` in `tools/shop_assets.py`, `rumor_even
 | 018 | scene | Mandalia Plains | 2 | follows 00F at once |  | in the game |
 | 01A | scene | Office of Igros Castle | 3 | arriving at Igros Castle |  | in the game: on arriving at Igros |
 | 01C | scene | Citadel of Igros Castle | 3 | follows 01A at once | shops: tier 2 | in the game |
-| 01E | battle | Sweegy Woods | 4 | arriving at Sweegy Woods |  |  |
+| 01E | battle | Sweegy Woods | 4 | arriving at Sweegy Woods |  | in the game |
 | 021 | battle | Slums in Dorter | 5 | arriving at Dorter Trade City |  |  |
 | 025 | scene | Broke down shed - Wooden building | 5 | follows 021 at once |  |  |
 | 027 | battle | Cellar of Sand Mouse | 6 | arriving at Zeklaus Desert |  |  |

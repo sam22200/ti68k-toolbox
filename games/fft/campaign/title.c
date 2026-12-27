@@ -68,7 +68,7 @@ static void title_scan(void)
         }
         s->kind=SLOT_VALID;s->level=1;
         for(j=0;j<title_draft->n;j++)if(title_draft->unit[j].type==2){s->level=title_draft->unit[j].level;break;}
-        s->place=title_draft->flags[0]&2?(title_draft->loc==25?3:2):title_draft->flags[0]&1?1:0;
+        s->place=title_draft->flags[0]&2?(title_draft->loc==25?3:title_draft->loc==27?4:2):title_draft->flags[0]&1?1:0;
     }
 }
 
@@ -273,7 +273,7 @@ void game_render(void)
         if(title.help)help_strip(title_help());
     } else {
         static const ChoiceLayout cursor={0,0,160,100,0,CHOICE_BARE,0,0,0,47,12,28,159,3,18};
-        static const char *const places[]={"Orbonne Monastery","Military Academy","Gariland","Mandalia Plains"};
+        static const char *const places[]={"Orbonne Monastery","Military Academy","Gariland","Mandalia Plains","Sweegy Woods"};
         draw_rect(0,0,160,7,C_BLACK);text(5,1,title.action==2?"Save - Select data":title.action?"Continue - Select data":"New Game - Select data",C_WHITE,157);
         for(i=0;i<3;i++) {
             TitleSlot *s=&title_slots[i];s16 y=9+28*i;

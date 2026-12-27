@@ -109,28 +109,47 @@ def seed_file(cache):
     return f
 
 
-# A story battle the player travels to (its deployment step is `from_map`): from the world map
-# the walk moves the hand onto the place, enters it, and the cycle of KEYS goes on from there.
-GARILAND, TRAVEL = 7, {10: (('LEFT', 24), ('UP', 6))}      # band: the hand's way from Gariland
+# The story battles the player travels to (their deployment step is `from_map`): from the world map
+# the walk moves the hand onto each place, enters it, and the cycle of KEYS goes on from there.
+GARILAND, MANDALIA, IGROS, SWEEGY = 7, 25, 3, 27          # the save's location: the map's place + 1
+HAND = {(GARILAND, MANDALIA): (('LEFT', 24), ('UP', 6)), (MANDALIA, IGROS): (('UP', 26), ('LEFT', 12)),
+        (IGROS, SWEEGY): (('RIGHT', 58), ('DOWN', 20)), (MANDALIA, SWEEGY): (('RIGHT', 50), ('UP', 2))}
+# band: where the party stands when it may leave and the story flag set by then, then its trips: the
+# place, the flag its scenes set (on leaving or on arriving; 0: the battle waits there)
+TRAVEL = {10: (GARILAND, 2, ((MANDALIA, 8), (MANDALIA, 0))),       # (Ramza's father's scene keeps it at Gariland)
+          12: (MANDALIA, 16, ((IGROS, 64), (SWEEGY, 0)))}
 
 
 def travel(emu, band):
-    """From the world map at Gariland to a story place, once: whether the map was there. The first
-    departure plays Ramza's father's scene and comes back (story flag 4): skipped, left again."""
+    """From the world map to a story place, once: whether the map was there. The scenes on the way
+    are skipped, a random battle met on it is won and the way taken again."""
     from ti3ds_story import variable, LOC
+    start, ready, trips = TRAVEL[band]
     live = variable(emu, 'ffsave')
-    if not live or live[LOC] != GARILAND:
+    if not live or live[LOC] != start or not live[4] & ready:
         return False
-    emu.frames(400)                                     # the results' fade, Now Loading, the map
-    for key, n in TRAVEL[band]:
-        emu.post(f'/hold?key={key}&down=1'); emu.frames(n); emu.post(f'/hold?key={key}&down=0'); emu.frames(4)
-    emu.frames(60); emu.keys('ENTER', gap=30); emu.frames(900)
-    if not live[4] & 8 and (variable(emu, 'ffsave') or live)[LOC] == GARILAND:
-        for i in range(60):
-            emu.keys(KEYS[i % 2], gap=30)
-            if (variable(emu, 'ffsave') or live)[4] & 8:
-                return travel(emu, band)
-        raise SystemExit("ti3ds_ram: the father's scene never ended")
+    for place, flag in trips:
+        for _ in range(8):
+            if live[4] & flag if flag else live[LOC] == place:
+                break
+            emu.frames(400)                             # the results' fade, Now Loading, the map
+            for key, n in HAND[live[LOC], place]:
+                emu.post(f'/hold?key={key}&down=1'); emu.frames(n); emu.post(f'/hold?key={key}&down=0'); emu.frames(4)
+            emu.frames(60); emu.keys('ENTER', gap=30); emu.frames(900)
+            fought = False
+            for i in range(300):
+                live = variable(emu, 'ffsave') or live
+                if live[4] & flag if flag else live[LOC] == place:
+                    break
+                emu.state = None
+                if emu.find_state() is None:
+                    if fought:
+                        emu.frames(900); break
+                elif not fought and emu.read('open_stage') == 0 and emu.read('banner'):
+                    emu.post(f'/mem?addr={emu.addr("end")}', bytes([1])); fought = True
+                emu.keys(KEYS[i % len(KEYS)], gap=30)
+        else:
+            raise SystemExit(f'ti3ds_ram: band {band}, place {place} never reached')
     return True
 
 
@@ -249,6 +268,9 @@ def main():
             fails.append(f'{m}: the draw\'s part ({r["pick"][0]} bytes) does not fit what the base leaves '
                          f'({r["pick"][1]}): the battle draws no effect at all'); continue
         kept, want = (p.get('layer') or {}).get('kept', []), r['force']['ids']
+        if not r['force']['ram']['parts']:
+            want = []                     # baked bottoms alone (already in the view): the base gives
+                                          # it all back (surf_link; check_fx_limits.py's same rule)
         if 'error' not in p and kept != want:
             fails.append(f'{m}: the layer keeps {"+".join(kept) or "nothing"}, the forced draw is '
                          f'{"+".join(want) or "no layer"} ({r["force"]["ram"]["need"]} bytes): the model said it fits')

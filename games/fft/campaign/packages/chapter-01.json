@@ -4,7 +4,7 @@
   "title": "Chapter I pilot: Orbonne, Academy and Gariland",
   "complete": false,
   "requires_flag": 0,
-  "completion_flag": 7,
+  "completion_flag": 8,
   "previous": 65535,
   "next": 2,
   "world_map": true,
@@ -52,6 +52,14 @@
     {
       "band": 11,
       "prefix": "e"
+    },
+    {
+      "band": 12,
+      "prefix": "4"
+    },
+    {
+      "band": 13,
+      "prefix": "x"
     }
   ],
   "persistent_guests": [
@@ -67,6 +75,16 @@
     },
     {
       "route": "y",
+      "slot": 1,
+      "id": 7
+    },
+    {
+      "route": "4",
+      "slot": 0,
+      "id": 4
+    },
+    {
+      "route": "4",
       "slot": 1,
       "id": 7
     }
@@ -149,6 +167,17 @@
       "program": "scene",
       "argument": 19,
       "skip_flag": 7
+    },
+    {
+      "program": "deploy",
+      "argument": 1200,
+      "skip_flag": 8,
+      "from_map": true
+    },
+    {
+      "program": "battle",
+      "argument": 1200,
+      "skip_flag": 8
     }
   ],
   "variables": [
@@ -240,6 +269,20 @@
     "ffea",
     "ffei",
     "ffed",
+    "ff4v0",
+    "ff4v1",
+    "ff4v2",
+    "ff4v3",
+    "ff4a",
+    "ff4i",
+    "ff4d",
+    "ffxv0",
+    "ffxv1",
+    "ffxv2",
+    "ffxv3",
+    "ffxa",
+    "ffxi",
+    "ffxd",
     "ffgo",
     "ffsv"
   ],

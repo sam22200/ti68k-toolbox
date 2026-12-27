@@ -4814,9 +4814,12 @@ static u8 companion_reserve(void)
 }
 static u16 special(u8 a,u8 t,AbId ab,u8 query)
 {
-    ModCtx *c;if(!comp_block)return 0;
-    c=comp_bind(MOD_COMPANION);c->cast_actor=a;c->cast_ref=t;c->cast_ability=ab;
-    return ((u16 (*)(u8,u8))((u8 *)comp_block+RD16(mod_images[MOD_COMPANION],2)))(query,0);
+    // The window's blit is in both images of the block: a menu open over a monster would
+    // otherwise install the two in turn, twice a frame (~100k cycles).
+    ModCtx *c;u8 id=query==CMP_WINDOW&&comp_id==MOD_BODY+1?MOD_BODY:MOD_COMPANION;
+    if(!comp_block)return 0;
+    c=comp_bind(id);c->cast_actor=a;c->cast_ref=t;c->cast_ability=ab;
+    return ((u16 (*)(u8,u8))((u8 *)comp_block+RD16(mod_images[id],2)))(query,0);
 }
 #ifdef FFT_CHAPTER
 // THE DAMAGE MATHS' FIVE DOORS. The ModCtx entries are unchanged, so every module
@@ -5653,8 +5656,8 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
         "\tmulu.w\t#328,%%d2\n"
         "\tlea\t%c[cov](%%a4),%%a0\n"
         "\tadda.w\t%%d2,%%a0\n"
-        "\ttst.b\t70(%%a0)\n"
-        "\tjbeq\t33f\n"
+        "\tcmp.b\t#2,70(%%a0)\n"                    /* 0 none, 1-2 a monster's box */
+        "\tjbls\t33f\n"
         "\tmove.w\t66(%%a0),%%d5\n"
         "\tcmp.w\t0(%%a5,%%d7.w),%%d5\n"
         "\tjbeq\t33f\n"
@@ -5702,8 +5705,8 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
         "\tjbra\t28f\n"
         "27:\tlsr.w\t#1,%%d3\n"
         "\tjbcc\t30f\n"
-        "\ttst.b\t70(%%a0)\n"
-        "\tjbeq\t30f\n"
+        "\tcmp.b\t#2,70(%%a0)\n"
+        "\tjbls\t30f\n"
         "\tmove.w\t66(%%a0),%%d6\n"
         "\tcmp.w\t(%%a1),%%d6\n"
         "\tjbne\t29f\n"
@@ -5765,7 +5768,7 @@ static u16 pose_pick(const PoseRings *rp)
         const Cover *c=W->cover;
         u16 bit=1;
         for(k=0;k<NUNIT;k++,bit<<=1,c++)
-            if((rp->m[r]&bit)&&c->bvalid&&RD16(&c->bd,0)!=W->actor_key[k])return bit;
+            if((rp->m[r]&bit)&&c->bvalid>2&&RD16(&c->bd,0)!=W->actor_key[k])return bit;
     }
     return 0;
 }
@@ -5820,7 +5823,7 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
             was=W->actor_key[k];
             actor_show(visible,k);
             c=&W->cover[k];
-            if(c->bvalid&&RD16(&c->bd,0)!=W->actor_key[k])b=(u16)(1U<<k);
+            if(c->bvalid>2&&RD16(&c->bd,0)!=W->actor_key[k])b=(u16)(1U<<k);
             if(b?W->actor_key[k]!=was||rp.tries++:unit_still(&st.unit[k])||unit_pose(k)||++rp.tries>3){rp.rr=(u8)((k+1)&15);rp.tries=0;}
         }
     }
@@ -6172,7 +6175,10 @@ static void draw_unit_covered(s16 sx, s16 sy, u8 rot, u8 i, const Cover *c)
     s.w = 16;
 #ifdef FFT_CHAPTER
     if(unit_monster(&st.unit[i])) {
-        if(c&&c->bvalid)((Cover *)c)->bvalid=0;
+        // A human's composed rows (UNIT_BLIT_VALID: 3, 5) are no scenery of this body's box; the
+        // body's own (1, 2) stay, or every new picture reads the scenery again (from
+        // 2026-11-28 to 12-27 they were dropped here on every draw: ~70k a frame, Sweegy).
+        if(c&&c->bvalid>2)((Cover *)c)->bvalid=0;
         if(ko_gfx&&MONSTER_KO_DRAW(sx,sy,rot,i,c)){sy-=UNIT_FOOT;goto markers;}
         if((r=MONSTER_BODY_DRAW(sx,sy,rot,i,c))!=0){  // markers above a body taller than a human
             if(r>=UNIT_FOOT)sy-=r-UNIT_FOOT+1;
@@ -8796,7 +8802,7 @@ static const u8 forecast_mask[11] = { 0x0F, 0x07, 0x03, 0x81, 0xC0, 0xE0, 0xC0, 
     if (!hidden && !pre && k[0] && W->win_k[0] == k[0] && W->win_k[1] == k[1] && W->win_k[2] == k[2] && W->win_n == W->win_m) {
         u8 y = k[0] == M_ACT ? PANEL_Y - W->win_h : RT_H - W->win_h;
 #ifdef FFT_MODULES
-        note=(u8)special(0,y,NO_ABIL,252);
+        note=(u8)special(0,y,NO_ABIL,CMP_WINDOW);
 #else
         window_blit(y);note=window_note();
 #endif

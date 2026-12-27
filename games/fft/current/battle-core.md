@@ -35,7 +35,7 @@ RAM, archive and resident-program budgets belong to the campaign domain ([campai
   AREA_UI 6, RESULTS 7, ORDER 8, ACTION 9, COMMAND 10, RESPONSE 11, TARGETS 12, AREA_AI 13,
   AI_SETUP 14, SCENARIO 15, PARTY 16, PERFORMANCE 17, MOVEMENT 18, EQUIPMENT 19, COMBAT 20,
   NATURE 21, WEAPON 22, STATUS 23, PLANNER 24, AI_PREP 25, RESOURCES 26, COMPANION 27,
-  SAVE_READER 28, FX 29, BODY 30, MASTERY 31, SURF 32, CONFIG 33, NUMBERS 34. COMPANION, BODY
+  SAVE_READER 28, FX 29, BODY 17, MASTERY 31, SURF 32, CONFIG 33, NUMBERS 34. COMPANION, BODY
   and SAVE_READER share the companion block (`FFT_CORE_COMPANION_MAX` 9,512 B), not the zone.
 - Layout frozen in `campaign/packages/core-contract.json` (ABI99, 2026-11-25): Unit 116, State
   2,278, Work 37,790, ModCtx 400, Save 4,684 (FSV9), 42 actor frames, 6 actor banks.

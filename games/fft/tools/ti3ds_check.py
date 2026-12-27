@@ -127,7 +127,13 @@ def scenario_orbonne(battle, out):
         emu.watch_fft()
         emu.until('banner', 'eq', 0, max=900)                # BATTLE START gone, Gafgarion's turn
         emu.frames(40)                                       # the camera on him
-        out['ramza_blit_on_gafgarion_turn'], work = ramza_blit(emu)
+        # over a few emulated frames: `bvalid` is 0 for an instant whenever his new pose is being
+        # composed (unit_blit.inc), and one read fell in it with Ramza on screen (2026-12-27)
+        for _ in range(6):
+            out['ramza_blit_on_gafgarion_turn'], work = ramza_blit(emu)
+            if out['ramza_blit_on_gafgarion_turn'] != 0:
+                break
+            emu.frames(1)
         emu.until('act', 'eq', 0, max=8000)                  # Ramza's turn
         emu.until('mode', 'eq', t3.mode('MENU'), max=900)
         out['gafgarion_ability'] = '0x%03X' % emu.read('abil', 2)

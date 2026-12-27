@@ -1,4 +1,5 @@
-// The pinned graphics companion owns this strided cached-window compositor.
+// Both images of the companion block (MOD_COMPANION, MOD_BODY) hold this strided
+// cached-window compositor: whichever is installed draws the window (fft.c special).
 // A fitted frame leaves scenery outside it intact, including partial words.
 // No zone switch, allocation, extra plane, or second width/padding policy.
 // The words a window covers against the right edge (make_window's WIN_LEFT): a fitted Menu or

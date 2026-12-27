@@ -1,0 +1,65 @@
+# Water effects redrawn: what was wrong, what was redone, what is left
+
+The tracking sheet of the water effects compared with their presentation. **The presentation is
+the truth**: the GIF tiles the user sees in the map ripper (Look, bottom screen), whose films are
+the `.fxa` of `x/studio-review/fxa/` and whose generator is `x/studio-review/water10/water10.py`
+(both local). An effect "badly drawn" is one whose engine picture differs from them. Add a line
+here each time one is redone.
+
+## The sheet
+
+| Effect | What the user saw (2026-12-27) | Cause | Redone | State |
+|---|---|---|---|---|
+| base, Reflets | "mal rendu" | the scales under the glints went on 2026-12-18 (one flat grey) | `water_tone` `scales-light` gives them back | look OK; not taken at Sweegy, so the value stays retired in `mapstudio.DECISIONS` |
+| 1 Écailles vivantes (and 11, dithered) | "mal rendu" | one word repeated on every row: vertical stripes | Lenalia's 24 x 12 tile, `SURF_SCALES`, `k_scales` / `surf_tscales` in asm | engine done, look OK |
+| 2 Galets (and 30, 32) | "mal rendu" | nothing drew the pebbles any more | baked in the view, `studio/bottoms.py` | done, look OK |
+| 8 Profondeur (and 30) | - | same | same file | done, not shown to the user |
+| 5b, 32 Caustiques | the 3DS preview is wrong, the engine was not to change; it needs a white background | the preview dots the net | engine left as it was | white background: mock-up only (E2) |
+| 29, 29b Miroir de la rive | "bizarre" | none found: the bank's scenery reflected upside down, rippling | nothing | explained, the user's view awaited |
+| the three dark "leaves" by Sweegy's rock | "3 feuilles / 3 cœurs" | `look.water_stones` took the blue between the marsh's green for stones | hues 5 and 6 are water | done |
+
+"Look OK" is the user's "tes rendus des effets sont bons maintenant" (2026-12-27), on the GIFs of
+Sweegy and Dorter. **Decided: Sweegy (74) plays
+2 Galets with the glints** (`fx_water` 2, `fx_base` on; the user on the in-game film, 2026-12-27,
+against Reflets). Dorter (32) is not decided.
+
+## An effect needs its own background
+
+Since 2026-12-18 water is one flat grey. That suits the effects drawn on plain water
+(`effects.GLINTLESS`) and hides the others: a white pattern on white, a pebble on nothing.
+Proposed, not coded: the effect chosen for a map brings its background with it, and the random
+draw leaves out the effects that would not show on that map's.
+
+## What they cost
+
+Real packages on ti3ds-pc, Gariland, camera still, 234k a frame without any effect:
+
+| Effect | Added a frame | `TI_K` says | Heap left |
+|---|---|---|---|
+| 1 Écailles | 82k (316k) | 38 | 442 bytes |
+| 5b, 32 Caustiques | 51k (285k) | 34 | ~1,420 |
+| 29 Miroir | 28k | 19 | ~1,420 |
+| 29b Miroir discret | 23k | 15 | ~1,420 |
+| Reflets, 2 Galets, 8, 30 (baked) | ~0 | - | no change |
+
+`TI_K` and `PAN_K` are too low for these; changing them moves the random draws, so it comes with
+the user's choice of effects.
+
+**A map can refuse every moving water effect for want of RAM.** The layer then never loads and
+nothing says so. Sweegy (monsters): about 6,900 bytes free, and Écailles lack ~1,200, the
+caustics ~2,400, the mirror ~2,600; only the baked ones work there. Four small weather effects do
+fit (44, 48, 63, 77: 794 bytes left) and cost 0 to 6 frames a second. Dorter: ~10,700 estimated, every
+effect should fit, not played yet.
+
+## Redoing one
+
+1. Film the engine and the presentation side by side, on the map it is for, at the real speed.
+   Never judge on the 3DS preview alone.
+2. Copy the presentation's own pattern (its generator, its phase), not a look-alike.
+3. Both paths: through the water plane (camera still) and by tiles (camera moving).
+4. PC = TI (`make surface-fx-test`, then `check_capacity_render.py --surf N --case board` and
+   `pan`), the cost on the real packages, the heap left on the poorest map.
+5. A baked bottom changes the banks, so `golden.json`. When filming one before it is decided,
+   compare the shipped bank's checksum with the one just made: `make packages` can make the banks
+   again from the record and film the old water (2026-12-27).
+6. The user's OK on the GIF, then the line above.

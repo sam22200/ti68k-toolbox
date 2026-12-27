@@ -36,8 +36,10 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   `fftbat(1000)` with its lines before, during and after the battle, its choice, and Algus to
   protect or not (FLOW.md "A staged battle"), and at once the scene that follows (`fftscn(17)`, event 018,
   story flag 5), which opens Igros. Arriving there plays the castle's office (`fftscn(18)`, event 01A, story flag 6) and
-  at once the citadel, its water moving under the dialogue (`fftscn(19)`, event 01C, story flag 7: the chapter's
-  `completion_flag` until the thread grows). Next: Sweegy Woods (01E).
+  at once the citadel, its water moving under the dialogue (`fftscn(19)`, event 01C, story flag 7), which opens Sweegy
+  Woods. Arriving there runs `fftdep(1200)` and `fftbat(1200)` (band 12, prefix `4`, event 01E: six monsters, Delita and
+  Algus as guests, four lines before the battle, Ramza's after it, no scene; story flag 8, the chapter's
+  `completion_flag` until the thread grows). Next: Slums in Dorter (021).
 - The world map keeps towns (Shop, Soldier Office, Bar, Propositions, Fur Shop), hiring,
   Formation and fields after the story steps. `packages/shipped.json` holds the six maps
   shipped by the Studio's Livrer (bands from 3 up, door = band x 100): Mandalia 085 (300),
@@ -46,7 +48,9 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   that field's random battle (`shop_assets.field_doors`, live where the world map shows the
   field); every other field door is still 0 and answers "Not ripped yet". All six are
   provisional 6 v 6 on Gariland's actors. **Mandalia has the original's random battles** instead: 30 % at
-  each road's end, one formation a road (band 11, prefix `e`), its effect on the map (TOWN_SERVICES.md).
+  each road's end, one formation a road (band 11, prefix `e`), its effect on the map (TOWN_SERVICES.md); **so has Sweegy
+  Woods**, from Dorter and from Gariland (band 13, prefix `x`). A second battle on a map costs its descriptor alone
+  (~6 KB: the views, the depth and the items are the first one's). Prefix `z` stays free: it is the Studio trial's.
 - Service gates stay source-exact: Propositions locked until Chapter II (event 075), Fur
   Shop until Chapter III (event 0CB; Dorter, Warjilis, Zarghidas, plus an equipped/innate
   Secret Hunt 471). A chapter binds them through `service_events`; **the pilot binds

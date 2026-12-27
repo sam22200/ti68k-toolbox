@@ -35,10 +35,11 @@ BANKS += ffsurf1 ffsurf2
 # The maps the Studio shipped (games/fft/studio/ship.py): their banks and the rule that makes them.
 include shipped.mk
 BANKS += $(SHIPPED_BANKS)
-# The staged story battles after Gariland (manifest/encounters.json): route y, Mandalia Plains, on
-# the shipped route d's map; its random battles, route e, on the same; and the battles' named
-# objectives.
-STORY_BANKS := ffyv0 ffyv1 ffyv2 ffyv3 ffya ffyi ffyd ffev0 ffev1 ffev2 ffev3 ffea ffei ffed
+# The staged story battles after Gariland (manifest/encounters.json) and the random battles of the
+# same places: Mandalia Plains, routes y and e, on the shipped route d's map; Sweegy Woods, 4 and x (z is the Studio trial's: studio/trial.py),
+# on k's; and the battles' named objectives.
+STORY_BANKS := $(foreach r,y e 4 x,$(foreach p,v0 v1 v2 v3 a i d,ff$(r)$(p)))
+STORY_MAPS := $(foreach r,d k,$(foreach p,v0 v1 v2 v3 a i d,data/ff$(r)$(p).bin))
 BANKS += $(STORY_BANKS) ffgo
 TI_FILES := $(addprefix data/,$(BANKS:=.89y))
 # Serial, except for the checks run by ../tools/run_checks.py (make test-j, guard-j,
@@ -1477,7 +1478,7 @@ data/ffcj.bin ../opening/data/ffcj.bin &: ../tools/common_tables.py ../tools/bat
 data/ffwm.bin: ../tools/world_assets.py $(SPRITE_LOOKS) ../tools/management_data.py ../tools/units.py ../tools/interface.py
 	$(PY) ../tools/world_assets.py "$(DISC)" $@
 
-data/ffsh.bin: ../tools/shop_assets.py ../tools/story_encounter.py ../manifest/encounters.json data/ffdd.bin ../tools/world_assets.py ../tools/management_data.py packages/shipped.json
+data/ffsh.bin: ../tools/shop_assets.py ../tools/story_encounter.py ../manifest/encounters.json data/ffdd.bin data/ffkd.bin ../tools/world_assets.py ../tools/management_data.py packages/shipped.json
 	$(PY) ../tools/shop_assets.py "$(DISC)" $@
 
 data/ffid.bin: ../tools/item_help.py ../tools/management_data.py
@@ -1563,11 +1564,11 @@ $(FLOW_STATE):
 # frozen in the manifest: the extractor reads only the disc. `make flow-fixture`
 # re-freezes them from the emulator's Gariland door (STUDIO_PLAN.md P1).
 FLOW_FIXTURE := ../manifest/flow-roster.json
-$(STORY_BANKS:%=data/%.bin) &: ../tools/story_encounter.py ../manifest/encounters.json ../tools/battle.py ../tools/chapter_desc.py ../tools/units.py ../tools/surface_data.py data/ffdd.bin data/ffdv0.bin data/ffdv1.bin data/ffdv2.bin data/ffdv3.bin data/ffda.bin data/ffdi.bin
+$(STORY_BANKS:%=data/%.bin) &: ../tools/story_encounter.py ../manifest/encounters.json ../tools/battle.py ../tools/chapter_desc.py ../tools/units.py ../tools/surface_data.py $(STORY_MAPS)
 	$(PY) ../tools/story_encounter.py "$(DISC)"
 data/ffgo.bin: ../tools/objective_bank.py ../tools/banner.py ../manifest/objectives.json
 	$(PY) ../tools/objective_bank.py ../manifest/objectives.json $@
-data/ffflow.bin: ../tools/story_encounter.py ../manifest/encounters.json data/ffdd.bin
+data/ffflow.bin: ../tools/story_encounter.py ../manifest/encounters.json data/ffdd.bin data/ffkd.bin
 data/ffflow.bin: ../tools/flow_assets.py ../tools/scene_staging.py $(wildcard ../manifest/scenes/*.json) ../tools/shared_font_assets.py $(ROOT)/lib/bitmap_font.py $(FLOW_FIXTURE)
 	$(PY) ../tools/flow_assets.py "$(DISC)" --fixture $(FLOW_FIXTURE)
 .PHONY: flow-fixture

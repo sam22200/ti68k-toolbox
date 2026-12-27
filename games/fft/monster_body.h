@@ -121,13 +121,9 @@ static const u8 *monster_body_frame(const u8 *b,u8 job,u8 anim,u16 t,u8 hold)
     a=b+MB_ANIM(families,MB_ANIMS*family+anim);
     base=(u16)MB_TABLE(families);
     w=b+base+2*(RD16(b,3)+1);
-    n=a[2];first=RD16(a,0);
+    n=a[2];first=RD16(a,0);w+=first;
     k=hold||!t?t:(u16)(t%a[3]);
-    for(i=0;i+1<n;i++){
-        u8 d=w[first+i];
-        if(k<d)break;
-        k=(u16)(k-d);
-    }
+    for(i=0;--n&&k>=*w;i++)k=(u16)(k-*w++);
     return b+RD16(b+base,(u16)(first+i));
 }
 #endif

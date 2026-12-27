@@ -110,7 +110,7 @@
   },
   "weather": {
    "value": "none",
-   "note": "ATTACK.OUT byte 3 of its first battle (weather.md)",
+   "note": "ATTACK.OUT byte 3 of its first battle, snow by its GNS SET_SNOW (weather.md)",
    "state": "approved",
    "author": "disc",
    "at": "2026-11-26",
@@ -136,13 +136,20 @@
    "built": true
   },
   "fx_water": {
-   "value": [],
-   "note": "no effect: the Eau menu (studio/effects.py)",
+   "value": [
+    "2"
+   ],
    "state": "approved",
-   "author": "approved art",
-   "at": "2026-11-26",
-   "applied": false,
-   "built": true
+   "author": "user",
+   "at": "2026-12-27T03:41:45-06:00",
+   "note": "C, Galets : choisi sur le film en jeu 62 (2026-12-27)",
+   "previous": {
+    "value": [],
+    "state": "approved",
+    "author": "approved art",
+    "at": "2026-11-26",
+    "note": "no effect: the Eau menu (studio/effects.py)"
+   }
   },
   "fx_weather": {
    "value": [],
@@ -154,20 +161,20 @@
    "built": true
   },
   "fx_base": {
-   "value": false,
+   "value": true,
    "state": "approved",
    "author": "user",
-   "at": "2026-12-18T18:16:13-06:00",
-   "note": "3DS : page Effets",
+   "at": "2026-12-27T03:41:45-06:00",
+   "note": "Galets avec les reflets, choisi sur le film en jeu 62 (2026-12-27)",
    "previous": {
-    "value": true,
+    "value": false,
     "state": "approved",
-    "author": "approved art",
-    "at": "2026-11-26",
-    "note": "the map's glints (fft.c draw_glints) when no water layer replaces them"
+    "author": "user",
+    "at": "2026-12-18T18:16:13-06:00",
+    "note": "3DS : page Effets"
    },
    "applied": false,
-   "built": true
+   "built": false
   }
  },
  "annotations": [],
@@ -594,6 +601,42 @@
     "author": "user",
     "at": "2026-12-18T18:16:13-06:00",
     "note": "3DS : page Effets"
+   }
+  },
+  {
+   "key": "fx_base",
+   "before": {
+    "value": false,
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-18T18:16:13-06:00",
+    "note": "3DS : page Effets"
+   },
+   "after": {
+    "value": true,
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-27T03:41:45-06:00",
+    "note": "Galets avec les reflets, choisi sur le film en jeu 62 (2026-12-27)"
+   }
+  },
+  {
+   "key": "fx_water",
+   "before": {
+    "value": [],
+    "state": "approved",
+    "author": "approved art",
+    "at": "2026-11-26",
+    "note": "no effect: the Eau menu (studio/effects.py)"
+   },
+   "after": {
+    "value": [
+     "2"
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-27T03:41:45-06:00",
+    "note": "C, Galets : choisi sur le film en jeu 62 (2026-12-27)"
    }
   }
  ],

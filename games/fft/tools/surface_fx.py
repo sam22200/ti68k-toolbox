@@ -473,6 +473,8 @@ def data_header():
     L.append('static const s8 SURF_SIN[64] = {%s};' % ','.join(map(str, SIN64)))
     for name, w in _tiles():
         L.append('static const u32 SURF_%s[32] = {%s};' % (name, ','.join('0x%08XUL' % v for v in w)))
+    import look                           # the scales' 24 x 12 tile, bit 23 the leftmost column
+    L.append('static const u32 SURF_SCALES[12] = {%s};' % ','.join('0x%06XUL' % int('{:024b}'.format(v)[::-1], 2) for v in look.SCALES))
     groups, sheet, rope = _data_parts()
     words, heads, rows = [], [], []
     prev_at, prev_shp = '0', '0'

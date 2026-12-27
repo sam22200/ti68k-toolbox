@@ -70,7 +70,7 @@ OFFICE_ROWS = (0, 1)                 # battle.py gen(): 0 male, 1 female
 OFFICE_PRICE = (1500, 1400)
 OFFICE_JOBS = (0x4A, 0x4B)           # Squire, Chemist: FFT's two hireable jobs
 ENCOUNTERS_MAX = 3
-ROLLS = 3                            # shop_stock.h FSH_ROLLS: the roads whose end may be a battle
+ROLLS = 5                            # shop_stock.h FSH_ROLLS: the roads whose end may be a battle
 # Chapter I's five field locations and the battle doors their random formations
 # enter. Authored exactly like world_assets.py STORY: 0 is "not ripped yet".
 ENCOUNTERS = {

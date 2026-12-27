@@ -149,7 +149,7 @@ resources (`FX_BANKS`, `packages/core.json`, index `ffex`), not chapter data.
 
 One heap block, `FFT_CORE_COMPANION_MAX` 9,512 (`core_limits.h`), preloaded at battle start
 and shared one image at a time: `MOD_COMPANION` 27 (damage maths, knockback, `window_blit`,
-9,412), `MOD_BODY` 30 (wide monster bodies and their KO pose, op 252, 3,808),
+9,412), `MOD_BODY` 17 (wide monster bodies, their KO pose, op 252, and the menu window's blit, 7,928),
 `MOD_SAVE_READER` 28 (cold Save reads, 3,576). 9,512 not 9,412 because the block is also
 combat-effect pool block 0. Calls: first 5,682 cycles, then 962 (`check_banks.c`); native
 first call 7,424, next 1,078. Rules: compute and return, never load a zone image (an image
@@ -164,7 +164,10 @@ original-function oracle for 0x4E and its area/line shapes.
   so the water shows only its effects and glints, at no added cost. The stones and sand the
   PS1 paints inside water tiles keep the look (`look.water_stones`); the battle's plane still
   covers whole tiles (white effects cross white sand unseen). Fovoham's 5b was invisible
-  white on the scales' white base: `campaign/x/qa/flatwater/`.
+  white on the scales' white base: `campaign/x/qa/flatwater/`. Since 2026-12-27 a chosen 2, 8,
+  30 or 32 bakes its bottom again (`studio/bottoms.py`), 1 and 11 draw Lenalia's real scales,
+  and blue inside a marsh is water, not stone: sheet of the effects redrawn, their true costs
+  and what is left in the skill `fft-studio`, `references/water-rework.md`.
 - **Shape**: `MOD_SURF` (32) base + parts. The base (4,562 bytes in the heap; its setup
   runs in the zone) and per-effect parts in archived banks `ffsurf1` 64,676 + `ffsurf2`
   13,310 (core); base image 7,882; core total **85,868 bytes** (user ceiling 100 KB). One
