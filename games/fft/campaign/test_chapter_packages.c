@@ -79,6 +79,7 @@ static unsigned short child(unsigned char program,unsigned short arg)
     if(program==FP_BATTLE&&arg/100==1)saved[4]|=1;
     if(program==FP_BATTLE&&arg/100==2){saved[4]|=2;saved[3114]=4;}
     if(program==FP_BATTLE&&arg==1000)saved[4]|=4;
+    if(program==FP_BATTLE&&arg==1200)saved[4]|=128;
     if(program==FP_SCENE&&arg==1)saved[3114]=1;
     if(program==FP_SCENE&&arg==16)saved[4]|=8;
     if(program==FP_SCENE&&arg==17)saved[4]|=16;
@@ -118,7 +119,7 @@ static void trials(void)
     p=actual_file("ffcore",&core_n);if(!p||core_n>sizeof core){CHECK(0);return;}memcpy(core,p,core_n);
     p=actual_file("ffpack",&pack_n);if(!p||pack_n>sizeof pack){CHECK(0);return;}memcpy(pack,p,pack_n);
     CHECK(fp_size(core,core_n,1));CHECK(fp_size(pack,pack_n,0));
-    CHECK(fp_letter(pack,0)=='o');CHECK(fp_letter(pack,1)=='g');CHECK(fp_letter(pack,9)=='y');CHECK(fp_letter(pack,10)=='e');CHECK(!fp_letter(pack,11));   /* band 12: unused */
+    CHECK(fp_letter(pack,0)=='o');CHECK(fp_letter(pack,1)=='g');CHECK(fp_letter(pack,9)=='y');CHECK(fp_letter(pack,10)=='e');CHECK(fp_letter(pack,11)=='4');CHECK(fp_letter(pack,12)=='x');CHECK(!fp_letter(pack,13));   /* band 14: unused */
     for(i=0;i<48;i++)CHECK(!fp_size(pack,i,0));
     CHECK(fp_size(pack,(unsigned short)(pack_n-6),0));
 #ifdef __m68k__
@@ -158,7 +159,7 @@ static void trials(void)
     for(i=0;i<fp_word(pack+32);i++){
         const unsigned char *s=pack+start+i*FP_STEP_BYTES;
         CHECK(s[1]==((s[0]==FP_SCENE&&fp_word(s+2)==1)?FP_SAVE_PROMPT:
-            ((s[0]==FP_DEPLOY&&fp_word(s+2)==1000)||(s[0]==FP_SCENE&&(fp_word(s+2)==16||fp_word(s+2)==18)))?FP_FROM_MAP:0));
+            ((s[0]==FP_DEPLOY&&(fp_word(s+2)==1000||fp_word(s+2)==1200))||(s[0]==FP_SCENE&&(fp_word(s+2)==16||fp_word(s+2)==18)))?FP_FROM_MAP:0));
     }
     for(i=1;i<=9;i++){
         unsigned char before[3202];prepare(0,0);stop_at=i;memcpy(before,saved,sizeof before);
@@ -205,10 +206,15 @@ static void trials(void)
     CHECK(programs[3]==FP_SCENE&&arguments[3]==17);
     CHECK(programs[4]==FP_MAP&&arguments[4]==map_arg(saved+4,0));CHECK(saved[4]==31);
     /* Arriving at Igros: its castle's scene (event 01A), the citadel at once (event 01C), then
-       the map, told on that very call that the chapter ended during the run. */
+       the map: Sweegy Woods waits there. */
     prepare(31,4);map_door=FP_SCENE_DOOR+18;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==4&&programs[1]==FP_SCENE&&arguments[1]==18&&programs[2]==FP_SCENE&&arguments[2]==19);
-    CHECK(programs[3]==FP_MAP&&arguments[3]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[4]==127);
+    CHECK(programs[3]==FP_MAP&&arguments[3]==map_arg(saved+4,0));CHECK(saved[4]==127);
+    /* Sweegy Woods: its deployment, its battle, then the map, told on that very call that the
+       chapter ended during the run. */
+    prepare(127,4);map_door=1200;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(calls==4&&programs[1]==FP_DEPLOY&&arguments[1]==1200&&programs[2]==FP_BATTLE&&arguments[2]==1200);
+    CHECK(programs[3]==FP_MAP&&arguments[3]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[4]==255);
     /* A save made after the office, before the citadel was in the game: it plays first. */
     prepare(63,4);CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==2&&programs[0]==FP_SCENE&&arguments[0]==19&&programs[1]==FP_MAP);CHECK(saved[4]==127);
@@ -228,7 +234,7 @@ static void trials(void)
     prepare(1,3);lose_once=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==1);
     prepare(3,4);map_returns=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);CHECK(programs[1]==FP_MANAGE);
-    prepare(127,4);map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    prepare(255,4);map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(programs[1]==FP_TITLE&&arguments[1]==3);
     /* Already complete when it opened, so no announcement -- but the chapter number
        still rides the call, for the marker the map keeps. */
@@ -246,13 +252,13 @@ static void trials(void)
     CHECK(programs[0]==FP_TITLE&&arguments[0]==2);
     pack[25]=pack[45]=0;pack[44]=255;pack[45]=255;repair(pack);
     /* A future chapter may reuse the same assets under another battle band. */
-    original=pack[52];pack[52]=12;              /* a band no route takes (the Studio ships from 3) */
+    original=pack[52];pack[52]=40;              /* a band no route takes (the Studio ships from 3) */
     start=fp_word(pack+38);
     for(i=0;i<fp_word(pack+32);i++){
         unsigned char *s=pack+start+i*8;
-        if(s[0]!=FP_SCENE&&fp_word(s+2)==200){s[2]=4;s[3]=220;}   /* door 1244 */
+        if(s[0]!=FP_SCENE&&fp_word(s+2)==200){s[2]=15;s[3]=160;}   /* door 4000 */
     }
-    repair(pack);CHECK(fp_size(pack,pack_n,0));CHECK(fp_letter(pack,11)=='g');CHECK(!fp_letter(pack,1));
+    repair(pack);CHECK(fp_size(pack,pack_n,0));CHECK(fp_letter(pack,39)=='g');CHECK(!fp_letter(pack,1));
     /* Invalid offset/count words must be rejected before any indexed read. */
     for(i=30;i<=40;i+=2){value=pack[i];pack[i]=255;repair(pack);CHECK(!fp_size(pack,pack_n,0));pack[i]=value;repair(pack);}
     (void)n;(void)original;

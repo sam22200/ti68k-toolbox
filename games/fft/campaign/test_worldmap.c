@@ -108,6 +108,13 @@ int main(void)
         assert(met > went * 25 / 100 && met < went * 38 / 100);
         printf("Mandalia: %u battles met in %u arrivals\n", met, went);
     }
+    // Sweegy Woods: shown once the citadel of Igros is over, its battle on arriving there
+    assert(!shown(26)); fresh.flags[0] |= 64; fresh.loc = 7; use_save(&fresh);
+    sw_init(0); assert(sw_step(0) && wm.at == 6 && shown(26));
+    point_at(26); assert(sw_step(K_ENTER) && wm.moving);
+    for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
+    assert(!wm.moving && wm.at == 26 && save.loc == 27 && wm.result == 1200 && !enc_door);
+    fresh.flags[0] = (u8)(fresh.flags[0] & ~64);
     fresh.loc = 25; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 24);
     assert(sw_step(0)); assert(sw_step(K_D));assert(wm.menu);
@@ -359,8 +366,8 @@ int main(void)
     assert(sw_step(K_ENTER) && wm.screen == SC_TOWN);         // Buy / Sell / Leave store
     assert(sw_step(0) && sw_step(K_ESC) && wm.screen == SC_MAP);
     game_scenario(0);
-    // Mandalia has the disc's battles, none by its place; the doors of the others' formations.
-    wm.at = 24; assert(place_rolls(24) && !encounter()); assert(!place_rolls(25));
+    // Mandalia and Sweegy have the disc's battles, none by their place; the doors of the others' formations.
+    wm.at = 24; assert(place_rolls(24) && !encounter()); wm.at = 26; assert(place_rolls(26) && !encounter()); assert(!place_rolls(25));
     remove("ffsave.sav");
     puts("World map: shown locations, routes, travel to Mandalia, its field battle, the save, menus, a battle door,\n           every town's stock from the disc, Gariland's shop (10 items, buying\n           by quantity, selling back) and its Soldier Office");
     return 0;

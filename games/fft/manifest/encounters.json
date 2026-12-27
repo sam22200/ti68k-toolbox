@@ -24,6 +24,21 @@
     {"when": "after", "event": 23, "messages": [15, 16, 17, 18, 19], "watched": "up", "look": 1},
     {"when": "after", "event": 22, "messages": [14, 16, 17, 18, 19], "watched": "down", "look": 1}
    ]
+  },
+  {
+   "name": "Sweegy Woods",
+   "door": 1200,
+   "route": "4",
+   "map_route": "k",
+   "entd": 384,
+   "squad": 258,
+   "location": 27,
+   "won": 8,
+   "view": 0,
+   "script": [
+    {"when": "before", "event": 31, "messages": [0, 1, 2, 3], "look": 1},
+    {"when": "after", "event": 32, "messages": [4], "look": 8}
+   ]
   }
  ],
  "fields": [
@@ -33,6 +48,13 @@
    "map_route": "d",
    "location": 25,
    "doors": [1101, 1102, 1103]
+  },
+  {
+   "name": "Sweegy Woods",
+   "route": "x",
+   "map_route": "k",
+   "location": 27,
+   "doors": [1301, 1302]
   }
  ]
 }
