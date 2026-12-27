@@ -128,6 +128,7 @@ All on 2026-12-21, in the keeper's warm tree, on today's `main` (measured under 
 | full lane + every shipped map's trial (2026-12-22, main 7f7e9ef5, back to back under the lock, load 9-16) | 305 s (inputs 34, `test` + `guard` 231, fluidity 40) | 370 s (inputs 33, 7 trials 101-116 s beside `test` + `guard` 297, fluidity 39): +65 s |
 | map re-ship, Thieves Fort 91 (fast lane) | the full gate: ~18 min | 154 s (inputs 47, then studio-test 107 beside map 91 depth + trial 20 and 6 content checks 28); 196 s before studio-test ran in parallel |
 | Studio code, `feat/fft-sprite-studio-triage` (fast lane) | the full gate: ~18 min | 362 s (inputs 225: its own banks rebuilt, studio-test 109, ti3ds test 29, sprite-studio-test 11, checks 27) |
+| a story scene alone, a trial on 025 (fast lane, 2026-12-27) | full lane 827 s, and ~21 min of guard, fluidity and golden-refresh by hand before it | 228 s (inputs 127, checks beside studio-test 101); streams already packed are kept in `~/.cache/ti-zx0` (`TI_PACK_CACHE=0`: the nightly packs all) |
 | docs, `docs/fft-ledger-scene-poses` (light lane) | 0 s (docs-only skip, by hand) | 0 s (doc index + syntax), automatic |
 | cold tree | inputs 535 s | `from-iso` once, 1449 s (golden 294/294) |
 | queue | up to 1 h 10 on the lock, a rerun on any main move | one gate per batch; no rerun when main moved only in `MAIN_MOVED_OK` paths |
