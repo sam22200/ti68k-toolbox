@@ -182,13 +182,21 @@
    "built": true
   },
   "fx_water": {
-   "value": [],
-   "note": "no effect: the Eau menu (studio/effects.py)",
+   "value": [
+    "29c",
+    "9c"
+   ],
    "state": "approved",
-   "author": "approved art",
-   "at": "2026-11-26",
-   "applied": false,
-   "built": true
+   "author": "user",
+   "at": "2026-12-27T04:47:09-06:00",
+   "note": "O, Miroir agité + ronds rares : choisi si les cycles passent, mesuré en jeu (2026-12-27)",
+   "previous": {
+    "value": [],
+    "state": "approved",
+    "author": "approved art",
+    "at": "2026-11-26",
+    "note": "no effect: the Eau menu (studio/effects.py)"
+   }
   },
   "fx_weather": {
    "value": [],
