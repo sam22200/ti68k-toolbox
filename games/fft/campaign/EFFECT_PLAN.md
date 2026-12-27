@@ -32,14 +32,16 @@ Many monster techniques are short hits (claw, bite, beak), and they should come
 in under the 6 KB rate. Measure each one when it is ripped (`effect-to-ti.md`
 §0a) and carry the measured size here.
 
-## Tier 0: shipped (16)
+## Tier 0: shipped (18)
 
 Holy Sword ×5 (Stasis Sword, Split Punch, Crush Punch, Lightning Stab, Holy
 Explosion), Mighty Sword ×4 (Shellbust Stab, Blastar Punch, Hellcry Punch,
-Icewolf Bite), Dark Sword, Night Sword, Fire 2 (also plays Fire), Flare, Haste
-(also plays Haste 2), Holy, Meteor.
+Icewolf Bite), Dark Sword, Night Sword, Fire 2 (also plays Fire, since 2026-12-27),
+Flare, Haste (Haste 2 has no index row yet), Holy, Meteor, Cure 2 (also plays Cure;
+3,965 bytes) and Potion (also plays every consumable but Phoenix Down; 1,588 bytes), both
+2026-12-27 at the user's request, ahead of the end-of-chapter freeze.
 
-## Tier 1: nominal (30)
+## Tier 1: nominal (28 left of 30)
 
 The "Ch I units" column counts how many Chapter I units carry the technique
 (story battles + random battles, from the disc). It counts carriers, not
@@ -65,9 +67,8 @@ measured casts.
 | 16 | Scratch Up (E356) | Beak, Beaking | 13 | birds |
 | 17 | Feather Bomb (E359) | | 11 | birds |
 | 18 | Look of Fright (E353) | Look of Devil | 8 | floating eyes |
-| 19 | Potion (E260) | every consumable except Phoenix Down | 5 | Chemists, the player's first healer |
 | 20 | Raise (E5) | Raise 2, Phoenix Down, Revive, Reraise | 12 | KO recovery, every battle |
-| 21 | Cure 2 (E2) | Cure, Cure 3-4, Regen, Heal, Wish, Choco Cure | 98 | Heal/Wish (Guts, Basic Skill) and chocobos |
+| 21 | (Cure 2, shipped) | still to point at it: Cure 3-4, Regen, Heal, Wish, Choco Cure | 98 | Heal/Wish (Guts, Basic Skill) and chocobos: index rows only |
 | 22 | Esuna (E14) | Remedy, Choco Esuna | 31 | statuses |
 | 23 | Ice 2 (E25) | Ice | 7 | Black Mages, chapters I-II |
 | 24 | Bolt 2 (E21) | Bolt | 7 | Black Mages, chapters I-II |
