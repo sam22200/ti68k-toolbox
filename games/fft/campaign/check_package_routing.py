@@ -30,12 +30,12 @@ def main():
     # remap to band 3 and expect 4 absent; the Studio's shipped routes (packages/shipped.json,
     # studio/ship.py) take bands from 3 up and are played by its own trial
     mine=json.loads((HERE/'packages/shipped.json').read_text())['maps']
-    gone={e['prefix'] for e in mine}|{'y','4','x'} # (Mandalia and Sweegy Woods, played by ram-check)
+    gone={e['prefix'] for e in mine}|{'y','4','x','5'} # (Mandalia, Sweegy Woods and Dorter, played by ram-check)
     chapter['routes']=[r for r in chapter['routes'] if r['prefix'] not in gone]
     theirs=lambda n:len(n)>2 and n[2] in gone and re.fullmatch('ff.(v[0-3]|a|i|d|st)',n)
     # (the guests and the objectives of the routes left out go with them)
     chapter['persistent_guests']=[g for g in chapter['persistent_guests'] if g['route'] not in gone]
-    chapter['steps']=[s for s in chapter['steps'] if s['argument'] not in (1000,1200)]
+    chapter['steps']=[s for s in chapter['steps'] if s['argument'] not in (1000,1200,1400)]
     chapter['variables']=[n for n in chapter['variables'] if not theirs(n) and n!='ffgo']
     source={n:v for n,v in source.items() if not theirs(n) and n!='ffgo'}
     source['ffgu']=packages.Variable('ffgu',0x1c,3,guest_bank.build(chapter['persistent_guests'])+packages.resources.TRAILER)

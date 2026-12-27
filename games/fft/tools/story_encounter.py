@@ -2,7 +2,8 @@
 """A story battle after Gariland: the descriptor of its route, from the disc's own encounter.
 
 manifest/encounters.json holds what is authored per battle: its door and route, the encounter
-(ENTD) and squad (ATTACK.OUT) of the disc, where a unit the event places stands, the unit the
+(ENTD) and squad (ATTACK.OUT) of the disc, where a unit the event places stands, the slots the
+event removes before the battle ("left"), the unit the
 beats watch, the view the scene and the battle open on (nobody hidden: fft-studio visibility), and the sequences of the disc's messages played around and during the battle.
 Everything else is the disc's: jobs, levels, equipment, abilities, tiles, spoils, texts.
 
@@ -14,6 +15,9 @@ byte-identical bank once): only the descriptor ff{route}d differs, from ff{map_r
 - GEN_BASE/GEN_VAR with a fourth row, the monsters' (UnitDef.type 3);
 - MAP_SCRIPT, the sequences (mapbeats.inc); PARTY 7 (the save's party, deployed, beats in
   ffflow's Q_STAGED: tools/flow_assets.py calls beats() here), WON, LOCATION.
+
+A map's surface block holds its Studio set and the pool the engine draws from at each battle's
+start; "own_effects" ships the set alone: that battle always plays it.
 
 Its "fields" are the random battles of a place of the world map, from the disc's own table: one
 descriptor for the formations of its roads (field()), a door each (band * 100 + 1, 2, 3).
@@ -44,7 +48,7 @@ ANSWER = {None: 0, 0: 1 << 2, 1: 2 << 2}
 WATCHED = {None: 0, 'up': 1 << 4, 'down': 2 << 4}
 FIRST_STAGE = 16                                # st.open_stage of the first sequence
 NAMED = {4: 'DELITA', 7: 'ALGUS'}               # ENTD id: his body (units.CHARS, units.EXTRAS)
-GENERIC = {0x4A: 'SQUIRE_%s', 0x4B: 'CHEMIST_%s', 0x53: 'THIEF_%s'}
+GENERIC = {0x4A: 'SQUIRE_%s', 0x4B: 'CHEMIST_%s', 0x4C: 'KNIGHT_%s', 0x4D: 'ARCHER_%s', 0x50: 'WIZARD_%s', 0x53: 'THIEF_%s'}
 TYPE_MONSTER = 3
 FIELD_SLOTS = 6                                 # unit_setup.inc: the tiles of a random formation
 WLD_BASE, RANDOM_PTR = 0x80067000, 0x80096a40   # WLDCORE.BIN, its random battles' table
@@ -206,6 +210,9 @@ def descriptor(e, raw, d, limit):
             body.extend(data)
         struct.pack_into('>H', body, at[name], value)
 
+    if e.get('own_effects'):
+        assert body[get('SURF_FX')], e['name']
+        body[get('SURF_FX') + 1] &= 0x7F            # surface_fx.effects_block: no draw follows
     names = [n for n, _, _ in units.CHARS + units.EXTRAS]
     # the player's slots: the shipped route's Ramza and recruits (Gariland's), any tile: deployed
     old = [bytes(body[get('UNIT_DEFS') + 28 * i:][:28]) for i in range(get('UNIT_COUNT'))]
@@ -217,7 +224,7 @@ def descriptor(e, raw, d, limit):
     else:
         records = [d.entd(e['entd'], s) for s in range(16)]
     placed = {int(k): v for k, v in e.get('placed', {}).items()}
-    source = [(s, r) for s, r in enumerate(records) if r[0]]
+    source = [(s, r) for s, r in enumerate(records) if r[0] and s not in e.get('left', ())]
     defs = [unit(d, r, names, placed.get(s)) for s, r in source]
     spoils = [bytes(r[30:32]) for _, r in source]
     ramza_at = len(defs)
