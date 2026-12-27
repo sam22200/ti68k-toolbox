@@ -10,7 +10,8 @@ frame beside each, the way rain (E2) and the falls (E5) were chosen.
 - **The look**: 24 black streaks, 1 x 2 px, falling straight down, drawn **over the
   battlefield and its units, under the menus**. The user chose 24 drops, not the
   original's 32 pairs.
-- **Code**: `games/fft/rain.inc`, included by `fft.c` and called once a frame.
+- **Code**: `games/fft/rain.inc`, included by `fft.c` and called once a frame; the scene player's too
+  (`campaign/scene.c`, a stage record's `"rain"`: Dorter's scene 021).
   - Since 2026-12-14 it is also the Studio's effect **77 "Pluie droite"**, rain's own effect
     (`SURFACE_FX.md`, "The straight rain is an effect").
   - While the surface layer runs, the battle-start draw decides whether it falls.

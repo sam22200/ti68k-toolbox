@@ -364,9 +364,8 @@ bytes:
 - Tried, not kept: the texts of all scenes in one stream (-2.8 KB, 23 KB more to unpack a scene), planes
   xor'ed or interleaved (0.5 KB at most), one picture for 044 and 04c, same room and view (-3 KB, but 5
   rows apart: a framing would move).
-- Not done: the scenes on battle maps (018, 03b, 033, 059) reading their colours from the map's own
-  bank on the TI. They now show the same pixels (maps 85 and 91 are ripped), but still carry their
-  own picture, about 4 KB each.
+- The scenes on battle maps read the battle's own view (2026-12-27, `view_window.inc`, step VIEW): 018 and
+  021 store no picture, -7.5 KB, the films identical pixel for pixel; 03b, 033, 059 will do the same.
 - The parts of a scene map never on screen are not stored: the picture is the rectangle its
   window travels. Blanking what a pan leaves out inside it gains 0.6 % on the 12 films of
   scene-only maps, 4.9 % on the best one (035) (2026-12-25; the user's bar for making it a pass: 10 %).

@@ -135,6 +135,13 @@ the scene player does not have it yet: say so before proposing it on a cinematic
 - A storage change: the films stay the same **pixel for pixel**, before and after.
 - `ps1_actors` or the trace changed: record the scenes again, an old `cast.json` lacks the field.
 
+## Before anything: is the scenery already in the game?
+
+The same map is often a battle's. **Its picture is never stored twice** (user, 2026-12-27, after a 3.5 KB copy
+of Dorter in Wiegraf's scene and a 4 KB one of Mandalia in 018). The build takes the battle's bank by itself
+and stops if it does not hold the scene's window. Announce the weight **without the picture**, and say which
+battle lends it. Same question for bodies, portraits, texts: look for them in the package first.
+
 ## Traps
 
 - **A TI sprite is 16 pixels wide**: glued bodies are laid out at the source's size, converted
@@ -151,6 +158,6 @@ the scene player does not have it yet: say so before proposing it on a cinematic
 
 ## State (2026-12-26)
 
-In the game, from their stage records: 001, 00D, 018, 01A, 01C (its water moving). The other scenes of chapter I
+In the game, from their stage records: 001, 00D, 018, 01A, 01C (its water moving), 021 (its rain). The other scenes of chapter I
 play as films and were reviewed; they enter one by one, with the user.
-Scenes on battle maps show the map's pixels but still carry their own copy, about 4 KB each.
+**A scene on a map that is fought on carries no picture**: the player reads the battle's own view (018, 021).
