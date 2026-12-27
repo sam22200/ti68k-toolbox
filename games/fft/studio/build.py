@@ -86,11 +86,23 @@ def planes(m, rot, params):
     return np.concatenate([colour, depth[:, top:top + rows]]).astype(np.uint8), v
 
 
+# Views whose bank also holds the scenery its window cuts above (band_views.with_head): Dorter's
+# high roof, 60 rows of view 2, and a corner of view 1.
+HEADS = {32: (1, 2)}
+
+
 def bank(m, rot, params):
     import band_views
     raw, v = planes(m, rot, params)
     r4 = extract.pack_view(raw.tobytes())
-    return band_views.band_view(r4, 'lzsa1'), v
+    out = band_views.band_view(r4, 'lzsa1')
+    if rot in HEADS.get(m, ()):
+        k = look.kit(m, rot)                         # (its lines on every row: render draws them on the window)
+        g = look.render(dict(k, top=0, rows=len(k['small'])), params,
+                        look.thresholds(m, params['percentiles'], params['thresholds']))[0]
+        lit = look.base(m, rot)['diag'][:, ::-1] >= 0
+        out = band_views.with_head(out, np.where(lit, g, 0)[:v['top']])
+    return out, v
 
 
 def strip_tail(data):

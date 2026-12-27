@@ -8153,6 +8153,31 @@ static u8 battle_update(void)
 static u8 cv_keep;
 // the camera's window of the scene: 100 rows of 160 px from any pixel position, 32 bits at a
 // time (a 32-bit word and the next 16 bits shifted)
+#ifdef FFT_BAND_LZSA1
+// A plane then the other, one body for both (the resident is full): the rows above the scene white,
+// or what the view's window cuts there (band_views.py with_head: VIEW_HEAD rows a plane, word 2 of
+// the view, read in place), then the scene's (scene_asm.inc: ~70 cycles a long).
+static void __attribute__((noinline)) copy_view(void)
+{
+    const s16 y = st.camy < 0 ? -st.camy : 0, wb = (st.camx >> 4) << 1;
+    const u16 sh = st.camx & 15, dp = cv_keep ? RT_W / 8 : RT_PBYTES;
+    const u16 above = (u16)((u16)y * RT_PBYTES), n = (u16)y < VIEW_HEAD ? (u16)y : VIEW_HEAD;
+    const u8 *s = scene_l + (y ? 0 : st.camy * (s16)SC_BYTES) + wb, *v = views[scene_rot];
+    const u8 *h = v + RD16(v, 2) + (u16)((u16)(VIEW_HEAD - n) * 40U) + wb;   // (kept: camy >= 0, no row above)
+    u8 *d = cv_keep ? (u8 *)W->bg[0] : rt_light, dark = 0;
+    for (;;) {
+        if (y) {
+            memset(d, 0, above); d += above;
+            if (RD16(v, 2)) cv_rows(h, d - (u16)(n * RT_PBYTES), (s16)n, sh, 40, RT_PBYTES);
+        }
+        cv_rows(s, d, (s16)(RT_H - y), sh, (u16)SC_BYTES, dp);
+        if (dark) return;
+        dark = 1;
+        s += scene_d - scene_l; h += VIEW_HEAD * 40U;
+        d = cv_keep ? (u8 *)W->bg[1] : rt_dark;
+    }
+}
+#else
 static void __attribute__((noinline)) copy_view(void)   // its own registers (inlined: spilled)
 {
     s16 y = st.camy < 0 ? -st.camy : 0, sh = st.camx & 15, rs = 16 - sh;
@@ -8200,6 +8225,7 @@ static void __attribute__((noinline)) copy_view(void)   // its own registers (in
     }
 #endif
 }
+#endif
 
 // the scene on the screen: the camera and the scene standing still, the last copy kept aligned
 // to the screen (~25k), else the view copied (~105k), kept once the camera stands still

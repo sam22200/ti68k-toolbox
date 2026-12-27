@@ -59,6 +59,22 @@ def unzx0(stream):
         return open(dst, 'rb').read()
 
 
+HEAD_ROWS = 64                                  # core_limits.h VIEW_HEAD
+
+
+def with_head(bank, grey):
+    """The bank with the HEAD_ROWS rows of greys (0 to 3, 320 wide) just above its window, raw: its
+    light rows then its dark ones, their offset in word 2. Read in place, no RAM; no depth: a unit
+    there is always drawn in front."""
+    assert bank[:2] == b'RC' and bank[4:6] == b'\0\0' and bank[-10:-6] not in (b'FC01', b'FC02')
+    rows = np.zeros((HEAD_ROWS, 320), np.uint8)
+    n = min(HEAD_ROWS, len(grey))
+    rows[HEAD_ROWS - n:] = grey[len(grey) - n:]
+    bank += bytes(len(bank) & 1)
+    return bank[:4] + struct.pack('>H', len(bank)) + bank[6:] + np.packbits(rows & 1, axis=1).tobytes() \
+        + np.packbits(rows >> 1, axis=1).tobytes()
+
+
 def with_tail(out, tail):
     if tail:
         n = len(out); off = (n + 1) & ~1
@@ -144,6 +160,8 @@ def read_view(bank):
     stride = 44 if tag in WIDE else 40
     colours, mask, depth_len = struct.unpack_from('>3H', bank, 2)
     rows = colours // (2 * stride)
+    if tag == b'C' and mask:
+        bank = bank[:mask]                      # without its head (with_head)
     if tag in b'45':
         assert mask == 0, 'the banded format carries no width mask'
         planes = np.frombuffer(bank, np.uint8, colours, 8).reshape(2, rows, stride)

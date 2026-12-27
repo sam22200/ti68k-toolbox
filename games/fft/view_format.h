@@ -25,6 +25,8 @@ static u16 core_view_raw_rows(const u8 *p,u16 size,u16 max_rows)
 // packed section so the mask and depth are still found by walking the header.
 // `codec` is '6' for ZX0, 'C' for LZSA1; the wide tag is that plus one. RC/RD come in bands
 // of 32 rows only (word 5): the engine's one buffer holds that and its index counts on it.
+// Word 2, a raw view's width mask, is here the offset of VIEW_HEAD rows of 40 bytes, light then
+// dark, raw: the scenery just above the window, picture only (no depth, no reach). 0: none.
 static u16 core_view_banded_rows(const u8 *p,u16 size,u16 max_rows,u8 codec)
 {
     u16 colors,mask,depth,rows,stride,packed;
@@ -33,7 +35,8 @@ static u16 core_view_banded_rows(const u8 *p,u16 size,u16 max_rows,u8 codec)
     stride=p[1]==(u8)(codec+1)?88U:80U;
     depth=(u16)((u16)p[6]<<8|p[7]);rows=colors/stride;
     packed=(u16)((u16)p[8]<<8|p[9]);
-    if(!rows||rows>max_rows||colors>FFT_CORE_SCENE_MAX||colors%stride||mask||
+    if(!rows||rows>max_rows||colors>FFT_CORE_SCENE_MAX||colors%stride||
+       (mask&&((mask&1)||stride!=80||(u32)mask+80U*VIEW_HEAD>size))||
        depth<4U*rows||depth>FFT_CORE_DEPTH_MAX||(depth&3)||!packed||
        (u32)10+packed>=size||(codec=='C'&&(p[10]||p[11]!=32)))return 0;
     return rows;
