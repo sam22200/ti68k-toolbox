@@ -152,6 +152,9 @@ cold load: in PARTY it cost every battle ~500 bytes of zone) draws who is there 
 - the deployment cannot be left, and there are no trophies: the gil is 100 x the levels of the enemies that were
   there. One left out by its draw has level 0 and pays nothing.
 
+**Sweegy Woods (2026-12-26)**: map 74, 30 % on its two roads (the disc has no third): 11, to Dorter, ENTD 0x19, door 1301;
+12, to Gariland, ENTD 0x1D, door 1302. Same code, band 13, prefix `x`.
+
 Check: `check_road_battle.py` (5 s: 400 draws a road, presence, levels, the gil), `make map-test` (the chance), and
 `tools/ti3ds/test/check_audio.py --story` plays one on the calculator.
 
