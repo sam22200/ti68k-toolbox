@@ -111,8 +111,8 @@ def extra_bodies():
     import weapons
     disc, files = extract.disc_files(str(core_audit.DEFAULT_DISC))
     walk, bodies = [], []
-    for _, name, typ in units.EXTRAS:
-        spr, shp = disc.read(*files['BATTLE/%s.SPR' % name]), disc.read(*files['BATTLE/%s.SHP' % typ])
+    for body, name, typ in units.EXTRAS:
+        spr, shp = units.recolour(body, disc.read(*files['BATTLE/%s.SPR' % name])), disc.read(*files['BATTLE/%s.SHP' % typ])
         shapes = units.shp_frames(shp)
         frames = [units.sprite(spr, shapes[k], units.LIFT.get(k, 0), units.approved_look(name, k)) for k in units.FRAMES]
         walk += [units.frame_record(s) for s in frames + [s[:, ::-1] for s in frames]]
