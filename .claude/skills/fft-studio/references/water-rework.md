@@ -43,9 +43,10 @@ Real packages on ti3ds-pc, Gariland, camera still, 234k a frame without any effe
 `TI_K` and `PAN_K` are too low for these; changing them moves the random draws, so it comes with
 the user's choice of effects.
 
-**A map can refuse every moving effect for want of RAM.** The layer then never loads and nothing
-says so. Sweegy (monsters): about 6,900 bytes free, and Écailles lack ~1,200, the caustics
-~2,400, the mirror ~2,600; only the baked ones work there. Dorter: ~10,700 estimated, every
+**A map can refuse every moving water effect for want of RAM.** The layer then never loads and
+nothing says so. Sweegy (monsters): about 6,900 bytes free, and Écailles lack ~1,200, the
+caustics ~2,400, the mirror ~2,600; only the baked ones work there. Four small weather effects do
+fit (44, 48, 63, 77: 794 bytes left) and cost 0 to 6 frames a second. Dorter: ~10,700 estimated, every
 effect should fit, not played yet.
 
 ## Redoing one
@@ -56,5 +57,7 @@ effect should fit, not played yet.
 3. Both paths: through the water plane (camera still) and by tiles (camera moving).
 4. PC = TI (`make surface-fx-test`, then `check_capacity_render.py --surf N --case board` and
    `pan`), the cost on the real packages, the heap left on the poorest map.
-5. A baked bottom changes the banks, so `golden.json`.
+5. A baked bottom changes the banks, so `golden.json`. When filming one before it is decided,
+   compare the shipped bank's checksum with the one just made: `make packages` can make the banks
+   again from the record and film the old water (2026-12-27).
 6. The user's OK on the GIF, then the line above.

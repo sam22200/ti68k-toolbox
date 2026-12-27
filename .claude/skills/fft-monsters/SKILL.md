@@ -63,7 +63,9 @@ Total cycles a frame on ti3ds-pc, datasheet timings, seven monsters in the battl
 | Cursor, camera still | 716k | 444k |
 | Camera panning | 1,125k | 429k |
 
-Still above the 360k budget: what is left is ordinary drawing, not one hot spot.
+Still above the 360k budget: what is left is ordinary drawing, not one hot spot. On screen, at
+12 MHz: 14 to 15 frames a second before, 25 to 27 after (Gariland: about 30). **Cycles a frame to
+frames a second: 12,000k divided by the total**, 440k = 27.
 
 ## Rules
 
@@ -89,5 +91,7 @@ Still above the 360k budget: what is left is ordinary drawing, not one hot spot.
    `--native` exits red on screen 15 (and so the digest): the TI build finds the "scenery in
    front" at another place than the PC. It did before this work; the cause is not known. Compare
    the TI's values before and after a change instead.
-4. Three scenes, always the same: menu open, cursor alone, camera panning. The menu hid fault 2
+4. Compare the same state: read the free heap of both. A random weather effect had loaded in one
+   "before" state (848 bytes free against 6,944) and drew specks in the sky.
+5. Three scenes, always the same: menu open, cursor alone, camera panning. The menu hid fault 2
    and the pan showed fault 1 best.
