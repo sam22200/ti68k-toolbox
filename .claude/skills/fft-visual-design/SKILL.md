@@ -46,7 +46,8 @@ archer on the high roof, 60 rows missing in view 2 (« on pourrait pas au moins 
    Usually one or two views lose something, and little of it.
 2. **Draw the missing rows** (`band_views.with_head`, `studio/build.py` `HEADS`): 64 rows at most, read in place from the
    archive by `copy_view`. 5 KB of archive a view, no RAM of its own, nothing lost in fluidity (Dorter: 32 frames a
-   second still, 24 to 31 moving). Edges alone and the whole picture cost the same: show both beside today's.
+   second still, 24 to 31 moving). Edges alone and the whole picture cost the same; for Dorter the user took the **whole picture**
+   (2026-12-27): propose it first, beside today's.
    The picture is `look.render` with the kit's window opened to the whole canvas, or its lines miss the folds.
 3. Limits, to say to the user: no depth there (a unit behind that roof is drawn in front of it), no reach
    squares on it, more than 64 rows does not fit, and nothing replaces rows cut at the **bottom**.

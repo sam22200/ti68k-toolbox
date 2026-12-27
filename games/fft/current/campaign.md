@@ -43,7 +43,8 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   archers, two wizards, four to deploy; five lines before the battle, three at Delita's first turn, after BATTLE START
   (`banner_setup.inc` holds a first-turn cue); story flag 9, the chapter's `completion_flag` until the thread grows).
   Not there yet: the scene before it, Wiegraf questioning a man (021's messages 0-8), and the rain it starts.
-  **View 2 loses its 60 top rows** (252 rows, 202 hold): an archer on the high roof stands on white. Next: scene 025.
+  View 2 is 252 rows tall and 202 hold: its 60 top rows, the high roof, are drawn from the archive (picture only,
+  `band_views.with_head`; the user's choice over the edges alone, 2026-12-27). Next: scene 025.
 - The world map keeps towns (Shop, Soldier Office, Bar, Propositions, Fur Shop), hiring,
   Formation and fields after the story steps. `packages/shipped.json` holds the six maps
   shipped by the Studio's Livrer (bands from 3 up, door = band x 100): Mandalia 085 (300),
