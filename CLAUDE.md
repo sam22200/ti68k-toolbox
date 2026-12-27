@@ -371,6 +371,9 @@ that kind of task.
   `references/column-storage.md` is the storage by columns of scenes and battle views (a quarter
   smaller, same pixels) and how to use it elsewhere. Faces and eyes: `fft-assets`,
   `references/faces-and-eyes.md`.
+- `fft-monsters`: what a monster costs on the TI (the 16 families' sizes, how a body is drawn),
+  the three faults that halved Sweegy Woods' pace and the rules that keep monsters fast. Read it
+  before touching `monster_body.inc`, `Cover`'s cache or the companion block.
 - `fft-unit-gestures`: the combat gestures of FFT's humans and monsters: the user's minimal set
   chosen on Ramza (master gestures, static rule, shared pictures, who gets what), the monsters'
   bank cut from 53 KB to 35 by reusing the closest picture (`thin()`), how to add, cost, film

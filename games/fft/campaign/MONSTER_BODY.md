@@ -282,6 +282,19 @@ board checksums 0546/ECF7/A87E/AA26 at every body count.
    per-body `memset`, keeps each strip's interior plane in a register and reads
    a plain word inline instead of calling out for it.
 
+**That cache was cleared on every draw from 2026-11-28 to 2026-12-27.** `draw_unit_covered`
+dropped any nonzero `Cover.bvalid` before a monster; it now drops only a human's values (3, 5)
+and keeps the body's own (1 box known, 2 rows kept). `actor_animate` (asm and C) looks only at
+`bvalid > 2`, so a monster never waits in the humans' pose rings. The strips are now copied or
+mirrored by `body_strip` (256-byte table) and shifted by `body_rows_shift`, both asm with a C
+twin. Measured on ti3ds-pc at datasheet cycles, Sweegy Woods, seven monsters in the battle:
+
+| total cycles a frame | before | after |
+|---|---|---|
+| Ramza's menu open | 828k | 490k |
+| cursor, camera still | 716k | 444k |
+| camera panning | 1,125k | 429k |
+
 Note for anyone measuring this: `MOD_SIG` contains `sizeof(Work)`, so a change
 to `Work` makes every prebuilt module bank stale and the battle then refuses to
 start with no memory message at all (`vbuf`/`sbuf` null, the body checks fall

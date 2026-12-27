@@ -175,6 +175,7 @@ bulk (the Sprite Studio's poses) builds entries with `batch.entry(...)` and call
 | a proposed look, the blind duel, kept views, note shapes, darker/lighter notes, water animation decisions, the defaults, the map pictos, sandbox QA | `references/decisions.md` |
 | Rip + test (`fft-studio trial`) and Livrer (`fft-studio ship` / `unship`) | `references/trial-and-ship.md` |
 | the Eau / Météo effects, their prices, masks, gusts, proposals, categories, falls | `references/effects.md` |
+| a water effect that looks wrong, the ones redrawn and what is left | `references/water-rework.md` |
 | the 3DS: sync, keys, pages, the Effets page and its tiles, pushes, voice, Azahar QA | `references/3ds-client.md` |
 | the catalogue's files (`catalog.json`, `notes.json`, `progress.json`) and filters | `references/catalogue.md` |
 | how a look is computed (the kit), every knob (outline, colour, matter, under, relight, master view, per-view lighting, crisp, light, seams, features, elements, volumes, fold), auto lighting, centring, still water | `references/look-knobs.md` |

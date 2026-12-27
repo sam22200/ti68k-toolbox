@@ -56,6 +56,7 @@ first heading is its entry here, so make it say what the file is for.
   - [c2-pipeline.md](../../.claude/skills/fft-map-extraction/references/c2-pipeline.md) -- C2 recipe and measured Zeklaus control
   - [water-and-falls.md](../../.claude/skills/fft-map-extraction/references/water-and-falls.md) -- Water, still or falling: detecting it on a map and the approved looks
   - [weather.md](../../.claude/skills/fft-map-extraction/references/weather.md) -- Weather and ambient effects: what is already coded, and where
+- [fft-monsters](../../.claude/skills/fft-monsters/SKILL.md) -- FFT monsters: sizes, cost, and how to keep them fast
 - [fft-scenes](../../.claude/skills/fft-scenes/SKILL.md) -- FFT story scenes
   - [column-storage.md](../../.claude/skills/fft-scenes/references/column-storage.md) -- Pictures stored by columns (scenes and battle views, 2026-12-23)
   - [scene-to-game.md](../../.claude/skills/fft-scenes/references/scene-to-game.md) -- One scene, from the approved film to the game
@@ -68,6 +69,7 @@ first heading is its entry here, so make it say what the file is for.
   - [effects.md](../../.claude/skills/fft-studio/references/effects.md) -- Water and weather effects: the Effets tab, their prices, masks, proposals and categories
   - [look-knobs.md](../../.claude/skills/fft-studio/references/look-knobs.md) -- How a TI look is computed: the kit shared by the PC, the web and the 3DS, every look knob, auto lighting, centring and water
   - [trial-and-ship.md](../../.claude/skills/fft-studio/references/trial-and-ship.md) -- Rip + test and Livrer: trying a map in the real game, then shipping it into its chapter
+  - [water-rework.md](../../.claude/skills/fft-studio/references/water-rework.md) -- Water effects redrawn: what was wrong, what was redone, what is left
 - [fft-unit-gestures](../../.claude/skills/fft-unit-gestures/SKILL.md) -- FFT combat gestures: the minimal set, humans and monsters
 - [fft-visual-design](../../.claude/skills/fft-visual-design/SKILL.md) -- FFT visual design: the rules of every picture
 

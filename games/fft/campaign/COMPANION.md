@@ -11,7 +11,7 @@ one at a time, exactly as `MOD_SAVE_READER` (28) already did:
 | image | bytes |
 |---|---|
 | `MOD_COMPANION` 27, maths + `window_blit` | 9,412 |
-| `MOD_BODY` 30, the wide monster bodies | 3,808 |
+| `MOD_BODY` 17, the wide monster bodies + `window_blit` | 7,928 |
 | `MOD_SAVE_READER` 28, cold Save reads | 3,576 |
 
 `FFT_CORE_COMPANION_MAX` is the LARGER and no longer the sum: 12,816 -> 9,512
@@ -20,6 +20,11 @@ which a recorded program unpacks into: `core_limits.h` says why). **3,304 bytes
 of battle RAM**, which is what the campaign battle was short of -- it refused to
 start on the Titanium, 1,320 bytes missing, and now starts with ~1,940 to spare
 (`nav` allocated, heap read live in TiEmu).
+
+**The menu window's blit is in both images (2026-12-27).** `special(…, CMP_WINDOW)` asks
+whichever image the block holds. While only `MOD_COMPANION` had it, a menu open with a
+monster on screen installed the two images in turn on every frame (1.8 installs and ~100k
+cycles a frame at Sweegy Woods).
 
 `MOD_BODY` also answers op 252, a monster's KO pose (`draw_monster_ko`, moved out of the
 resident 2026-12-06: `RESIDENT_BUDGET.md`).
