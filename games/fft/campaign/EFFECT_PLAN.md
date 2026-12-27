@@ -67,8 +67,9 @@ measured casts.
 | 16 | Scratch Up (E356) | Beak, Beaking | 13 | birds |
 | 17 | Feather Bomb (E359) | | 11 | birds |
 | 18 | Look of Fright (E353) | Look of Devil | 8 | floating eyes |
+| 19 | Potion (E260) | every consumable except Phoenix Down | 5 | **shipped 2026-12-27**, nothing left to point at it |
 | 20 | Raise (E5) | Raise 2, Phoenix Down, Revive, Reraise | 12 | KO recovery, every battle |
-| 21 | (Cure 2, shipped) | still to point at it: Cure 3-4, Regen, Heal, Wish, Choco Cure | 98 | Heal/Wish (Guts, Basic Skill) and chocobos: index rows only |
+| 21 | Cure 2 (E2) | Cure, Cure 3-4, Regen, Heal, Wish, Choco Cure | 98 | **shipped 2026-12-27** with Cure; the others are index rows only |
 | 22 | Esuna (E14) | Remedy, Choco Esuna | 31 | statuses |
 | 23 | Ice 2 (E25) | Ice | 7 | Black Mages, chapters I-II |
 | 24 | Bolt 2 (E21) | Bolt | 7 | Black Mages, chapters I-II |
