@@ -239,6 +239,18 @@ def scenario_auto(battle, seconds, out, force=None, draw=0):
             out['layer'] = L.layer_state(emu, L.surf_image_bytes())
         out['stalled_turns'] = stall
         out['events'] = [e['text'] for e in emu.events() if not e['text'].startswith(('mode ', 'act ', 'abil ', 'ai ', 'banner ', 'end '))]
+        if force and 'error' not in out and 'frozen' not in out:
+            # won and left with the layer in: its exit gives every block back (Dorter's layer had a
+            # part in the pose cache, freed before it: an Address Error past the rewards, 2026-12-27)
+            if not end:
+                emu.post(f'/mem?addr={emu.addr("end")}', bytes([1]))
+            for i in range(60):
+                emu.keys(('ENTER', 'ENTER', 'ESC', 'ENTER')[i % 4], gap=60)
+                emu.state = None
+                if emu.find_state() is None:
+                    break
+            else:
+                out['error'] = 'the battle never returns after its end: its exit crashed or hangs'
     finally:
         emu.stop()
 

@@ -6739,6 +6739,9 @@ __attribute__((__stkparm__))
 #endif
 release(void)
 {
+#ifdef FFT_SURFACE
+    surf_free();                                 // before the pose cache: it may hold a part of the layer
+#endif
 #ifdef FFT_CONFIG
     pidle_free();
 #endif
@@ -6761,9 +6764,6 @@ release(void)
     scene_capacity=0;scene_shifts=0;
 #endif
     scene_l = scene_d = RT_NULL;
-#ifdef FFT_SURFACE
-    surf_free();
-#endif
 }
 
 #ifdef FFT_CHAPTER
