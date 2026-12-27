@@ -21,7 +21,8 @@ here each time one is redone.
 "Look OK" is the user's "tes rendus des effets sont bons maintenant" (2026-12-27), on the GIFs of
 Sweegy and Dorter. **Decided: Sweegy (74) plays
 2 Galets with the glints** (`fx_water` 2, `fx_base` on; the user on the in-game film, 2026-12-27,
-against Reflets). Dorter (32) is not decided.
+against Reflets). **Dorter (32) plays 29c Miroir agité with 9c Ronds lents et rares**, no glints
+(`fx_water` 29c 9c; "O est super stylé s'il passe les cycles", 2026-12-27: it does, below).
 
 ## An effect needs its own background
 
@@ -48,8 +49,24 @@ the user's choice of effects.
 **A map can refuse every moving water effect for want of RAM.** The layer then never loads and
 nothing says so. Sweegy (monsters): about 6,900 bytes free, and Écailles lack ~1,200, the
 caustics ~2,400, the mirror ~2,600; only the baked ones work there. Four small weather effects do
-fit (44, 48, 63, 77: 794 bytes left) and cost 0 to 6 frames a second. Dorter: ~10,700 estimated, every
-effect should fit, not played yet.
+fit (44, 48, 63, 77: 794 bytes left) and cost 0 to 6 frames a second.
+
+**Dorter, on a trial battle** (Studio route, Gariland's units, 13 of them, datasheet cycles, 2026-12-27;
+frames a second, average of the four views, slowest case in brackets):
+
+| | Cursor, camera still | Camera moving | Heap left |
+|---|---|---|---|
+| no effect | 31.1 (28.3) | 27.8 (21.6) | 11,496 |
+| 8 + 9c | 30.4 (28.3) | 27.5 (21.6) | 650 |
+| 29c | 30.4 (28.7) | 25.1 (21.6) | 926 |
+| **29c + 9c** | 30.1 (28.3) | 24.8 (21.6) | 284 |
+| 29c + 9c, rain | 30.2 (28.3) | 25.0 (20.4) | 284 |
+
+**To settle when the real battle is built**: 29c + 9c takes 11,212 bytes, the water tiles already in
+the pose cache's tail, and must leave 256. A real battle has ~420 bytes less than its trial
+(Gariland: 10,636 against 11,056), so Dorter should have ~11,080: about 400 short, and the layer
+then drops the rings without a word (the mirror alone fits). Lending the pose cache to a part as
+well as to the tiles (`surf_part_in`, op 8) is the first thing to try.
 
 ## Redoing one
 
