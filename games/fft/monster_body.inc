@@ -58,16 +58,40 @@ static const u8 *monster_body_pose(const u8 *bank,u8 rot,u8 i)
     }else if(st.mode==M_WALK&&i==st.sel)anim=MB_WALK;
     return monster_body_frame(bank,st.unit[i].job,(u8)(2*anim+(dir&1)),t,hold);
 }
-static const u8 rev_nibble[16]={0,8,4,12,2,10,6,14,1,9,5,13,3,11,7,15};
-// One 16-column word, mirrored: p is the row inside a plane's strip block (2 bytes, word
-// aligned). The row loops read four words a strip, so the plain read is inlined and only
-// the mirror stays a call (-Os would otherwise call out for both).
-static u16 body_mirrored(const u8 *p)
-{
-    u8 a=p[1],b=p[0];
-    return (u16)((rev_nibble[a&15]<<12)|(rev_nibble[a>>4]<<8)|(rev_nibble[b&15]<<4)|rev_nibble[b>>4]);
-}
+// Every byte mirrored: one read a byte (two nibble reads and three shifts cost 367 cycles a word).
+#define R2(n) (n),(n)+128,(n)+64,(n)+192
+#define R4(n) R2(n),R2((n)+32),R2((n)+16),R2((n)+48)
+#define R6(n) R4(n),R4((n)+8),R4((n)+4),R4((n)+12)
+static const u8 rev_byte[256]={R6(0),R6(2),R6(1),R6(3)};
+#undef R2
+#undef R4
+#undef R6
+// One 16-column word, mirrored: p is the row inside a plane's strip block (2 bytes, word aligned).
+#define body_mirrored(p) ((u16)(rev_byte[(p)[1]]<<8|rev_byte[(p)[0]]))
 #define body_word(p,mirror) ((mirror)?body_mirrored(p):(u16)((p)[0]<<8|(p)[1]))
+// n rows of one plane's strip, native words, mirrored or not: 22 cycles a row, 62 mirrored.
+static void __attribute__((noinline)) body_strip(u16 *o,const u8 *p,u16 n,u8 mirror)
+{
+#ifdef __m68k__
+    register u16 *a1 asm("%a1")=o;
+    register const u8 *a0 asm("%a0")=p;
+    register u16 d2 asm("%d2")=(u16)(n-1);
+    if(!mirror){
+        asm volatile("1:\tmove.w\t(%%a0)+,(%%a1)+\n\tdbra\t%%d2,1b\n"
+            : "+a"(a0), "+a"(a1), "+d"(d2) : : "memory", "cc");
+    }else{
+        register const u8 *a2 asm("%a2")=rev_byte;
+        asm volatile(
+            "\tmoveq\t#0,%%d0\n\tmoveq\t#0,%%d1\n"
+            "1:\tmove.b\t(%%a0)+,%%d0\n\tmove.b\t(%%a0)+,%%d1\n"
+            "\tmove.b\t(%%a2,%%d1.w),(%%a1)+\n\tmove.b\t(%%a2,%%d0.w),(%%a1)+\n"
+            "\tdbra\t%%d2,1b\n"
+            : "+a"(a0), "+a"(a1), "+d"(d2) : "a"(a2) : "d0", "d1", "memory", "cc");
+    }
+#else
+    for(;n;n--,p+=2)*o++=body_word(p,mirror);
+#endif
+}
 // The depth planes of the current view, read once per body: in a chapter SC_H is a
 // runtime value, so VDEPTH and DEPTH_STRIDE each cost a multiply every time they are named.
 typedef struct { const u8 *base; u16 stride, h; } BodyDepth;
@@ -200,14 +224,15 @@ static u8 body_picture(s16 sx,s16 sy,u8 rot,u8 i,const Cover *c,const BodyPic *p
             *mp=m+(bshift?(u16)c0*MB_ROWS:0);
         sc=mirror?(u8)(strips-1-c0):c0;
         pl=g+sc*bh;pd=pl+n;pm=pd+n;pi=pm+n;
-        for(r=top;r<bottom;r++){
-            u16 a=body_word(pl+2*r,mirror),b=body_word(pd+2*r,mirror),
-                mk=body_word(pm+2*r,mirror),k=r>=first&&r<last?kw[c0*MB_ROWS+r]:0;
-            if(flash){u16 in=r+1<ay?body_word(pi+2*r,mirror):0;
-                a=(u16)((a&~in)|(flash&1?in:0));b=(u16)((b&~in)|(flash==3?in:0));}
-            lp[r]=(u16)(a&~k);dp[r]=(u16)(b&~k);mp[r]=(u16)(mk|(r>=ay?k:0));
-            if(wet&&r+1==rows){lp[r]=(u16)~(mk|k);dp[r]=0;mp[r]=(u16)(mk|k);}
+        // The planes as they are, then the rows a flash or the scenery changes.
+        body_strip(lp,pl,rows,mirror);body_strip(dp,pd,rows,mirror);body_strip(mp,pm,rows,mirror);
+        if(flash)for(r=0;r<rows&&r+1<ay;r++){u16 in=body_word(pi+2*r,mirror);
+            lp[r]=(u16)((lp[r]&~in)|(flash&1?in:0));dp[r]=(u16)((dp[r]&~in)|(flash==3?in:0));}
+        for(r=first;r<last;r++){
+            u16 k=kw[c0*MB_ROWS+r];
+            if(k){lp[r]&=(u16)~k;dp[r]&=(u16)~k;if(r>=ay||(wet&&r+1==rows))mp[r]|=k;}
         }
+        if(wet){lp[rows-1]=(u16)~mp[rows-1];dp[rows-1]=0;}
         if(bshift)continue;                    // kept for the shift below, drawn after it
         sp.h=(u8)(bottom-top);sp.light=lp+top;sp.dark=dp+top;sp.mask=mp+top;
         draw_sprite(x+16*c0,(s16)(y+top),&sp);
@@ -217,9 +242,7 @@ static u8 body_picture(s16 sx,s16 sy,u8 rot,u8 i,const Cover *c,const BodyPic *p
     if(bshift){
         u8 sh=(u8)(x&15);
         if(strips<2)for(r=0;r<rows;r++){l[MB_ROWS+r]=d[MB_ROWS+r]=0;m[MB_ROWS+r]=0xFFFF;}
-        for(r=0;r<rows;r++)
-            body_row_shift(&bshift->row[r],l[r],d[r],m[r],
-                           l[MB_ROWS+r],d[MB_ROWS+r],m[MB_ROWS+r],sh);
+        body_rows_shift(bshift->row,l,d,m,rows,sh);
         bshift->g=g;bshift->x=x;bshift->y=y;bshift->d=depth;bshift->rot=rot;
         bshift->flags=bkey;
         body_rows_blit(x,y,bshift->row,rows);

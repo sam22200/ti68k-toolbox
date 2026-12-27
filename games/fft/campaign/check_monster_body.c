@@ -132,6 +132,14 @@ static void trials(void)
             background();draw_unit_covered(x,y,0,0,&W->cover[0]);
             if(pixels()!=before){found=1;shot(n++);}
         }
+        {   // the scenery read for that box is KEPT: emptied behind the cache's back, it leaves
+            // the body whole (2026-11-28 to 12-27 every draw read it again, ~70k cycles a frame)
+            Cover *c=&W->cover[0];u32 bare;
+            x-=16;y-=6;                              // back to the loop's last place
+            CHECK(c->bvalid==1||c->bvalid==2,1);c->b0=1;c->b1=0;
+            background();draw_unit_covered(x,y,0,0,RT_NULL);bare=pixels();
+            background();draw_unit_covered(x,y,0,0,c);CHECK(pixels(),bare);c->bvalid=0;
+        }
         CHECK(found,1);if(!found)n++;
     }
     face(2);background();draw_unit_covered(2,68,0,0,RT_NULL);shot(n++);    // 16
@@ -178,9 +186,13 @@ static void trials(void)
         RtSprite sp;s16 x,y;u8 r,h;
         sp.w=16;
         for(h=1;h<=12;h++)for(y=-3;y<(s16)RT_DRAW_ROWS;y+=29)for(x=-20;x<250;x+=7){
-            for(r=0;r<h;r++)
-                body_row_shift(&rows[r],art[0][r],art[1][r],art[2][r],
-                               art[1][(r+5)%12],art[2][(r+5)%12],art[0][(r+5)%12],(u8)(x&15));
+            u16 strip[3][2*MB_ROWS];
+            for(r=0;r<h;r++){
+                strip[0][r]=art[0][r];strip[1][r]=art[1][r];strip[2][r]=art[2][r];
+                strip[0][MB_ROWS+r]=art[1][(r+5)%12];strip[1][MB_ROWS+r]=art[2][(r+5)%12];
+                strip[2][MB_ROWS+r]=art[0][(r+5)%12];
+            }
+            body_rows_shift(rows,strip[0],strip[1],strip[2],h,(u16)(x&15));
             memset(rt_light,0x6D,RT_DRAW_BYTES);memset(rt_dark,0xB2,RT_DRAW_BYTES);
             sp.h=h;sp.light=art[0];sp.dark=art[1];sp.mask=art[2];
             draw_sprite(x,y,&sp);

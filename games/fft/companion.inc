@@ -2,6 +2,7 @@
 // monsters and bosses, shared by every chapter. One entry, special(a, t, ab, query), reached
 // from the resident and from every zone image through ModCtx. On the TI it runs from its own
 // heap block (fft.c: special); on the PC it is compiled into the program.
+#define CMP_WINDOW 249                  // the cached window's blit, in both images of the block
 #if MOD_PART(MOD_COMPANION)
 // Only rules the battle core lacks; it never copies the core's arithmetic: it calls the
 // resident through ModCtx (campaign/COMPANION.md).
@@ -48,7 +49,7 @@ u16 mod_entry(u8 op,u8 a)
     if(op==245)return punch_strike(M.cast_actor,M.cast_ref,M.cast_ability,M.math_r);
     if(op==246){knockback(M.cast_actor,M.cast_ref);return 0;}
 #endif
-    if(op==252){window_blit(M.cast_ref);return window_note();}
+    if(op==CMP_WINDOW){window_blit(M.cast_ref);return window_note();}
     return companion_query(M.cast_actor,M.cast_ref,M.cast_ability,op);
 }
 #endif
@@ -69,6 +70,7 @@ u16 mod_entry(u8 op,u8 a)
 // AI's arithmetic runs while the picture stands still -- the frames that draw a
 // body and the frames that count damage are not the same frames.
 #if !MOD_CORE && MOD_PART(MOD_BODY)
+#include "window_blit.inc"
 static u8 draw_monster_ko(s16 sx,s16 sy,u8 rot,u8 i,u8 depth);   // monster_ko.inc, further down
 #ifdef FFT_CHEER
 static u8 draw_unit_cheer(s16 sx,s16 sy,u8 i,u8 plain,const Cover *c);   // cheer.inc, further down
@@ -79,6 +81,7 @@ u16 mod_entry(u8 op,u8 a)
     if(op==251)return draw_unit_cheer(M.body_x,M.body_y,a,M.body_rot,M.body_cover);
 #endif
     if(op==250)return monster_body_start(a);
+    if(op==CMP_WINDOW){window_blit(M.cast_ref);return window_note();}
     if(op==252)return draw_monster_ko(M.body_x,M.body_y,M.body_rot,a,M.body_cover?M.body_cover->depth:255);
     return draw_monster_body(M.body_x,M.body_y,M.body_rot,a,M.body_cover);
 }
