@@ -773,6 +773,18 @@ def main():
         wm, mm = np.ones((6, 8), bool), np.full((6, 8), 3 * 16 + 6, np.int16)
         mm[1:3, 1:3] = 3 * 16 + 2; mm[4, 6] = 3 * 16 + 2; mm[5, 0] = 3 * 16
         assert look.water_stones(wm, mm).sum() == 4 and look.water_stones(wm, mm)[1:3, 1:3].all()
+        # ...but not the blue between a marsh's green: open water (user 2026-12-27, Sweegy 74)
+        mm[:] = 3 * 16 + 3; mm[1:3, 1:3] = 3 * 16 + 6
+        assert not look.water_stones(wm, mm).any()
+        # the baked bottoms (bottoms.py): on the water only, from the canvas, none without its effect
+        import bottoms
+        wb = np.zeros((40, 60), bool); wb[4:36, 6:54] = True
+        base = np.full(wb.shape, 3, np.uint8); peb, dep, no = base.copy(), base.copy(), base.copy()
+        bottoms.paint(peb, wb, ['2'], 100); bottoms.paint(dep, wb, ['8'], 100); bottoms.paint(no, wb, ['1', '5b'], 100)
+        assert (no == 3).all() and all((b[~wb] == 3).all() for b in (peb, dep))
+        assert set(np.unique(peb[wb])) == {0, 1, 2} and set(np.unique(dep[wb])) == {1, 2}
+        low = base[8:].copy(); bottoms.paint(low, np.ones(low.shape, bool), ['2'], 108)
+        assert (low[wb[8:]] == peb[8:][wb[8:]]).all()
         # the Look page's water setting: one of four, both decisions at once
         assert b'\nwtiles=%d\n' % ms.water_tiles(56) in con.fs['studio/map.txt'] and ms.water_tiles(56) > 0
         con.write('w1.json', dict(type='water', map=56, value='light/rapid'))

@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
+import bottoms
 import look
 import mapstudio as ms
 extract = ms.extract
@@ -24,6 +25,7 @@ OUT = ms.WORK / 'build'
 REV = np.array([int('{:08b}'.format(i)[::-1], 2) for i in range(256)], np.uint8)
 
 
+BOTTOM = None      # the same for the baked bottoms (bottoms.py): the water effects previewed
 MIRROR = None      # fxprev's override (a preview's own choice); None: the map's fx_water decision
 
 
@@ -40,6 +42,7 @@ def painted(m, rot, params):
     wet = look.kit(m, rot)['drawn']['water'][top:top + rows]   # the water's surface baked: the battle only adds glints
     g = look.water_surface(v['grey'].copy(), wet, ms.decision(m, 'water_tone'),
                            look.water_scale(top, rows, wet.shape[1]))
+    bottoms.paint(g, wet, ms.decision(m, 'fx_water') or () if BOTTOM is None else BOTTOM, top)
     if mirrored(m):                                   # a mirror chosen: the shore baked in the water
         look.water_mirror(g, wet)
     return g, v

@@ -832,14 +832,15 @@ def water_stones(water, mat):
     textures de pierre que t'as pas rendues"): a water pixel whose material's hue lies two
     sectors or more from the water's own (the commonest coloured hue on the water), in patches
     of 4 pixels or more. The look renders them; the water's flat grey skips them. Greys stay
-    water (the dark seams of a canal's texture, 32)."""
+    water (the dark seams of a canal's texture, 32), and so does blue: the open water between
+    a marsh's green (Sweegy, 74: three dark patches by the rock, user 2026-12-27)."""
     from scipy import ndimage
     g = np.where(mat >= 0, mat % 16, 0)
     vals, cnt = np.unique(g[water & (g > 0)], return_counts=True)
     if not vals.size:
         return np.zeros_like(water)
     dom = vals[cnt.argmax()]
-    far = water & (g > 0) & (np.abs((g - dom + 4) % 8 - 4) >= 2)
+    far = water & (g > 0) & (np.abs((g - dom + 4) % 8 - 4) >= 2) & (g != 5) & (g != 6)
     lab, n = ndimage.label(far)
     if not n:
         return far
