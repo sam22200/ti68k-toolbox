@@ -115,17 +115,21 @@ static int find_state(void)
 }
 
 /* the loaded module's ModCtx: the State's address, with the descriptor's "FCD5" at its pointer */
+/* The bindings' copies (modules in the heap, low; the call's own on the stack, high). Those of the battle
+   before can still lie in the heap while a new one starts, with the same State: the highest copy is the live
+   one, and the lowest that shares its descriptor is kept, since it lasts. */
 static int find_module(void)
 {
     uint32_t a, d;
     uint8_t b[4];
-    mod = 0;
-    for (a = 0x4000; a < RAM - 256; a += 2)
+    mod = desc = 0;
+    for (a = RAM - 256; a >= 0x4000; a -= 2)
         if (rd32(a) == st) {
             d = rd32(a - L_ModCtx__state + L_ModCtx__cdesc);
-            if (!emu_read(d, b, 4) && !memcmp(b, "FCD5", 4)) { mod = a - L_ModCtx__state; desc = d; return 1; }
+            if ((desc && d != desc) || emu_read(d, b, 4) || memcmp(b, "FCD5", 4)) continue;
+            mod = a - L_ModCtx__state; desc = d;
         }
-    return 0;
+    return mod != 0;
 }
 
 static int weapon_type(int who, int hand)            /* hands.inc hand_weapon, then the source item's type */

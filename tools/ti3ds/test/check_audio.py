@@ -188,6 +188,22 @@ def story():
     check('its tunes', ['music random' if t in ('music 4', 'music 5', 'music 14', 'music 15') else t for t in tunes],
           ['music 42', 'music random', 'music 43', 'music 27'])
     check('no path opens after it', [f"{noises.count('sfx 118')}"], ['0'])
+    # Sweegy Woods, the story's: the deployment, tune 2 under its lines and its battle, the victory, the map
+    for _ in range(4):
+        emu.keys('SHIFT', gap=200)
+    emu.frames(400); listen(); del tunes[:]
+    check('the way to Sweegy Woods', [str(ti3ds_ram.travel(emu, 12))], ['True'])
+    won = False
+    for i in range(1, 160):
+        emu.state = None
+        if emu.find_state() is None:
+            won = False
+        elif not won and emu.read('open_stage') == 0 and emu.read('banner') and not emu.read('end'):
+            emu.frames(120); poke('end', 1); won = True
+        emu.keys(ti3ds_story.KEYS[i % 4], gap=30); listen()
+        if tunes[-1:] == ['music 27']:
+            break
+    check('its tunes', tunes[-4:], ['music 42', 'music 2', 'music 43', 'music 27'])
 
 
 try:
