@@ -27,8 +27,8 @@ variants, each in its own server, each held to the target:
            draw, the Settings that make it), among those a fixed Design makes and that install
            whole in the battle's heap hole: the one that "just passes"
 
-The target is keyed by the catalogue (fx_worst.key: the chapter's SURF_FX blocks and the pick
-tables) and the combo's set: after a change of either, the check says the target is STALE and
+The target is keyed by the combo's set (fx_worst.stale; the catalogue's key is kept beside it):
+when another set is forced, the check says the target is STALE and
 exits 3 without comparing the combo's pace (sans, which draws nothing, is still held).
 
 The scenario, keys held HOLD frames (a human press):
@@ -87,7 +87,10 @@ THINK_MAX = 66               # emulated frames of an AI unit's THINK, its camera
                              # draws its first effect whatever the estimate (65 under the costliest set).
                              # Every picture drawn meanwhile: check_ai_pause.c (thinking_cadence)
 FPS_LOWER = 0.95             # the player's part: its rate at least 95 % of the target's
-MAX_DROPPED_MORE = 3         # the player's part, dropped frames over the target
+MAX_DROPPED_MORE = 6         # the player's part, dropped frames over the target: over 30 builds
+                             # none slower (22.5 to 23.0 fps) the combo dropped 10 to 16, on the
+                             # code's layout alone; 3 failed the ones held to a low target
+                             # (2026-12-27). FPS_LOWER is what catches a slower build.
 SLOWER = 1.10                # a latency or an AI phase: at most 10 % over the target, and at
                              # least JITTER frames (the user, 2026-12-14: "pas une baisse de plus
                              # de 5 ou 10 %")

@@ -186,10 +186,11 @@ last confirmation — once the action has started it is too late, and
 ## When the surface catalogue changes
 
 `fluidity-check`, `real-check` and `ram-check` force the catalogue's worst case (`campaign/fx_worst.py`).
-They save their targets under its key: a hash of the chapter's SURF_FX blocks and the pick tables,
-plus the forced set. A change of the catalogue (an effect added or repriced, a pool or a block)
-makes them say **STALE** (exit 3) instead of failing on pace or heap: the old target was
-measured on another draw. After review, regenerate each target with `--save-baseline`
+They save their targets under the forced set. When a change of the catalogue (an effect added or
+repriced, a pool or a block) makes that set **another one**, `fluidity-check` and `real-check` say
+**STALE** (exit 3) instead of comparing the pace of two draws, and `ram-check` compares the heap at
+the start only. The same set under a new key is compared as usual (2026-12-27: more than half of
+the re-records had been asked for nothing). After review, regenerate a stale target with `--save-baseline`
 (`check_fluidity.py`, `ti3ds_check.py --worst`, `ti3ds_ram.py`), and show the before and after
 in the ti-card. `make fx-worst` prints what each battle is forced to.
 

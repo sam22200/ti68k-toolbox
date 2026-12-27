@@ -18,8 +18,10 @@ targets failed that were not regressions, and a set that never installed (Garila
   worst      per battle the costliest draw and the biggest in RAM, over every draw and over the
              settable ones (what a check forces)
   key        a hash of what the draws are made of: the SURF_FX blocks and the pick tables
-             (surface_fx.pick_header). A target saved under another key is stale: the checks
-             say "regenerate", never compare a pace or a heap measured on another draw.
+             (surface_fx.pick_header). A target is stale when the forced set is another one: a
+             pace measured on another draw is never compared. Another key with the same set
+             is compared as usual (2026-12-27: 25 of the 43 re-records asked for a new key
+             alone had the same set, a red gate each time for nothing).
 
     fx_worst.py [SPEC.json] [--json OUT]       the table, per battle
 
@@ -297,9 +299,9 @@ def force(emu, f):
 
 
 def stale(target, now, what='target'):
-    """Why a target saved under another catalogue or another forced draw cannot be compared,
-    or None: {key, effects} in both."""
-    if target.get('catalogue') == now['key'] and target.get('effects') == now['ids']:
+    """Why a target saved under another forced draw cannot be compared, or None: {effects} in
+    both. The catalogue's key alone moves with any map or price: the set played is the same."""
+    if target.get('effects') == now['ids']:
         return None
     return ('%s STALE, regenerate it: saved on catalogue %s with %s, the catalogue is now %s and its '
             'draw %s (fx_worst.py; a deliberate change: --save-baseline, the before/after in the ti-card)'
