@@ -899,6 +899,11 @@ scene-test: data/ffs1.bin data/ffs9.bin data/ffsa.bin
 scene-pack-test: data/ffs1.bin ../tools/scene_pack.py
 	$(PY) check_scene_pack.py
 test: scene-pack-test
+# no scene stores a pose a few cells from one already stored, nor one it never draws, ~5 s
+.PHONY: pose-doubles-test
+pose-doubles-test: data/ffsa.bin
+	$(PY) ../tools/pose_doubles.py
+test: pose-doubles-test
 .PHONY: actor-cache-test
 actor-cache-test:
 	@mkdir -p x/qa

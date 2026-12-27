@@ -66,7 +66,7 @@ MAKEFILES = [FFT / 'Makefile', CAMPAIGN / 'Makefile', FFT / 'opening/Makefile']
 CONTENT_CHECKS = ['effect-pool-test', 'packages-check', 'packages-routing-check', 'core-banks-check',
                   'ram-check']
 # ... and those a story scene reaches: its beats, its picture, its dialogue, its water and rain.
-STORY_CHECKS = ['scene-staging-test', 'scene-test', 'scene-pack-test', 'dialogue-test', 'water-scene-test',
+STORY_CHECKS = ['scene-staging-test', 'scene-test', 'scene-pack-test', 'pose-doubles-test', 'dialogue-test', 'water-scene-test',
                 'actor-cache-test', 'view-columns-test', 'rain-check-test']
 # Banks a map ship writes (ship.py: ff{p}v0..3 a i d, and the shop's ffsh): moving only these
 # leaves the core and the story battles' banks as they were, so no real-check.
