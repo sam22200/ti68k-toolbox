@@ -10,7 +10,7 @@ here each time one is redone.
 
 | Effect | What the user saw (2026-12-27) | Cause | Redone | State |
 |---|---|---|---|---|
-| base, Reflets | "mal rendu" | the scales under the glints went on 2026-12-18 (one flat grey) | `water_tone` `scales-light` gives them back | look OK; value to allow again in `mapstudio.DECISIONS`, per map |
+| base, Reflets | "mal rendu" | the scales under the glints went on 2026-12-18 (one flat grey) | `water_tone` `scales-light` gives them back | look OK; not taken at Sweegy, so the value stays retired in `mapstudio.DECISIONS` |
 | 1 Écailles vivantes (and 11, dithered) | "mal rendu" | one word repeated on every row: vertical stripes | Lenalia's 24 x 12 tile, `SURF_SCALES`, `k_scales` / `surf_tscales` in asm | engine done, look OK |
 | 2 Galets (and 30, 32) | "mal rendu" | nothing drew the pebbles any more | baked in the view, `studio/bottoms.py` | done, look OK |
 | 8 Profondeur (and 30) | - | same | same file | done, not shown to the user |
@@ -19,7 +19,9 @@ here each time one is redone.
 | the three dark "leaves" by Sweegy's rock | "3 feuilles / 3 cœurs" | `look.water_stones` took the blue between the marsh's green for stones | hues 5 and 6 are water | done |
 
 "Look OK" is the user's "tes rendus des effets sont bons maintenant" (2026-12-27), on the GIFs of
-Sweegy and Dorter. **Which effect goes on which map is not decided.**
+Sweegy and Dorter. **Decided: Sweegy (74) plays
+2 Galets with the glints** (`fx_water` 2, `fx_base` on; the user on the in-game film, 2026-12-27,
+against Reflets). Dorter (32) is not decided.
 
 ## An effect needs its own background
 
