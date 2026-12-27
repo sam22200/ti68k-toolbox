@@ -35,6 +35,8 @@ decision, whose `edges` turns the lines on: 1 heights and silhouettes, 2 the fol
 the folds scribble over a bed (00D). `own` keeps the scene's own greys under the lines: take it when the map
 look's harder greys lose a texture worth keeping (001's parquet); a ringed object then keeps its own drawing.
 People in front of a **white** object lose their white outline: darken it (`shade`, 01A's tablecloth, dark blue on the PS1). A decision by the user is recorded in the Studio; ours are proposals.
+A carpet too worn for its colour to find it whole (025's hut): `outline`'s `rug`, `{"tiles": [x0, z0, x1, z1], "level", "light"}`,
+one grey inside a black line; `light` keeps the window's panes on it in white (the user's choice, 2026-12-27).
 
 ### A map too tall for the engine
 

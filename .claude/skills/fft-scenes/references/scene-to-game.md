@@ -67,6 +67,10 @@ Bodies back to front; the last two numbers are each one's offset from the first 
 body's place plus the strip's offset (`scenegroups.strips`). A picture wider or taller than one 16 x 26 strip takes **one actor a
 strip**: `["together", N, body, body...]` is its strip N (021's grip and shove: 3 strips each). The moments just before and after stay two bodies.
 
+Cells the conversion lost (an eye: 025's Delita) are redrawn by a fifth field of a single pose, `[sheet, pose, mirrored, false,
+[[x, y, grey], ...]]`, from the feet. **A gesture that falls inside a line's pages is lost** by the automatic staging (025's
+second kick): look at every blow in the film beside the PS1, and write its beats by hand after the line.
+
 A sword drawn in its bearer's body turns into a black line: a sixth field `[x0, y0, x1, y1]` on that body redraws its
 blade white, two pixels wide, ringed in black (from the feet, in TI pixels; 021's raised and pointed sword).
 

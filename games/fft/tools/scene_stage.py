@@ -6,6 +6,7 @@ The record holds no asset and no text: the picture, the poses and the lines come
   water {tone}: the map's reviewed greys and moving water instead (tools/igros_scene.py): a WATER step
   poses: [sheet, pose, mirrored], a beat's actors name them by their index; a fourth field, 1: the
          body alone, a piece cut off from it dropped (a seated man's foot, under his chair on the PS1)
+         [sheet, pose, mirrored, false, [[x, y, grey]...]]: cells redrawn, from its feet (an event pose's lost eye)
          or ["together", [sheet, pose, mirrored, x, y]...]: people holding each other as one picture, one
          outline (studio/scenegroups.py), back to front, x, y each one's offset from the first in source
          pixels; an actor in a slot of its own, its feet at the first one's + the picture's strip.
@@ -87,6 +88,10 @@ def poses(sid):
         if body and body[0]:
             lab, _ = ndimage.label(s >= 0)
             s = np.where(lab == np.bincount(lab[lab > 0]).argmax(), s, -1).astype(s.dtype)
+        if len(body) > 1:                           # its eyes, lost at this size: [x, y, grey] from the feet
+            s = s.copy()
+            for x, y, v in body[1]:
+                s[units.FOOT + y, units.W // 2 + x] = v
         r, mirrored = units.frame_record(s), units.frame_record(s[:, ::-1])
         if r not in known and mirrored in known:
             r, flip = mirrored, not flip

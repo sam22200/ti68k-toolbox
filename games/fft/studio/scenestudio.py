@@ -414,8 +414,13 @@ def _valid(key, v):
             shade = {str(k): int(n) for k, n in (v.get('shade') or {}).items() if n}
             if any(n not in (1, 2, 3) for n in shade.values()):
                 raise ValueError('outline.shade: key -> 1 light grey | 2 dark grey | 3 black')
-            v = dict(lines, objects=dict(sorted(objs.items())), **({'shade': shade} if shade else {})) \
-                if objs or lines or shade else None
+            rug = v.get('rug') if lines else None
+            if rug:
+                rug = dict(tiles=[int(k) for k in rug['tiles']], level=float(rug['level']), light=bool(rug.get('light')))
+                if len(rug['tiles']) != 4:
+                    raise ValueError('outline.rug: {tiles: [x0, z0, x1, z1], level, light}')
+            v = dict(lines, objects=dict(sorted(objs.items())), **({'shade': shade} if shade else {}),
+                     **({'rug': rug} if rug else {})) if objs or lines or shade else None
     else:
         raise ValueError('unknown decision %r (view, trim, frame, staging, weather, outline)' % key)
     return v
@@ -1228,6 +1233,13 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
             ringed = [i for i, o in enumerate(r[5][1]) if outline.get('objects', {}).get(o['key'])]
             p['grey'] = np.where(np.isin(r[5][0], ringed), own, p['grey']).astype(np.uint8)
         sp.repaint(p, p['grey'], p['canvas'][0], found=r[5], outlined=outline)
+        if outline.get('rug'):                         # a carpet named by its tiles (sp.rug)
+            import scenecrop
+            (x0, z0, x1, z1), h = outline['rug']['tiles'], outline['rug']['level']
+            nx, nz, _ = scenecrop._geometry(m)
+            sp.rug(p, [scenecrop.screen(t, h, rot, nx, nz, p['canvas'][0]) for t in
+                       ((x0 - .5, z0 - .5), (x1 + .5, z0 - .5), (x1 + .5, z1 + .5), (x0 - .5, z1 + .5))],
+                   outline['rug'].get('light', False))
     return p
 
 

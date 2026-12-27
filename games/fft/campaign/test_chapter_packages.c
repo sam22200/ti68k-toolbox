@@ -86,6 +86,7 @@ static unsigned short child(unsigned char program,unsigned short arg)
     if(program==FP_SCENE&&arg==17)saved[4]|=16;
     if(program==FP_SCENE&&arg==18)saved[4]|=32;
     if(program==FP_SCENE&&arg==19)saved[4]|=64;
+    if(program==FP_SCENE&&arg==21)saved[5]|=2;
     if(program==FP_DEPLOY&&arg==200)saved[3114]=2;
     if(program==FP_SCENE&&arg==2)saved[3114]=3;
     if(program==FP_MAP){
@@ -212,15 +213,18 @@ static void trials(void)
     CHECK(calls==4&&programs[1]==FP_SCENE&&arguments[1]==18&&programs[2]==FP_SCENE&&arguments[2]==19);
     CHECK(programs[3]==FP_MAP&&arguments[3]==map_arg(saved+4,0));CHECK(saved[4]==127);
     /* Sweegy Woods: its deployment, its battle, then the map. Dorter: the same with Wiegraf's scene
-       (event 022, which sets nothing) between the two, and the map is
-       told on that very call that the chapter ended during the run. */
+       (event 022, which sets nothing) between the two and the hut's (event 025) at once after it,
+       and the map is told on that very call that the chapter ended during the run. */
     prepare(127,4);map_door=1200;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==4&&programs[1]==FP_DEPLOY&&arguments[1]==1200&&programs[2]==FP_BATTLE&&arguments[2]==1200);
     CHECK(programs[3]==FP_MAP&&arguments[3]==map_arg(saved+4,0));CHECK(saved[4]==255&&!saved[5]);
     prepare(255,4);map_door=1400;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
-    CHECK(calls==5&&programs[1]==FP_DEPLOY&&arguments[1]==1400&&programs[2]==FP_SCENE&&arguments[2]==20);
-    CHECK(programs[3]==FP_BATTLE&&arguments[3]==1400);
-    CHECK(programs[4]==FP_MAP&&arguments[4]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[4]==255&&saved[5]==1);
+    CHECK(calls==6&&programs[1]==FP_DEPLOY&&arguments[1]==1400&&programs[2]==FP_SCENE&&arguments[2]==20);
+    CHECK(programs[3]==FP_BATTLE&&arguments[3]==1400&&programs[4]==FP_SCENE&&arguments[4]==21);
+    CHECK(programs[5]==FP_MAP&&arguments[5]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[4]==255&&saved[5]==3);
+    /* A save made once Dorter was won, before the hut was in the game: it plays first. */
+    prepare(255,4);saved[5]=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(calls==2&&programs[0]==FP_SCENE&&arguments[0]==21&&programs[1]==FP_MAP);CHECK(saved[5]==3);
     /* A save made after the office, before the citadel was in the game: it plays first. */
     prepare(63,4);CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==2&&programs[0]==FP_SCENE&&arguments[0]==19&&programs[1]==FP_MAP);CHECK(saved[4]==127);
@@ -240,7 +244,7 @@ static void trials(void)
     prepare(1,3);lose_once=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==1);
     prepare(3,4);map_returns=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);CHECK(programs[1]==FP_MANAGE);
-    prepare(255,4);saved[5]=1;map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    prepare(255,4);saved[5]=3;map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(programs[1]==FP_TITLE&&arguments[1]==3);
     /* Already complete when it opened, so no announcement -- but the chapter number
        still rides the call, for the marker the map keeps. */

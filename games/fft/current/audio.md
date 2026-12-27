@@ -108,7 +108,7 @@ two music guides (32355, 24181) refuse automatic reading and are **not** checked
 | 34 | the title program, New Game | "Backborn Story": the Lion War introduction |
 
 Chapter I's battles, opening tune then battle tune: Orbonne 52, 12; Gariland 3; Mandalia 6 (40
-once it is won); Sweegy 2; Dorter 59, 7; Sand Mouse's cellar 8; Thieves' Fort 10; Lenalia 36;
+once it is won); Sweegy 2; Dorter 59, 7 (its hut after the victory 57); Sand Mouse's cellar 8; Thieves' Fort 10; Lenalia 36;
 Windmill 11; Fort Zeakden 6, 12. Lines played during a battle (`MS_CUE`) keep its battle tune. The guide gives no battle tune for Mandalia, the cellar, the Fort
 or Zeakden: those four rest on the disc alone.
 

@@ -29,7 +29,8 @@ RUMORS = range(0x2d1, 0x311)                    # the bar's (rumor_rules.py)
 TI = {'001': 'in the game', '003': 'in the game', '007': 'in the game (fixed picture)', '009': 'in the game',
       '00F': 'in the game', '00D': 'in the game: on leaving Gariland',
       '018': 'in the game', '01A': 'in the game: on arriving at Igros',
-      '01C': 'in the game', '01E': 'in the game', '021': "in the game, Wiegraf's scene (022) between the deployment and the battle"}
+      '01C': 'in the game', '01E': 'in the game', '021': "in the game, Wiegraf's scene (022) between the deployment and the battle",
+      '025': 'in the game'}
 
 
 def main():

@@ -158,6 +158,6 @@ battle lends it. Same question for bodies, portraits, texts: look for them in th
 
 ## State (2026-12-26)
 
-In the game, from their stage records: 001, 00D, 018, 01A, 01C (its water moving), 021 (its rain). The other scenes of chapter I
+In the game, from their stage records: 001, 00D, 018, 01A, 01C (its water moving), 021 (its rain), 025. The other scenes of chapter I
 play as films and were reviewed; they enter one by one, with the user.
 **A scene on a map that is fought on carries no picture**: the player reads the battle's own view (018, 021).
