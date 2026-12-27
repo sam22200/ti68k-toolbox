@@ -13,7 +13,7 @@ static void dots_blit_c(const s16 *d, u8 n, s16 ox, s16 oy, u8 *light, u8 *dark)
 {   // ox = camx - 8, oy = camy
     static const u8 m8[4] = { 0x3C, 0xFF, 0xFF, 0x3C }, c8[2][4] = { { 0x3C, 0xC3, 0xC3, 0x3C }, { 0, 0x3C, 0x3C, 0 } };
     u8 r;
-    for (; n; n--, d += 2) {                    // a byte pair a row and plane, ~2x cheaper than blit24
+    for (; n; n--, d += 2) {                    // a byte pair a row and plane, ~2x cheaper than a 24 px blit
         s16 x = (d[0] & ~1) - ox, y = d[1] - oy;
         u8 sh = (u8)(x & 7), *pl, *pd;
         const u8 *c = c8[d[0] & 1];

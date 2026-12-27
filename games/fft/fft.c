@@ -1752,39 +1752,6 @@ static void dst_screen(s16 camx, s16 camy)
     D.x0 = 0; D.x1 = RT_W; D.y0 = 0; D.y1 = RT_H;
 }
 
-// A masked sprite of up to 24 columns (u32 rows, bit 31 = column 0): dest = dest & ~m | src & m,
-// written as three 16-bit words per plane and row, each clipped
-static void blit24(s16 x, s16 y, s16 rows, const PlaneWord *l, const PlaneWord *d, const PlaneWord *m)
-{
-    s16 w, sh, r = 0, k;
-    u16 ck[3];
-    u8 *pl, *pd;
-    x -= D.ox; y -= D.oy;
-    if (x >= D.x1 || x + 24 <= D.x0) return;
-    if (y < D.y0) { r = D.y0 - y; y = D.y0; }
-    if (y + rows - r > D.y1) rows = D.y1 - y + r;
-    if (r >= rows) return;
-    w = x >> 4; sh = x & 15;
-    for (k = 0; k < 3; k++) {
-        s16 lo = (w + k) << 4, a = lo < D.x0 ? D.x0 : lo, b = lo + 16 > D.x1 ? D.x1 : lo + 16;
-        ck[k] = a < b ? (u16)((0xFFFFU >> (a - lo)) & (0xFFFFU << (lo + 16 - b))) : 0;
-    }
-    pl = D.l + y * D.stride + 2 * w; pd = D.d + y * D.stride + 2 * w;
-    for (; r < rows; r++, pl += D.stride, pd += D.stride) {
-        u32 mm = m[r] >> sh, ll = l[r] >> sh, dd = d[r] >> sh;
-        u16 k0 = ck[0] & (u16)(mm >> 16), k1 = ck[1] & (u16)mm;
-        if (k0) { RMW16(pl, k0, (u16)(ll >> 16) & k0); RMW16(pd, k0, (u16)(dd >> 16) & k0); }
-        if (k1) { RMW16(pl + 2, k1, (u16)ll & k1); RMW16(pd + 2, k1, (u16)dd & k1); }
-        if (sh > 8) {
-            u16 k2 = ck[2] & (u16)(m[r] << (16 - sh));
-            if (k2) {
-                RMW16(pl + 4, k2, (u16)(l[r] << (16 - sh)) & k2);
-                RMW16(pd + 4, k2, (u16)(d[r] << (16 - sh)) & k2);
-            }
-        }
-    }
-}
-
 // Convex polygon (n <= 4 points, target coordinates) filled with an 8x8 pattern aligned to the
 // target. Pixel (x, y) is inside when its centre is. Spans in 16-bit words.
 
@@ -2637,7 +2604,6 @@ static __attribute__((noinline)) void dot_under_units(const Marker *mk, u8 i)
     s16 mx = mk->x, my = mk->y;
     u8 k = W->dov_n, fl = 0, n = ring_inv, c = NUNIT;
     typeof(W->dov[0]) *d = W->dov, *e = d + k;
-    if (my < 0) { my += (mk->rows >> 1) - 2; fl = 1; }   // above the scene: always listed (ensure_scene)
     if (k >= DOV_N || unit_at_cell(i)) return;
     for (; c; c--, u++, f++) {                  // the dot's 8 x 4 against the unit's boxes
         s16 x = mx + 8 - f->x, y = my - f->y;
@@ -2757,11 +2723,8 @@ rings:
         if (!ring_marker(rot, (u8)i, &mk)) continue;
 #ifdef FFT_REACH_CONTOUR
         ring_inv = (u8)(ring_whole && !st.over && !HIDDEN_WHOLE() && ring_most_hidden(&mk));
-        // On the rows the view's window cuts (copy_view) the scene has none: a tile there is one of
-        // the dots drawn over the screen, whatever the style, black for an aim.
-        if (mk.y < 0 && AIMING(st.mode)) ring_inv = 1;
-        if (ring_whole || mk.y < 0) dot_under_units(&mk, (u8)i);
-        if (mk.y < 0) continue;
+        if (ring_whole) dot_under_units(&mk, (u8)i);
+        if (mk.y < 0) continue;         // on the rows the view's window cuts: tiles_above draws it
 #endif
         W->left -= RING_K * mk.rows / 12;
         if (mk.y < W->ring_y0) W->ring_y0 = mk.y;
@@ -2788,6 +2751,19 @@ patch:
 }
 
 #ifdef FFT_REACH_CONTOUR
+#include "tile_blit.inc"
+
+// The reach's tiles on the rows a view's window cuts (copy_view): the scene has no row for them,
+// so they go on the screen, each frame, before the units.
+static void tiles_above(void)
+{
+    u16 i;
+    Marker mk;
+    if (st.camy >= 0 || !RINGS(st.mode) || W->ring_i < MAP_N || W->ring_patch) return;
+    for (i = 0; i < MAP_N; i++)
+        if (st.reach[i] != 0xFF && ring_marker(st.rot, (u8)i, &mk) && mk.y < 0) tile_blit(&mk, mk.m, (u8)(AIMING(st.mode) != 0));
+}
+
 // (dot_under_units, above ensure_scene, lists them; dots_blit.inc draws them.)
 #include "dots_blit.inc"
 static __attribute__((noinline)) void dots_over_units(void)
@@ -9799,6 +9775,9 @@ void game_render(void)
 #if defined(FFT_COMBAT_FX) && !defined(__m68k__)
     if (W->fx_sel && fx_tall()) dbg_frame_excused = 1;
 #endif
+#ifdef FFT_REACH_CONTOUR
+    tiles_above();
+#endif
     for (i = 0; i < NUNIT; i++) {
         u8 k = ord[i];
         Cover *c = &W->cover[k];
@@ -9899,7 +9878,7 @@ void game_render(void)
        st.act_t>=ACT_BLOW&&st.act_t<ACT_HIT+FLASH_FRAMES){
         Marker mk;u16 centre=W->area_impact.centre;u8 white=(st.act_t&4)!=0;
         marker(st.rot,(u8)centre,white,&mk);
-        blit24(mk.x,mk.y,mk.rows,mk.l,mk.d,cursor_mask(&mk,centre|(white?0:0x1000)));
+        tile_blit(&mk,cursor_mask(&mk,centre|(white?0:0x1000)),0);
     }
 #endif
     if (st.mode == M_ACT && st.act_t >= ACT_HIT) draw_number();
@@ -9913,19 +9892,14 @@ void game_render(void)
 #endif
     ) {
         Marker mk;
-        u32 fl[24];                            // alive through blit24, including return from inspection
         u8 c = (u8)(CURSOR_CELL), ring = RINGS(st.mode);
         // Off a Move reach's tiles it is the free cursor again, white and blinking, so a tile
         // Move cannot reach reads at a glance (3DS KCK_01).
         if (st.mode == M_TARGET && st.reach[c] == 0xFF) { if (!(st.tick & 8)) goto no_cursor; ring = 0; }
         marker(st.rot, c, !ring, &mk);
-        if (ring && !AIMING(st.mode)) {         // over the rings: the tile as their inverse
-                                                // (the user's pick over a checkerboard): black,
-            for (n = 0; n < mk.rows; n++)       // a white edge; when aiming the plain ring
-                fl[n] = mk.m[n] & ~mk.l[n];     // (white, a black edge) over the black ones
-            mk.l = mk.d = fl;
-        }
-        blit24(mk.x, mk.y, mk.rows, mk.l, mk.d, cursor_mask(&mk, (u16)(c | ring << 12)));
+        // over the rings: the tile as their inverse (the user's pick over a checkerboard):
+        // black, a white edge; when aiming the plain ring (white, a black edge) over the black ones
+        tile_blit(&mk, cursor_mask(&mk, (u16)(c | ring << 12)), (u8)(ring && !AIMING(st.mode)));
     }
 no_cursor:
     if (vis[st.act] && ACTIVE_UP()) draw_active(&f[st.act]);

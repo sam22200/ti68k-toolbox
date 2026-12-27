@@ -122,7 +122,7 @@ static void impact_effect(void)
     // Reuse the selected ground tile, its real slope and existing cover mask.
     // The centre remains a tile even when it has no occupant or no victims.
     marker(st.rot,ir.centre,(t&4)!=0,&m);
-    blit24(m.x,m.y,m.rows,m.l,m.d,cursor_mask(&m,ir.centre|((t&4)?0:0x1000)));
+    tile_blit(&m,cursor_mask(&m,ir.centre|((t&4)?0:0x1000)),0);
     ir.pulse=1;
 }
 void game_render(void)
