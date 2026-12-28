@@ -21,6 +21,7 @@ typedef struct {
     unsigned nmat;
     double *matM, *matT;               /* each material's mean luminance and target (look.materials) */
     double *matV;                      /* and its mean in this view (the unify knob, kit v8; NULL before) */
+    unsigned char *still;              /* a windmill's sails or gears, painted last: 1 white .. 4 black, 5 the line around them; 0 none */
     unsigned char *shore;              /* the outer edge beside water: 1 a black line, 2 a white one (the edge knob) */
     unsigned char *grain;              /* each pixel's ground kind (look._grain, kit v8): 1 natural, 2 a tree */
     unsigned char *mat;                /* each canvas pixel's material, 0 none else 1 + index */
@@ -95,7 +96,7 @@ static void lookkit_free(LookKit *k)
     free(k->lum); free(k->sat); free(k->idx); free(k->bits); free(k->rimd); free(k->extra); free(k->pal);
     free(k->matM); free(k->matT); free(k->mat); free(k->mode); free(k->marks);
     free(k->elkind); free(k->elnum); free(k->elem); free(k->ring); free(k->brk); free(k->facing); free(k->relight); free(k->master);
-    free(k->matV); free(k->grain); free(k->shore);
+    free(k->matV); free(k->grain); free(k->shore); free(k->still);
     memset(k, 0, sizeof *k);
 }
 
@@ -219,6 +220,15 @@ static const char *lookkit_parse(const unsigned char *b, unsigned n, LookKit *k)
         len = px;
         if (sn > n - (start + zlen + 28) || uncompress(k->shore, &len, b + start + zlen + 28, sn) != Z_OK || len != px) {
             lookkit_free(k); return "kit corrompu";
+        }
+        start += zlen + 28 + sn;
+        if (n >= start + 4) {           /* then the sails (look._still, 2026-12-28) */
+            if (!(k->still = malloc(px))) { lookkit_free(k); return "mémoire"; }
+            sn = lk_u32(b + start);
+            len = px;
+            if (sn > n - (start + 4) || uncompress(k->still, &len, b + start + 4, sn) != Z_OK || len != px) {
+                lookkit_free(k); return "kit corrompu";
+            }
         }
     }
     return 0;
@@ -521,6 +531,11 @@ static int lookkit_render(const LookKit *k, const LookParams *p, unsigned char *
         for (i = 0; i < (unsigned)k->rows * W; i++) {
             unsigned j = (unsigned)k->top * W + i;
             if (k->shore[j] && !(outline && (k->bits[j] & 32))) out[i] = k->shore[j] == 2 && p->under >= lt ? 0 : 3;
+        }
+    if (k->still)
+        for (i = 0; i < (unsigned)k->rows * W; i++) {
+            unsigned s = k->still[(unsigned)k->top * W + i];
+            if (s) out[i] = s == 5 ? (out[i] < 2 ? 3 : 0) : s - 1;
         }
     return 0;
 }

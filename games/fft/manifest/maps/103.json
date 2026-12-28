@@ -14,7 +14,10 @@
    "built": false
   },
   "crop": {
-   "value": null,
+   "value": [
+    202,
+    18
+   ],
    "note": "extract.MAP_CROP (rows, offset below the first lit row)",
    "state": "approved",
    "author": "extract.py",
