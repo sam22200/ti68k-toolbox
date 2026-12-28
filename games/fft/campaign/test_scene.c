@@ -48,6 +48,10 @@ int main(void)
     assert(sw_step(K_ESC));assert(sw_step(0));assert(sw_step(K_DOWN)&&st.skip_ask==2);assert(sw_step(0));
     assert(!sw_step(K_ENTER)&&chapter_completed());
     // ffs1: the narration and the dark chapter/location titles over the hall and its people, then the scene.
+    {   // (read once and kept: the abduction, a scene of ffsa, is played on Orbonne's battle views)
+        static const char *const views[]={"ffov0","ffov1","ffov2","ffov3","ffoa","ffoi","ffod"};
+        for(i=0;i<7;i++)assert(rt_file(views[i],RT_NULL));
+    }
     assert(!chdir("../../campaign/data"));
     sw_init(1);assert(st.open_stage==OPEN_CHAPEL&&!st.open_fade);   // (the loading picture fades it in)
     assert(vbuf&&picture_bytes==6U*23*108);
@@ -86,7 +90,7 @@ int main(void)
             for(i=st.step;i<RD16(set,5)&&step_at((u8)i)[0]!=STEP_FLAG;i++){}
             assert(i>=RD16(set,5)-1);n++;   // (Wiegraf's sets no flag; the abduction plays five shots)
             for(i=0;i<20000&&sw_step(i%2?0:K_ENTER);i++){}assert(i>100&&i<20000&&chapter_completed());}   // each plays to its end
-        assert(n>1);for(;k<16;k++){game_scenario((u16)(16+k));assert(!set);}
+        assert(n==RD16((const u8 *)rt_file("ffsa",RT_NULL),2));for(;k<16;k++){game_scenario((u16)(16+k));assert(!set);}
         game_scenario(32);assert(!set);            // no ffsb
     }
     {   // Igros face to face (a SPLIT step): each half is the ordinary view at its own camera, the line
