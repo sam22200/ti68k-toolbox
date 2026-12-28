@@ -54,6 +54,14 @@ static u32 screen_sum(void)
     return h;
 }
 
+// Screen pixel (x, y) is one the map drew, by the view's depth masks (the shadows' rule)
+static u8 on_map(s16 x, s16 y)
+{
+    x = (s16)(x + st.camx); y = (s16)(y + st.camy);
+    if ((u16)y >= SC_H || (u16)x >= SC_W) return 0;
+    return (u8)(((depth_byte(1, y, (u16)(x >> 3)) | depth_byte(3, y, (u16)(x >> 3))) >> (7 - (x & 7))) & 1);
+}
+
 // The catalogue's and the DEBUG row's board carries no effect of its own: Gariland's set is
 // the Studio's (manifest/maps/022.json, which the user edits), so its SURF_FX block is hidden
 // for them -- the descriptor's offset zeroed in the loaded file, given back for the draws.
@@ -436,15 +444,21 @@ int main(int argc, char **argv)
         } else printf("spell: the layer frozen and shown over %u wash frames (at worst %u %% of its pixels covered)\n", sel, worst);
     }
 #if SURF_USE(SURF_63)
-    if (!only) {                         // 3DS 2bfbc13d: the cloud's shadow crosses the map, not the screen
+    if (!only) {                         // 3DS 2bfbc13d, the windmill (2026-12-28): the cloud's shadow crosses the
+                                         // map, not the screen, and never falls on the void around it
         static u8 a[RT_H][RT_W], b[RT_H][RT_W];
-        unsigned r, t, x, y, f, drawn = 0, off = 0, slid = 0;
+        unsigned r, t, x, y, f, drawn = 0, off = 0, slid = 0, high;
         s16 cx, cy;
+        Tile *mid;
+        u8 stand;
         board();
+        mid = (Tile *)&map_tiles[node_at((s16)(MAP_W / 2), (s16)(MAP_H / 2), 0)]; stand = mid->stand;
         for (r = 0; r < 4; r++) {
             if (r) { sw_step(K_F1); for (f = 0; f < 90; f++) sw_step(0); }
             cx = st.camx; cy = st.camy;
-            for (t = 0; t < 900; t += 45) {
+            // the board as it is, then its centre tile up on a wall, as the windmill's is
+            for (high = 0; high < 2; high++) for (t = 0; t < 900; t += 45) {
+                mid->stand = (u8)(stand + high * 7);
                 s16 lx = scene_x(st.rot, 0, view_h(st.rot)), rx = scene_x(st.rot, view_w(st.rot), 0);
                 if (lx > rx) { s16 z = lx; lx = rx; rx = z; }
                 // the same scene point shaded whatever the camera (odd steps: the dither's parity)
@@ -452,6 +466,7 @@ int main(int argc, char **argv)
                 st.camx = cx; st.camy = cy; fx_cloud((u16)t);
                 for (y = 0; y < RT_H; y++) for (x = 0; x < RT_W; x++)
                     drawn += a[y][x] = (u8)((((u8 *)rt_light)[y * RT_PBYTES + x / 8] | ((u8 *)rt_dark)[y * RT_PBYTES + x / 8]) >> (7 - (x & 7)) & 1);
+                for (y = 0; y < RT_H; y++) for (x = 0; x < RT_W; x++) off += a[y][x] && !on_map((s16)x, (s16)y);
                 memset(rt_light, 0, RT_H * RT_PBYTES); memset(rt_dark, 0, RT_H * RT_PBYTES);
                 st.camx = (s16)(cx + 13); st.camy = (s16)(cy + 7); fx_cloud((u16)t);
                 for (y = 0; y < RT_H; y++) for (x = 0; x < RT_W; x++)
@@ -462,10 +477,10 @@ int main(int argc, char **argv)
                 st.camx = (s16)(rx + 4); st.camy = cy; fx_cloud((u16)t);
                 for (y = 0; y < RT_H * RT_PBYTES; y++) off += ((u8 *)rt_light)[y] | ((u8 *)rt_dark)[y];
             }
-            st.camx = cx; st.camy = cy;
+            st.camx = cx; st.camy = cy; mid->stand = stand;
         }
         if (!drawn || slid || off) {
-            printf("FAIL cloud: %u shaded pixels, %u moved with the camera, %u bytes shaded off the map\n", drawn, slid, off);
+            printf("FAIL cloud: %u shaded pixels, %u moved with the camera, %u pixels shaded off the map\n", drawn, slid, off);
             failures++;
         } else printf("cloud: its shadow stays on the map's ground as the camera pans (%u pixels over 4 views)\n", drawn);
     }
