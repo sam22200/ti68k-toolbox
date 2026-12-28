@@ -100,6 +100,27 @@ static void shot(
 #else
 #define SHOT(name) shot(name)
 #endif
+#ifndef __m68k__
+// Gariland's quarrel (event 11, map_cue.inc): as Ramza's first turn starts, once, Delita and the
+// thief standing; the battle's own faces come back after it.
+static void quarrel(u8 delita)
+{
+    u16 k;u8 i,face[UNIT_CAPACITY],turned=0,seen=0;
+    game_scenario(200);st.unit[U_RAMZA].ct=100;             // (his turn first)
+    if(!delita){st.unit[0].hp=0;st.unit[0].dc=3;}
+    for(k=0;k<2000&&(st.act!=U_RAMZA||st.mode!=M_MENU||st.open_stage||st.open_fade||st.banner||!st.rounds);k++) {
+        u8 was=st.open_stage;
+        rt_prev=rt_keys;rt_keys=was&&k&1?K_ENTER:0;CHECK(game_update());
+        if(!was)for(i=0;i<NUNIT;i++)face[i]=st.unit[i].face;    // (its update ends the turn before)
+        game_render();
+        if(st.open_stage==6){if(!seen){seen=1;CHECK(st.act==U_RAMZA);}
+            for(i=0;i<NUNIT;i++)turned|=st.unit[i].face!=face[i];}
+        else if(was==6)for(i=0;i<NUNIT;i++)CHECK(st.unit[i].face==face[i]);
+    }
+    CHECK(k<2000);CHECK(seen==delita&&turned==delita);CHECK(!map_cue(U_RAMZA));
+    rt_prev=rt_keys=0;
+}
+#endif
 static void trials(void)
 {
     u8 i;u16 selected=0;Save input;
@@ -145,6 +166,9 @@ static void trials(void)
     for(i=0;i<NUNIT;i++)CHECK(!st.unit[i].ct);
     SHOT("gariland-before-dialogue");
     for(i=0;i<NUNIT;i++)CHECK(!st.unit[i].ct);
+#ifndef __m68k__
+    quarrel(1);quarrel(0);
+#endif
 #ifdef FLOW_GARILAND_EARLY_ONLY
     return;
 #endif

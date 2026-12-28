@@ -90,7 +90,10 @@ def portrait(disc, files, spr_name, look=None, palette=8):
 # names it) or whose battle sheet no battle shipped so far needs.
 EVENT_FACES = [('Alma', 29), ('Balbanes', 0), ('Dycedarg', 3), ('Fencer', 48), ('Teta', 1)]
 # ('Knight ', with a space: Wiegraf while the event only calls him a knight; a stage record's `speakers`)
-SCENE_PORTRAITS = [('Zalbag', 'ZARU'), ('Knight ', 'WIGU')]
+# ('Cadet', 'Cadet ': the Academy's two, a boy then a girl; their sheets' faces are already in, for the menus)
+# ('Thief ': Gariland's leader, a squire by his body; Mandalia's thieves have a thief's)
+SCENE_PORTRAITS = [('Zalbag', 'ZARU'), ('Knight ', 'WIGU'), ('Cadet', 'MINA_M'), ('Cadet ', 'MINA_W'),
+                   ('Hokuten Knight', 'KNIGHT_M'), ('Thief ', 'MINA_M')]
 EVENT_ALIASES = {'Lord Dycedarg': 'Dycedarg', 'Fencer of Death Corps': 'Fencer'}
 
 

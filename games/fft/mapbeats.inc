@@ -23,15 +23,6 @@ static void f2f_want(u8 how)                    // F2F_*: the framing is due
 #endif
 }
 
-static const u8 *map_seq(u8 stage)              // the sequence shown as stage (RT_NULL: none)
-{
-    const u8 *s = MAP_SCRIPT + 2;
-    u8 n = MAP_SCRIPT[1];
-    if (!HAS_MAP_SCRIPT) return RT_NULL;
-    for (; n; n--, s += 8) if (s[0] == stage) return s;
-    return RT_NULL;
-}
-
 static const u8 *map_next(const u8 *s, u8 after)   // from s on, the next one before / after the battle
 {
     const u8 *end = MAP_SCRIPT + 2 + 8 * MAP_SCRIPT[1];
@@ -42,14 +33,6 @@ static const u8 *map_next(const u8 *s, u8 after)   // from s on, the next one be
 static const u8 *map_first(u8 after)            // the first sequence before / after the battle
 {
     return HAS_MAP_SCRIPT ? map_next(MAP_SCRIPT + 2, after) : RT_NULL;
-}
-
-// The camera that shows a sequence's unit (MS_LOOK), above the dialogue box or under it.
-static void map_look(const u8 *s, s16 *x, s16 *y)
-{
-    Feet f = unit_feet(st.rot, s[5]);
-    *x = f2f_clamp(f.x - RT_W / 2, (s16)(SC_W - RT_W));
-    *y = f2f_clamp(f.y - (st.open_top ? 80 : 45), (s16)(SC_H - RT_H));
 }
 
 static void map_stage(u8 stage)
@@ -63,11 +46,12 @@ static void map_stage(u8 stage)
     if (s[2] & MS_AFTER) { st.mode = M_BROWSE; st.banner = st.end = 0; st.morph_mask = 0; }
     if (s[2] & MS_CAMERA) { st.rot = s[3] & 3; st.camx = (s16)RD16(s, 2); st.camy = (s16)RD16(s, 3); scene_rot = vbuf_rot = 255; }
     if ((s[2] & (MS_LOOK | MS_CUE)) == MS_LOOK) {   // (a cue keeps the player's view, and glides there)
-        st.rot = s[3] & 3; scene_rot = vbuf_rot = 255; map_look(s, &st.camx, &st.camy);
+        st.rot = s[3] & 3; scene_rot = vbuf_rot = 255; map_look(s[5], &st.camx, &st.camy);
     }
     {   // face to face: glides from this camera, or goes on from the previous sequence's split
         u8 was = W->f2f_on && !(s[2] & MS_FADE);
-        if ((s[2] & (MS_FACE | MS_PLACED)) != MS_FACE) W->f2f_on = 0;
+        if (s[2] & MS_CUE) f2f_want(F2F_DUE | F2F_BEGIN | F2F_CUE);
+        else if ((s[2] & (MS_FACE | MS_PLACED)) != MS_FACE) W->f2f_on = 0;
         else f2f_want((u8)(F2F_DUE | F2F_BEGIN | was));
     }
     if(s[2]&MS_AFTER)opening_after();
@@ -105,7 +89,10 @@ static void map_resume(void)                    // a cue is over: the battle whe
 {
     u8 i;
     st.open_stage = st.open_fade = 0; W->bg_ok = W->hold = W->frz = 0;
-    for (i = 0; i < NUNIT; i++) { W->cover[i].rot = 0xFF; W->feet_k[i] = 0; }
+    for (i = 0; i < NUNIT; i++) {
+        W->cover[i].rot = 0xFF; W->feet_k[i] = 0;
+        st.unit[i].face = (u8)(W->f2f[i >> 3] >> (2 * (i & 7)) & 3);     // (cue_line kept them)
+    }
     // the loss it was the word for (incapacity.inc held it back): the clock's next step ends it
     if (W->goal && !st.unit[MAP_SCRIPT[0] - 1].hp) { st.mode = M_CLOCK; st.ai = AI_OFF; }
 }
@@ -167,6 +154,7 @@ static u8 map_step(void)
     if(st.open_stage==OPEN_BEGIN)return 1; // resident resumes after this image returns
     if (!W || !opening_story) return !input_pressed(K_ESC);
     if (st.open_beat == CUE_NEW) map_stage(st.open_stage);
+    if ((W->f2f_on & (F2F_DUE | F2F_CUE)) == (F2F_DUE | F2F_CUE)) return 1;   // a cue begins: its first line's framing first (cue_line)
     s = map_seq(st.open_stage);
     // A completed script hands over to the next program (the scene player's chapter card).
     if (st.open_stage == OPEN_DONE) {
@@ -193,14 +181,12 @@ static u8 map_step(void)
     s = map_seq(st.open_stage);
     if (s && s[2] & MS_PLACED) opening_positions();
     if (s && s[2] & MS_CUE && s[2] & MS_LOOK) {   // the battle's camera glides to the speaker
-        s16 x, y, dx, dy;
-        map_look(s, &x, &y); dx = x - st.camx; dy = y - st.camy;
-        st.camx = dx >= -3 && dx <= 3 ? x : st.camx + (dx >> 2);
-        st.camy = dy >= -3 && dy <= 3 ? y : st.camy + (dy >> 2);
+        if (W->f2f_beat != st.open_beat) f2f_want(F2F_DUE | F2F_CUE);
+        W->f2f[2] = st.camx; W->f2f[3] = st.camy; f2f_glide(); st.camx = W->f2f[2]; st.camy = W->f2f[3];
     }
     if (input_pressed(K_CATALOG)) { st.open_white ^= 1; W->dialog_key = 0xFFFF; }
     if (input_pressed(DLG_TOP_KEY)) { st.open_top ^= 1; W->dialog_key = 0xFFFF; W->f2f_beat = 255; }
-    if (W->f2f_on) {
+    if (W->f2f_on & 1) {
         if (W->f2f_beat != st.open_beat) f2f_want(F2F_DUE | 1);   // a new line, or the box moved
         else f2f_glide();
     }
@@ -274,7 +260,7 @@ static void map_render(void)
         const u8 *b = opening_beat(), *a = b + 4;
         ZB(21);
         ensure_scene(st.rot);
-        if (W->f2f_on) f2f_copy(scene_l, scene_d, (u16)SC_BYTES, W->f2f, rt_light, rt_dark); else copy_view();
+        if (W->f2f_on & 1) f2f_copy(scene_l, scene_d, (u16)SC_BYTES, W->f2f, rt_light, rt_dark); else copy_view();
         s = map_seq(st.open_stage);
         if(flow_bank&&s&&(s[2]&MS_AFTER)) {
             u16 represented=0,hidden_roles=0;u8 j;
@@ -290,6 +276,7 @@ static void map_render(void)
             // KO poses. Scripted living roles retain the existing choreography.
             for(i=0;i<NUNIT;i++)if(!(st.scene_hide&(1U<<i))&&!(represented&(1U<<i))&&st.unit[i].x<MAP_W) {
                 Feet f=unit_feet(st.rot,i);u8 dir=unit_direction(st.rot,i);u16 old=W->feet_k[i];
+                if(unit_monster(&st.unit[i])){map_unit(i,&f);continue;}     // (a recruit of theirs)
                 u8 up=(u8)(st.unit[i].hp||(i+1==MAP_SCRIPT[0]&&st.open_beat&&  // the one they came for:
                     opening_story[RD16(opening_story+2,st.open_beat-1)]==b[0]));   // helped up after the first line
                 W->feet_k[i]=0;opening_tactical_cover=1;
@@ -313,7 +300,7 @@ static void map_render(void)
             // half's with its own camera, cut at the line.
             s16 kx = st.camx, ky = st.camy;
             u8 pass;
-            for (i = 0; i < NUNIT; i++) if (st.unit[i].hp) {
+            for (i = 0; i < NUNIT; i++) if (st.unit[i].hp && st.unit[i].x < MAP_W) {
                 Feet f = unit_feet(st.rot, i);
                 u8 dir = unit_direction(st.rot, i);
                 W->feet_k[i] = 0;

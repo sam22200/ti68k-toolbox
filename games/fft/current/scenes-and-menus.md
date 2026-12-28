@@ -116,7 +116,7 @@ Merchant, 117 Bar owner, treatments C/D/C/D (approved 2026-11-22). WLDFACE is fo
 **Dialogue, scenes, story choices.** Scene player with CHOICE (two answers, effects
 applied atomically, saved answer wins) and BRANCH steps
 ([STORY_CHOICES.md](../campaign/STORY_CHOICES.md)). Face-to-face split for distant
-speakers: **implemented, off until a scene's Studio record picks it** (`staging` = `face`;
+speakers: **on where the scene's Studio record says so** (`staging` = `face`: Orbonne's gate, Gariland;
 +35k a frame at Orbonne's gate, [FACE_TO_FACE.md](../campaign/FACE_TO_FACE.md)). [MODE]
 moves any dialogue box to the top of the screen and back, the name tab under it.
 Opening (chapel, Orbonne battle, abduction): [opening/README.md](../opening/README.md); before it, after New Game, Alazlam's introduction (`ffs9`, `tools/prologue.py`, [FLOW.md](../campaign/FLOW.md)). Every new screen also gets its music: skill `fft-sound`.
@@ -219,7 +219,7 @@ screens, `EBD63473` PC = 68000. Town-portrait acceptance: `accept_town_portraits
   9 frames of a 13-body board exceed 360k.
 - Fields have no ripped random formations; later rumors/propositions are content to bind
   to the flags their source events write (never the 33/34/35 fixture flags).
-- Face-to-face split: plan only (~0.6-0.8 KB module code, est. 300-330k/frame slide).
+- Face-to-face split: shipped at Orbonne's gate, Gariland (before the battle) and Igros (01C, in the scene player).
 - Shop fitting bench has no full unit plate (no room without covering the approved room).
 - Letter-by-letter name entry needs a name per slot in Save (a new FSV).
 - The installed 16 KiB free-RAM / peak certification remains open.

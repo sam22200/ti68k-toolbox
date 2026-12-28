@@ -47,13 +47,13 @@ int main(void)
     assert(sw_step(K_ESC)&&st.skip_ask);assert(sw_step(0));assert(sw_step(K_ESC)&&!st.skip_ask);assert(sw_step(0));
     assert(sw_step(K_ESC));assert(sw_step(0));assert(sw_step(K_DOWN)&&st.skip_ask==2);assert(sw_step(0));
     assert(!sw_step(K_ENTER)&&chapter_completed());
-    // ffs1: narration, dark chapter/location titles, then all Academy dialogue.
+    // ffs1: the narration and the dark chapter/location titles over the hall and its people, then the scene.
     assert(!chdir("../../campaign/data"));
     sw_init(1);assert(st.open_stage==OPEN_CHAPEL&&!st.open_fade);   // (the loading picture fades it in)
-    assert(vbuf&&picture_bytes==6U*20*100);
-    assert(st.open_pan==0); // fade-in flag must never become a camera offset
+    assert(vbuf&&picture_bytes==6U*23*108);
+    assert(st.open_pan==24&&st.open_vpan==8); // its first beat's window; the fade-in flag must never become a camera offset
     assert(step_at(0)[0]==STEP_NARRATE&&step_at(1)[0]==STEP_OVERLAY);
-    assert(step_at(2)[0]==STEP_OVERLAY&&step_at(3)[0]==STEP_STORY);
+    assert(step_at(2)[0]==STEP_OVERLAY&&step_at(3)[0]==STEP_PLAY);
     for(i=0;i<10;i++)assert(sw_step(0));
     assert(!st.open_fade);
     {
@@ -64,7 +64,7 @@ int main(void)
         for(start=0;start<24;start++) {
             st.open_pan=start;st.tick=0;
             for(i=0;i<8;i++)opening_positions();
-            assert(st.open_pan==3);
+            assert(st.open_pan==(PIC_TALL?0:3));   // (a tall picture's window: whole bytes)
         }
         opening_story=prior_story;st.open_beat=prior_beat;st.open_pan=0;
     }
@@ -82,11 +82,38 @@ int main(void)
     assert(i<2000&&chapter_completed());
     {   // ffsa, the chapter's stories in one variable: fftscn(16), (17)...; none past the last
         u8 k,n=0;
-        for(k=0;k<16;k++){game_scenario((u16)(16+k));if(!set)break;assert(st.step<RD16(set,5)&&step_at(st.step)[0]==STEP_PLAY&&!scene_water==(step_at(0)[0]!=STEP_WATER));
+        for(k=0;k<16;k++){game_scenario((u16)(16+k));if(!set)break;assert(st.step<RD16(set,5)&&step_at(st.step)[0]==STEP_PLAY&&!scene_water==(step_at((u8)(step_at(0)[0]==STEP_SPLIT))[0]!=STEP_WATER));
             i=(int)st.step+1;assert(i==RD16(set,5)||step_at((u8)i)[0]==STEP_FLAG);n++;   // (Wiegraf's sets no flag)
             for(i=0;i<20000&&sw_step(i%2?0:K_ENTER);i++){}assert(i>100&&i<20000&&chapter_completed());}   // each plays to its end
         assert(n>1);for(;k<16;k++){game_scenario((u16)(16+k));assert(!set);}
         game_scenario(32);assert(!set);            // no ffsb
+    }
+    {   // Igros face to face (a SPLIT step): each half is the ordinary view at its own camera, the line
+        // between them (a glint on it is dropped whole); the halves meet again and the line goes away.
+        static u8 cut[2][RT_H*RT_PBYTES],one[2][2][RT_H*RT_PBYTES];
+        u8 seen=0,over=0;
+        game_scenario(19);assert(set&&split_step);
+        for(i=0;i<20000&&!over;i++){
+            assert(sw_step(i%2?0:K_ENTER));
+            if(split_on&&!seen&&opening_beat()[2]>30&&st.open_clock>20){
+                u8 h,p;s16 x,y,v=st.open_vpan;u8 pan=st.open_pan;
+                for(h=0;h<4;h++)assert(split_cam[h]==split_step[4+h]);
+                game_render();memcpy(cut[0],rt_light,sizeof cut[0]);memcpy(cut[1],rt_dark,sizeof cut[1]);
+                split_on=0;
+                for(h=0;h<2;h++){
+                    st.open_pan=(u8)split_cam[2*h];st.open_vpan=split_cam[2*h+1];game_render();
+                    memcpy(one[h][0],rt_light,sizeof cut[0]);memcpy(one[h][1],rt_dark,sizeof cut[1]);
+                }
+                split_on=1;st.open_pan=pan;st.open_vpan=v;seen=1;
+                assert(memcmp(one[0],one[1],sizeof one[0]));
+                for(p=0;p<2;p++)for(y=0;y<100;y++)for(x=0;x<160;x++){
+                    s16 at=y*RT_PBYTES+(x>>3),d=x-(87-14*y/99);u8 b=(u8)(0x80>>(x&7));
+                    assert(d==-2||d==2||!(cut[p][at]&b)==(d<-1?!(one[0][p][at]&b):d>1?!(one[1][p][at]&b):d!=0));
+                }
+            }
+            over=seen&&!split_on;
+        }
+        assert(over&&st.open_beat>=split_step[3]&&!chapter_completed());
     }
     {   // A scene fades to full black through the greys, never through dots (scene_fade.inc): all the
         // pixels of a level come out alike, darker at each step.
@@ -127,7 +154,7 @@ int main(void)
     }
     fail_picture=1;game_scenario(0);assert(!set&&!vbuf&&!picture_bytes&&W&&acache);
     fail_picture=0;game_scenario(0);assert(vbuf&&picture_bytes==6U*20*180);
-    game_scenario(1);assert(vbuf&&picture_bytes==6U*20*100); // shrink on same-process reuse
+    game_scenario(1);assert(vbuf&&picture_bytes==6U*23*108); // shrink on same-process reuse
     {   // A title card over a picture goes out as it came in (skill ti-art-refs): the text is
         // there in the hold, then wiped left to right to its background before the card leaves --
         // read from the render's own numbers (SCENE_TEXT_HOOK), not the pixels: overlay_wipe

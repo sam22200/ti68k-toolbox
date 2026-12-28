@@ -47,15 +47,20 @@ TABLES = [('RSM_PRE', 'rsm_pre', 'B'), ('BAG_INIT', 'bag_init', 'B'), ('GEN_BASE
           ('SET_POS', 'set_pos', 'B'), ('SET_ID', 'set_ids', 'B'), ('BAG_ITEM', 'bag_items', 'B'), ('RSM_POS', 'rsm_pos', 'B')]
 # WATER: the map's water glints per view (fft.c make_glints): Orbonne's from its ffoi,
 # Gariland's computed by the engine itself (campaign/water_dump.c).
-# MAP_SCRIPT: the beats played on the battle map (fft.c mapbeats.inc): u16 count, then per
-# sequence its stage (st.open_stage), the beats' event, MS_* flags (1 after the victory,
+# MAP_SCRIPT: the beats played on the battle map (fft.c mapbeats.inc): the unit a cue waits
+# for (slot + 1), the count, then per sequence its stage, the beats' event, MS_* flags (1 after,
 # 2 fades in, 4 actors placed by the beats, 8 camera set, 16 face to face: from the scene's
-# Studio record, scene_staging.py), rot, s16 camx, camy
-MS_AFTER, MS_FADE, MS_PLACED, MS_CAMERA = 1, 2, 4, 8
+# Studio record, scene_staging.py; 64 a cue, 128 the camera on a unit: map_cue.inc), rot, s16
+# camx (a unit's slot), camy (a cue: the slots that must stand)
+MS_AFTER, MS_FADE, MS_PLACED, MS_CAMERA, MS_CUE, MS_LOOK, STANDING = 1, 2, 4, 8, 64, 128, 16
 SCRIPT = {'opening': [(3, 4, MS_FADE, 0, 0, 0),                     # the gate, from the scene
                       (6, 5, 0, 0, 0, 0),                           # player's fade; the banter
                       (4, 6, MS_AFTER | MS_FADE | MS_PLACED | MS_CAMERA, 0, 108, 68)],   # aftermath
-          'campaign': [(3, 10, MS_FADE, 0, 0, 0), (4, 12, MS_AFTER | MS_FADE, 0, 0, 0)]}
+          # Gariland's three moments, as the disc's: the thief's line before the battle (event 10), the
+          # quarrel at Ramza's first turn, Delita and the thief standing (11), Ramza's word after it (12)
+          'campaign': [(3, 10, MS_FADE | MS_LOOK, 0, 1, 0), (6, 11, MS_CUE | MS_LOOK, STANDING, 1, 0b11),
+                       (4, 12, MS_AFTER | MS_FADE | MS_LOOK, 0, 6, 0)]}
+WATCH = {'opening': 0, 'campaign': 7}           # the unit a cue waits for (map_cue.inc): its slot + 1
 # Per chapter (campaign/ENGINE.md M4): Ramza's unit, a unit's frame cost (k cycles: Orbonne's
 # dry shader, Gariland's water check); per sprite (units.h UG_*) its portrait (0: the same
 # index) and whether it is a Chemist's body (armed frames, Status)
@@ -226,7 +231,7 @@ def build(chapter):
         if len(body) & 1:
             body.append(0)
         fields['MAP_SCRIPT'] = len(body)
-        body += struct.pack('>H', len(SCRIPT[chapter]))
+        body += struct.pack('>2B', WATCH[chapter], len(SCRIPT[chapter]))
         faces = scene_staging.face_events()
         for seq in SCRIPT[chapter]:     # MS_FACE (16): the scene record's staging (scene_staging.py)
             body += struct.pack('>4B2h', seq[0], seq[1], scene_staging.flags(seq[1], seq[2], faces), *seq[3:])

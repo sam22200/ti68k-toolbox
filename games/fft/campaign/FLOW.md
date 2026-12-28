@@ -212,6 +212,15 @@ the engine names a battle: `STAGED` (`fft.c`) is the descriptor's PARTY bit 2.
 - **Sequences** (`MAP_SCRIPT`, `map_cue.inc`): 8 bytes each. When: before, after (`MS_AFTER`), or
   during (`MS_CUE`, once each, as the watched unit's turn starts or once it is KO). Conditions:
   the answer given, the watched unit standing or KO. The words are the disc's own events.
+- **Gariland's three moments** (2026-12-27, `chapter_desc.SCRIPT`), as the disc's events: the thief's
+  line before the battle (10), the quarrel as Ramza's first turn starts (11, a cue: Delita and the
+  thief must stand, the slots of the cue's last word), Ramza's word after it (12). All six lines were
+  said before the battle until then.
+- **Who speaks** (`BEAT_WHO`, an unplaced beat's high nibble of the count): the speaker's slot + 1.
+  The camera glides to them, and who answers turns to the one who spoke before, for the scene only
+  (`cue_line`, `mapcold.inc`, once a line; `map_resume` gives the battle's own facings
+  back). A test door (201, 261...) plays no cue. Checked by `check_flow.py` (`quarrel`): once, at
+  Ramza's first turn, the facings back after it, nothing when Delita is KO.
 - **A choice** (`MS_CHOICE`): its last beat holds the two answers, drawn as the shared menu.
   Skipping the scene stops at the question. The answers are ours (the original asks with a
   full-screen page): short, one line each.

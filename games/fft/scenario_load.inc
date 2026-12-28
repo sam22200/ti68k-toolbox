@@ -207,6 +207,7 @@ static void scen_launch(u16 n)
     st.reach_contour=1;
 #endif
     if(manual){cam_target(&st.camx,&st.camy);map_start(0);return;}
+    st.cue=0xFC;                                // a test door: no line in the battle's middle (map_cue.inc)
     turn_start();
     while (n && n != 16 && !st.end && st.act != U_RAMZA) turn_end(0, 0); // terminal doors cannot wait for Ramza
     if(st.end)return;                           // do not overwrite the terminal mode with a test door

@@ -130,6 +130,10 @@ SURF_BASE_FLAGS = (['-DSURF_PART=0'] + ['-DSURF_SET%d=0UL' % h for h in range(4)
                    + ['-DSURF_HAS_%s=1' % h for h in ('EDGE', 'NEAR', 'ZPTS', 'ZONE', 'SPOT', 'SHORE', 'FALLS')])
 PER_MODULE[MOD_SURF] = SURFACE_FLAGS + ([] if 'SURF_SET' in os.environ.get('FFT_MODULE_CFLAGS', '') else SURF_BASE_FLAGS)
 PER_MODULE[MOD_SCREENS] = ['-DFFT_SURFACE']
+# The turn order and the map's beats, cold code: smaller by 134 and 130 bytes, under the zone's
+# baseline (check_zone.py), 2026-12-27.
+MOD_ORDER, MOD_BEATS = (int(re.search(r'#define %s (\d+)' % n, _FFT_H)[1]) for n in ('MOD_ORDER', 'MOD_BEATS'))
+PER_MODULE[MOD_ORDER] = PER_MODULE[MOD_BEATS] = ['-fno-tree-loop-optimize']
 MOD_CONFIG = int(re.search(r'#define MOD_CONFIG (\d+)', _FFT_H)[1])
 PER_MODULE[MOD_CONFIG] = ['-DFFT_SURFACE']   # (the DEBUG page's Surface row, config.inc since 2026-12-14)
 

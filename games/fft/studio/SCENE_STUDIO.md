@@ -402,8 +402,8 @@ the 80 rows its opening came down. The other scenes keep their camera still, as 
 
 `far_pairs` lists the lines whose two speakers the PS1 shows together and the TI's window cannot
 (`build.json`, `splits`): where a face to face is worth proposing. The user decides
-(`staging`, [FACE_TO_FACE.md](../campaign/FACE_TO_FACE.md)). The split exists for map beats only, not in the scene
-player. None among the eight films built that day.
+(`staging`, [FACE_TO_FACE.md](../campaign/FACE_TO_FACE.md)). The scene player has it too, from a `split`
+in the stage record (01C). None among the eight films built that day.
 
 ### The furniture outline, « Détourage » (2026-12-21)
 

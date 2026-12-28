@@ -15,6 +15,7 @@ taste of ours. A picture that breaks a **mandatory** line is not shown as finish
 | **Edges**: the one-pixel lines of the battle maps (heights, folds, silhouettes) | every view of every map **and every story scene** | **mandatory** |
 | **Main objects outlined** (table, bed, altar, statue, column) | every scene | **mandatory** |
 | **Secondary objects outlined** (chair, crate, stool) | scenes | proposed scene by scene; the user decides |
+| **The outer edge follows one rule on battle maps and scenes** (below): solid line, black foot, nothing beside water | every view of every map **and every story scene** | **mandatory** (2026-12-27) |
 | Windows, doors, carpets, wall panels | scenes | proposed only when it helps |
 | **White outline around every character** | everywhere | **mandatory** |
 | **No scenery cut to white**: what a view's window leaves out above is still drawn, at least its edges (below) | battle maps | **mandatory** (2026-12-27) |
@@ -31,6 +32,12 @@ taste of ours. A picture that breaks a **mandatory** line is not shown as finish
   (the user's choice B on Lenalia, 2026-12-27). Look's `edge` knob (`--edge 1`, web « Bord de la map », 3DS Look ▸ Traits)
   puts the line there too; the default is B, on every map. The wall under the water keeps its own tone: no light pixel
   every other row along it (`look._shore_wall`).
+- **A view that stands on no underside gets the battle maps' black foot**: two black pixels on the white around the
+  terrain, so that a floor never melts into the page or floats (the user, 2026-12-27: same rules for a battle map and a
+  scene). Automatic: `extract.RIM_NO_UNDERSIDE` for a battle map, `scene_picture.foot` for a scene (what the view shows
+  decides, not a setting). A view whose black skirt shows has none: the skirt is its thickness.
+- A scene with a painter of its own (`tools/igros_scene.py`) takes its outer edge from the look kit too
+  (`ledge`, `border`, `shore`): 01C kept dots on its back edge until 2026-12-27.
 - Every scene is refined **with the user**, one by one: show today's picture beside the proposal.
 
 How: edges are `studio/look.py` (style `c2`, `outline`, `volumes`); objects are `tools/scene_picture.py`
@@ -86,7 +93,7 @@ camera that climbs to them. How, the maps concerned, the limits to tell the user
 
 ## Before showing a picture
 
-1. Edges on? The map's four sides without one dot, no line beside water? Main objects outlined, and does each outline stand out from its background?
+1. Edges on? The map's four sides without one dot, no line beside water, a black foot where no underside shows? The same on a scene as on a battle map. Main objects outlined, and does each outline stand out from its background?
 2. People outlined in white, no shadow, faces readable at 1x?
 3. Some black and some white, and no half of the screen in one flat grey or burnt white?
 4. The picture shown is what the calculator draws (160x100, enlarged by whole pixels), beside today's.

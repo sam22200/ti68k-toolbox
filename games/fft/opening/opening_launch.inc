@@ -13,7 +13,7 @@ static void opening_battle(u8 direct)
         while(st.act!=U_RAMZA)turn_end(0,0);
         st.ai=AI_OFF;st.mode=M_MENU;
     }else bn_start(BN_START);
-    {u8 saved=W->actor_budget;W->actor_budget=255;for(i=0;i<NUNIT;i++)unit_frame(st.rot,i);W->actor_budget=saved;}
+    {u8 saved=W->actor_budget;W->actor_budget=255;for(i=0;i<NUNIT;i++)if(!unit_monster(&st.unit[i]))unit_frame(st.rot,i);W->actor_budget=saved;}   // (a monster has no human frame: garbage unpacked over the heap)
     cam_target(&st.camx,&st.camy);hl_seq++;
 }
 

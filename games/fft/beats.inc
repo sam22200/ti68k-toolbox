@@ -170,9 +170,7 @@ static void opening_positions(void)
 static u8 opening_tactical_cover;
 // Face to face (mapbeats.inc): 1 draws only left of the split line, 2 only right of it
 static u8 opening_clip;
-#ifndef BEATS_PICTURE
 #include "f2f_copy.inc"                  // the split copy and the units' cut, 68000 asm
-#endif
 static void opening_actor(u8 gfx,u8 slot,s16 x,s16 y,u8 face,u16 logical)
 {
     u8 pose=W->feet_k[slot]?walk_seq[st.tick&15]:0;
@@ -242,15 +240,13 @@ static void opening_actor(u8 gfx,u8 slot,s16 x,s16 y,u8 face,u16 logical)
         u16 covered=ON_PICTURE||opening_tactical_cover?c->cm[r]&RD16(g,3*UNIT_SH+r):0;
         l[r]=RD16(g,r)&~covered;d[r]=RD16(g,UNIT_SH+r)&~covered;m[r]=RD16(g,2*UNIT_SH+r);
     }
-#ifndef BEATS_PICTURE
     if(opening_clip){
         // the split line (x 87 at the top of the screen, 14 px of tilt over 99 rows): the
         // sprite's columns past it shown through (mask 1 = the background kept)
-        s16 x0=x-8-st.camx,y0=y-UNIT_FOOT-st.camy,sy=y0>0?y0:0,lx=87-(s16)(14*sy/99);
+        s16 x0=x-8-(ON_PICTURE?st.open_pan:st.camx),y0=y-UNIT_FOOT-(ON_PICTURE?PIC_VPAN:st.camy),sy=y0>0?y0:0,lx=87-(s16)(14*sy/99);
         if(!(opening_clip==1?x0+16<=72:x0>=89))   // (wholly on the other side: map_render)
             f2f_clip(l,d,m,UNIT_SH,opening_clip==1?lx-1-x0:lx+2-x0,(s16)(14*sy%99),y0<0?-y0:0,opening_clip==1?0:0xFFFF);
     }
-#endif
     sp.w=16;sp.h=UNIT_SH;sp.light=l;sp.dark=d;sp.mask=m;draw_sprite(x-8-(ON_PICTURE?st.open_pan:st.camx),y-UNIT_FOOT-(ON_PICTURE?PIC_VPAN:st.camy),&sp);
 }
 

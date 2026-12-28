@@ -12,8 +12,11 @@ The record holds no asset and no text: the picture, the poses and the lines come
          pixels; an actor in a slot of its own, its feet at the first one's + the picture's strip.
          ['together', N, ...]: its strip N, for a picture wider or taller than one 16 x 26 strip (an actor
          a strip); a body's sixth field [x0, y0, x1, y1]: its sword's blade redrawn white, from its feet
-  speakers {name of the disc: name shown}: whose portrait it is ('Knight ', common_portraits.py)
+  speakers {name of the disc, or a message's number: name shown}: whose portrait it is ('Knight ', common_portraits.py)
+  narration: how many of the first beats are said over the darkened picture (007: scenes.py's packed NARRATE)
   rain: the first beat under the rain
+  split {from, to, left, right}: the screen in two halves from that beat to the other (excluded), each at
+         its own camera [x, 8-row step down] in the picture (campaign/FACE_TO_FACE.md): a SPLIT step
   beats: [hold, bit 7, window x, 8-row step down, [[slot and group, face, x, y, pose]...], line]
          line: null, or [message, first character, last]: a page of the disc's line
 
@@ -102,6 +105,13 @@ def poses(sid):
     return new, table, len(old)
 
 
+def split(sid):
+    """The record's face to face as the SPLIT step before the picture's (scenes.py): [] or [the step]."""
+    import scenes
+    s = record(sid).get('split')
+    return [(scenes.SPLIT, 0, [s['from'] << 8 | s['to']] + [x << 8 | 8 * y for x, y in (s['left'], s['right'])])] if s else []
+
+
 def battle_view(sid):
     """(view, route letter, first row, first byte column): the scene's window in the bank of the
     battle fought on its map, or None when no battle of the chapter is fought there. The scene
@@ -128,16 +138,25 @@ def battle_view(sid):
     return rec['view'], ord(route), y, x
 
 
-def compiled(sid, event, lines, bank, pool=None):
+def compiled(sid, event, lines, bank, pool=None, part=None):
     """The record's PLAY step over the pose bank `bank`: (the first beat's pan, its fields, the
     bank's bytes, the record of the WATER step before it or None). lines: {message: (speaker, text)} from the disc. pool: the scene_pack.PoseBank
-    of all the scenes that share the bank; none: this scene is alone in it."""
+    of all the scenes that share the bank; none: this scene is alone in it. part: a slice of the
+    beats, with the poses these show only."""
     new, table, old = poses(sid)
     import scene_pack
     import scene_picture
     import scenes
     import scenestudio
     rec = record(sid)
+    beats, pose = rec['beats'], {}
+    if part:
+        beats = beats[part]
+        pose = {k: n for n, k in enumerate(sorted({a[4] for b in beats for a in b[4]}))}
+        table = [table[k] for k in pose]
+        kept = sorted({k for k, _ in table if k >= old})
+        table = [(k if k < old else old + kept.index(k), flip) for k, flip in table]
+        new = [new[k - old] for k in kept]
     w = rec['window']
     p = scenestudio.scene_picture(sid, rec['view'], trim=rec['trim'], outline=rec['outline'])
     water = None
@@ -154,12 +173,14 @@ def compiled(sid, event, lines, bank, pool=None):
     keys = [(0x8000 if flip else 0) | (k if k < old else scene_pack.OWN | number[new[k - old]]) for k, flip in table]
 
     blob = []
-    for hold, top, x, vstep, actors, line in rec['beats']:
+    for hold, top, x, vstep, actors, line in beats:
         speaker, text = lines[line[0]] if line else ('', '')
-        speaker = rec.get('speakers', {}).get(speaker, speaker)
+        shown = rec.get('speakers', {})
+        speaker = shown.get(str(line[0]), shown.get(speaker, speaker)) if line else ''
+        actors = [a[:4] + [pose[a[4]]] for a in actors] if part else actors
         blob.append(beat(event | (0x80 if top else 0), hold, x, vstep, actors, ascii_text(speaker),
                          ascii_text(text)[line[1]:line[2]] if line else ''))
     script = scene_pack.script(scenes.beat_block(blob), keys, bank if new else '', chunks, len(planes))
     stride = w['w'] // 8 | (w['h'] - 100) // 8 << 8 | (w['sky'] // 8 & 7) << 13 | (w['sky'] // 8 >> 3) << 6
     picture = 0 if battle_view(sid) else scene_pack.picture(planes, w['w'] // 8, w['h'])
-    return rec['beats'][0][2] | rec['beats'][0][3] & 7, [picture, stride, script], pool.pack() if new else b'', water
+    return beats[0][2] | beats[0][3] & 7, [picture, stride, script], pool.pack() if new else b'', water
