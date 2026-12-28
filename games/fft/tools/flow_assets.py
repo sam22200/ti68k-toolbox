@@ -142,9 +142,11 @@ def main():
     prices=b''.join(struct.pack('>H',int.from_bytes(d.at(battle.ITEMS+12*i+8,2),'little')>>2) for i in range(256))
     titles=legacy_titles() if args.legacy_serif else b''
     evt=disk.read(*files['EVENT/TEST.EVT']);beats=[]
-    for mid in range(7):
+    # events 10 and 11 name their speaker, slot + 1 (mapbeats.inc BEAT_WHO): the camera, who turns
+    for mid,(event,who) in enumerate(((10,2),(11,1),(11,7),(11,2),(11,7),(11,2),(12,0))):
         name,text=story_text.message(evt,10,mid)
-        beats.append(bytes((10 if mid<6 else 12,0,0,0))+name.encode()+b'\0'+text.encode()+b'\0')
+        if name=='Thief':name='Thief '                       # his portrait: common_portraits.SCENE_PORTRAITS
+        beats.append(bytes((event,who<<4,0,0))+name.encode()+b'\0'+text.encode()+b'\0')
     # Q_STAGED (campaign/flow.h): Gariland's row, then manifest/encounters.json's; its offsets
     # are the bank's, written once every part has its place
     staged=[dict(door=200,location=7,won=2,title='Deploy: Gariland')]

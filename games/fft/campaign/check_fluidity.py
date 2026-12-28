@@ -291,7 +291,9 @@ def base_state(state, out, tag, opt, dest=None):
         emu.watch_fft()
         emu.until('banner', 'eq', 0, max=900)
         for _ in range(1200):                 # the first menu the PLAYER drives (Delita is a guest)
-            if emu.read('mode') == t3.mode('MENU') and emu.read('ai') == t3.ai('OFF'):
+            if emu.read('open_stage'):        # his first turn opens on the quarrel (map_cue.inc)
+                emu.keys('ENTER', gap=4)
+            elif emu.read('mode') == t3.mode('MENU') and emu.read('ai') == t3.ai('OFF'):
                 break
             emu.frames(10)
         else:
