@@ -552,6 +552,10 @@ def box(ln):
     return 6 + 7 * n, w, FACE_X + (160 - FACE_X - w) // 2, min(156, len(ln.get('speaker') or '') * 4 + 8)
 
 
+# What the user chose for a scene's picture, over its record. 02A (2026-12-28, « A »): edges alone, no ringed
+# object; the slab in the middle of the room (5.3) is not on the PS1's film.
+CUT = {'02a': dict(trim=dict(remove=['5.3']), outline=dict(edges=1, own=True, objects={}))}
+
 # A scene the PS1 opens with its camera coming down from the vault, zoomed and turning (001:
 # film pictures 440-690, 8 s): the TI has no zoom, so its picture is taller, walls whole up to
 # the vault, and the window comes down it, a row every `ticks` TI frames, before the first
@@ -577,10 +581,10 @@ class Stage:
         self.trim, self.frame = self.crop['trim'], self.crop['frame']
         cut = sc.value(sid, 'trim')                 # the record's own (001), over the measured one
         if cut and cut['view'] == self.rot:
-            cut = dict(cut, **OPENING.get(sid, {}).get('trim', {}))
+            cut = dict(cut, **OPENING.get(sid, {}).get('trim', {}), **CUT.get(sid, {}).get('trim', {}))
             self.trim, self.frame = cut, dict(scenecrop.frame_on(sid, cut, self.rot), **OPENING.get(sid, {}).get('frame', {}))
         self.nx, self.nz, _ = scenecrop._geometry(self.s['map'])
-        self.outline = sc.value(sid, 'outline')     # the objects ringed or taken out (035's cypress)
+        self.outline = sc.value(sid, 'outline') or CUT.get(sid, {}).get('outline')     # the objects ringed or taken out (035's cypress)
         p = sc.scene_picture(sid, self.rot, trim=self.trim, outline=self.outline)
         self.grey, (self.oy, self.rows), self.diag = p['grey'], p['canvas'], p['diag']
         self.K = extract.K

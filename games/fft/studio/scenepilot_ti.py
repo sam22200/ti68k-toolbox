@@ -484,7 +484,9 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     for ep in sg.episodes(st):
         ep['cut'] = {i: sg.strips(ep['pics'][i]) for i in ep['kept']}
         need = max(map(len, ep['cut'].values()))
-        inside = lambda c: [u for u in seen_at[c] if ep['t0'] <= u < ep['t1']]                         # noqa: E731
+        # (one drawn in another episode's strips then leaves their own slot empty)
+        inside = lambda c: [u for u in seen_at[c] if ep['t0'] <= u < ep['t1']                          # noqa: E731
+                            and not any(c in o['cids'] and o['t0'] <= u < o['t1'] for o in glued)]
         busy = {slot[c] + h for c in cast if c not in ep['cids'] and inside(c) for h in range(1 + (c in halves))}
         busy |= {k for o in glued if o['t0'] < ep['t1'] and ep['t0'] < o['t1'] for k in o['slots']}
         free = [k for k in range(SLOTS) if k not in busy]
@@ -496,14 +498,15 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             continue
         ep['slots'] = sorted(free[:need])
         glued.append(ep)
-    group_frame = {}
+    group_frame, group_pose = {}, {}               # and the stage record's words for each (["together", n, bodies...])
 
-    def group_key(rec):
+    def group_key(rec, bodies, n):
         if rec not in group_frame:
             if rec not in known:
                 known[rec] = len(old) + len(new)
                 new.append(rec)
             group_frame[rec] = len(table)
+            group_pose[len(table)] = ['together', n, *(bodies or [])]
             table.append(known[rec])
         return group_frame[rec]
 
@@ -552,10 +555,10 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             sx, sy, _ = st.place(*lead[:3])
             dep = max(st.place(*a[:3])[2] for a in here.values() if a)
             near = max(st.near(a) for a in here.values() if a)
-            for k, (dx, dy, rec) in zip(ep['slots'], ep['cut'][i]):
+            for n, (k, (dx, dy, rec)) in enumerate(zip(ep['slots'], ep['cut'][i])):
                 who_[k] = (ep['cids'], dx, dy)
                 acts.append((near, (k << 4 | GFX0, min(63, max(0, dep)) << 2, int(round(sx)) - fx + dx,
-                                    int(round(sy)) - fy + dy, group_key(rec))))
+                                    int(round(sy)) - fy + dy, group_key(rec, ep.get('bodies', {}).get(i), n))))
         if only is not None:
             return tuple(a for _, a in acts)
         gone = {c for ep in now for c in ep['cids']}
@@ -851,7 +854,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     stage = dict(scene=sid, view=st.rot, trim=st.trim, outline=st.outline,
                  window=dict(x=fx + ox, y=fy + oy + sky, w=pw, h=ph - sky, sky=sky),
                  poses=[p for _, p in sorted([(k, [int(p[0]), p[1], bool(p[2])]) for p, k in logical.items()] +
-                                             [(k, ['half', p[3], int(p[0]), p[1], bool(p[2])]) for p, k in strips.items()])],
+                                             [(k, ['half', p[3], int(p[0]), p[1], bool(p[2])]) for p, k in strips.items()] + list(group_pose.items()))],
                  beats=[[b['hold'], b['event'] >> 7, b['pan'] & ~7, b['vstep'], [list(map(int, a)) for a in b['actors']],
                          [b['line'], *b['page']] if b['text'] else None] for b in beats])
     (out / 'stage.json').write_text(json.dumps(stage))
@@ -1463,7 +1466,7 @@ def gifs(sid='00d', fps=16, side_fps=5, log=print):
 
 
 if __name__ == '__main__':
-    # scenepilot_ti.py SID [--rows N] [play | measure | compare | gifs | record | publish]
+    # scenepilot_ti.py SID [--rows N] [--all-groups] [play | measure | compare | gifs | record | publish]
     args = sys.argv[1:]
     sid = args[0] if args else '00d'
     rows = int(args[args.index('--rows') + 1]) if '--rows' in args else 3
@@ -1480,4 +1483,8 @@ if __name__ == '__main__':
     elif 'publish' in args:
         publish(sid)
     else:
-        build(sid, rows)
+        bud = None
+        if '--all-groups' in args:                  # glued bodies and strips not approved yet: a film to approve them from
+            st_ = sp.Stage(sid)
+            bud = dict(sp.budget(sid, st_.who, st_.tr, st_.lines, st_.speaker_of), groups='all')
+        build(sid, rows, bud=bud)

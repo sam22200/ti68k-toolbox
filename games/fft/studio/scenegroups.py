@@ -301,6 +301,53 @@ def blows(st, shots, times, found):
     return out
 
 
+WIDE_LOSS, WIDE_HELD = 40, 1.           # cells a 16-column frame cuts off, and how long it is seen, to be worth strips
+
+
+def lying(st, shots, times, found):
+    """The moments one person alone is too wide for a 16 x 26 frame (02A: a body on the floor, a sword
+    pointed): episodes of one, drawn in strips as glued bodies are."""
+    held, wide = {}, {}
+    for t, u in zip(times, times[1:] + times[-1:]):
+        for b in shots[t].values():
+            held[b['body'][:2]] = held.get(b['body'][:2], 0) + u - t
+
+    def is_wide(body):
+        k = body[:2]
+        if k not in wide:
+            if ss.fmb_of(k[0]) or not str(k[1]).startswith('E'):
+                wide[k] = False
+            else:
+                g, err = ss.ti_frame(*k)
+                wide[k] = 'does not fit' in (err or '') if g is None else held[k] >= WIDE_HELD and \
+                    (together([[*k, False, 0, 0]]) >= 0).sum() - (g >= 0).sum() >= WIDE_LOSS
+        return wide[k]
+    out = []
+    for cid in st.tr:
+        runs = []
+        for t in times:
+            b = shots[t].get(cid)
+            if b is None or any(cid in ep['cids'] and ep['t0'] <= t < ep['t1'] for ep in found):
+                continue
+            if not is_wide(b['body']):
+                runs.append([])
+            elif runs and runs[-1] and t - runs[-1][-1] <= GAP:
+                runs[-1].append(t)
+            else:
+                runs.append([t])
+        for ts in filter(None, runs):
+            nxt = next((t for t in times if t > ts[-1]), st.end)
+            pics, seq = {}, []
+            for t in ts:
+                g = together([[*shots[t][cid]['body'], 0, 0]])
+                seq.append(pic_id(g))
+                pics[seq[-1]] = g
+            kept, sub = pb.frame_rule(seq, [b - a for a, b in zip(ts, ts[1:] + [nxt])])
+            out.append(dict(cids=(cid,), lead=cid, t0=ts[0], t1=nxt, shots=list(zip(ts, seq)), pics=pics, sub=sub,
+                            kept=kept, gesture=False, bodies={i: [[*shots[t][cid]['body'], 0, 0]] for t, i in zip(ts, seq)}))
+    return out
+
+
 def moved(g, dx, dy):
     out = np.full(g.shape, -1)
     ys, xs = np.nonzero(g >= 0)
@@ -400,7 +447,7 @@ def episodes(st):
             continue
         first = shots[ts[0]]
         lead = min(ep['cids'], key=lambda c: (first[c]['mount'] != 2, first[c]['gesture'], c))
-        pics, keys, seq = {}, {}, []
+        pics, keys, seq, rows = {}, {}, [], {}
         for t in ts:
             bs = [shots[t][c] for c in ep['cids']]
             at = shots[t][lead]['at']
@@ -411,6 +458,8 @@ def episodes(st):
                 g = picture(bs, lead)
                 same = pic_id(g)
                 pics[same] = g
+                if not any(b['arms'] or b['mount'] for b in bs):       # as a stage record's "together"
+                    rows[same] = [[*b['body'], *map(int, np.subtract(b['at'], at))] for b, _ in order(bs)]
                 keys.setdefault(frames, []).append((off, same))
             seq.append(same)
         waits = [b - a for a, b in zip(ts, ts[1:] + [t1])]
@@ -424,8 +473,9 @@ def episodes(st):
         kept, sub = pb.frame_rule(seq, waits)
         sub = {**{i: sub.get(j, j) for i, j in near.items()}, **sub}
         out.append(dict(cids=ep['cids'], lead=lead, t0=ts[0], t1=t1, shots=list(zip(ts, seq)), pics=pics, sub=sub,
-                        kept=kept, gesture=any(shots[t][c]['gesture'] for t in ts for c in ep['cids'])))
-    return out + blows(st, shots, times, out)
+                        kept=kept, gesture=any(shots[t][c]['gesture'] for t in ts for c in ep['cids']), bodies=rows))
+    out += blows(st, shots, times, out)
+    return out + lying(st, shots, times, out)
 
 
 def shown(ep, t):
