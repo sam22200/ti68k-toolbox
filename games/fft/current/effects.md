@@ -261,12 +261,17 @@ original-function oracle for 0x4E and its area/line shapes.
   are the `most` bank tiles of lowest hash over the whole map (`fx_reeds`, `reed_tile`), so a
   turned camera keeps the clumps on the banks two views share and no view holds more than
   `most`; the cloud shadow 63 crosses the map in scene space along its middle (the camera
-  pans past it), each row cut to the ground diamond lifted to the centre tile, so none falls
-  on the void. `surface-fx-test` checks both (the old code: 12 tiles changed, 48k shadow
+  pans past it). `surface-fx-test` checks both (the old code: 12 tiles changed, 48k shadow
   pixels moving with the camera).
+- **A shadow falls on the map's own pixels only** (user 2026-12-28, « une règle qui fonctionne partout »):
+  `SPAN_DARKEN` is cut by the view's depth masks (`surf_land_row`), which hold the pixels the map drew whatever
+  its shape, view or camera. The ground diamond lifted to the centre tile (2026-12-19) was a guess, wrong at the
+  windmill, whose centre stands on a wall. +8 to 10k cycles a frame while a cloud passes. A new effect that
+  darkens the ground calls `surf_land_row` first; `surface-fx-test` counts every shaded pixel off the map, the
+  board as it is and with its centre raised (the old code: 1,583).
   The birds 62 / 62b too (2026-12-20, 3DS 3aa78d4f): their V crosses the map in scene space,
   40 px above the middle of its ground, from left of its left corner to right of its right
-  one; 62b's shadow falls only on the ground diamond (old code: 4,080 pixels moving).
+  one; 62b's shadow follows the same rule (old code: 4,080 pixels moving).
 - **Checks**: `fx-pan-test` (~22 s: every effect alone and every drawn set draws on every
   panning frame of Gariland's board), `surface-fx-test` (~20 s), `fxpick-test` (C = Python, 32,400 cases),
   `fx-limits-check` (Finath, 13 units), `fx-limits-bench`, `fx-costs-check` (every effect's

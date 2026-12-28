@@ -21,12 +21,62 @@ static const u32 SURF_BAY[5][2][2] = {
 #define SPAN_LIGHTEN 1
 #define SPAN_FLASH 2                     // the lightning: white but the darkest, which goes dark grey
 #define SPAN_LIGHTEN2 3
-// Row y's pixels x0..x1 (clipped) under the pattern p: a grey darker or lighter, a long at a time
+#if SURF_USE(SURF_63) || SURF_USE(SURF_62B)
+// THE RULE OF EVERY SHADOW (3DS 2bfbc13d, then the windmill, 2026-12-28): it falls on the map's own
+// pixels, never on the void around it. The view's depth masks hold exactly the pixels the map
+// drew, whatever its shape, its heights, the view or the camera, so SPAN_DARKEN is cut by them.
+// (The map's ground diamond, lifted to its centre tile, was a guess: right on Gariland, off by
+// seven levels at the windmill, whose centre stands on a wall.)
+static u32 surf_land[RT_W / 32];         // the screen row's drawn pixels, where surf_land_row read them
+static s16 surf_el, surf_er;             // the first and last pixel of the row's depth span, on screen
+static void surf_land_row(s16 y, s16 x0, s16 x1)
+{
+    const u8 *t, *t2;
+    u32 *o;
+    u16 sx, w, n, sh = (u16)(st.camx & 15);
+    s16 a;
+    surf_el = RT_W; surf_er = -1;        // no such row: nothing drawn
+    y = (s16)(y + st.camy);
+    if ((u16)y >= SC_H || vbuf_rot != st.rot) return;
+    DEPTH_ROW(y, t, sx, w);              // even spans
+    a = (s16)(8 * sx - st.camx);
+    if (x0 < a) x0 = a;
+    if (x0 < 0) x0 = 0;
+    a = (s16)(a + 8 * w - 1);
+    if (x1 > a) x1 = a;
+    if (x1 >= RT_W) x1 = RT_W - 1;
+    if (x0 > x1) return;
+    surf_el = x0; surf_er = x1;
+    a = (s16)(x0 >> 5); n = (u16)((x1 >> 5) - a); o = surf_land + a;
+    // Whole longs, past the span's ends too (still inside vbuf): surf_span stops at them
+    t += DEPTH_STRIDE + (st.camx >> 4) * 2 + 4 * a; t2 = t + 2 * DEPTH_STRIDE;
+#ifdef __m68k__
+    asm volatile("1:\tmove.l\t(%0)+,%%d0\n\tor.l\t(%1)+,%%d0\n\tmove.w\t(%0),%%d1\n\tor.w\t(%1),%%d1\n"
+        "\tlsl.l\t%4,%%d0\n\tswap\t%%d1\n\tclr.w\t%%d1\n\trol.l\t%4,%%d1\n\tor.w\t%%d1,%%d0\n"
+        "\tmove.l\t%%d0,(%2)+\n\tdbra\t%3,1b\n"
+        : "+a"(t), "+a"(t2), "+a"(o), "+d"(n) : "d"(sh) : "d0", "d1", "memory", "cc");
+#else
+    do {
+        u32 k = RD32(t, 0) | RD32(t2, 0), v = (u32)(RD16(t, 2) | RD16(t2, 2)) << 16;
+        *o++ = sh ? k << sh | v >> (32 - sh) : k;
+        t += 4; t2 += 4;
+    } while (n--);
+#endif
+}
+#define SPAN_LAND(a) (surf_land + (a))
+#define SPAN_CLIP(a, b) if (a < surf_el) a = surf_el; if (b > surf_er) b = surf_er
+#else
+#define SPAN_LAND(a) ((const u32 *)RT_NULL)
+#define SPAN_CLIP(a, b)
+#endif
+// Row y's pixels x0..x1 (clipped) under the pattern p: a grey darker (on the map's pixels only:
+// surf_land_row first) or lighter, a long at a time
 static void surf_span(s16 y, s16 x0, s16 x1, u32 p, u8 op)
 {
     u32 *PL, *PD, lm, rm;
     s16 a, b;
     if ((u16)y >= RT_H || !p) return;
+    if (op == SPAN_DARKEN) { SPAN_CLIP(x0, x1); }
     if (x0 < 0) x0 = 0;
     if (x1 >= RT_W) x1 = RT_W - 1;
     if (x0 > x1) return;
@@ -39,13 +89,15 @@ static void surf_span(s16 y, s16 x0, s16 x1, u32 p, u8 op)
 #ifdef __m68k__
     {   // asm (the first long under lm, the last under rm; d0 the mask, d1 l, d2 d)
         u16 n = (u16)(b - a);
+        const u32 *g = SPAN_LAND(a);
 #define SURF_SPAN_ASM(OP) asm volatile( \
-            "1:\tmove.l\t%4,%%d0\n\tand.l\t%2,%%d0\n\tmoveq\t#-1,%2\n\ttst.w\t%3\n\tbne.s\t2f\n\tand.l\t%5,%%d0\n2:" \
+            "1:\tmove.l\t%5,%%d0\n\tand.l\t%2,%%d0\n\tmoveq\t#-1,%2\n\ttst.w\t%3\n\tbne.s\t2f\n\tand.l\t%6,%%d0\n2:" \
             OP "\tdbra\t%3,1b\n" \
-            : "+a"(PL), "+a"(PD), "+d"(lm), "+d"(n) : "d"(p), "d"(rm) : "d0", "d1", "d2", "memory", "cc")
+            : "+a"(PL), "+a"(PD), "+d"(lm), "+d"(n), "+a"(g) : "d"(p), "d"(rm) : "d0", "d1", "d2", "memory", "cc")
         switch (op) {
-        case SPAN_DARKEN:                // l ^= m & ~(l & d), d |= m & l
-            SURF_SPAN_ASM("\tmove.l\t(%0),%%d1\n\tmove.l\t(%1),%%d2\n\tand.l\t%%d1,%%d2\n\tnot.l\t%%d2\n\tand.l\t%%d0,%%d2\n"
+        case SPAN_DARKEN:                // m &= the map; l ^= m & ~(l & d), d |= m & l
+            SURF_SPAN_ASM("\tand.l\t(%4)+,%%d0\n"
+                          "\tmove.l\t(%0),%%d1\n\tmove.l\t(%1),%%d2\n\tand.l\t%%d1,%%d2\n\tnot.l\t%%d2\n\tand.l\t%%d0,%%d2\n"
                           "\teor.l\t%%d2,(%0)+\n\tand.l\t%%d0,%%d1\n\tor.l\t%%d1,(%1)+\n"); break;
         case SPAN_LIGHTEN:               // l ^= m & (l | d), d &= ~(m & ~l)
             SURF_SPAN_ASM("\tmove.l\t(%0),%%d1\n\tmove.l\t(%1),%%d2\n\tor.l\t%%d1,%%d2\n\tand.l\t%%d0,%%d2\n\teor.l\t%%d2,(%0)+\n"
@@ -58,6 +110,7 @@ static void surf_span(s16 y, s16 x0, s16 x1, u32 p, u8 op)
         u32 m = p, l = *PL, d = *PD;
         m &= lm; lm = 0xFFFFFFFFUL;
         if (a == b) m &= rm;
+        if (op == SPAN_DARKEN) m &= *SPAN_LAND(a);
         m = SURF_NAT(m);
         switch (op) {
         case SPAN_DARKEN:   *PL = (l & ~m) | ((~l | d) & m); *PD = d | (l & m); break;
@@ -125,30 +178,27 @@ static void fx_fireflies_cells(const u8 *cells, u16 t)
 // shadow): anchored in the scene, from left of the map's left corner to right of its right
 // one, BIRD_UP px above the middle of its ground (lifted to its centre tile), so the camera
 // pans past them and the battle's camera, which frames the map, sees them; a shadow falls
-// only on the map's ground diamond (slopes HW / HH = 2: see fx_cloud).
+// only on the map's own pixels (surf_land_row).
 #define BIRD_UP 40
 static void fx_birds(u16 t, u8 shadows)
 {
     u16 u = (u16)(t % 600), vw = st.rot & 1 ? MAP_H : MAP_W, vh = st.rot & 1 ? MAP_W : MAP_H, m;
-    s16 lift, tx, ty, bx, by, lx, rx, ly;
+    s16 lift, ty, by, lx, rx, ly;
     u8 k;
     if (u >= 240) return;
     m = node_at((s16)(MAP_W / 2), (s16)(MAP_H / 2), 0);
     lift = (s16)(m < MAP_N ? map_tiles[m].stand * (HU / 2) : 0);
-    tx = scene_x(st.rot, 0, 0); ty = (s16)(scene_y(0, 0) - lift);
-    bx = scene_x(st.rot, (s16)vw, (s16)vh); by = (s16)(scene_y((s16)vw, (s16)vh) - lift);
+    ty = (s16)(scene_y(0, 0) - lift);
+    by = (s16)(scene_y((s16)vw, (s16)vh) - lift);
     lx = scene_x(st.rot, 0, (s16)vh); rx = scene_x(st.rot, (s16)vw, 0);
     if (lx > rx) { s16 z = lx; lx = rx; rx = z; }
     lx = (s16)(lx - 25 + (s16)((u32)u * (u16)(rx - lx + 50) / 240) - st.camx);
     ly = (s16)((ty + by) / 2 - BIRD_UP - (s16)(u / 24) - st.camy);
     for (k = 0; k < 4; k++) {
         s16 rank = (s16)((k + 1) >> 1), x = (s16)(lx - rank * 10), y = (s16)(ly + ((k & 1) ? 1 : -1) * rank * 4 + rank);
-        if (shadows) {                   // the map's row under the shadow, on screen
-            s16 sy = (s16)(y + 50 + st.camy), a = (s16)(tx - 2 * (sy - ty)), b = (s16)(bx - 2 * (by - sy)), el, er;
-            el = (s16)((a > b ? a : b) - st.camx);
-            a = (s16)(tx + 2 * (sy - ty)); b = (s16)(bx + 2 * (by - sy));
-            er = (s16)((a < b ? a : b) - st.camx);
-            if (x + 2 >= el && x + 4 <= er) surf_span((s16)(y + 50), (s16)(x + 2), (s16)(x + 4), 0xFFFFFFFFUL, SPAN_DARKEN);
+        if (shadows) {
+            surf_land_row((s16)(y + 50), (s16)(x + 2), (s16)(x + 4));
+            surf_span((s16)(y + 50), (s16)(x + 2), (s16)(x + 4), 0xFFFFFFFFUL, SPAN_DARKEN);
         }
         surf_spr((u8)(SHP_BIRD + ((t / 3 + k * 2) & 3) % 3), (s16)(x + 3), (s16)(y + 1), RT_NULL);
     }
@@ -160,17 +210,12 @@ static void fx_birds(u16 t, u8 shadows)
 // 63: a cloud's shadow drifting across (30 s), a soft ellipse a sixth of the screen: its core a
 // grey darker, its rim and fringe dithered, its heart a little deeper; frayed row by row.
 // It crosses the MAP, not the screen: anchored in the scene (the camera pans past it) along the
-// map's middle, each row cut to the map's ground diamond lifted to its centre tile, so no
-// shadow falls on the void around the map (3DS 2bfbc13d). The diamond's edges have slope
-// HW / HH = 2: row Y's left edge is the larger of the lines through its top and bottom
-// vertices, its right edge the smaller.
-#define CL_MAX(a, b) ((s16)((a) > (b) ? (a) : (b)))
-#define CL_MIN(a, b) ((s16)((a) < (b) ? (a) : (b)))
+// map's middle, each row cut to the map's own pixels (surf_land_row).
 static void fx_cloud(u16 t)
 {
     u16 u = (u16)(t % 900), vw = st.rot & 1 ? MAP_H : MAP_W, vh = st.rot & 1 ? MAP_W : MAP_H, m = node_at((s16)(MAP_W / 2), (s16)(MAP_H / 2), 0);
     s16 lift = (s16)(m < MAP_N ? map_tiles[m].stand * (HU / 2) : 0);
-    s16 tx = scene_x(st.rot, 0, 0), ty = (s16)(scene_y(0, 0) - lift), bx = scene_x(st.rot, (s16)vw, (s16)vh), by = (s16)(scene_y((s16)vw, (s16)vh) - lift);
+    s16 ty = (s16)(scene_y(0, 0) - lift), by = (s16)(scene_y((s16)vw, (s16)vh) - lift);
     s16 lx = scene_x(st.rot, 0, (s16)vh), rx = scene_x(st.rot, (s16)vw, 0), r;
     s16 cx, cy;
     if (lx > rx) { r = lx; lx = rx; rx = r; }
@@ -186,25 +231,21 @@ static void fx_cloud(u16 t)
     for (r = -17; r <= 17; r++) {
         s16 y = (s16)(cy + r), a = r < 0 ? (s16)-r : r, fr = (s16)(SURF_SIN[(u8)((y + st.camy) * 5 + (t >> 4)) & 63] >> 5);
         const u8 h0 = CHW[0][a], h1 = CHW[1][a], h2 = CHW[2][a], h3 = CHW[3][a];
-        s16 c = (s16)(cx + fr), sy = (s16)(y + st.camy), el, er;
+        s16 c = (s16)(cx + fr);
         u32 b1, b2;
         if ((u16)y >= RT_H || !h0) continue;
-        el = (s16)(CL_MAX(tx - 2 * (sy - ty), bx - 2 * (by - sy)) - st.camx);   // the map's row, on screen
-        er = (s16)(CL_MIN(tx + 2 * (sy - ty), bx + 2 * (by - sy)) - st.camx);
-        if (el > er) continue;
+        surf_land_row(y, (s16)(c - h0), (s16)(c + h0));
         b1 = surf_bayer(1, y); b2 = surf_bayer(2, y);
         // a grey darker over the fringe's dots, the rim's that are not the fringe's and the
         // core's that are not the rim's: three disjoint sets (b1 within b2), so three spans of
         // which a row draws two (b1 is empty on odd rows, b2 & ~b1 on even ones), not six;
         // the heart a second grey on b1's quarter (was b2's half)
-        surf_span(y, CL_MAX(c - h0, el), CL_MIN(c + h0, er), b1, SPAN_DARKEN);
-        if (h1) surf_span(y, CL_MAX(c - h1, el), CL_MIN(c + h1, er), b2 & ~b1, SPAN_DARKEN);
-        if (h2) surf_span(y, CL_MAX(c - h2, el), CL_MIN(c + h2, er), ~b2, SPAN_DARKEN);
-        if (h3) surf_span(y, CL_MAX(c - h3, el), CL_MIN(c + h3, er), b1, SPAN_DARKEN);
+        surf_span(y, (s16)(c - h0), (s16)(c + h0), b1, SPAN_DARKEN);
+        if (h1) surf_span(y, (s16)(c - h1), (s16)(c + h1), b2 & ~b1, SPAN_DARKEN);
+        if (h2) surf_span(y, (s16)(c - h2), (s16)(c + h2), ~b2, SPAN_DARKEN);
+        if (h3) surf_span(y, (s16)(c - h3), (s16)(c + h3), b1, SPAN_DARKEN);
     }
 }
-#undef CL_MAX
-#undef CL_MIN
 #endif
 
 #if SURF_USE(SURF_67) || SURF_USE(SURF_69)
