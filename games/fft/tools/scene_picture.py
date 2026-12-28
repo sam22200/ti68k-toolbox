@@ -67,6 +67,16 @@ def map_look(m, path=None):
         else d.get('value')
 
 
+def foot(k):
+    """The battle maps' black foot (extract.RIM_NO_UNDERSIDE pixels on the blank around the terrain) of
+    a kit whose view stands on no underside: what the lowest drawn pixels are says it, for a room has
+    no such decision and its map's skirt may lie elsewhere (skill fft-visual-design)."""
+    low = ~k['bg'][:-1] & k['bg'][1:]
+    if k['under'][:-1][low].mean() > .5:
+        return np.zeros_like(k['bg'])
+    return (k['rimd'] > 0) & (k['rimd'] <= extract.RIM_NO_UNDERSIDE)
+
+
 def look_greys(m, rot, trim, edges=0, own=None):
     """(greys on the map Studio's canvas, its tile (0, 0) row) of scene map m's view under its
     look there and the scene's own trim (objects taken out included). edges: no look of the user's
@@ -94,9 +104,12 @@ def look_greys(m, rot, trim, edges=0, own=None):
                     off = own['canvas'][0] - oy
                     b, e = max(0, off), min(len(own['grey']), off + len(g))
                     g[b - off:e - off] = own['grey'][b:e]
-                    return look.edges(k, g, edges), oy
+                    g = look.edges(k, g, edges)
+                    g[foot(k)] = 3
+                    return g, oy
                 q = np.percentile(k['small'][~k['bg'] & ~k['under']], GREYS)
                 g = look.render(k, dict(mapstudio.decision(m, 'look'), volumes=edges), q)[0]
+                g[foot(k)] = 3
                 return g, mapstudio.geometry(m)['oy']
             return build.canvas_picture(m, rot), mapstudio.geometry(m)['oy']
         finally:

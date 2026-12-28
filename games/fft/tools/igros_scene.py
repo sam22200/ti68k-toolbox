@@ -119,9 +119,18 @@ def scene_water(p, m, value):
     greys and water: value = {tone: look.TONE_SCALES'}. (Still water, falls) on p's canvas."""
     sys.path.insert(0, str(HERE / 'studio'))
     import look
+    import mapstudio
     import scene_picture
     import scenestudio
     g, still, fall = view(*extract.disc_files(scenestudio.disc_path()), m)
+    k, shift = look.kit(m, WATER[m]['view']), SC_OY - mapstudio.geometry(m)['oy']
+    rows = np.arange(len(g)) - shift                   # the map's outer edge as the battle maps draw it:
+    ok = (rows >= 0) & (rows < len(k['bg']))           # one solid line, none beside its water (look._border)
+    line, white, shore = (np.zeros(g.shape, bool) for _ in range(3))
+    line[ok] = (k['ledge'] & k['drawn']['bg'] | (k['border'] == 1))[rows[ok]]
+    white[ok], shore[ok] = (k['border'] == 2)[rows[ok]], (k['shore'] > 0)[rows[ok]]
+    g[line], g[white] = 3, 0
+    still |= shore & ~fall
     off = p['canvas'][0] - SC_OY
     a, b = max(0, off), min(len(p['grey']), off + len(g))
     out = []
