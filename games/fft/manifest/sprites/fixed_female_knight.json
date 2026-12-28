@@ -1,0 +1,78 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "fixed_female_knight",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "ea460e42ce7ffe09",
+ "poses": {},
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "light": -1,
+   "contrast": 2
+  },
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-28T15:00:15-06:00",
+  "note": "choix de l'utilisateur sur la planche femmes face aux hommes (« M », le look le plus proche de la version homme validée), 2026-12-28 : « ok pour toutes les variantes qui matchent le plus »"
+ },
+ "undo": [
+  {
+   "at": "2026-12-24T18:05:40-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": null,
+     "after": {
+      "value": {
+       "light": -1,
+       "contrast": 2
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-24T18:05:40-06:00",
+      "note": "Proposition de Claude : lumière -1, contraste +2, comme Delita ; cape et col blancs, robe ou jupe foncée, cheveux nuancés"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T15:00:15-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {
+       "light": -1,
+       "contrast": 2
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-24T18:05:40-06:00",
+      "note": "Proposition de Claude : lumière -1, contraste +2, comme Delita ; cape et col blancs, robe ou jupe foncée, cheveux nuancés"
+     },
+     "after": {
+      "value": {
+       "light": -1,
+       "contrast": 2
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-28T15:00:15-06:00",
+      "note": "choix de l'utilisateur sur la planche femmes face aux hommes (« M », le look le plus proche de la version homme validée), 2026-12-28 : « ok pour toutes les variantes qui matchent le plus »"
+     }
+    }
+   ]
+  }
+ ],
+ "redo": [],
+ "sheets": [
+  "KNIGHT_W"
+ ]
+}

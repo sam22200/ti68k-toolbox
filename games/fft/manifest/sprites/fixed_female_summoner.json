@@ -1,0 +1,47 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "fixed_female_summoner",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "50ef576850c9c2a3",
+ "poses": {},
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "light": 1,
+   "materials": 1
+  },
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-28T16:47:00-06:00",
+  "note": "choix de l'utilisateur sur la planche (8), 2026-12-28 : « summoner female go 8 »"
+ },
+ "undo": [
+  {
+   "at": "2026-12-28T16:47:00-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": null,
+     "after": {
+      "value": {
+       "light": 1,
+       "materials": 1
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-28T16:47:00-06:00",
+      "note": "choix de l'utilisateur sur la planche (8), 2026-12-28 : « summoner female go 8 »"
+     }
+    }
+   ]
+  }
+ ],
+ "redo": [],
+ "sheets": [
+  "SYOU_W"
+ ]
+}

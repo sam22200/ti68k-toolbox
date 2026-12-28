@@ -2,8 +2,2325 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "fixed_male_mediator",
  "disc": "7af579c7bcfd46f2",
- "converter": "62fae39464faabfc",
- "poses": {},
+ "converter": "f2adea073e174cc6",
+ "poses": {
+  "1": {},
+  "2": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       8,
+       1
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       6,
+       10,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "3": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       3,
+       9,
+       1
+      ],
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       8,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       7,
+       6,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "4": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       8,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       7,
+       1
+      ],
+      [
+       6,
+       5,
+       2
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "5": {},
+  "6": {},
+  "7": {},
+  "8": {},
+  "9": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       5,
+       7,
+       1
+      ],
+      [
+       5,
+       8,
+       1
+      ],
+      [
+       6,
+       6,
+       1
+      ],
+      [
+       6,
+       11,
+       1
+      ],
+      [
+       7,
+       6,
+       2
+      ],
+      [
+       7,
+       7,
+       2
+      ],
+      [
+       7,
+       8,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "10": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       8,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       11,
+       1
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "11": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       8,
+       1
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       6,
+       10,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "12": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       8,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       11,
+       1
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       6,
+       13,
+       -1
+      ],
+      [
+       6,
+       14,
+       -1
+      ],
+      [
+       7,
+       13,
+       -1
+      ],
+      [
+       7,
+       14,
+       -1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "13": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       5,
+       7,
+       1
+      ],
+      [
+       5,
+       8,
+       1
+      ],
+      [
+       6,
+       6,
+       1
+      ],
+      [
+       6,
+       11,
+       1
+      ],
+      [
+       7,
+       6,
+       2
+      ],
+      [
+       7,
+       7,
+       2
+      ],
+      [
+       7,
+       8,
+       2
+      ],
+      [
+       7,
+       13,
+       -1
+      ],
+      [
+       7,
+       14,
+       -1
+      ],
+      [
+       7,
+       15,
+       -1
+      ],
+      [
+       8,
+       13,
+       -1
+      ],
+      [
+       8,
+       14,
+       -1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "14": {},
+  "15": {},
+  "16": {},
+  "17": {},
+  "18": {},
+  "19": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       6,
+       5,
+       1
+      ],
+      [
+       6,
+       6,
+       1
+      ],
+      [
+       6,
+       7,
+       1
+      ],
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       8,
+       5,
+       2
+      ],
+      [
+       8,
+       6,
+       2
+      ],
+      [
+       8,
+       7,
+       2
+      ],
+      [
+       8,
+       8,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "20": {},
+  "21": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       8,
+       6,
+       1
+      ],
+      [
+       9,
+       5,
+       1
+      ],
+      [
+       10,
+       6,
+       1
+      ],
+      [
+       10,
+       7,
+       1
+      ],
+      [
+       10,
+       11,
+       1
+      ],
+      [
+       11,
+       6,
+       2
+      ],
+      [
+       11,
+       7,
+       2
+      ],
+      [
+       11,
+       8,
+       2
+      ],
+      [
+       11,
+       9,
+       2
+      ],
+      [
+       12,
+       9,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "22": {},
+  "23": {},
+  "24": {},
+  "25": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       8,
+       1
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       6,
+       10,
+       2
+      ],
+      [
+       6,
+       13,
+       -1
+      ],
+      [
+       6,
+       14,
+       -1
+      ],
+      [
+       7,
+       13,
+       -1
+      ],
+      [
+       7,
+       14,
+       -1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "26": {},
+  "27": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       8,
+       1
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       6,
+       10,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "28": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       3,
+       2,
+       1
+      ],
+      [
+       3,
+       3,
+       1
+      ],
+      [
+       3,
+       4,
+       1
+      ],
+      [
+       4,
+       2,
+       1
+      ],
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       3,
+       1
+      ],
+      [
+       5,
+       4,
+       1
+      ],
+      [
+       6,
+       3,
+       2
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       6,
+       10,
+       2
+      ],
+      [
+       6,
+       11,
+       2
+      ],
+      [
+       8,
+       5,
+       1
+      ],
+      [
+       8,
+       9,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "29": {},
+  "30": {},
+  "31": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       2,
+       2,
+       1
+      ],
+      [
+       2,
+       3,
+       1
+      ],
+      [
+       2,
+       4,
+       1
+      ],
+      [
+       3,
+       2,
+       1
+      ],
+      [
+       3,
+       5,
+       1
+      ],
+      [
+       3,
+       6,
+       1
+      ],
+      [
+       3,
+       7,
+       1
+      ],
+      [
+       4,
+       3,
+       1
+      ],
+      [
+       4,
+       4,
+       1
+      ],
+      [
+       5,
+       3,
+       2
+      ],
+      [
+       5,
+       5,
+       2
+      ],
+      [
+       5,
+       6,
+       2
+      ],
+      [
+       5,
+       7,
+       2
+      ],
+      [
+       5,
+       8,
+       2
+      ],
+      [
+       5,
+       9,
+       2
+      ],
+      [
+       5,
+       10,
+       2
+      ],
+      [
+       5,
+       11,
+       2
+      ],
+      [
+       6,
+       5,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "32": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       3,
+       2,
+       1
+      ],
+      [
+       3,
+       3,
+       1
+      ],
+      [
+       3,
+       4,
+       1
+      ],
+      [
+       4,
+       2,
+       1
+      ],
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       3,
+       1
+      ],
+      [
+       5,
+       4,
+       1
+      ],
+      [
+       6,
+       3,
+       2
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       6,
+       10,
+       2
+      ],
+      [
+       6,
+       11,
+       2
+      ],
+      [
+       6,
+       13,
+       0
+      ],
+      [
+       6,
+       14,
+       -1
+      ],
+      [
+       6,
+       15,
+       -1
+      ],
+      [
+       7,
+       13,
+       -1
+      ],
+      [
+       7,
+       14,
+       -1
+      ],
+      [
+       8,
+       5,
+       1
+      ],
+      [
+       8,
+       9,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "33": {},
+  "34": {},
+  "35": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       3,
+       6,
+       1
+      ],
+      [
+       3,
+       7,
+       1
+      ],
+      [
+       5,
+       5,
+       2
+      ],
+      [
+       5,
+       6,
+       2
+      ],
+      [
+       5,
+       7,
+       2
+      ],
+      [
+       5,
+       8,
+       2
+      ],
+      [
+       5,
+       9,
+       2
+      ],
+      [
+       5,
+       10,
+       2
+      ],
+      [
+       6,
+       3,
+       2
+      ],
+      [
+       6,
+       5,
+       1
+      ],
+      [
+       6,
+       9,
+       1
+      ],
+      [
+       6,
+       13,
+       0
+      ],
+      [
+       6,
+       14,
+       -1
+      ],
+      [
+       7,
+       4,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "36": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       3,
+       8,
+       1
+      ],
+      [
+       4,
+       6,
+       2
+      ],
+      [
+       4,
+       7,
+       2
+      ],
+      [
+       4,
+       8,
+       2
+      ],
+      [
+       4,
+       9,
+       2
+      ],
+      [
+       4,
+       10,
+       2
+      ],
+      [
+       4,
+       12,
+       0
+      ],
+      [
+       4,
+       13,
+       -1
+      ],
+      [
+       5,
+       9,
+       1
+      ],
+      [
+       5,
+       13,
+       0
+      ],
+      [
+       5,
+       14,
+       -1
+      ],
+      [
+       6,
+       5,
+       1
+      ],
+      [
+       6,
+       13,
+       -1
+      ],
+      [
+       6,
+       14,
+       -1
+      ],
+      [
+       7,
+       4,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "37": {},
+  "38": {},
+  "39": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       3,
+       2,
+       1
+      ],
+      [
+       3,
+       3,
+       1
+      ],
+      [
+       3,
+       4,
+       1
+      ],
+      [
+       4,
+       2,
+       1
+      ],
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       3,
+       1
+      ],
+      [
+       5,
+       4,
+       1
+      ],
+      [
+       6,
+       3,
+       2
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       6,
+       10,
+       2
+      ],
+      [
+       6,
+       11,
+       2
+      ],
+      [
+       8,
+       5,
+       1
+      ],
+      [
+       8,
+       9,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "40": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       8,
+       1
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       6,
+       10,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "41": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       8,
+       1
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       6,
+       10,
+       2
+      ],
+      [
+       6,
+       13,
+       -1
+      ],
+      [
+       6,
+       14,
+       -1
+      ],
+      [
+       7,
+       13,
+       -1
+      ],
+      [
+       7,
+       14,
+       -1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "42": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       8,
+       1
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       6,
+       10,
+       2
+      ],
+      [
+       6,
+       13,
+       -1
+      ],
+      [
+       6,
+       14,
+       -1
+      ],
+      [
+       6,
+       15,
+       -1
+      ],
+      [
+       7,
+       13,
+       -1
+      ],
+      [
+       7,
+       14,
+       -1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "43": {},
+  "44": {},
+  "45": {},
+  "46": {},
+  "47": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       8,
+       1
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       6,
+       10,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "48": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       2,
+       2,
+       1
+      ],
+      [
+       3,
+       2,
+       1
+      ],
+      [
+       4,
+       3,
+       1
+      ],
+      [
+       4,
+       4,
+       1
+      ],
+      [
+       4,
+       8,
+       1
+      ],
+      [
+       5,
+       2,
+       1
+      ],
+      [
+       5,
+       4,
+       1
+      ],
+      [
+       5,
+       6,
+       1
+      ],
+      [
+       5,
+       11,
+       1
+      ],
+      [
+       6,
+       2,
+       2
+      ],
+      [
+       6,
+       3,
+       2
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       8,
+       5,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "49": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       8,
+       1
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       6,
+       10,
+       2
+      ],
+      [
+       6,
+       13,
+       -1
+      ],
+      [
+       6,
+       14,
+       -1
+      ],
+      [
+       7,
+       13,
+       -1
+      ],
+      [
+       7,
+       14,
+       -1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "50": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       8,
+       1
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       6,
+       10,
+       2
+      ],
+      [
+       6,
+       11,
+       2
+      ],
+      [
+       6,
+       13,
+       0
+      ],
+      [
+       6,
+       14,
+       -1
+      ],
+      [
+       6,
+       15,
+       -1
+      ],
+      [
+       7,
+       13,
+       -1
+      ],
+      [
+       7,
+       14,
+       -1
+      ],
+      [
+       8,
+       9,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "51": {},
+  "52": {},
+  "53": {},
+  "54": {},
+  "55": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       8,
+       1
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       6,
+       10,
+       2
+      ],
+      [
+       6,
+       13,
+       -1
+      ],
+      [
+       6,
+       14,
+       -1
+      ],
+      [
+       7,
+       13,
+       -1
+      ],
+      [
+       7,
+       14,
+       -1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "56": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       3,
+       2,
+       1
+      ],
+      [
+       3,
+       3,
+       1
+      ],
+      [
+       3,
+       4,
+       1
+      ],
+      [
+       4,
+       2,
+       1
+      ],
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       3,
+       1
+      ],
+      [
+       5,
+       4,
+       1
+      ],
+      [
+       6,
+       3,
+       2
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       6,
+       10,
+       2
+      ],
+      [
+       6,
+       11,
+       2
+      ],
+      [
+       6,
+       13,
+       0
+      ],
+      [
+       6,
+       14,
+       -1
+      ],
+      [
+       7,
+       13,
+       -1
+      ],
+      [
+       7,
+       14,
+       -1
+      ],
+      [
+       8,
+       5,
+       1
+      ],
+      [
+       8,
+       9,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "57": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": 1
+     },
+     "px": [
+      [
+       3,
+       2,
+       1
+      ],
+      [
+       3,
+       3,
+       1
+      ],
+      [
+       3,
+       4,
+       1
+      ],
+      [
+       4,
+       2,
+       1
+      ],
+      [
+       4,
+       6,
+       1
+      ],
+      [
+       4,
+       7,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       5,
+       3,
+       1
+      ],
+      [
+       5,
+       4,
+       1
+      ],
+      [
+       6,
+       3,
+       2
+      ],
+      [
+       6,
+       6,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       9,
+       2
+      ],
+      [
+       6,
+       10,
+       2
+      ],
+      [
+       6,
+       11,
+       2
+      ],
+      [
+       6,
+       13,
+       0
+      ],
+      [
+       6,
+       14,
+       -1
+      ],
+      [
+       7,
+       13,
+       -1
+      ],
+      [
+       7,
+       14,
+       -1
+      ],
+      [
+       8,
+       5,
+       1
+      ],
+      [
+       8,
+       9,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:14:22-06:00",
+    "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+   }
+  },
+  "58": {},
+  "59": {}
+ },
  "costumes": {},
  "notes": [],
  "look": {
@@ -17,5 +2334,2739 @@
  },
  "sheets": [
   "WAJU_M"
- ]
+ ],
+ "undo": [
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 10",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "10"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          4,
+          6,
+          1
+         ],
+         [
+          4,
+          7,
+          1
+         ],
+         [
+          4,
+          8,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          5,
+          11,
+          1
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 11",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "11"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          4,
+          6,
+          1
+         ],
+         [
+          4,
+          7,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          5,
+          8,
+          1
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 12",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "12"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          4,
+          6,
+          1
+         ],
+         [
+          4,
+          7,
+          1
+         ],
+         [
+          4,
+          8,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          5,
+          11,
+          1
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ],
+         [
+          6,
+          13,
+          -1
+         ],
+         [
+          6,
+          14,
+          -1
+         ],
+         [
+          7,
+          13,
+          -1
+         ],
+         [
+          7,
+          14,
+          -1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 13",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "13"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          5,
+          7,
+          1
+         ],
+         [
+          5,
+          8,
+          1
+         ],
+         [
+          6,
+          6,
+          1
+         ],
+         [
+          6,
+          11,
+          1
+         ],
+         [
+          7,
+          6,
+          2
+         ],
+         [
+          7,
+          7,
+          2
+         ],
+         [
+          7,
+          8,
+          2
+         ],
+         [
+          7,
+          13,
+          -1
+         ],
+         [
+          7,
+          14,
+          -1
+         ],
+         [
+          7,
+          15,
+          -1
+         ],
+         [
+          8,
+          13,
+          -1
+         ],
+         [
+          8,
+          14,
+          -1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 14",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "14"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 15",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "15"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 16",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "16"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 17",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "17"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 18",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "18"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 19",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "19"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          6,
+          5,
+          1
+         ],
+         [
+          6,
+          6,
+          1
+         ],
+         [
+          6,
+          7,
+          1
+         ],
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          8,
+          5,
+          2
+         ],
+         [
+          8,
+          6,
+          2
+         ],
+         [
+          8,
+          7,
+          2
+         ],
+         [
+          8,
+          8,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 20",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "20"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 21",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "21"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          8,
+          6,
+          1
+         ],
+         [
+          9,
+          5,
+          1
+         ],
+         [
+          10,
+          6,
+          1
+         ],
+         [
+          10,
+          7,
+          1
+         ],
+         [
+          10,
+          11,
+          1
+         ],
+         [
+          11,
+          6,
+          2
+         ],
+         [
+          11,
+          7,
+          2
+         ],
+         [
+          11,
+          8,
+          2
+         ],
+         [
+          11,
+          9,
+          2
+         ],
+         [
+          12,
+          9,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 22",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "22"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 23",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "23"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 24",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "24"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 25",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "25"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          4,
+          6,
+          1
+         ],
+         [
+          4,
+          7,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          5,
+          8,
+          1
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          6,
+          13,
+          -1
+         ],
+         [
+          6,
+          14,
+          -1
+         ],
+         [
+          7,
+          13,
+          -1
+         ],
+         [
+          7,
+          14,
+          -1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 26",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "26"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 27",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "27"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          4,
+          6,
+          1
+         ],
+         [
+          4,
+          7,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          5,
+          8,
+          1
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 28",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "28"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          3,
+          2,
+          1
+         ],
+         [
+          3,
+          3,
+          1
+         ],
+         [
+          3,
+          4,
+          1
+         ],
+         [
+          4,
+          2,
+          1
+         ],
+         [
+          4,
+          6,
+          1
+         ],
+         [
+          4,
+          7,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          5,
+          3,
+          1
+         ],
+         [
+          5,
+          4,
+          1
+         ],
+         [
+          6,
+          3,
+          2
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          6,
+          11,
+          2
+         ],
+         [
+          8,
+          5,
+          1
+         ],
+         [
+          8,
+          9,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 29",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "29"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 30",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "30"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 31",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "31"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          2,
+          2,
+          1
+         ],
+         [
+          2,
+          3,
+          1
+         ],
+         [
+          2,
+          4,
+          1
+         ],
+         [
+          3,
+          2,
+          1
+         ],
+         [
+          3,
+          5,
+          1
+         ],
+         [
+          3,
+          6,
+          1
+         ],
+         [
+          3,
+          7,
+          1
+         ],
+         [
+          4,
+          3,
+          1
+         ],
+         [
+          4,
+          4,
+          1
+         ],
+         [
+          5,
+          3,
+          2
+         ],
+         [
+          5,
+          5,
+          2
+         ],
+         [
+          5,
+          6,
+          2
+         ],
+         [
+          5,
+          7,
+          2
+         ],
+         [
+          5,
+          8,
+          2
+         ],
+         [
+          5,
+          9,
+          2
+         ],
+         [
+          5,
+          10,
+          2
+         ],
+         [
+          5,
+          11,
+          2
+         ],
+         [
+          6,
+          5,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 32",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "32"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          3,
+          2,
+          1
+         ],
+         [
+          3,
+          3,
+          1
+         ],
+         [
+          3,
+          4,
+          1
+         ],
+         [
+          4,
+          2,
+          1
+         ],
+         [
+          4,
+          6,
+          1
+         ],
+         [
+          4,
+          7,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          5,
+          3,
+          1
+         ],
+         [
+          5,
+          4,
+          1
+         ],
+         [
+          6,
+          3,
+          2
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          6,
+          11,
+          2
+         ],
+         [
+          6,
+          13,
+          0
+         ],
+         [
+          6,
+          14,
+          -1
+         ],
+         [
+          6,
+          15,
+          -1
+         ],
+         [
+          7,
+          13,
+          -1
+         ],
+         [
+          7,
+          14,
+          -1
+         ],
+         [
+          8,
+          5,
+          1
+         ],
+         [
+          8,
+          9,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 33",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "33"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 34",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "34"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 35",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "35"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          3,
+          6,
+          1
+         ],
+         [
+          3,
+          7,
+          1
+         ],
+         [
+          5,
+          5,
+          2
+         ],
+         [
+          5,
+          6,
+          2
+         ],
+         [
+          5,
+          7,
+          2
+         ],
+         [
+          5,
+          8,
+          2
+         ],
+         [
+          5,
+          9,
+          2
+         ],
+         [
+          5,
+          10,
+          2
+         ],
+         [
+          6,
+          3,
+          2
+         ],
+         [
+          6,
+          5,
+          1
+         ],
+         [
+          6,
+          9,
+          1
+         ],
+         [
+          6,
+          13,
+          0
+         ],
+         [
+          6,
+          14,
+          -1
+         ],
+         [
+          7,
+          4,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 36",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "36"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          3,
+          8,
+          1
+         ],
+         [
+          4,
+          6,
+          2
+         ],
+         [
+          4,
+          7,
+          2
+         ],
+         [
+          4,
+          8,
+          2
+         ],
+         [
+          4,
+          9,
+          2
+         ],
+         [
+          4,
+          10,
+          2
+         ],
+         [
+          4,
+          12,
+          0
+         ],
+         [
+          4,
+          13,
+          -1
+         ],
+         [
+          5,
+          9,
+          1
+         ],
+         [
+          5,
+          13,
+          0
+         ],
+         [
+          5,
+          14,
+          -1
+         ],
+         [
+          6,
+          5,
+          1
+         ],
+         [
+          6,
+          13,
+          -1
+         ],
+         [
+          6,
+          14,
+          -1
+         ],
+         [
+          7,
+          4,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 37",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "37"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 38",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "38"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 39",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "39"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          3,
+          2,
+          1
+         ],
+         [
+          3,
+          3,
+          1
+         ],
+         [
+          3,
+          4,
+          1
+         ],
+         [
+          4,
+          2,
+          1
+         ],
+         [
+          4,
+          6,
+          1
+         ],
+         [
+          4,
+          7,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          5,
+          3,
+          1
+         ],
+         [
+          5,
+          4,
+          1
+         ],
+         [
+          6,
+          3,
+          2
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          6,
+          11,
+          2
+         ],
+         [
+          8,
+          5,
+          1
+         ],
+         [
+          8,
+          9,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 40",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "40"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          4,
+          6,
+          1
+         ],
+         [
+          4,
+          7,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          5,
+          8,
+          1
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 41",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "41"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          4,
+          6,
+          1
+         ],
+         [
+          4,
+          7,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          5,
+          8,
+          1
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          6,
+          13,
+          -1
+         ],
+         [
+          6,
+          14,
+          -1
+         ],
+         [
+          7,
+          13,
+          -1
+         ],
+         [
+          7,
+          14,
+          -1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 42",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "42"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          4,
+          6,
+          1
+         ],
+         [
+          4,
+          7,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          5,
+          8,
+          1
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          6,
+          13,
+          -1
+         ],
+         [
+          6,
+          14,
+          -1
+         ],
+         [
+          6,
+          15,
+          -1
+         ],
+         [
+          7,
+          13,
+          -1
+         ],
+         [
+          7,
+          14,
+          -1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 43",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "43"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 44",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "44"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 45",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "45"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 46",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "46"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 47",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "47"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          4,
+          6,
+          1
+         ],
+         [
+          4,
+          7,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          5,
+          8,
+          1
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 48",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "48"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          2,
+          2,
+          1
+         ],
+         [
+          3,
+          2,
+          1
+         ],
+         [
+          4,
+          3,
+          1
+         ],
+         [
+          4,
+          4,
+          1
+         ],
+         [
+          4,
+          8,
+          1
+         ],
+         [
+          5,
+          2,
+          1
+         ],
+         [
+          5,
+          4,
+          1
+         ],
+         [
+          5,
+          6,
+          1
+         ],
+         [
+          5,
+          11,
+          1
+         ],
+         [
+          6,
+          2,
+          2
+         ],
+         [
+          6,
+          3,
+          2
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          8,
+          5,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 49",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "49"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          4,
+          6,
+          1
+         ],
+         [
+          4,
+          7,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          5,
+          8,
+          1
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          6,
+          13,
+          -1
+         ],
+         [
+          6,
+          14,
+          -1
+         ],
+         [
+          7,
+          13,
+          -1
+         ],
+         [
+          7,
+          14,
+          -1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 50",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "50"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          4,
+          6,
+          1
+         ],
+         [
+          4,
+          7,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          5,
+          8,
+          1
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          6,
+          11,
+          2
+         ],
+         [
+          6,
+          13,
+          0
+         ],
+         [
+          6,
+          14,
+          -1
+         ],
+         [
+          6,
+          15,
+          -1
+         ],
+         [
+          7,
+          13,
+          -1
+         ],
+         [
+          7,
+          14,
+          -1
+         ],
+         [
+          8,
+          9,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 51",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "51"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 52",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "52"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 53",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "53"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 54",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "54"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 55",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "55"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          4,
+          6,
+          1
+         ],
+         [
+          4,
+          7,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          5,
+          8,
+          1
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          6,
+          13,
+          -1
+         ],
+         [
+          6,
+          14,
+          -1
+         ],
+         [
+          7,
+          13,
+          -1
+         ],
+         [
+          7,
+          14,
+          -1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 56",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "56"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          3,
+          2,
+          1
+         ],
+         [
+          3,
+          3,
+          1
+         ],
+         [
+          3,
+          4,
+          1
+         ],
+         [
+          4,
+          2,
+          1
+         ],
+         [
+          4,
+          6,
+          1
+         ],
+         [
+          4,
+          7,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          5,
+          3,
+          1
+         ],
+         [
+          5,
+          4,
+          1
+         ],
+         [
+          6,
+          3,
+          2
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          6,
+          11,
+          2
+         ],
+         [
+          6,
+          13,
+          0
+         ],
+         [
+          6,
+          14,
+          -1
+         ],
+         [
+          7,
+          13,
+          -1
+         ],
+         [
+          7,
+          14,
+          -1
+         ],
+         [
+          8,
+          5,
+          1
+         ],
+         [
+          8,
+          9,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 57",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "57"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": 1
+        },
+        "px": [
+         [
+          3,
+          2,
+          1
+         ],
+         [
+          3,
+          3,
+          1
+         ],
+         [
+          3,
+          4,
+          1
+         ],
+         [
+          4,
+          2,
+          1
+         ],
+         [
+          4,
+          6,
+          1
+         ],
+         [
+          4,
+          7,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          5,
+          3,
+          1
+         ],
+         [
+          5,
+          4,
+          1
+         ],
+         [
+          6,
+          3,
+          2
+         ],
+         [
+          6,
+          6,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          9,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          6,
+          11,
+          2
+         ],
+         [
+          6,
+          13,
+          0
+         ],
+         [
+          6,
+          14,
+          -1
+         ],
+         [
+          7,
+          13,
+          -1
+         ],
+         [
+          7,
+          14,
+          -1
+         ],
+         [
+          8,
+          5,
+          1
+         ],
+         [
+          8,
+          9,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:14:22-06:00",
+       "note": "utilisateur, 2026-12-28 : « D pour médiateur » (planche 223) : sans les noirs près des yeux, casque clair, bord foncé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 58",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "58"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:14:22-06:00",
+   "what": "pixels 59",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "59"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  }
+ ],
+ "redo": []
 }

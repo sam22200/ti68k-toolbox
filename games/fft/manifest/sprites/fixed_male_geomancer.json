@@ -2,7 +2,7 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "fixed_male_geomancer",
  "disc": "7af579c7bcfd46f2",
- "converter": "62fae39464faabfc",
+ "converter": "f2adea073e174cc6",
  "poses": {},
  "costumes": {},
  "notes": [],
@@ -18,5 +18,15 @@
  },
  "sheets": [
   "FUSUI_M"
- ]
+ ],
+ "look_claude": {
+  "value": {
+   "light": -3,
+   "contrast": 2,
+   "hair": 1
+  },
+  "by": "claude",
+  "at": "2026-12-28T17:14:19-06:00",
+  "note": "utilisateur, 2026-12-28 : « geomancer homme F » (planche 227 ; le 9 était trop clair à côté de la femme)"
+ }
 }
