@@ -692,7 +692,8 @@ assert 'carte de scène' in str(trial.trial(23, run=False)), 'no battle to try t
 # the visual design rules (skill fft-visual-design): a shipped scene on a map of its own has its edges
 # and its main objects ringed. The furniture finder misses what touches a wall or the ground's mesh (the
 # mill's chests): an empty list means « look at the picture and name them », never « there are none ».
-OWED = {'001', '007', '025', '044', '04c'}         # shipped before this check: only ever shrinks
+OWED = {'001', '007', '025'}                       # shipped before this check: only ever shrinks
+EDGES_ONLY = {'044', '04c', '02a'}                 # the user, 2026-12-28: « A », the edges alone (the mill, the cellar)
 PAINTED = {'01c'}                                  # its own painter's edges (tools/igros_scene.py)
 
 
@@ -701,12 +702,13 @@ def unruled(sid, rec):
     if sc.battle_map(sid.partition('@')[0]) or sid in PAINTED:
         return None                                # a battle map's rip has them
     o = rec['outline'] or {}
-    return 'edges' if not o.get('edges') else None if o.get('objects') else 'main objects'
+    return 'edges' if not o.get('edges') else None if o.get('objects') or sid in EDGES_ONLY else 'main objects'
 
 
 assert unruled('02a', dict(outline=None)) == 'edges'
-assert unruled('02a', dict(outline=dict(edges=1, objects={}))) == 'main objects'
-assert unruled('02a', dict(outline=dict(edges=1, objects={'1.1': 'black'}))) is None
+assert unruled('02a', dict(outline=dict(edges=1, objects={}))) is None
+assert unruled('02c', dict(outline=dict(edges=1, objects={}))) == 'main objects'
+assert unruled('02c', dict(outline=dict(edges=1, objects={'1.1': 'black'}))) is None
 stages_ = {f.stem: json.loads(f.read_text()) for f in (Path(sc.__file__).parent.parent / 'manifest/scenes/stages').glob('*.json')}
 lacks_ = {k: unruled(k, r) for k, r in stages_.items() if unruled(k, r)}
 assert not {k: v for k, v in lacks_.items() if k not in OWED}, 'visual design rules not followed: %s' % lacks_

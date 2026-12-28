@@ -129,5 +129,6 @@ camera that climbs to them. How, the maps concerned, the limits to tell the user
 carpet nor the windows (approved 2026-12-26). 001 has them on its own greys (approved the same day). 01A too, its table
 and chairs ringed in black, the cloth dark grey (approved the same day). The other
 chapter I scenes do not: they are owed, with the user, as each scene is refined.
-Checked 2026-12-28: every shipped scene has its edges; 001, 007, 025, 044 and 04C still have no ringed object
-(`OWED` in `test_scenes.py`). On 001, 007 and 025 the edges already go round them; the mill (044, 04C) needs them most.
+Checked 2026-12-28: every shipped scene has its edges; 001, 007 and 025 still have no ringed object (`OWED` in
+`test_scenes.py`; the edges already go round them). **The mill (044, 04C) and the cellar (02A) keep the edges alone: the
+user's choice on the variants, 2026-12-28 (`EDGES_ONLY`).**
