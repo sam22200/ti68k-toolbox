@@ -72,11 +72,11 @@
    "watch": 1,
    "view": 3,
    "script": [
-    {"when": "before", "event": 71, "messages": [0, 1, 2], "look": 1},
-    {"when": "during", "event": 72, "messages": [3, 4, 5, 6, 7, 8], "turn": 0, "who": {"Delita": 0, "Wiegraf": 1, "Ramza": 6}, "look": 0},
-    {"when": "during", "event": 73, "messages": [9, 10, 11, 12, 13, 14], "turn": 1, "next": true, "hp": 75, "who": {"Wiegraf": 1, "Ramza": 6}, "look": 1},
-    {"when": "during", "event": 74, "messages": [15, 16, 17], "turn": 6, "next": true, "who": {"Wiegraf": 1, "Ramza": 6}, "look": 1},
-    {"when": "after", "event": 75, "messages": [18, 19, 20, 21, 22, 23, 24], "who": {"Wiegraf": 1, "Ramza": 6}, "look": 1}
+    {"when": "before", "event": 71, "messages": [0, 1, 2], "who": {"Wiegraf": 1, "Ramza": 6}, "split": true, "look": 1},
+    {"when": "during", "event": 72, "messages": [3, 4, 5, 6, 7, 8], "turn": 0, "who": {"Delita": 0, "Wiegraf": 1, "Ramza": 6}, "split": true, "look": 0},
+    {"when": "during", "event": 73, "messages": [9, 10, 11, 12, 13, 14], "turn": 1, "next": true, "hp": 75, "who": {"Wiegraf": 1, "Ramza": 6}, "split": true, "look": 1},
+    {"when": "during", "event": 74, "messages": [15, 16, 17], "turn": 6, "next": true, "who": {"Wiegraf": 1, "Ramza": 6}, "split": true, "look": 1},
+    {"when": "after", "event": 75, "messages": [18, 19, 20, 21, 22, 23, 24], "who": {"Wiegraf": 1, "Ramza": 6}, "split": true, "look": 1}
    ]
   }
  ],

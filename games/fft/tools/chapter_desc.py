@@ -57,7 +57,7 @@ SCRIPT = {'opening': [(3, 4, MS_FADE, 0, 0, 0),                     # the gate, 
                       (6, 5, 0, 0, 0, 0)],                          # player's fade; the banter
           # Gariland's three moments, as the disc's: the thief's line before the battle (event 10), the
           # quarrel at Ramza's first turn, Delita and the thief standing (11), Ramza's word after it (12)
-          'campaign': [(3, 10, MS_FADE | MS_LOOK, 0, 1, 0), (6, 11, MS_CUE | MS_LOOK, STANDING, (4 << 5 | 6) - 256 << 8 | 1, 0b11),
+          'campaign': [(3, 10, MS_FADE | MS_LOOK, 0, 1, 0), (6, 11, MS_CUE | MS_LOOK, STANDING, (4 << 5 | 6) - 256 << 8 | 1, 0b1000011),
                        (4, 12, MS_AFTER | MS_FADE | MS_LOOK, 0, 6, 0)]}
 WATCH = {'opening': 0, 'campaign': 7}           # the unit a cue waits for (map_cue.inc): its slot + 1
 # Per chapter (campaign/ENGINE.md M4): Ramza's unit, a unit's frame cost (k cycles: Orbonne's

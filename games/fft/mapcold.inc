@@ -54,14 +54,22 @@ static void map_look(u8 i, s16 *x, s16 *y)
 #endif
 #define F2F_TALL 48                      // and one spread higher (Gariland's thieves, on two levels)
 #define F2F_BIG(c) (hi[c] - lo[c] > F2F_WIDE || bot[c] - top[c] > F2F_TALL)
-static u8 f2f_aim(void)                  // this line's cameras into W->f2f_to; 0: one camp only
+// A line's own speaker, its slot + 1 (0: not told): the high nibble of an unplaced beat's count.
+// Such a sequence's camps are its speakers alone (its last word: their slots), and when they stand so
+// close that each half would show them both, nothing is split: one camera between them, which no
+// line moves.
+#define BEAT_WHO(b) ((b)[1] >> 4)
+#define F2F_NEAR_W 72
+#define F2F_NEAR_H 26
+static u8 f2f_aim(void)                  // this line's cameras into W->f2f_to; 0: one camp only, or near
 {
     s16 lo[2] = { 32767, 32767 }, hi[2] = { -32767, -32767 }, top[2] = { 32767, 32767 },
         bot[2] = { -32767, -32767 }, cx[2], cy[2], sx = 0, sy = 0, band = st.open_top ? 72 : 27;
     u8 i, c, n[2] = { 0, 0 }, who = 2, left;
     const u8 *beat = opening_story + RD16(opening_story + 2, st.open_beat);
     const char *name = (const char *)(beat + 4 + (beat[1] & 15) * 8);   // its speaker's (or his slot told: BEAT_WHO)
-    for (i = 0; i < NUNIT; i++) if (st.unit[i].hp && st.unit[i].x < MAP_W) {
+    u16 told = BEAT_WHO(beat) ? RD16(map_seq(st.open_stage), 3) : 0xFFFF;
+    for (i = 0; i < NUNIT; i++, told >>= 1) if (told & 1 && st.unit[i].hp && st.unit[i].x < MAP_W) {
         Feet f = unit_feet(st.rot, i);
         const char *a = unit_name(i), *b = name;
         c = st.unit[i].team == TEAM_ENEMY; n[c]++;
@@ -70,10 +78,19 @@ static u8 f2f_aim(void)                  // this line's cameras into W->f2f_to; 
         if (f.y < top[c]) top[c] = f.y;
         if (f.y > bot[c]) bot[c] = f.y;
         while (*a && *a == *b) a++, b++;
-        if (beat[1] >> 4 ? i == (beat[1] >> 4) - 1 : *name && !*a && !*b) { who = c; sx = f.x; sy = f.y; }
+        if (BEAT_WHO(beat) ? i == BEAT_WHO(beat) - 1 : *name && !*a && !*b) { who = c; sx = f.x; sy = f.y; }
     }
     W->f2f_beat = st.open_beat;
     if (!n[0] || !n[1]) return 0;
+    if (BEAT_WHO(beat)) {
+        s16 l = lo[0] < lo[1] ? lo[0] : lo[1], h = hi[0] > hi[1] ? hi[0] : hi[1],
+            t = top[0] < top[1] ? top[0] : top[1], u = bot[0] > bot[1] ? bot[0] : bot[1];
+        if (h - l <= F2F_NEAR_W && u - t <= F2F_NEAR_H) {
+            W->f2f_to[2] = f2f_clamp(((l + h) >> 1) - RT_W / 2, (s16)(SC_W - RT_W));
+            W->f2f_to[3] = f2f_clamp(((t + u) >> 1) - UNIT_SH / 2 - band, (s16)(SC_H - RT_H));
+            return 0;
+        }
+    }
     for (c = 0; c < 2; c++) {
         cx[c] = (s16)((lo[c] + hi[c]) >> 1); cy[c] = (s16)(((top[c] + bot[c]) >> 1) - UNIT_SH / 2);
         if (F2F_BIG(c) && c == who) { cx[c] = sx; cy[c] = (s16)(sy - UNIT_SH / 2); }
@@ -93,25 +110,24 @@ static u8 f2f_aim(void)                  // this line's cameras into W->f2f_to; 
     return 1;
 }
 
-// A line's own speaker, its slot + 1 (0: not told): the high nibble of an unplaced beat's count.
-#define BEAT_WHO(b) ((b)[1] >> 4)
-// A cue's line begins: the camera's aim on its speaker (f2f_to[2..3]; the beats glide there), who
-// turns to the one who spoke before. The battle's own faces are kept in f2f[0..1], two bits a unit,
-// for map_resume.
+// A cue's line begins, or a line whose speaker is told: he turns to the one who spoke before, and
+// the camera's aim is on him (f2f_to[2..3]; the beats glide there). The speakers' own faces in the
+// battle are kept in st.open_next (no fade in a cue), two bits each, the lowest slot last in, for
+// map_resume.
 static void cue_line(u8 begin)
 {
     const u8 *b = opening_story + RD16(opening_story + 2, st.open_beat);
     u8 i, who = BEAT_WHO(b), last = 0;
     if (begin) {
-        W->f2f[0] = W->f2f[1] = 0;
-        for (i = 0; i < NUNIT; i++) W->f2f[i >> 3] |= (s16)((u16)st.unit[i].face << (2 * (i & 7)));
-        W->f2f_to[0] = W->f2f[0]; W->f2f_to[1] = W->f2f[1];     // (f2f_glide leaves them)
+        u16 told = RD16(map_seq(st.open_stage), 3);
+        st.open_next = 0;
+        for (i = NUNIT; i--;) if (told >> i & 1) st.open_next = (u8)(st.open_next << 2 | st.unit[i].face);
     } else if (st.open_beat) {                          // (the box moved on the first line: no one yet)
         const u8 *p = opening_story + RD16(opening_story + 2, st.open_beat - 1);
         if (p[0] == b[0]) last = BEAT_WHO(p);
     }
     W->f2f_beat = st.open_beat;
-    map_look(who ? who - 1 : map_seq(st.open_stage)[5], &W->f2f_to[2], &W->f2f_to[3]);
+    if (!W->f2f_on) map_look(who ? who - 1 : map_seq(st.open_stage)[5], &W->f2f_to[2], &W->f2f_to[3]);
     if (who && last && last != who) {
         Unit *u = &st.unit[who - 1], *v = &st.unit[last - 1];
         s16 dx = v->x - u->x, dz = v->z - u->z;
@@ -121,10 +137,12 @@ static void cue_line(u8 begin)
 
 static void f2f_due(void)
 {
-    u8 how = W->f2f_on;
+    u8 how = W->f2f_on, begin = how & F2F_BEGIN,
+        told = BEAT_WHO(opening_story + RD16(opening_story + 2, st.open_beat));
     W->f2f_on = how & 1;
-    if (how & F2F_CUE) { cue_line(how & F2F_BEGIN); return; }
-    if (!(how & F2F_BEGIN)) { f2f_aim(); f2f_glide(); return; }
+    if (how & F2F_CUE || told) cue_line(how & F2F_CUE ? begin : 0);
+    if (how & F2F_CUE && !(told && map_seq(st.open_stage)[2] & MS_FACE)) return;   // one camera, on him
+    if (!begin) { if (f2f_aim()) f2f_glide(); return; }
     if (!f2f_aim()) W->f2f_on = 0;
     else if (!W->f2f_on) {               // from the scene's camera
         W->f2f[0] = W->f2f[2] = f2f_clamp(st.camx, (s16)(SC_W - RT_W));

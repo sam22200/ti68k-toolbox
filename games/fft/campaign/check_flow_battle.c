@@ -122,7 +122,23 @@ static void quarrel(u8 delita)
 }
 // The Windmill Shed's three cues (events 48, 49, 4A), each after the one before: Delita's turn,
 // Wiegraf's once he has 3/4 of his HP or less, Ramza's; none without its speakers.
-static void windmill(void)
+static void windmill_lines(u8 split)              // the lines under way, to their end: no camera moves with them
+{
+    u16 k,n=0;s16 to[4],cx=0,cy=0;u8 i,stage=st.open_stage,face[UNIT_CAPACITY],cue=map_seq(stage)[2]&MS_CUE,beat=0,settled=0;
+    for(i=0;i<NUNIT;i++)face[i]=st.unit[i].face;
+    for(k=0;k<4000&&st.open_stage==stage&&!(n&&st.open_fade);k++) {
+        // each line stays 30 frames before its key, for a glide to show
+        rt_prev=rt_keys;rt_keys=k%30>28?K_ENTER:0;CHECK(game_update());game_render();
+        if(st.open_stage!=stage||st.open_fade||st.open_beat==CUE_NEW)continue;
+        if(st.open_beat!=beat){beat=st.open_beat;n++;}
+        if(k<30)continue;
+        if(!settled){settled=1;memcpy(to,W->f2f,sizeof to);cx=st.camx;cy=st.camy;CHECK(W->f2f_on==split);}
+        CHECK(W->f2f_on==split&&(split?!memcmp(to,W->f2f,sizeof to):cx==st.camx&&cy==st.camy));
+    }
+    CHECK(k<4000&&n>1&&settled);rt_prev=rt_keys=0;
+    if(cue)for(i=0;i<NUNIT;i++)CHECK(st.unit[i].face==face[i]);
+}
+static void windmill(u8 blow)
 {
     Unit *w;
     game_scenario(1600);w=&st.unit[1];
@@ -130,26 +146,29 @@ static void windmill(void)
     CHECK(!map_cue(1)&&!map_cue(U_RAMZA)&&!map_cue(2));
     st.unit[U_RAMZA].hp=0;CHECK(!map_cue(0));st.unit[U_RAMZA].hp=st.unit[U_RAMZA].max_hp;
     w->hp=1;CHECK(!map_cue(1));w->hp=w->max_hp;             // (Delita has not spoken yet)
-    CHECK(map_cue(0));CHECK(!map_cue(0)&&!map_cue(1)&&!map_cue(U_RAMZA));
+    CHECK(map_cue(0));windmill_lines(1);CHECK(!st.open_stage);CHECK(!map_cue(0)&&!map_cue(1)&&!map_cue(U_RAMZA));
     w->hp=(s16)(w->max_hp*3/4+1);CHECK(!map_cue(1));
-    w->hp=(s16)(w->max_hp*3/4);CHECK(!map_cue(0)&&!map_cue(U_RAMZA));CHECK(map_cue(1));CHECK(!map_cue(1));
-    CHECK(map_cue(U_RAMZA));CHECK(!map_cue(U_RAMZA)&&!map_cue(0)&&!map_cue(1));
+    w->hp=(s16)(w->max_hp*3/4);CHECK(!map_cue(0)&&!map_cue(U_RAMZA));CHECK(map_cue(1));
+    {   // both on one screen: one still camera between them
+        u8 at=st.unit[U_RAMZA].x,az=st.unit[U_RAMZA].z;
+        st.unit[U_RAMZA].x=w->x;st.unit[U_RAMZA].z=(u8)(w->z-1);windmill_lines(0);
+        st.unit[U_RAMZA].x=at;st.unit[U_RAMZA].z=az;
+    }
+    CHECK(!map_cue(1));
+    CHECK(map_cue(U_RAMZA));windmill_lines(1);CHECK(!map_cue(U_RAMZA)&&!map_cue(0)&&!map_cue(1));
     // the battle ends as he comes down to a quarter, the others standing
     CHECK(W->goal);w->hp=(s16)(w->max_hp*3/10);CHECK(battle_outcome()==END_NONE);
     w->hp=(s16)(w->max_hp/4);CHECK(battle_outcome()==END_VICTORY);
-    // his word after it (event 4B): he stands there, the other enemies gone; the camera goes to Ramza and back
+    if(blow){w->hp=0;w->dc=3;CHECK(battle_outcome()==END_VICTORY);}     // (a strong party: one blow)
+    // his word after it (event 4B): he stands there, the other enemies gone
     {
-        u16 k,first=0;u8 moved=0,back=0;
+        u16 k;
         end_battle(END_VICTORY);
-        for(k=0;k<3000&&!st.story_done;k++) {
-            rt_prev=rt_keys;rt_keys=st.open_stage&&k&1?K_ENTER:0;CHECK(game_update());game_render();
-            if(!st.open_stage||st.open_stage==OPEN_DONE||st.open_fade||!(map_seq(st.open_stage)[2]&MS_AFTER))continue;
-            CHECK(!(st.scene_hide&2)&&st.scene_hide&4);
-            if(!first)first=(u16)(st.camx+1);
-            else if((u16)(st.camx+1)!=first)moved=1;
-            else if(moved)back=1;
+        for(k=0;k<300&&!(st.open_stage&&map_seq(st.open_stage)&&map_seq(st.open_stage)[2]&MS_AFTER&&!st.open_fade);k++) {
+            rt_prev=rt_keys;rt_keys=0;CHECK(game_update());game_render();
         }
-        CHECK(k<3000&&moved&&back);rt_prev=rt_keys=0;
+        CHECK(k<300&&!(st.scene_hide&2)&&st.scene_hide&4&&w->hp);
+        windmill_lines(1);
     }
 }
 #endif
@@ -242,7 +261,7 @@ static void trials(void)
 #ifndef __m68k__
 int main(int argc,char **argv)
 {
-    out=argc>1?argv[1]:RT_NULL;if(argc>2&&*argv[2]=='w'){sw_init(1600);windmill();}
+    out=argc>1?argv[1]:RT_NULL;if(argc>2&&*argv[2]=='w'){sw_init(1600);windmill(0);windmill(1);}
     else {sw_init(261);trials();}
     printf("flow %08lX failures %u checks %u\n",(unsigned long)hash,failures,checks);return failures!=0;
 }

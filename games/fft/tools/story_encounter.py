@@ -43,7 +43,7 @@ HERE = Path(__file__).resolve().parents[1]
 MANIFEST = HERE / 'manifest/encounters.json'
 VIEWS = ('v0', 'v1', 'v2', 'v3', 'a', 'i')     # the map's banks, as its shipped route holds them
 # mapbeats.inc MS_*, and the conditions in a sequence's rot byte
-MS_AFTER, MS_FADE, MS_CHOICE, MS_CUE, MS_LOOK = 1, 2, 32, 64, 128
+MS_AFTER, MS_FADE, MS_FACE, MS_CHOICE, MS_CUE, MS_LOOK = 1, 2, 16, 32, 64, 128
 ANSWER = {None: 0, 0: 1 << 2, 1: 2 << 2}
 WATCHED = {None: 0, 'up': 1 << 4, 'down': 2 << 4}
 FIRST_STAGE = 16                                # st.open_stage of the first sequence
@@ -112,7 +112,7 @@ def script(e):
     for i, s in enumerate(e['script']):
         flags = {'before': MS_FADE if i and s.get('answer') is None else 0,   # (an answer follows its menu at once)
                   'during': MS_CUE, 'after': MS_AFTER | MS_FADE}[s['when']]
-        flags |= MS_LOOK | (MS_CHOICE if 'choice' in s else 0)
+        flags |= MS_LOOK | (MS_CHOICE if 'choice' in s else 0) | (MS_FACE if s.get('split') else 0)   # split: face to face (mapcold.inc)
         if s['when'] != 'during':
             flags = scene_staging.flags(s['event'], flags, faces)
         # a cue's own condition (map_cue.inc): whose turn (the watched unit's), after the cue before it, his share of HP; its
