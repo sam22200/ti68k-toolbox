@@ -689,4 +689,26 @@ ms.undo(23); ms.undo(23)
 assert sc.map_look('035') is None and (sc.scene_picture('035', outline='record')['planes'] == before_['planes']).all()
 import trial  # noqa: E402
 assert 'carte de scène' in str(trial.trial(23, run=False)), 'no battle to try there'
+# the visual design rules (skill fft-visual-design): a shipped scene on a map of its own has its edges
+# and its main objects ringed. The furniture finder misses what touches a wall or the ground's mesh (the
+# mill's chests): an empty list means « look at the picture and name them », never « there are none ».
+OWED = {'001', '007', '025', '044', '04c'}         # shipped before this check: only ever shrinks
+PAINTED = {'01c'}                                  # its own painter's edges (tools/igros_scene.py)
+
+
+def unruled(sid, rec):
+    """What a stage record lacks of the mandatory rules, None when it follows them."""
+    if sc.battle_map(sid.partition('@')[0]) or sid in PAINTED:
+        return None                                # a battle map's rip has them
+    o = rec['outline'] or {}
+    return 'edges' if not o.get('edges') else None if o.get('objects') else 'main objects'
+
+
+assert unruled('02a', dict(outline=None)) == 'edges'
+assert unruled('02a', dict(outline=dict(edges=1, objects={}))) == 'main objects'
+assert unruled('02a', dict(outline=dict(edges=1, objects={'1.1': 'black'}))) is None
+stages_ = {f.stem: json.loads(f.read_text()) for f in (Path(sc.__file__).parent.parent / 'manifest/scenes/stages').glob('*.json')}
+lacks_ = {k: unruled(k, r) for k, r in stages_.items() if unruled(k, r)}
+assert not {k: v for k, v in lacks_.items() if k not in OWED}, 'visual design rules not followed: %s' % lacks_
+assert OWED <= set(lacks_), 'done, take them out of OWED: %s' % (OWED - set(lacks_))
 print('scenes: records, decisions, notes, timeline, trim, rip, gates and 3DS client, camera, outline, pilot: OK')
