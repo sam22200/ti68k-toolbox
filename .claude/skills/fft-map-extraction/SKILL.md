@@ -11,6 +11,9 @@ around protruding props such as cacti. This is the default graphical direction
 for subsequent FFT map extractions. Preserve this approval instead of reopening
 the A..E style choice. Its palette IDs and numeric thresholds are map-specific.
 
+**Before extracting a map, `fft-scenes owned map:N`**: a battle already fought there lends its banks (a second battle costs its
+descriptor alone, ~6 KB), and the scenes on that map will show these views: never the same picture twice.
+
 The banks are stored **by columns** (RC / RD, a quarter smaller, same pixels): how and why, in
 [fft-scenes' column storage page](../fft-scenes/references/column-storage.md).
 

@@ -10,6 +10,28 @@ How a scene goes from the disc to the TI, with the user's rules and the traps me
 `games/fft/studio/SCENE_STUDIO.md`. How the bytes are stored, scenes and battle views:
 [references/column-storage.md](references/column-storage.md).
 
+## STEP 0, before any rip: what does the game already hold?
+
+**Run it before drawing, recording or announcing anything** (the user, 2026-12-28, after the mill was stored twice: « faut
+que tu fasses ces checks là avant »). `fft-scenes gates S` starts with it too:
+
+```sh
+fft-scenes owned S            # or map:N, before a battle map
+```
+
+| It says | Then |
+|---|---|
+| a battle is fought on the map | show its views in place: 0 byte, scrolls and turns for free. Never a picture |
+| that battle is not in the package yet | rip the battle first |
+| another scene shows the map, in the game or later | **same view, trim, outline and window for both**: `scenes.linked` stores one picture (`OPENING`'s `frame` moves a scene onto the other's rows) |
+| nothing | a picture of its own |
+
+- Same question for **bodies, poses, portraits and texts**: the build lists what is new; the battle's walk and stances cost 0,
+  `tools/pose_doubles.py` finds the same gesture stored twice.
+- Announce the weight **after** this, shared parts counted once, and say what lends them.
+- The build refuses a double: `scenes.py` stops on two pictures of one map and view, `scene_stage.battle_view` on a copy of
+  a battle's map. What it cost before: 3.5 KB (Dorter in 021), 4 KB (Mandalia in 018), 5.6 KB (the mill, 044 and 04c).
+
 ## The method: read the game, do not guess
 
 1. **The decompilation first** (`sources/fft_decomp`, local): it names the field that holds what
@@ -151,17 +173,6 @@ record turns it on; a cinematic scene takes a `split` in its stage record (01C):
 - `scenepilot.checks`: in the frame, not hidden, not under the box; tile, facing and pose as the PS1.
 - A storage change: the films stay the same **pixel for pixel**, before and after.
 - `ps1_actors` or the trace changed: record the scenes again, an old `cast.json` lacks the field.
-
-## Before anything: is the scenery already in the game?
-
-The same map is often a battle's. **Its picture is never stored twice** (user, 2026-12-27, after a 3.5 KB copy
-of Dorter in Wiegraf's scene and a 4 KB one of Mandalia in 018). The build takes the battle's bank by itself
-and stops if it does not hold the scene's window. Announce the weight **without the picture**, and say which
-battle lends it. Same question for bodies, portraits, texts: look for them in the package first.
-
-**Two scenes on one map share their picture** (044 and 04c, the mill before and after its battle: 5.6 KB once):
-`scenes.linked` stores a picture once when its bytes are the same. So give them the same view, trim, outline and window
-(`OPENING`'s `frame` moves a scene onto the other's rows), then announce the picture once for the pair.
 
 ## Traps
 
