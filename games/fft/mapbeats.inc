@@ -154,7 +154,7 @@ static u8 map_step(void)
     if(st.open_stage==OPEN_BEGIN)return 1; // resident resumes after this image returns
     if (!W || !opening_story) return !input_pressed(K_ESC);
     if (st.open_beat == CUE_NEW) map_stage(st.open_stage);
-    if (W->f2f_on & F2F_DUE) return 1;          // a cue begins: its first line's framing first (cue_line)
+    if ((W->f2f_on & (F2F_DUE | F2F_CUE)) == (F2F_DUE | F2F_CUE)) return 1;   // a cue begins: its first line's framing first (cue_line)
     s = map_seq(st.open_stage);
     // A completed script hands over to the next program (the scene player's chapter card).
     if (st.open_stage == OPEN_DONE) {
