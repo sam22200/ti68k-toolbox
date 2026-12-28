@@ -392,7 +392,7 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #define DC_OBJ(d) ((d) >= DC_CRYSTAL)          // out of the battle: its clock stopped
 #define EXP_LEVEL 100                  // EXP to the next level
 #define PICK_FRAMES 30                 // M_PICK: the message about what was picked up
-#define MORPH_FRAMES 32                // visible KO-to-loot dissolve; tactics pause meanwhile
+#define MORPH_FRAMES 56                // KO-to-loot dissolve (the first 32), its message read; tactics pause meanwhile
 // an attack's frames, FFT's at 30 fps (RE_NOTES.md § Pace): the attacker standing, its wind-up
 // from ACT_WIND, the blow from ACT_BLOW, the target hit (its HP lost, the number shown) at
 // ACT_HIT, its hit pose for HIT_FRAMES, the number landing NUM_RISE pixels up digit by digit

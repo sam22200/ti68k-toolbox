@@ -6675,7 +6675,7 @@ static void render_turn(void)
 #include "target_pick.inc"
 #include "item_help.inc"
 #include "menu_help.inc"                // [MODE]'s help in the turn menus (CHOICE_MENU.md rule 10)
-u16 mod_entry(u8 op, u8 a) { if(op==8)return help_key();if(op==7){menu_help();return 0;}if(op==4)return aim_ok(a);if(op==5)return pickable(a,M.cast_ref);if(op==6)return twin(a,M.cast_ref);if(op==1)return math_menu();if(op==2){attack_range(st.formula.actor);return 0;}if(op==3){math_aim();return 0;}draw_turn();return 0; }
+u16 mod_entry(u8 op, u8 a) { if(op==9){loot_draw(a);return 0;}if(op==8)return help_key();if(op==7){menu_help();return 0;}if(op==4)return aim_ok(a);if(op==5)return pickable(a,M.cast_ref);if(op==6)return twin(a,M.cast_ref);if(op==1)return math_menu();if(op==2){attack_range(st.formula.actor);return 0;}if(op==3){math_aim();return 0;}draw_turn();return 0; }
 #endif
 #endif
 #if MOD_CORE
@@ -9903,7 +9903,13 @@ void game_render(void)
     }
 no_cursor:
     if (vis[st.act] && ACTIVE_UP()) draw_active(&f[st.act]);
-    if (st.banner && !st.morph_mask) bn_draw(); else if (!st.morph_mask) draw_hud();
+    if (st.morph_mask) {                       // its message, from the end of the camera's pan
+#ifdef FFT_MODULES
+        if (st.morph_t) mod_call(MOD_TURN, 9, morph_first());
+#elif defined(FFT_CHAPTER)
+        if (st.morph_t) loot_draw(morph_first());
+#endif
+    } else if (st.banner) bn_draw(); else draw_hud();
     ZE(5);
     // Prepare at most one swing phase after ordinary UI work during each wind-up
     // frame. Fast-forward may expose any of the three phases first.

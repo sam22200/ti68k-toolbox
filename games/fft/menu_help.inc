@@ -27,6 +27,20 @@ static void menu_help(void)
     if(!*t)t=name;
     help_strip(t);
 }
+// Who turns into a crystal or a chest, while it dissolves (FFT's messages 0x183D and 0x183C):
+// the name, after the diamond the map puts above an enemy's head.
+static void loot_draw(u8 i)
+{
+    const Unit *u=&st.unit[i];char s[64];u8 n,k,x=3;
+    n=put_s(s,0,unit_name(i));
+    n=put_s(s,n,u->dc==DC_CHEST?" dropped a treasure chest":"'s spirit turned to crystal");s[n]=0;
+    draw_rect(0,0,160,11,C_BLACK);draw_rect(0,1,160,9,C_WHITE);
+    if(u->team==TEAM_ENEMY){
+        for(k=0;k<5;k++){u8 e=k<3?k:(u8)(4-k);draw_rect((s16)(5-e),(s16)(3+k),(u8)(1+2*e),1,C_BLACK);}
+        x=11;
+    }
+    ui_text(x,3,s,C_BLACK,158);
+}
 // [MODE] in the turn menus describes the entry the glove points at (CHOICE_MENU.md rule 10,
 // 3DS KCK_09; menu_help() above draws it), and in the Turn window an action's row (KCK_19);
 // [CATALOG] still opens the settings there. Up and down
