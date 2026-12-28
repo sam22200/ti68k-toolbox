@@ -46,6 +46,14 @@ A picture is the last check, never the source.
   presents one batch. No picture ships, or is drawn in a film, before the user has approved it.
 - **Few frames per movement** (2026-12-26): keep its first and last pictures, drop the ones in between, and
   take a frame another animation already ships when it is close enough. Say what was dropped, and the bytes.
+- **An action the game already animates plays that animation** (the user, 2026-12-28, on the Academy's knight who
+  slid away: « quand on a déjà des animations qui modélisent une action, bah autant utiliser »). The walk first:
+  the battle's five pictures a side are in the common banks for most bodies, so it costs no picture; whoever moves
+  in a beat wears it (`scene_stage.walking`, `scene.c` plays the cycle) and stands on its middle picture. The
+  frame economy above never takes a step out. Before showing: is it the same gesture as the PS1's in this scene,
+  and does it look good on the film? If not, say so and propose the scene's own pictures.
+- **Nobody jumps or appears on a line**: a beat with a line places at once, so whoever walks to his place gets a
+  walking beat before it (1.2 px a tick), and enters by the edge the PS1 uses.
 - **Loading may be slow** (0.8 s at most today), and brief peaks near 400k cycles are accepted.
   Battles keep their budget.
 - Effects stay frozen until chapter I is done; the forced rain and snow are still missing in the

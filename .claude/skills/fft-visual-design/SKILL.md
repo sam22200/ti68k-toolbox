@@ -78,6 +78,9 @@ camera that climbs to them. How, the maps concerned, the limits to tell the user
   gestures as in [fft-unit-gestures](../fft-unit-gestures/SKILL.md): few frames, first and last kept.
 - A known speaker has their **portrait and name** beside the box.
 - Menus: the eleven rules of `games/fft/campaign/CHOICE_MENU.md`; a full-screen view replaces the one it opens from.
+- **Reuse the animation the game already has** (the user, 2026-12-28), in scenes as in battle: whoever moves walks,
+  with the battle's walk; nobody slides on one still picture. Check it on the film beside the PS1's: same gesture,
+  and it looks good; otherwise propose, with and without.
 - **Transitions, mandatory** (the user, 2026-12-26: « la règle c'est full fade noir »): in every story scene, on a
   fixed picture or on a battle map, between two shots, two scenes or two programs, the picture goes down to **full
   black through the greys** and comes up the same way (`games/fft/scene_fade.inc`, `campaign/loading.c`). Never the
@@ -106,7 +109,8 @@ camera that climbs to them. How, the maps concerned, the limits to tell the user
 4. The picture shown is what the calculator draws (160x100, enlarged by whole pixels), beside today's.
 5. Transitions: grey, down to full black? No dots outside the town's services?
 6. A scene on a battle map: does it turn and scroll where the PS1's camera does, everyone in sight?
-7. Secondary objects: said as a proposal, with and without.
+7. Whoever moves, walks? An action the game already animates plays that animation?
+8. Secondary objects: said as a proposal, with and without.
 
 ## State (2026-12-26)
 
