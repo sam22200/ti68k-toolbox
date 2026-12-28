@@ -20,6 +20,7 @@ Usually one or two views only. The maps with a window today (rows lost above, pe
 | Map | Above | Below | The techniques here |
 |---|---|---|---|
 | 32 Slums in Dorter | 0 / 6 / 60 / 0 | 0 | shipped |
+| 103 Windmill Shed | 0 / 0 / 0 / 18 | 0 | done 2026-12-28: only the sails and the roof's tip |
 | 28 Colliery 1F | 0 / 8 / 0 / 0 | 0 | fit |
 | 30 Colliery 3F | 0 / 26 / 38 / 26 | 0 | fit |
 | 88 Finath River | 0 / 32 / 20 / 0 | 0 | fit |

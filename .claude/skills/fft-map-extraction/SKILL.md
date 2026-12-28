@@ -64,6 +64,12 @@ a rework:
   (`FRAME_SHIPPED`: their banks are byte-identical). `MAP_CROP` offsets are on the
   new canvas: the old windows were converted to keep the same pixels.
 
+- **Animated meshes are not in the primary mesh** (header 0x90..0xAC: maps 2, 6, 36, 38, 40, 41, 47, 53, 55, 73, 83, 103):
+  a windmill's sails, a mill's gears were simply missing. `extract.STILL_PARTS` names the maps that draw theirs, stopped
+  at their first keyframe (`still_parts`); `look._still` paints them over the finished look, so no grey of the map moves:
+  sails white with black beams (user 2026-12-28), gears in their own greys, one line around. No cycle at run time; they
+  vanish during the low-poly turn (tiles only). Look at the original's picture for a missing moving part at every rip.
+
 Water is its own pass: [still water and falls](references/water-and-falls.md)
 says how to find them (the terrain does not mark side-face falls; the disc's
 palette animations at mesh 0x6C separate still water from falls), when to ask the
