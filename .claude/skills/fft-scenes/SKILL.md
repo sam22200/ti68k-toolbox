@@ -83,6 +83,9 @@ $PY games/fft/studio/scenebatch.py 1     # a whole chapter; --scenes 003@6,035 ;
   (the TI has neither). Give the rows to come down, the TI frames per row, the PS1 pictures it
   stands for, and a trim that keeps the walls whole up there. How to tell: lay out the film's pictures before the first
   line; a camera whose zoom or yaw changes there needs it. Rows in multiples of 8.
+- **Exaggerate the vertical moves** (the user, 2026-12-28: the screen is smaller): where the PS1's camera comes down, start
+  higher than it does, above the whole map, in the white; where it climbs, go on until the map is out of sight.
+  Never lower than the stage. The white rows are free (`PIC_SKY`, 248 at most); an `OPENING` line does both ways.
 - Check above the stage at full height first: a near wall cut low leaves its cornice in mid-air (the trim's `tops`).
 - **The way out is automatic too** (`Stage.leaves`): after the last line the window climbs to the sky, or goes
   down, as the PS1's camera does. A zoom out becomes a climb: the user's rule.

@@ -789,6 +789,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         assert not sky and (x, y) == (ox, oy), 'the opening starts on the lowest left window'
         oy -= dive['rows']
         ph += dive['rows']
+        sky = max(0, min(SKY_MAX, (top - oy) // 8 * 8, ph - 100))
         first = dict(beats[0], hold=dive['still'], win=(x, oy), t=0, tc=0)
         while not beats[0]['text']:            # the descent stands for the wait before the first line
             del beats[0]

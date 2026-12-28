@@ -556,7 +556,11 @@ def box(ln):
 # film pictures 440-690, 8 s): the TI has no zoom, so its picture is taller, walls whole up to
 # the vault, and the window comes down it, a row every `ticks` TI frames, before the first
 # line (beats.inc's glide). trim: over the record's, `tops` takes out the near walls' cornice.
-OPENING = {'001': dict(rows=80, ticks=3, still=16, ps1=(440, 690), trim=dict(hmax=40, tops=8.5))}
+OPENING = {'001': dict(rows=80, ticks=3, still=16, ps1=(440, 690), trim=dict(hmax=40, tops=8.5)),
+           # the mill, from the white over the whole map (free: PIC_SKY) down to its floor, and back up
+           # out of sight at the end (user 2026-12-28: « démarrer au-dessus de la map »)
+           '044': dict(rows=184, ticks=1, still=8, ps1=(0, 60), trim=dict(hmax=40)),
+           '04c': dict(rows=184, ticks=1, still=8, ps1=(0, 60), trim=dict(hmax=40))}
 
 
 class Stage:
