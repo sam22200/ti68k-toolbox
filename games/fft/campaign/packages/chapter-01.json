@@ -127,6 +127,12 @@
     },
     {
       "program": "scene",
+      "argument": 22,
+      "skip_flag": 2,
+      "skip_flow": 1
+    },
+    {
+      "program": "scene",
       "argument": 1,
       "skip_flag": 2,
       "skip_flow": 1,

@@ -149,7 +149,7 @@ static void trials(void)
     /* Resume every persisted pilot boundary without replaying a committed step. */
     for(i=0;i<6;i++){
         static const unsigned char flags[6]={0,1,1,1,3,3},flow[6]={0,0,1,2,4,4};
-        static const unsigned char first[6]={FP_SCENE,FP_SCENE,FP_DEPLOY,FP_SCENE,FP_MAP,FP_MAP};
+        static const unsigned char first[6]={FP_SCENE,FP_SCENE,FP_DEPLOY,FP_SCENE,FP_MAP,FP_MAP}; /* 1: Ovelia's abduction */
         prepare(flags[i],flow[i]);
         CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
         CHECK(programs[0]==first[i]);CHECK(!reset_count);
@@ -163,12 +163,12 @@ static void trials(void)
         CHECK(s[1]==((s[0]==FP_SCENE&&fp_word(s+2)==1)?FP_SAVE_PROMPT:
             ((s[0]==FP_DEPLOY&&(fp_word(s+2)==1000||fp_word(s+2)==1200||fp_word(s+2)==1400))||(s[0]==FP_SCENE&&(fp_word(s+2)==16||fp_word(s+2)==18)))?FP_FROM_MAP:0));
     }
-    for(i=1;i<=9;i++){
+    for(i=1;i<=10;i++){
         unsigned char before[3202];prepare(0,0);stop_at=i;memcpy(before,saved,sizeof before);
         CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
-        if(i==5){   /* the Save screen: declining it is no quit, the deployment follows */
-            CHECK(programs[3]==FP_SCENE&&arguments[3]==1&&programs[4]==FP_TITLE&&arguments[4]==3);
-            CHECK(programs[5]==FP_DEPLOY);continue;
+        if(i==6){   /* the Save screen: declining it is no quit, the deployment follows */
+            CHECK(programs[3]==FP_SCENE&&arguments[3]==22&&programs[4]==FP_SCENE&&arguments[4]==1);
+            CHECK(programs[5]==FP_TITLE&&arguments[5]==3&&programs[6]==FP_DEPLOY);continue;
         }
         CHECK(calls==i);
         CHECK(saved[1000]==before[1000]&&saved[3201]==before[3201]);
@@ -178,8 +178,8 @@ static void trials(void)
     CHECK(programs[0]==FP_DEPLOY&&programs[1]==FP_SCENE&&programs[2]==FP_BATTLE);
     prepare(3,4);CHECK(fp_story(read_file,child,progress,reset,1,&notice)==FP_OK);CHECK(reset_count==1);
     prepare(0,0);CHECK(fp_story(read_file,child,progress,reset,99,&notice)==FP_OK);
-    CHECK(programs[0]==FP_BATTLE&&arguments[0]==105);CHECK(programs[1]==FP_SCENE&&arguments[1]==1);
-    CHECK(programs[2]==FP_TITLE&&arguments[2]==3&&programs[3]==FP_DEPLOY);
+    CHECK(programs[0]==FP_BATTLE&&arguments[0]==105);CHECK(programs[1]==FP_SCENE&&arguments[1]==22);
+    CHECK(programs[2]==FP_SCENE&&arguments[2]==1);CHECK(programs[3]==FP_TITLE&&arguments[3]==3&&programs[4]==FP_DEPLOY);
     /* A normal start: a lost battle goes back to the title, Continue replays the battle. */
     prepare(1,3);lose_once=1;CHECK(fp_story(read_file,child,progress,reset,0,&notice)==FP_OK);
     CHECK(programs[0]==FP_TITLE&&programs[1]==FP_BATTLE&&arguments[1]==200);
@@ -188,7 +188,7 @@ static void trials(void)
     /* The chapter goes on from the map (Mandalia, below): nothing is announced. */
     CHECK(arguments[4]==map_arg(saved+4,0));
     /* A step marked save_prompt offers the Save screen once it completes. */
-    prepare(1,3);start=fp_word(pack+38)+6*FP_STEP_BYTES;original=pack[start+1];pack[start+1]=FP_SAVE_PROMPT;repair(pack);
+    prepare(1,3);start=fp_word(pack+38)+7*FP_STEP_BYTES;original=pack[start+1];pack[start+1]=FP_SAVE_PROMPT;repair(pack);
     CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(programs[0]==FP_BATTLE&&programs[1]==FP_TITLE&&arguments[1]==3&&programs[2]==FP_MAP);
     pack[start+1]=4;repair(pack);CHECK(!fp_size(pack,pack_n,0));pack[start+1]=original;repair(pack);

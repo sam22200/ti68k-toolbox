@@ -58,11 +58,9 @@ int main(void)
     }
     // Complete adapted tactical encounter, no forced HP/outcome writes.
     sw_init(2);
-    for(frames=0;frames<28000&&!st.open_stage;frames++)assert(sw_step(K_A));
-    assert(frames<28000&&st.open_stage==4);
-    // The aftermath ends in a handoff to the scene player's chapter card, no replay.
-    for(i=0;i<2000&&sw_step(i%2?0:K_ENTER);i++);
-    assert(i<2000&&st.open_stage==5&&st.open_handoff);
+    // Won: the battle's own fade, then the handoff to the scene player (the abduction, event 6), no replay.
+    for(frames=0;frames<28000&&sw_step(K_A);frames++);
+    assert(frames<28000&&st.open_stage==5&&st.open_handoff);
     sw_init(5);assert(!sw_step(0)&&st.open_handoff);   // the chapter loader's test door
     sw_init(0);for(i=0;i<10;i++)assert(sw_step(0));   // the fade in, then SHIFT skips to the fight
     press(K_B);for(i=0;i<20;i++)assert(sw_step(0));assert(!st.open_stage);

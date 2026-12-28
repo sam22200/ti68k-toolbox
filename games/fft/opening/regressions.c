@@ -42,7 +42,7 @@ int main(void)
     for(i=0;i<NUNIT;i++){st.unit[i].ct=0;st.unit[i].sp=1;}
     st.unit[0].ct=100;turn_start();assert(st.act==0&&st.pending[6].ticks==4);
     // Text confirmation changes the page only; it does not rewind actor coordinates.
-    sw_init(3);assert(sw_step(0));
+    sw_init(0);for(i=0;i<30;i++)assert(sw_step(0));
     {s16 x=W->feet[2].x,y=W->feet[2].y;st.open_reveal=W->dialog_total;W->dialog_drawn=W->dialog_total;
         assert(sw_step(K_ENTER));assert(W->feet[2].x==x&&W->feet[2].y==y);}
     puts("Regressions: Potion 30 HP, one-value preview, CT charges/tile lock/interruption, stable scene confirmed");

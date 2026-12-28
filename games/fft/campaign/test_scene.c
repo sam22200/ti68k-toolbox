@@ -83,7 +83,8 @@ int main(void)
     {   // ffsa, the chapter's stories in one variable: fftscn(16), (17)...; none past the last
         u8 k,n=0;
         for(k=0;k<16;k++){game_scenario((u16)(16+k));if(!set)break;assert(st.step<RD16(set,5)&&step_at(st.step)[0]==STEP_PLAY&&!scene_water==(step_at((u8)(step_at(0)[0]==STEP_SPLIT))[0]!=STEP_WATER));
-            i=(int)st.step+1;assert(i==RD16(set,5)||step_at((u8)i)[0]==STEP_FLAG);n++;   // (Wiegraf's sets no flag)
+            for(i=st.step;i<RD16(set,5)&&step_at((u8)i)[0]!=STEP_FLAG;i++){}
+            assert(i>=RD16(set,5)-1);n++;   // (Wiegraf's sets no flag; the abduction plays five shots)
             for(i=0;i<20000&&sw_step(i%2?0:K_ENTER);i++){}assert(i>100&&i<20000&&chapter_completed());}   // each plays to its end
         assert(n>1);for(;k<16;k++){game_scenario((u16)(16+k));assert(!set);}
         game_scenario(32);assert(!set);            // no ffsb

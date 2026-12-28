@@ -33,7 +33,7 @@
 #define ZE(n)
 #endif
 
-enum { STEP_TITLE = 1, STEP_STORY, STEP_CARD, STEP_NARRATE, STEP_OVERLAY, STEP_CHOICE, STEP_BRANCH, STEP_WATER, STEP_PLAY, STEP_FLAG, STEP_RAIN, STEP_VIEW, STEP_SPLIT };
+enum { STEP_TITLE = 1, STEP_STORY, STEP_CARD, STEP_NARRATE, STEP_OVERLAY, STEP_CHOICE, STEP_BRANCH, STEP_WATER, STEP_PLAY, STEP_FLAG, STEP_RAIN, STEP_VIEW, STEP_SPLIT, STEP_TURN };
 enum { OPEN_PLAY, OPEN_TITLE, OPEN_CHAPEL, OPEN_GATE, OPEN_AFTER, OPEN_DONE, OPEN_BANTER, OPEN_CHOICE };
 #define NUNIT FFT_CORE_UNIT_MAX         // scripted role capacity; beats carry their own counts
 #define COVER_H UNIT_SH
@@ -93,6 +93,11 @@ static u16 rain_from;                   // the PLAY's first beat under the rain 
 static const u8 *split_step;
 static u8 split_on;                     // the screen is split: the halves' cameras, left x, y, right x, y,
 static s16 split_cam[4];                // x on a byte column (outside State: its size is how the 3DS app knows it)
+// The PLAY ends on a turn of the camera (a TURN step), one or two pictures of the low-poly map drawn as
+// the battle's rotation draws them, towards the next PLAY's view, which then opens without a fade.
+// RT_NULL: none. turn_view: the PLAY's VIEW step, the route whose tiles turn.
+static const u8 *turn_step, *turn_view;
+static u8 at_once;                      // beats.inc BEATS_AT_ONCE: this frame's people enter together
 static u8 water_ph;                     // the rope phase last written into the picture (255: none)
 #define PIC_STRIDE_MAX 40                // a picture is 320 pixels wide at most
 static u16 pic_stride, pic_plane, picture_bytes, pic_word, pic_rows;
@@ -142,6 +147,7 @@ static const u8 walk_seq[16] = { 2, 1, 1, 0, 0, 0, 1, 1, 2, 3, 3, 4, 4, 4, 3, 3 
 static const u8 *contour_gfx;
 #include "../contour_art.inc"
 #define HAND_H 14
+#include "scene_turn.inc"
 #ifdef __m68k__
 #define hand_gfx CONTOUR_REF_hand_gfx
 #else
@@ -157,6 +163,7 @@ static u8 scene_text_width(const char *s){u8 n=0;while(*s)n+=UI_SHARED(ADV)[(u8)
 #include "story_choice_draw.inc"
 static void opening_actor(u8 gfx,u8 slot,s16 x,s16 y,u8 face,u16 logical);
 #define BEATS_PICTURE
+#define BEATS_AT_ONCE at_once
 #define OPENING_DECISION (st.open_stage==OPEN_CHOICE)
 #include "../beats.inc"
 
@@ -283,7 +290,7 @@ static u8 battle_picture(const u8 *s)
 // A step begins (the battle engine's opening_stage for the chapel).
 static void step_start(void)
 {
-    const u8 *s, *water = RT_NULL, *view = RT_NULL, *split = RT_NULL;
+    const u8 *s, *water = RT_NULL, *view = RT_NULL, *split = RT_NULL, *turn = RT_NULL;
     u16 rain = 65535;
     for (;;) {
         if (st.step >= RD16(set, 5)) { st.done = 1;scene_progress();tilog("scene done");return; }
@@ -318,6 +325,7 @@ static void step_start(void)
         if (s[0] == STEP_RAIN) { rain = RD16(s, 1); st.step++; continue; }
         if (s[0] == STEP_VIEW) { view = s; st.step++; continue; }
         if (s[0] == STEP_SPLIT) { split = s; st.step++; continue; }
+        if (s[0] == STEP_TURN) { turn = s; st.step++; continue; }
         if (s[0] == STEP_WATER) { water = scene_assets + RD16(s, 1); st.step++; continue; }
         st.open_clock = 0; st.open_seen = 0;
         memset(W->actor_key, 255, sizeof W->actor_key);
@@ -339,7 +347,7 @@ static void step_start(void)
                 zx0_unpack(scene_assets + RD16(s, 1), vbuf);
                 picture_source=scene_assets+RD16(s,1);
             }
-            scene_water = water; rain_from = rain; split_step = split; split_on = 0;
+            scene_water = water; rain_from = rain; split_step = split; split_on = 0; turn_step = turn; turn_view = view;
             water_ph = 255;
             st.open_stage = OPEN_CHAPEL;
             if(s[0]!=STEP_OVERLAY){opening_find(opening_story[RD16(opening_story, 1)]);st.open_top=opening_beat()[0]>>7;}
@@ -382,6 +390,19 @@ static void transition(void)
     if(from&&st.step+1<RD16(set,5)&&step_at((u8)(st.step+1))[0]==STEP_NARRATE){next_step();st.open_fade=DISSOLVE;}
 }
 
+// People in their places at once, their poses all decoded for this frame: the picture has changed whole.
+static void placed(void)
+{
+    st.open_seen=0;at_once=1;opening_positions();at_once=0;
+    W->actor_budget=255;
+}
+static void turn_picture(void)
+{
+    pic_shape(RT_W/8);st.open_pan=0;st.open_vpan=0;
+    if(!turn_draw((u8)(st.open_beat-turn_step[1]))){set=RT_NULL;return;}
+    placed();
+}
+
 static void advance(void)
 {
     u8 event = opening_beat()[0];
@@ -390,11 +411,14 @@ static void advance(void)
         // bit 7 of a beat's event: its dialogue box at the top (the placement extractor
         // puts it where it hides fewer actors); the event is the low seven bits
         if (!((opening_beat()[0] ^ event) & 0x7F)) {
-            opening_dialog_reset(); st.open_top = opening_beat()[0] >> 7; return;
+            opening_dialog_reset(); st.open_top = opening_beat()[0] >> 7;
+            if(turn_step&&st.open_beat>=turn_step[1])turn_picture();
+            return;
         }
         st.open_beat--;                 // another event's: never seen in this one's fade
     }
-    if(step_at(st.step)[0]==STEP_NARRATE&&!CAPTION)next_step();else transition();
+    if(turn_step){next_step();if(set&&!st.done)placed();}     // (the turn's last picture stays while it loads)
+    else if(step_at(st.step)[0]==STEP_NARRATE&&!CAPTION)next_step();else transition();
 }
 
 u8 chapter_completed(void) { return st.done == 1; }
@@ -449,7 +473,7 @@ void game_scenario(u16 n)
     u16 size,asset_size,i,required=0,rebuilt=0;
     memset(&st, 0, sizeof st); st.set_id = (u8)n;
     if(!scene_save_dirty)scene_save_loaded=0;
-    picture_source=RT_NULL;scene_water=RT_NULL;split_step=RT_NULL;
+    picture_source=RT_NULL;scene_water=RT_NULL;split_step=turn_step=RT_NULL;
     // 16 and more: story number n & 15 of ffsa, ffsb... ("FSCN", u16 count, count + 1 u16 offsets)
     name[3] = (char)(n < 16 ? '0' + n : 'a' - 1 + (n >> 4));
     set = resource_file(name, &size);
@@ -515,6 +539,15 @@ void game_scenario(u16 n)
             if(j>=RD16(set,5)||step_at(j)[0]!=STEP_PLAY||s[2]>=s[3]){set=RT_NULL;return;}
             w=RD16(step_at(j),2);
             for(k=4;k<8;k+=2)if(s[k]&7||s[k]+RT_W>PIC_COLS(w)*8||s[k+1]+100>PIC_ROWS(w)){set=RT_NULL;return;}
+            continue;
+        }
+        if(s[0]==STEP_TURN){             // before all that goes with a PLAY on a route's view, another PLAY after it; its pictures' beats end the PLAY
+            u8 j=(u8)(i+1);u16 beats,at;
+            while(j<RD16(set,5)&&step_at(j)[0]>=STEP_WATER&&step_at(j)[0]!=STEP_PLAY&&step_at(j)[0]!=STEP_FLAG&&step_at(j)[0]!=STEP_TURN)j++;
+            if((u16)(j+1)>=RD16(set,5)||step_at(j)[0]!=STEP_PLAY||step_at((u8)(j-1))[0]!=STEP_VIEW||step_at((u8)(j+1))[0]<STEP_WATER||step_at((u8)(j+1))[0]==STEP_FLAG){set=RT_NULL;return;}
+            at=RD16(step_at(j),3);if((at&1)||at>asset_size-8){set=RT_NULL;return;}
+            beats=RD16(scene_assets+at,3);
+            if(!s[1]||beats!=s[1]+(s[3]&32?2:1)){set=RT_NULL;return;}
             continue;
         }
         if(s[0]==STEP_WATER){            // falls inside the next picture's colour plane, glints on it

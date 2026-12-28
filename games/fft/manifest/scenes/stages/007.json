@@ -7,7 +7,7 @@
 "narration":1,
 "speakers":{"1":"Cadet","2":"Cadet "},
 "poses":[
-[96,"8",true],
+[96,"16",true],
 [1,"E2:210",false],
 [96,"2",false],
 [98,"11",true],
@@ -22,7 +22,7 @@
 [98,"E2:213",false],
 [97,"2",false],
 [97,"8",false],
-[96,"8",false],
+[96,"16",false],
 [1,"18",false],
 [98,"14",false],
 [97,"15",false],

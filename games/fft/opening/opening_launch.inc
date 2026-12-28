@@ -38,9 +38,8 @@ static void opening_start(u16 n)
     actor_reset();
     cam_target(&st.camx,&st.camy);
     if(n==5){st.open_stage=OPEN_DONE;return;} // AMS chapter-loader injection door: over at once
-    if(n==1||n==2||n==3){
+    if(n==1||n==2){
         opening_battle(n==1);
         if(n==2)st.ai_all=1;
-        if(n==3)map_start(1);
     }else map_start(0);                              // in the scene player's fade
 }
