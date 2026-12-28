@@ -29,6 +29,10 @@ taste of ours. A picture that breaks a **mandatory** line is not shown as finish
   order, scroll with it from one group to the next, climb or come down with it. Orbonne's abduction (003, event 6) kept to
   one view, with everybody behind the church: reported as a broken scene. Still true: the camera is **at rest while people
   talk**, it moves between two lines. A scene on its own map (one view ripped) scrolls only.
+- **Between two views, the short low-poly turn** (the user, 2026-12-28, on Orbonne's end, five transitions side by side:
+  « je préfère la variante D »): one picture at 45 degrees for a quarter turn, two (67.5 and 112.5) for a half turn, with the
+  battle's own turn engine, the camera gliding from one framing to the next; about 0.5 to 0.7 s (estimated). Refused: the
+  bare cut (« des grosses coupures »), the full turn (0.8 to 1.6 s: too slow). The next view's poses are ready before it shows.
 - **An outline must contrast with what is behind it**: white on dark, black on light (`inverse`), softer for a
   secondary object (`soft`). White around a bed on a white floor cannot be seen.
 - Trees and other thin props already have the maps' white outline: do not draw a second one over it.

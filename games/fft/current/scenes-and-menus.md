@@ -67,7 +67,9 @@ cancels all player automation; new battles reset to manual.
 **Banners and loot** (from EVENTS, history): banner text reveals 12 px/tick, shade 8
 px/tick, full message held 40 ticks, ENTER/2nd skips; strips pre-rasterised offline
 (`tools/banner.py`) and read from `ffti`. KO -> crystal/chest: white flash + 32-tick
-dissolve after the camera pans; conversions queue one by one; crystal cycles 8
+dissolve after the camera pans, under a strip with the unit's name (black diamond: an enemy;
+`loot_draw`, MOD_TURN; no sound of its own, as the original), held 24 ticks more (`MORPH_FRAMES`
+56); conversions queue one by one; crystal cycles 8
 `OTHER.SPR` images x 4 ticks; chest from `OTHER.SPR` palette 0 box (225,6,23,22) at
 14x14, floats 0,0,1,1,2,2,1,1 px x 8 ticks. Doors 69-72 (crystal, chest, two, covered).
 
