@@ -47,13 +47,13 @@ int main(void)
     assert(sw_step(K_ESC)&&st.skip_ask);assert(sw_step(0));assert(sw_step(K_ESC)&&!st.skip_ask);assert(sw_step(0));
     assert(sw_step(K_ESC));assert(sw_step(0));assert(sw_step(K_DOWN)&&st.skip_ask==2);assert(sw_step(0));
     assert(!sw_step(K_ENTER)&&chapter_completed());
-    // ffs1: narration, dark chapter/location titles, then all Academy dialogue.
+    // ffs1: the narration and the dark chapter/location titles over the hall and its people, then the scene.
     assert(!chdir("../../campaign/data"));
     sw_init(1);assert(st.open_stage==OPEN_CHAPEL&&!st.open_fade);   // (the loading picture fades it in)
-    assert(vbuf&&picture_bytes==6U*20*100);
-    assert(st.open_pan==0); // fade-in flag must never become a camera offset
+    assert(vbuf&&picture_bytes==6U*23*108);
+    assert(st.open_pan==24&&st.open_vpan==8); // its first beat's window; the fade-in flag must never become a camera offset
     assert(step_at(0)[0]==STEP_NARRATE&&step_at(1)[0]==STEP_OVERLAY);
-    assert(step_at(2)[0]==STEP_OVERLAY&&step_at(3)[0]==STEP_STORY);
+    assert(step_at(2)[0]==STEP_OVERLAY&&step_at(3)[0]==STEP_PLAY);
     for(i=0;i<10;i++)assert(sw_step(0));
     assert(!st.open_fade);
     {
@@ -64,7 +64,7 @@ int main(void)
         for(start=0;start<24;start++) {
             st.open_pan=start;st.tick=0;
             for(i=0;i<8;i++)opening_positions();
-            assert(st.open_pan==3);
+            assert(st.open_pan==(PIC_TALL?0:3));   // (a tall picture's window: whole bytes)
         }
         opening_story=prior_story;st.open_beat=prior_beat;st.open_pan=0;
     }
@@ -127,7 +127,7 @@ int main(void)
     }
     fail_picture=1;game_scenario(0);assert(!set&&!vbuf&&!picture_bytes&&W&&acache);
     fail_picture=0;game_scenario(0);assert(vbuf&&picture_bytes==6U*20*180);
-    game_scenario(1);assert(vbuf&&picture_bytes==6U*20*100); // shrink on same-process reuse
+    game_scenario(1);assert(vbuf&&picture_bytes==6U*23*108); // shrink on same-process reuse
     {   // A title card over a picture goes out as it came in (skill ti-art-refs): the text is
         // there in the hold, then wiped left to right to its background before the card leaves --
         // read from the render's own numbers (SCENE_TEXT_HOOK), not the pixels: overlay_wipe

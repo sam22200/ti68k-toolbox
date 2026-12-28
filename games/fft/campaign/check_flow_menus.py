@@ -75,7 +75,7 @@ def main():
         def academy(s):assert s['flow']==1 and len(s['party'])==7 and s['money']==2000,s
         # The scene player wants its contour art in ffcu, as a package stores it.
         scene_banks=check.shared_contour_banks(target/'banks')
-        banks=['ffs1','ffs2','ffflow','ffcp','ffcu','ffca','ffcb']
+        banks=['ffs1','ffsr','ffs2','ffflow','ffcp','ffcu','ffca','ffcb']
         results+=check.program('flowcin','check_flow_scene.c',banks,0xacad0001,
             [('narration',1,30,empty),('chapter',1,330,advance),('complete',1,1600,advance)],prep,ti,academy,
             workdir=scene_banks,bank_dir=scene_banks)

@@ -38,7 +38,7 @@ def name(p):
 def stored():
     """({record: [(scene, its pose entry)]} of the pictures the scenes store, the never drawn ones, the battle's)."""
     where, idle, old = {}, [], scene_stage.bank_frames('ffca') + scene_stage.bank_frames('ffcb')
-    for sid in ['001'] + [s for s, _, _ in scenes.CHAPTER]:
+    for sid in ['001', '007'] + [s for s, _, _ in scenes.CHAPTER]:
         new, table, n = scene_stage.poses(sid)
         rec = scene_stage.record(sid)
         drawn = {a[4] for b in rec['beats'] for a in b[4]}

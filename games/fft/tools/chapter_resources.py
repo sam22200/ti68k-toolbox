@@ -184,6 +184,7 @@ def scene_parts(source, name, shared_serif):
     starts=set()
     for kind,arg,a,b,c in rows:
         if kind==1 and not shared_serif:starts.add(a)
+        elif kind==5 and arg&4:starts.add(c)                        # over the picture before it (scenes.py)
         elif kind in (2,4,5):starts.update((a,c))
         elif kind==3:starts.add(a)
         elif kind==9:starts.update((a,c))
@@ -197,11 +198,12 @@ def scene_parts(source, name, shared_serif):
     steps=[]
     for kind,arg,a,b,c in rows:
         if kind==1:values=[0 if shared_serif else assets[a:a+756],b,c]
+        elif kind==9 or kind==4 and arg&4:values=[picture(a),b,picture(c)]     # scene_pack.py: a stream ends each
         elif kind in (2,4):values=[picture(a),b,assets[c:beat_end(assets,c)]]
+        elif kind==5 and arg&4:values=[a,b,assets[c:c+1+2*assets[c]]]
         elif kind==5:values=[picture(a),b,assets[c:c+1+2*assets[c]]]
         elif kind==6:values=[assets[a:a+word(assets,a+4)],b,c]
         elif kind in (7,10):values=[a,b,c]
-        elif kind==9:values=[picture(a),b,picture(c)]     # scene_pack.py: a stream ends each
         else:
             end=a+1
             for _ in range(assets[a]):end=assets.index(0,end+3)+1

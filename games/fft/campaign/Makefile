@@ -1594,13 +1594,13 @@ data/ffbm.bin: $(ROOT)/lib/bitmap_font.c $(ROOT)/lib/bitmap_font.h
 data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../tactical_grid.h
 fftscn_pc fftbatflow_pc: $(ROOT)/lib/bitmap_font.c $(ROOT)/lib/bitmap_font.h
 
-data/ffs1.bin data/ffs2.bin &: ../tools/scenes.py data/ffac.bin data/academy.h
+data/ffs2.bin: ../tools/scenes.py
 	$(PY) ../tools/scenes.py
 # the story scenes between the battles (tools/scenes.py CHAPTER), their poses in ffsr: the stage
 # records, the looks of their people, and the common banks they borrow poses from; a scene on a map
 # that is fought on reads that battle's views (scene_stage.battle_view)
 STAGES := $(filter-out ../manifest/scenes/stages/001.json,$(wildcard ../manifest/scenes/stages/*.json))   # (001: the opening's)
-data/ffsa.bin data/ffsr.bin &: ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../tools/band_views.py packages/shipped.json $(STORY_MAPS) ../studio/look.py $(STAGES) ../tools/igros_scene.py $(SPRITE_LOOKS) ../opening/data/assets.stamp
+data/ffsa.bin data/ffsr.bin data/ffs1.bin &: ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../tools/band_views.py packages/shipped.json $(STORY_MAPS) ../studio/look.py $(STAGES) ../tools/igros_scene.py $(SPRITE_LOOKS) ../opening/data/assets.stamp
 	$(PY) ../tools/scenes.py chapter
 # ffs9, Alazlam's introduction, before Orbonne (tools/prologue.py)
 data/ffs9.bin: ../tools/prologue.py ../tools/scenes.py ../manifest/prologue_words.json data/ffcu.bin

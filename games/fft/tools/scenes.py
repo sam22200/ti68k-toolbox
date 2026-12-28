@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Scene sets for the scene player (campaign/scene.c, campaign/ENGINE.md M2).
 
-usage: scenes.py            ffs0, ffsq, ffs1, ffs2
-       scenes.py chapter    the scenes between the battles (CHAPTER): ffsa, ffsr
+usage: scenes.py            ffs0, ffsq, ffs2
+       scenes.py chapter    the Academy (ffs1), the scenes between the battles (CHAPTER: ffsa), their poses (ffsr)
 ffs0 (Orbonne's opening): the title strip (opening/data/ffost.bin, tools/opening_assets.py),
 then the chapel (PLAY) from its stage record, tools/scene_stage.py. Layout, big-endian:
   "FSC1", the pose table's variable name (6 bytes, NUL padded: logical -> bank frame),
@@ -27,6 +27,8 @@ then the chapel (PLAY) from its stage record, tools/scene_stage.py. Layout, big-
     VIEW   arg = a view, a = the letter of a battle's route, b = the first row, c = the first byte
            column: the next PLAY's picture is that window of the battle's own bank (view_window.inc);
            its a is not read. Never a second copy of a battle's map in the archive.
+           arg bit 2: packed as the PLAY after it, whose picture and poses it shares; then the
+           OVERLAYs with arg bit 2 stay over that picture, its people drawn in (their a, b: unused).
     PLAY   a STORY packed (tools/scene_pack.py): a = its picture by columns, c = its script,
            with its own pose table and poses (no table: the set's). Not before a CHOICE.
 All branch destinations move forward; step count denotes the end. Records,
@@ -126,36 +128,19 @@ def opening():
     print('ffost', len(rest) + 2, 'bytes,', count, 'map beats')
 
 
-def academy():
-    """The Academy bridge (campaign_assets.py: ffac): its fixed picture with the eight
-    actors drawn in (they never move), then its messages as beats."""
-    data = HERE / 'campaign/data'
-    bank = (data / 'ffac.bin').read_bytes()
-    h = dict(re.findall(r'#define (AC_\w+) (\d+)', (data / 'academy.h').read_text()))
-    h = {k: int(v) for k, v in h.items()}
-    be = lambda a: struct.unpack_from('>H', bank, a)[0]
-    planes = [bytearray(bank[h['AC_BG']:h['AC_BG'] + 2000]), bytearray(bank[h['AC_BG'] + 2000:h['AC_BG'] + 4000])]
-    for i in range(h['AC_NACTORS']):      # academy.c: draw_sprite, pixel = data | (mask & old)
-        a = h['AC_ACTORS'] + 160 * i
-        x, y = struct.unpack_from('>hh', bank, a)
-        light, dark, mask = ([be(a + 4 + 52 * k + 2 * r) for r in range(26)] for k in range(3))
-        for plane, bits in ((planes[0], light), (planes[1], dark)):
-            for r in range(26):
-                for c in range(16):
-                    px, py, bit = x + c, y + r, 0x8000 >> c
-                    if not (0 <= px < 160 and 0 <= py < 100):
-                        continue
-                    at, b = py * 20 + px // 8, 0x80 >> (px & 7)
-                    on = bool(bits[r] & bit) or (bool(mask[r] & bit) and bool(plane[at] & b))
-                    plane[at] = plane[at] | b if on else plane[at] & ~b
-    picture = extract_pack(bytes(planes[0]) + bytes(planes[1]) + bytes(4 * 2000))
-    beats = []
-    for i in range(h['AC_NMESSAGES']):
-        a = be(h['AC_MESSAGES'] + 2 * i)
-        name = bank[a:bank.index(b'\0', a)]
-        body = bank[a + len(name) + 1:bank.index(b'\0', a + len(name) + 1)]
-        beats.append(bytes((7, 0, 0, 0)) + name + b'\0' + body + b'\0')
-    return picture, beat_block(beats)
+def academy(pool):
+    """ffs1, the Academy (event 8), from its stage record: the narration over the darkened hall, the
+    chapter's and the place's names over the same picture, then the scene; its poses in ffsr."""
+    import scene_stage
+    import scenestudio
+    n = scene_stage.record('007')['narration']
+    lines = {m: scenestudio.line_text(8, m) for m in range(15)}
+    first, last = (scene_stage.compiled('007', 8, lines, 'ffsr', pool, part)[:2] for part in (slice(0, n), slice(n, None)))
+    chapter, location = bytes((2, 5, 29, 6, 49)), bytes((2, 7, 36, 8, 53))
+    out = scene_set('', [(NARRATE, 5, first[1]), (OVERLAY, 4, [0, 0, chapter]), (OVERLAY, 4, [0, 0, location]),
+                         (PLAY, *last)])
+    (HERE / 'campaign/data/ffs1.bin').write_bytes(out)
+    print('ffs1', len(out), 'bytes')
 
 
 def extract_pack(raw):
@@ -166,17 +151,7 @@ def extract_pack(raw):
 
 
 def card():
-    """Source order: dark narration, chapter/location titles, normal Academy dialogue."""
-    picture, raw = academy();rows=beats(raw)
-    narration=beat_block([rows[0][1]])
-    dialogue=beat_block([row for _,row in rows[1:]])
-    chapter=bytes((2,5,29,6,49));location=bytes((2,7,36,8,53))
-    out = scene_set('', [(NARRATE,1,[picture,20,narration]),
-                         (OVERLAY,0,[picture,20,chapter]),
-                         (OVERLAY,0,[picture,20,location]),
-                         (STORY,0,[picture,20,dialogue])])
-    (HERE / 'campaign/data/ffs1.bin').write_bytes(out)
-    print('ffs1', len(out), 'bytes')
+    """ffs2: Gariland's name."""
     # User-requested black title background; no world-map texture on this card.
     planes=bytes([255])*4000+bytes(8000)
     out=scene_set('',[(OVERLAY,0,[extract_pack(planes),20,bytes((1,9,42))])])
@@ -197,7 +172,7 @@ def chapter():
     sys.path.insert(0, str(HERE / 'studio'))
     import scene_pack
     import scenestudio
-    pool = scene_pack.PoseBank({sid: scene_stage.poses(sid)[0] for sid, _, _ in CHAPTER})
+    pool = scene_pack.PoseBank({sid: scene_stage.poses(sid)[0] for sid in ['007'] + [c[0] for c in CHAPTER]})
     sets = []
     for sid, event, flag in CHAPTER:
         ids = {b[5][0] for b in scene_stage.record(sid)['beats'] if b[5]}
@@ -207,6 +182,7 @@ def chapter():
                         ([(VIEW, view[0], view[1:])] if view else []) + [(PLAY, pan, fields)] + ([(FLAG, 0, [flag])] if flag else []))
         sets.append(out + bytes(len(out) & 1))
         print('scene', sid, len(out), 'bytes')
+    academy(pool)
     assert len(sets) <= 16, 'a second variable: ffsb'
     at = [6 + 2 * (len(sets) + 1)]
     for s in sets:

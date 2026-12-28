@@ -270,6 +270,11 @@ static u8 battle_picture(const u8 *s)
     return v && view_window(v, core_view_banded_rows(v, size, 255, 'C'), RD16(s, 2), RD16(s, 3), vbuf, pic_stride, pic_rows);
 }
 
+// A step's arg bit 2: a NARRATE packed as the PLAY after it is (the same picture and poses, stored once), an
+// OVERLAY over the picture that NARRATE leaves in vbuf, its people drawn in (keep_people).
+#define PACKED(s) ((s)[0]==STEP_PLAY||((s)[0]==STEP_NARRATE&&(s)[1]&4))
+#define KEPT(s) ((s)[0]==STEP_OVERLAY&&(s)[1]&4)
+
 // A step begins (the battle engine's opening_stage for the chapel).
 static void step_start(void)
 {
@@ -314,8 +319,9 @@ static void step_start(void)
         if (s[0] == STEP_TITLE) { st.open_stage = OPEN_TITLE; opening_title = scene_assets + RD16(s, 1); return; }
         if (s[0] == STEP_STORY||s[0]==STEP_NARRATE||s[0]==STEP_OVERLAY||s[0]==STEP_PLAY) {
             opening_story = scene_assets + RD16(s, 3);
+            if(KEPT(s)){st.open_stage=OPEN_DONE;return;}
             pic_shape(RD16(s, 2));
-            if(s[0]==STEP_PLAY){
+            if(PACKED(s)){
                 u8 ok;
                 ZB(25);ok=play_script(opening_story)&&(view?battle_picture(view):play_picture(scene_assets+RD16(s,1)));ZE(25);
                 if(!ok){set=RT_NULL;return;}
@@ -335,7 +341,7 @@ static void step_start(void)
             // NARRATE bit0 means fade-in, not a one-pixel camera offset.
             // (a tall picture opens on its first beat's window, its row beyond the step's byte)
             if(PIC_TALL&&s[0]!=STEP_OVERLAY){const u8 *b=opening_beat();pan_jump(b[3],b);}
-            else pan_jump(s[0]==STEP_STORY||s[0]==STEP_PLAY?s[1]:0,RT_NULL);
+            else pan_jump(s[0]==STEP_STORY||s[0]==STEP_PLAY?s[1]:PACKED(s)?opening_beat()[3]:0,RT_NULL);
             return;
         }
         if (s[0] == STEP_CARD) { st.open_stage = OPEN_DONE; return; }
@@ -514,7 +520,12 @@ void game_scenario(u16 n)
             }
             continue;
         }
-        if(s[0]==STEP_PLAY){
+        if(KEPT(s)){                     // (its picture: the packed NARRATE's before it)
+            const u8 *p=i?step_at((u8)(i-1)):s;
+            if(!i||(!KEPT(p)&&!(p[0]==STEP_NARRATE&&PACKED(p)))||RD16(s,3)>=asset_size){set=RT_NULL;return;}
+            continue;
+        }
+        if(PACKED(s)){
             const u8 *p;u16 at=RD16(s,3);u32 bytes=PIC_COLS(RD16(s,2))*6UL*PIC_ROWS(RD16(s,2)),ram;
             if(RD16(s,1)>=asset_size||(at&1)||at>=asset_size||asset_size-at<=PLAY_HEAD||bytes>0xFFF0UL||
                PIC_COLS(RD16(s,2))<RT_W/8||PIC_COLS(RD16(s,2))>PIC_STRIDE_MAX){set=RT_NULL;return;}
@@ -679,7 +690,7 @@ static void title_erase(s16 front)
 #endif
 static void overlay_wipe(u8 y0, u8 y1, s16 front)
 {
-    u8 row, k, bl[20], bd[20];
+    u8 row, k, bl[20], bd[20], dark = KEPT(step_at(st.step));
     if (front <= 0) return;
     for (row = y0; row < y1 && row < 100; row++) {
         u8 *l = (u8 *)rt_light + (u16)row * RT_PBYTES, *d = (u8 *)rt_dark + (u16)row * RT_PBYTES;
@@ -688,6 +699,7 @@ static void overlay_wipe(u8 y0, u8 y1, s16 front)
         for (k = 0; k < 20; k++) {                       /* draw_picture's row, then qshade */
             u8 a = r < 0 ? 0 : vbuf[at + k], b = r < 0 ? 0 : vbuf[pic_plane + at + k];
             bl[k] = (u8)(b | ~a); bd[k] = (u8)(b | a);
+            if (dark) { a = bl[k]; b = bd[k]; bl[k] = (u8)(b | ~a); bd[k] = (u8)(b | a); }
         }
         for (k = 0; k < 20; k++) {
             s16 x = (s16)(k * 8);
@@ -807,6 +819,17 @@ static void water_glints(void)
         ((u8 *)rt_light)[o] &= b; ((u8 *)rt_dark)[o] &= b;
     }
 }
+// A packed NARRATE's people, who never move, into the picture's own greys: the titles after it
+// (KEPT) show them without drawing them.
+static void keep_people(void)
+{
+    u8 i;
+    for(i=0;i<100;i++){
+        u16 at=(u16)(i+st.open_vpan)*pic_stride+(st.open_pan>>3);
+        memcpy(vbuf+at,(u8 *)rt_light+(u16)i*RT_PBYTES,20);
+        memcpy(vbuf+pic_plane+at,(u8 *)rt_dark+(u16)i*RT_PBYTES,20);
+    }
+}
 static void draw_narration(void)
 {
     u8 row,y;u16 reveal=st.open_reveal;
@@ -829,7 +852,7 @@ void game_render(void)
     if (st.open_stage == OPEN_TITLE) draw_title();
     else if (st.open_stage == OPEN_DONE&&step_at(st.step)[0]==STEP_OVERLAY) {
         const u8 *p=scene_assets+RD16(step_at(st.step),3);u8 n=*p++;
-        draw_picture();qshade();
+        draw_picture();qshade();if(KEPT(step_at(st.step)))qshade();
         if(!scene_flow)ui_text(3,40,"Missing flow data",C_WHITE,158);
         else {
             u8 line=0;
@@ -869,7 +892,11 @@ void game_render(void)
 #endif
         ZE(21);
         if (st.open_beat >= rain_from) { ZB(26); rain_draw(st.tick); ZE(26); }
-        if(step_at(st.step)[0]==STEP_NARRATE){if(!CAPTION)qshade();draw_narration();}
+        if(step_at(st.step)[0]==STEP_NARRATE){
+            if(PACKED(step_at(st.step))&&st.open_vpan>=0&&!W->actor_misses)keep_people();
+            if(!CAPTION)qshade();if(PACKED(step_at(st.step)))qshade();   // twice over people: their white outlines go dark
+            draw_narration();
+        }
         else if (!b[2]) {
             if (W->dialog_key != st.open_beat) opening_layout();
             // A box opening cold (frame, name tab, portrait: up to 193k cycles) waits for a
