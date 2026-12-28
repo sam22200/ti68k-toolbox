@@ -35,7 +35,7 @@ static void opening_after(void)
                 if(abs(dx)>abs(dz))u->face=dx>0?0:1;
                 else if(dz)u->face=dz>0?2:3;
             }
-            if(u->x>=MAP_W)continue;
+            if(u->x>=MAP_W||unit_monster(u))continue;    // (a monster has no human frame)
             dir=unit_direction(st.rot,i);
             actor_frame((u16)(u->gfx*44+(u->hp?2:P_KO)+(u->hp?(dir&1?5:0):(dir&1))+(dir&2?22:0)),i);
         }
