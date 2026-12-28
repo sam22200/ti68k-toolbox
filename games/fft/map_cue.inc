@@ -5,8 +5,8 @@
 // MAP_SCRIPT: the watched unit's slot + 1, the count, 8 bytes a sequence; a sequence's fourth
 // byte: rot | answer << 2 (1 the first, 2 the second) | watched << 4 (1 standing, 2 KO); a cue's
 // last word: the slots (bits) that must stand too, its speakers. A cue's fifth byte (MS_LOOK): the slot
-// whose turn it waits for, CUE_NEXT once the cue before it was played, from CUE_HP up the
-// most HP he has left, in quarters (0 any).
+// whose turn it waits for, CUE_NEXT once the cue before it was played, in its top three
+// bits the most HP he has left, in quarters (4 any).
 // st.cue: bit 0 the choice was made, bit 1 its answer, bit 2 + k the k-th cue was played.
 enum { MS_AFTER = 1, MS_FADE = 2, MS_PLACED = 4, MS_CAMERA = 8, MS_FACE = 16,
        MS_CHOICE = 32,                  // it ends on a choice: its last beat is the two answers
@@ -16,7 +16,6 @@ enum { MS_AFTER = 1, MS_FADE = 2, MS_PLACED = 4, MS_CAMERA = 8, MS_FACE = 16,
 #define HAS_MAP_SCRIPT CD(MAP_SCRIPT)
 #define CUE_NEW 255                     // st.open_beat: the turn order named the stage, not begun
 #define CUE_NEXT 16
-#define CUE_HP 32
 #define MS_DOWN(s) ((s)[3]&32)
 static u8 map_down(u8 watched)          // the watched unit (its slot + 1, 0 none) is KO
 {return (u8)(watched&&!st.unit[watched-1].hp);}
@@ -34,9 +33,9 @@ static u8 map_cue(u8 who)
     if(!STAGED||!HAS_MAP_SCRIPT)return 0;
     for(n=s[1],s+=2;n;n--,s+=8)if(s[2]&MS_CUE){
         u8 want=s[4];
-        const Unit *u=&st.unit[who];
+        const Unit *u=&st.unit[want&15];
         if(!(st.cue&b)&&(MS_DOWN(s)?map_down(MAP_SCRIPT[0]):who==(want&15))&&map_said(s)&&
-           (!(want&CUE_NEXT)||st.cue&(b>>1))&&(want<CUE_HP||(u16)(4*u->hp)<=(u16)((want>>5)*u->max_hp))){
+           (!(want&CUE_NEXT)||st.cue&(b>>1))&&(u16)(4*u->hp)<=(u16)((want>>5)*u->max_hp)){
             u16 m;u=st.unit;
             for(m=RD16(s,3);m&&(!(m&1)||u->hp);m>>=1)u++;   // every speaker stands
             if(!m){

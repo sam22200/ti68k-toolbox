@@ -29,7 +29,7 @@ static void opening_after(void)
         st.scene_hide=0;W->actor_budget=255;
         for(i=0;i<NUNIT;i++) {
             Unit *u=&st.unit[i];u8 dir;
-            if(u->team==TEAM_ENEMY){st.scene_hide|=(u16)(1U<<i);continue;}
+            if(u->team==TEAM_ENEMY&&!(u->hp&&i+1==MAP_SCRIPT[0])){st.scene_hide|=(u16)(1U<<i);continue;}   // (Wiegraf, beaten, has his word)
             if(u->hp) {
                 s16 dx=x-u->x,dz=z-u->z;
                 if(abs(dx)>abs(dz))u->face=dx>0?0:1;
@@ -43,7 +43,7 @@ static void opening_after(void)
         // not their roles. Warm both while entering the scene, before fade-in.
         if(opening_story) {
             const u8 *b=opening_story+RD16(opening_story+2,st.open_beat),*a=b+4;
-            for(i=0;i<b[1];i++,a+=8)actor_frame(RD16(a+6,0),a[0]>>4);
+            for(i=0;i<(b[1]&15);i++,a+=8)actor_frame(RD16(a+6,0),a[0]>>4);
         }
         W->actor_budget=saved;
     }

@@ -180,7 +180,7 @@ static u8 map_step(void)
     }
     s = map_seq(st.open_stage);
     if (s && s[2] & MS_PLACED) opening_positions();
-    if (s && s[2] & MS_CUE && s[2] & MS_LOOK) {   // the battle's camera glides to the speaker
+    if (s && s[2] & MS_LOOK && (s[2] & MS_CUE || opening_beat()[1] >> 4)) {   // the camera glides to the speaker (cue_line)
         if (W->f2f_beat != st.open_beat) f2f_want(F2F_DUE | F2F_CUE);
         W->f2f[2] = st.camx; W->f2f[3] = st.camy; f2f_glide(); st.camx = W->f2f[2]; st.camy = W->f2f[3];
     }

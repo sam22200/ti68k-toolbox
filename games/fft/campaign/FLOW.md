@@ -214,8 +214,10 @@ the engine names a battle: `STAGED` (`fft.c`) is the descriptor's PARTY bit 2.
   the answer given, the watched unit standing or KO. The words are the disc's own events.
 - **A cue's own condition** (the Windmill Shed, 2026-12-28; the sequence's fifth byte): `turn`, the slot whose
   turn it waits for (absent: the watched unit's); `next`, once the cue before it was played; `hp`, that unit's
-  share of HP or less, in quarters (4 x HP <= 3 x max for 75 %: within 2 % of the source's rounding). `who` names
+  share of HP or less, in quarters (absent: any; 4 x HP <= 3 x max for 75 %: within 2 % of the source's rounding). `who` names
   its speakers' slots: they must stand, and the camera goes to each. Checked by `check_flow.py` (`windmill`).
+- **The word after the victory**: the enemies leave the field, but the watched one still standing (Wiegraf at 25 %)
+  stays to speak; with `who`, the camera goes to each speaker there too.
 - **Gariland's three moments** (2026-12-27, `chapter_desc.SCRIPT`), as the disc's events: the thief's
   line before the battle (10), the quarrel as Ramza's first turn starts (11, a cue: Delita and the
   thief must stand, the slots of the cue's last word), Ramza's word after it (12). All six lines were

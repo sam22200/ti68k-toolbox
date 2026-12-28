@@ -137,6 +137,20 @@ static void windmill(void)
     // the battle ends as he comes down to a quarter, the others standing
     CHECK(W->goal);w->hp=(s16)(w->max_hp*3/10);CHECK(battle_outcome()==END_NONE);
     w->hp=(s16)(w->max_hp/4);CHECK(battle_outcome()==END_VICTORY);
+    // his word after it (event 4B): he stands there, the other enemies gone; the camera goes to Ramza and back
+    {
+        u16 k,first=0;u8 moved=0,back=0;
+        end_battle(END_VICTORY);
+        for(k=0;k<3000&&!st.story_done;k++) {
+            rt_prev=rt_keys;rt_keys=st.open_stage&&k&1?K_ENTER:0;CHECK(game_update());game_render();
+            if(!st.open_stage||st.open_stage==OPEN_DONE||st.open_fade||!(map_seq(st.open_stage)[2]&MS_AFTER))continue;
+            CHECK(!(st.scene_hide&2)&&st.scene_hide&4);
+            if(!first)first=(u16)(st.camx+1);
+            else if((u16)(st.camx+1)!=first)moved=1;
+            else if(moved)back=1;
+        }
+        CHECK(k<3000&&moved&&back);rt_prev=rt_keys=0;
+    }
 }
 #endif
 static void trials(void)

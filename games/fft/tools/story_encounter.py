@@ -117,8 +117,8 @@ def script(e):
             flags = scene_staging.flags(s['event'], flags, faces)
         # a cue's own condition (map_cue.inc): whose turn (the watched unit's), after the cue before it, his share of HP; its
         # speakers stand
-        cue = (s.get('turn', e['watch']) if s['when'] == 'during' else 0) | (16 if s.get('next') else 0) | s.get('hp', 0) // 25 << 5
-        assert s.get('hp', 0) % 25 == 0 and (s['when'] == 'during' or not {'turn', 'next', 'hp'} & set(s))
+        cue = (s.get('turn', e['watch']) if s['when'] == 'during' else 0) | (16 if s.get('next') else 0) | s.get('hp', 100) // 25 << 5
+        assert s.get('hp', 25) in (25, 50, 75) and (s['when'] == 'during' or not {'turn', 'next', 'hp'} & set(s))
         out += struct.pack('>6BH', FIRST_STAGE + i, FIRST_STAGE + i, flags,
                            (0 if s['when'] == 'during' else e['view']) | ANSWER[s.get('answer')] | WATCHED[s.get('watched')], cue, s['look'],
                            sum(1 << k for k in s.get('who', {}).values()))
