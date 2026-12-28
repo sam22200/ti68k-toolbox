@@ -991,6 +991,37 @@ def shift_of(i, pid):
     return shifts_of(o).get(str(pid), (0, 0)) if o else (0, 0)
 
 
+def pixels_of(i, pid):
+    """A pose's touch-up in force (proposed or approved; units.retouched), or {}."""
+    o = _owner(i)
+    s = (record(o).get('poses', {}).get(str(pid), {}) if o and path(o).exists() else {}).get('pixels')
+    return s['value'] if s else {}
+
+
+def set_pixels(key, pid, look, px, by='claude', note=None):
+    """A pose's touch-up: its pixels [[row, column, grey], ...] of the 16 x 26 cell (grey -1:
+    transparent), under the look they were drawn on (units.retouched). Claude's is proposed, the
+    user's approved; Claude never replaces an approved one; none removes it."""
+    if any(not (0 <= y < units.H and 0 <= x < units.W and -1 <= g <= 3) for y, x, g in px):
+        raise ValueError('pixels: row 0-%d, column 0-%d, grey -1 to 3' % (units.H - 1, units.W - 1))
+    key = person(key)['key']
+    with _lock:
+        rec = record(key)
+        before = core.parts(rec, UNDO_ROOTS)
+        slot = rec['poses'].setdefault(str(pid), {})
+        if by != 'user' and (slot.get('pixels') or {}).get('state') == 'approved':
+            return rec
+        slot.pop('pixels', None)
+        if px:
+            own = {k: v for k, v in look_norm(look).items() if v != units.LOOK[k]}
+            slot['pixels'] = dict(value=dict(look=own, px=[list(map(int, p)) for p in px]),
+                                  state='approved' if by == 'user' else 'proposed', by=by, at=now(), note=note)
+        core.push_change(rec, before, UNDO_ROOTS, 'pixels %s' % pid)
+        save(key, rec)
+    event('pixels', person=key, pose=str(pid), value=len(px), by=by)
+    return rec
+
+
 def set_shift(key, pid, dx, dy, by='claude', note=None):
     """S7: a pose moved inside its 16 x 26 cell (dx right, dy down, TI pixels), to bring back
     the hand or the hair the cell cuts. Claude's is proposed, the user's approved; Claude never
@@ -1098,10 +1129,26 @@ def look_sheet(key, pids, look=None, sweep=None, zoom=3, cols=12, bg=0):
     return png(np.asarray(im)), info
 
 
-def ti_frame(i, pid, look=None, shift=None):
+LYING = -22                                         # source rows from the feet: a body whose top is lower lies
+
+
+def lift_of(i, pid):
+    """(rows a pose is drawn higher, whether what still falls below its cell is cut). A scene's pose
+    has no entry in units.LIFT: one that goes below the cell is lifted like the knocked-out frames when
+    it lies (02A's Elmdor), else its low part, a sword on the floor, is cut (02A's Gustav)."""
+    bank, f = _split(pid)
+    if bank is None:
+        return units.LIFT.get(f, 0), False
+    rows = np.nonzero((compose(i, pid) > 0).sum(1) > 0)[0]
+    if not len(rows) or np.floor((rows[-1] - OY + .5) * units.SCALE) + units.FOOT < units.H - 1:
+        return 0, False
+    return (units.LIFT[23], False) if rows[0] - OY > LYING else (0, True)
+
+
+def ti_frame(i, pid, look=None, shift=None, pixels=None):
     """The TI frame (H x W, greys 0-3, -1 transparent) by the shipped converter under a look
-    (default: the look in force for the sheet's person) and the pose's shift (default: the
-    one in force, S7), or the reason it cannot make one."""
+    (default: the look in force for the sheet's person), the pose's shift and its touch-up (default:
+    the ones in force), or the reason it cannot make one."""
     if fmb_of(i):                                   # S2: the game's FMB1 body
         lk = look_norm(sheet_look(i) if look is None else look)
         key = ('ti', int(i), str(pid), _look_key(lk))
@@ -1120,13 +1167,13 @@ def ti_frame(i, pid, look=None, shift=None):
         return _c[key]
     lk = look_norm(sheet_look(i) if look is None else look)
     sh = tuple(shift_of(i, pid) if shift is None else shift)
-    key = ('ti', int(i), str(pid), _look_key(lk), sh)
+    px = pixels_of(i, pid) if pixels is None else pixels
+    key = ('ti', int(i), str(pid), _look_key(lk), sh, json.dumps(px))
     if key not in _c:
         try:
             spr, tiles, _ = source(i, pid)
-            f = _split(pid)[1]
-            _c[key] = (units.sprite(spr, tiles, units.LIFT.get(f, 0) if _split(pid)[0] is None else 0,
-                                    dict(lk, shift=sh)), None)
+            lift, low = lift_of(i, pid)
+            _c[key] = (units.sprite(spr, tiles, lift, dict(lk, shift=sh, pixels=px, cut=low)), None)
         except KeyError as e:
             _c[key] = (None, str(e).strip("'"))
         except AssertionError as e:

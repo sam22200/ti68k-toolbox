@@ -321,6 +321,21 @@ def test_kept():
         units._approved.clear()
         assert sprite_kept.record('ramza', '84') == units.frame_record(ss.ti_frame(1, '84', look)[0]) != rec84
         ss.set_shift('ramza', '84', 0, 0, by='user')
+        # a touch-up: its pixels alone, once approved, and only under the look it was drawn on
+        lk, plain = ss.sheet_look(1), ss.ti_frame(1, '84', look)[0]
+        y, x = np.argwhere(plain == 3)[0]
+        ss.set_pixels('ramza', '84', lk, [[y, x, 1]], by='claude')
+        got = ss.ti_frame(1, '84')[0]
+        assert got[y, x] == 1 and (got != plain).sum() == 1
+        units._approved.clear()
+        assert sprite_kept.record('ramza', '84') == rec84                   # proposed: not shipped
+        ss.set_pixels('ramza', '84', lk, [[y, x, 1]], by='user')
+        units._approved.clear()
+        assert sprite_kept.record('ramza', '84') == units.frame_record(got) != rec84
+        other = dict(lk, light=lk['light'] + 1)
+        assert (ss.ti_frame(1, '84', other)[0] == ss.ti_frame(1, '84', other, pixels={})[0]).all()
+        ss.set_pixels('ramza', '84', lk, [], by='user')
+        assert not ss.pixels_of(1, '84')
     finally:
         del os.environ['FFT_SPRITE_RECORDS']
         units._approved.clear()
@@ -790,6 +805,21 @@ def test_scene_people():
     assert cat['dora2']['group_name'] == 'Monstres'
     assert sorted(c['order'] for c in cat.values()) == list(range(len(cat)))
 
+
+
+def test_walk_jumps():
+    """An eye that leaves its place on the head is seen, the head's own bounce is not (the lancers, 2026-12-28)."""
+    import numpy as np
+    import walkplate
+    head = np.full((26, 16), -1)
+    head[1:12, 3:13], head[2:12, 4:12], head[3:12, 5:11] = 0, 3, 1
+    head[7:9, [6, 8]] = 3
+    low = np.vstack([head[:1], head[:-1]])
+    f = {'9': low, '10': head, '11': head, '12': head, '13': low}
+    assert walkplate.jumps(f) == {}
+    moved = head.copy()
+    moved[7:9, 8], moved[7:9, 9] = 1, 3
+    assert walkplate.jumps({**f, '12': moved}) == {'12': [(7, 8), (7, 9)]}
 
 if __name__ == '__main__':
     for name, fn in list(globals().items()):
