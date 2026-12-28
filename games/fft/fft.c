@@ -8072,7 +8072,7 @@ static u8 battle_update(void)
     if(W){W->actor_budget=ACTOR_BUDGET;W->actor_misses=W->actor_mirror=0;W->ac_now++;}
 #endif
 #ifdef FFT_CHAPTER
-    if (st.open_stage || st.open_fade || (st.end == END_VICTORY && !st.banner && story_after&&!st.story_done)) return map_update();
+    if (st.open_stage || st.open_fade || (st.end == END_VICTORY && !st.banner && story_after&&flow_bank&&!st.story_done)) return map_update();
 #endif
 #if defined(FFT_CONFIG) || defined(FFT_REACH_CONTOUR)
     if (config_update()) return 1;
