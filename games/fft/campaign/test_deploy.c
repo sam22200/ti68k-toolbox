@@ -133,6 +133,40 @@ int main(void)
     // [MODE] opens nothing: the source's deployment has no Formation or equipment (QA 2026-12-05).
     remove("ffsave.sav");sw_init(0);assert(sw_step(0)&&dp.n==1);
     {Deployment before=dp;assert(sw_step(K_MODE)&&!dp.done&&!memcmp(&before,&dp,sizeof dp));}
+    // Two squads (the Cellar of Sand Mouse, door 1700): [ALPHA] goes on to the second one's grid,
+    // [ESC] back to the first; two units at most in each, a unit in one alone, the battle asked for
+    // on the second, five fields a unit saved at the tiles of both.
+    remove("ffsave.sav");sw_init(1700);while(slide)assert(sw_step(0));
+    {
+        u8 k,ways=0,home[2]={255,255};
+        assert(deploy_two()&&!dp.squad&&dp.n==1&&dp.placed[deploy_rules()[79]]==0&&deploy_rules()[2]==2);
+        for(i=0;i<25;i++)if(deploy_cell(i)[0]&&dp.placed[i]==255){home[0]=i;break;}
+        dp.unit=1;dp.row=home[0]/5;dp.col=home[0]%5;assert(deploy_place()&&dp.n==2);
+        for(i=0;i<25;i++)if(deploy_cell(i)[0])ways++;
+        assert(ways==7);
+        assert(sw_step(0)&&sw_step(K_D)&&dp.squad==1&&swap_in&&!dp.confirm&&!dp.n&&deploy_rules()[2]==2);
+        while(swap_in)assert(sw_step(0));                                   // it comes in: no key
+        assert(dp.unit!=0&&dp.unit!=1&&deploy_cell((u8)(dp.row*5+dp.col))[0]);
+        for(i=0,ways=0;i<25;i++)if(deploy_cell(i)[0]){ways++;if(home[1]==255)home[1]=i;}
+        assert(ways==7);
+        assert(sw_step(0)&&sw_step(K_D)&&!dp.confirm&&dp.note==10);        // nobody in it yet
+        assert(sw_step(0)&&sw_step(K_A)&&!dp.note);
+        k=dp.unit;dp.unit=0;assert(!deploy_place()&&dp.note==9&&!dp.n);    // Ramza is in the first
+        dp.note=0;dp.unit=k;assert(sw_step(0)&&sw_step(K_A)&&dp.n==1);
+        assert(sw_step(0)&&sw_step(K_ESC)&&!dp.squad&&dp.n==2&&deploy_where(0)!=255);
+        while(swap_in)assert(sw_step(0));
+        assert(sw_step(0)&&sw_step(K_D)&&dp.squad==1&&dp.n==1);
+        while(swap_in)assert(sw_step(0));
+        assert(sw_step(0)&&sw_step(K_D)&&dp.confirm==1&&sw_step(0));
+        assert(!sw_step(K_ENTER)&&dp.done);
+    }
+    assert(rt_load(SAVE_NAME,&back,sizeof back)&&back.deploy_n==3&&qword(back.deploy_battle)==1700);
+    // (the second squad's first: it is the one on screen when the battle is asked for)
+    assert(back.deploy[0][1]>2&&back.deploy[1][1]<2&&back.deploy[2][1]<2);
+    assert(back.deploy[1][3]==back.deploy[2][3]&&back.deploy[0][3]!=back.deploy[1][3]&&back.deploy[0][3]<4&&back.deploy[1][3]<4);
+    for(i=1,n=0;i<3;i++)n|=(u8)(1<<back.deploy[i][0]);
+    assert(n==3&&back.deploy[0][0]>1);
+    sw_init(1700);assert(!dp.squad&&dp.n==2&&deploy_ready());deploy_swap();assert(dp.squad&&dp.n==1);
     remove("ffsave.sav");puts("Deployment: source Ramza/six recruits, automatic mandatory slot, legal grid, capacity, reserves, explicit save, resume and FSV2 migration passed");
     return 0;
 }

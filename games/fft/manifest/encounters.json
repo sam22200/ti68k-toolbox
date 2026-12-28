@@ -78,6 +78,23 @@
     {"when": "during", "event": 74, "messages": [15, 16, 17], "turn": 6, "next": true, "who": {"Wiegraf": 1, "Ramza": 6}, "split": true, "look": 1},
     {"when": "after", "event": 75, "messages": [18, 19, 20, 21, 22, 23, 24], "who": {"Wiegraf": 1, "Ramza": 6}, "split": true, "look": 1}
    ]
+  },
+  {
+   "name": "Cellar of Sand Mouse",
+   "door": 1700,
+   "route": "7",
+   "map_route": "n",
+   "entd": 386,
+   "squads": [260, 261],
+   "location": 29,
+   "won": 13,
+   "placed": {"0": [1, 4, 3], "1": [7, 9, 0]},
+   "view": 1,
+   "script": [
+    {"when": "before", "event": 40, "messages": [0, 1, 2, 3, 4, 5], "view": 2, "look": 2},
+    {"when": "before", "event": 40, "messages": [6], "look": 8},
+    {"when": "after", "event": 41, "messages": [7], "look": 8}
+   ]
   }
  ],
  "fields": [

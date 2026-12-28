@@ -34,6 +34,33 @@ static u8 *sheet_buf;
 #define SLIDE_FRAMES 20
 #define SLIDE_SPLIT 39                   // the plate and the title above, the grid below
 static u8 slide;                         // frames left
+// Two squads: the other one's grid comes in from below (the second) or from above (the first), under a plate that stays.
+#define SWAP_FRAMES 9
+static u8 swap_in;                       // frames left
+static void deploy_swap_slide(void)
+{
+    s16 off=(s16)(swap_in*6),i;u8 k,plane;
+    for(plane=0;plane<2;plane++) {
+        u8 *p=(u8 *)(plane?rt_dark:rt_light);
+        for(i=SLIDE_SPLIT;i<93;i++) {    // the rows it leaves are read before they are written over
+            s16 to=dp.squad?(s16)(SLIDE_SPLIT+92-i):i,from=dp.squad?(s16)(to-off):(s16)(to+off);
+            u8 *q=p+(u16)to*RT_PBYTES;const u8 *was=p+(u16)from*RT_PBYTES;
+            if(from>=SLIDE_SPLIT&&from<93)for(k=6;k<20;k++)q[k]=was[k];
+            else for(k=6;k<20;k++)q[k]=0;
+        }
+    }
+}
+// Which of the two is on screen: 1 over 2, the current one black, a blinking arrow towards the other.
+static void deploy_squads(void)
+{
+    u8 k;
+    for(k=0;k<2;k++) {
+        s16 y=48+k*10;u8 on=k==dp.squad;
+        draw_rect(147,y,11,11,C_BLACK);if(!on)draw_rect(148,y+1,9,9,C_WHITE);
+        text(151,y+3,k?"2":"1",on?C_WHITE:C_BLACK,158);
+    }
+    if(rt_frame&8)for(k=0;k<4;k++)draw_rect(149+k,dp.squad?46-k:71+k,7-2*k,1,C_BLACK);
+}
 static void deploy_slide(void)
 {
     s16 off=(s16)(slide*13/4),i,to,from;u8 k,plane;
@@ -63,7 +90,7 @@ void game_init(void)
 }
 void game_scenario(u16 n)
 {
-    slide=SLIDE_FRAMES;
+    slide=SLIDE_FRAMES;swap_in=0;
     if(!flowbank||!bank)return;
     deploy_stage=qstaged(flowbank,n>=100?n:200,0,0);
     if(deploy_stage)deploy_init();else flowbank=RT_NULL;   // no such battle: "Missing flow data"
@@ -76,6 +103,7 @@ u8 game_update(void)
     u32 key=rt_keys&~rt_prev;
     if(!flowbank||!bank||!save.n)return key&K_ESC?deploy_exit():1;
     if(slide){slide--;return 1;}         // no key while it comes in, as in the original
+    if(swap_in){swap_in--;return 1;}
     if(dp.confirm) {
         if(key&(K_B|K_ESC)){dp.confirm=0;return 1;}
         dp.confirm=choice_move(dp.confirm-1,2,key)+1;
@@ -96,6 +124,7 @@ u8 game_update(void)
     // A note is read, then closed: the key that closes it does nothing else, so [shift]
     // never takes the unit off the tile the note was about (3DS KCK_05).
     if(dp.note&&(key&(K_A|K_ENTER|K_B|K_ESC))){dp.note=0;return 1;}
+    if((key&K_ESC)&&dp.squad){deploy_swap();dirty=1;swap_in=SWAP_FRAMES;return 1;}
     if(key&K_ESC){
         if(qword(deploy_rules())%100){dp.note=8;return 1;}   // a random battle: no way back, as in the original
         tilog("deploy cancelled");return deploy_exit();
@@ -117,7 +146,11 @@ u8 game_update(void)
     }
     if(key&K_B){u8 cell=(u8)(dp.row*5+dp.col);if(dp.placed[cell]!=255){
         tilog("deploy remove slot %u cell %u",dp.placed[cell],cell);dp.placed[cell]=255;dp.n--;}}
-    if(key&K_D){if(deploy_ready())dp.confirm=1;else dp.note=4;}
+    if(key&K_D){
+        if(deploy_two()&&!dp.n)dp.note=10;
+        else if(deploy_two()&&!dp.squad){deploy_swap();dirty=1;swap_in=SWAP_FRAMES;}
+        else if(deploy_ready())dp.confirm=1;else dp.note=4;
+    }
     return 1;
 }
 
@@ -190,9 +223,9 @@ static void deploy_background(void)
     if(!flowbank||!bank||!save.n){black(3,40,"Missing flow data");return;}
     heading(QS_TITLE(flowbank,deploy_stage));
     draw_rect(0,38,160,1,C_WHITE);
-    black(2,45,"Squad 1");black(2,52,"Limit");number(26,52,deploy_rules()[2]);
+    black(2,45,dp.squad?"Squad 2":"Squad 1");black(2,52,"Limit");number(26,52,deploy_rules()[2]);
     black(2,59,"Left");
-    black(2,66,"ALPHA:go");
+    black(2,66,deploy_two()&&!dp.squad?"ALPHA:next":"ALPHA:go");
     black(2,73,"ENTER:set");
     black(2,80,"DIAMOND:find");
     black(2,87,"MODE:sheet");
@@ -243,7 +276,7 @@ void game_render(void)
         memcpy(rt_light,buf,RT_PSIZE);memcpy(rt_dark,buf+RT_PSIZE,RT_PSIZE);
         return;
     }
-    placed=deploy_where(dp.unit)!=255;
+    placed=deploy_where(dp.unit)!=255||deploy_other(dp.unit);
     if(dirty||stats_unit!=dp.unit||stats_placed!=placed) {
         void *light=rt_light,*dark=rt_dark;
         rt_light=cache;rt_dark=cache+RT_PSIZE;
@@ -275,17 +308,20 @@ void game_render(void)
             else actor(92+((s16)r-c)*9,63-diagonal*4,picture(u,career(u)));
         }
     }
+    if(swap_in)deploy_swap_slide();
+    if(deploy_two()&&!dp.confirm)deploy_squads();
     // The raised arrow clears the footer; keep its separator continuous.
     draw_rect(0,93,160,1,C_BLACK);
     text(2,95,dp.confirm?"ENTER:ok":"F1/F5:unit",C_BLACK,53);
-    text(91,95,dp.confirm?"SHIFT:back":"SHIFT:undo",C_BLACK,159);
+    if(dp.squad&&!dp.confirm)text(50,95,"ESC:squad 1",C_BLACK,106);
+    text(dp.squad&&!dp.confirm?112:91,95,dp.confirm?"SHIFT:back":"SHIFT:undo",C_BLACK,159);
     if(dp.confirm) {
         static const ChoiceLayout menu={65,43,94,27,3,CHOICE_TAB,3,1,0,6,10,8,157,-15,7};
         choice_frame(&menu,"Start battle?");
         choice_row(&menu,0,"Start Battle",C_BLACK);choice_row(&menu,1,"Return",C_BLACK);
         choice_cursor_animated(&menu,dp.confirm-1,rt_frame);
     } else if(dp.note) {
-        static const char *const notes[]={"","Not a legal tile","Tile occupied","Squad full","Ramza must deploy","Save failed","An egg cannot fight","Unit away on mission","No way out of this one"};
+        static const char *const notes[]={"","Not a legal tile","Tile occupied","Squad full","Ramza must deploy","Save failed","An egg cannot fight","Unit away on mission","No way out of this one","In the other squad","Place one here first"};
         // over the plate, never over the grid: drawn there it hid the units placed behind
         // it, which read as taken off (3DS KCK_05)
         draw_rect(12,9,136,21,C_BLACK);draw_rect(13,10,134,19,C_WHITE);

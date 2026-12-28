@@ -68,6 +68,10 @@
     {
       "band": 16,
       "prefix": "6"
+    },
+    {
+      "band": 17,
+      "prefix": "7"
     }
   ],
   "persistent_guests": [
@@ -110,6 +114,16 @@
       "route": "6",
       "slot": 0,
       "id": 4
+    },
+    {
+      "route": "7",
+      "slot": 0,
+      "id": 4
+    },
+    {
+      "route": "7",
+      "slot": 1,
+      "id": 7
     }
   ],
   "rumor_events": [
@@ -228,6 +242,22 @@
       "program": "scene",
       "argument": 21,
       "skip_flag": 10
+    },
+    {
+      "program": "deploy",
+      "argument": 1700,
+      "skip_flag": 13,
+      "from_map": true
+    },
+    {
+      "program": "battle",
+      "argument": 1700,
+      "skip_flag": 13
+    },
+    {
+      "program": "scene",
+      "argument": 25,
+      "skip_flag": 14
     },
     {
       "program": "scene",
@@ -368,6 +398,13 @@
     "ff6a",
     "ff6i",
     "ff6d",
+    "ff7v0",
+    "ff7v1",
+    "ff7v2",
+    "ff7v3",
+    "ff7a",
+    "ff7i",
+    "ff7d",
     "ffgo",
     "ffsv"
   ],
