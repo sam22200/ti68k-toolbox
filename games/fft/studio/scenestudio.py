@@ -1031,6 +1031,37 @@ def _scene_poses(ss, sid):
     return out
 
 
+def owned(m, sid=None):
+    """What the game already holds of map m, read before anything is ripped (the user, 2026-12-28:
+    « faut que tu fasses ces checks avant »): [(what, what to do with it)]. sid: the scene about
+    to be ripped, left out of the list."""
+    import scene_stage
+    import scenes as packed
+    out, route = [], scene_stage.battle_route(m)
+    if route:
+        out.append(('the battle of route %s is fought on map %d' % (route, m),
+                    'its four views are in the package: read them in place, 0 byte, with their scrolls and turns'))
+    in_game = {shot.split('.')[0]: scene_stage.record(shot) for shot in ['001', '007'] +
+               [x for c in packed.CHAPTER for x in scene_stage.shots(c[0])]}
+    for s in catalogue():
+        if s['map'] != m or s['scene'] == sid:
+            continue
+        if s['kind'] == 'battle':
+            if not route:
+                out.append(('battle %s is fought on map %d, not in the package yet' % (s['scene'], m),
+                            'rip the battle first: this scene shows its views'))
+            continue
+        r = next((r for k, r in in_game.items() if k.split('@')[0] == s['scene']), None)
+        if r:
+            out.append(('scene %s shows map %d in the game: view %d, trim %s, window %s' % (s['scene'], m, r['view'], r['trim'], r['window']),
+                        'take the same view, trim, outline and window: one stored picture (scenes.linked)'))
+        else:
+            cut = value(s['scene'], 'trim')
+            out.append(('scene %s will show map %d too%s' % (s['scene'], m, ', trim %s' % cut if cut else ''),
+                        'rip both on one view, trim, outline and window: one stored picture (scenes.linked)'))
+    return out
+
+
 def gates(sid):
     """The three preconditions of a scene rip (the user, 2026-12-19), each approved by the
     user in a tool: 1. the view (this Studio's map step: view, trim and frame approved, not a

@@ -15,7 +15,9 @@ records (games/fft/manifest/scenes/SSS.json) and log to games/fft/x/studio/scene
                                           back byte for byte (exit 1 otherwise)
   fft-scenes crop S...                    propose the final film's own crop: its view, the walls cut
                                           there, its window (a user's decision stays)
-  fft-scenes gates S                      the three preconditions of a scene rip: view, characters,
+  fft-scenes owned S|map:N                BEFORE any rip: what the game already holds of its map (a battle's
+                                          views, another scene's picture), never to be stored twice
+  fft-scenes gates S                      the same, then the three preconditions of a scene rip: view, characters,
                                           poses (exit 1 while one is missing)
   fft-scenes render S ps1|ti ROT FILE     a view of the scene map under the record's trim
   fft-scenes camera S                     the script's camera (CAMERA instructions, read from the
@@ -54,6 +56,11 @@ def value(text):
         return text
 
 
+def show_owned(have):
+    for what, do in have or [('nothing of this map', 'a picture of its own')]:
+        print('0 owned  %s\n         -> %s' % (what, do))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -67,6 +74,7 @@ def main():
     p.add_argument('--note', default='')
     p = sub.add_parser('rip'); p.add_argument('scene')
     p = sub.add_parser('gates'); p.add_argument('scene')
+    p = sub.add_parser('owned'); p.add_argument('scene')
     p = sub.add_parser('crop'); p.add_argument('scenes', nargs='+')
     p = sub.add_parser('camera'); p.add_argument('scene')
     p = sub.add_parser('render'); p.add_argument('scene'); p.add_argument('kind', choices=('ps1', 'ti'))
@@ -136,7 +144,10 @@ def main():
         import scenepilot
         for x in a.scenes:
             print(x, 'proposed: ' + (', '.join(scenepilot.propose_crop(x.lower().zfill(3))) or 'nothing new'))
+    elif a.cmd == 'owned':
+        show_owned(sc.owned(int(a.scene[4:])) if a.scene.startswith('map:') else sc.owned(sc.scene(s)['map'], s))
     elif a.cmd == 'gates':
+        show_owned(sc.owned(sc.scene(s)['map'], s))
         g = sc.gates(s)
         print('1 view   %s%s' % ('ok' if g['view']['ok'] else 'MISSING', '' if g['view']['ok'] else ': ' + ', '.join(g['view']['missing'])))
         for n, k in ((2, 'characters'), (3, 'poses')):

@@ -196,13 +196,18 @@ def chapter():
     import scene_pack
     import scenestudio
     pool = scene_pack.PoseBank({sid: scene_stage.poses(sid)[0] for sid in ['007'] + [s for c in CHAPTER for s in scene_stage.shots(c[0])]})
-    sets = []
+    sets, pictures = [], {}
     for sid, event, flag in CHAPTER:
         steps = []
         for shot in scene_stage.shots(sid):
             ids = {b[5][0] for b in scene_stage.record(shot)['beats'] if b[5]}
             pan, fields, poses, water = scene_stage.compiled(shot, event, {m: scenestudio.line_text(event, m) for m in ids}, 'ffsr', pool)
             rain, view = scene_stage.record(shot).get('rain'), scene_stage.battle_view(shot)
+            if not view:                        # one map, one view: one picture (the user, 2026-12-28)
+                where = scenestudio.scene(scene_stage.whole(shot))['map'], scene_stage.record(shot)['view']
+                other, picture = pictures.setdefault(where, (shot, fields[0]))
+                assert picture == fields[0], ('scenes %s and %s store two pictures of map %d, view %d: give them the same trim, '
+                                              'outline and window (fft-scenes owned %s)' % (other, shot, *where, shot))
             steps += (scene_stage.turn(shot) + scene_stage.split(shot) + ([(WATER, 0, [water])] if water else []) +
                       ([(RAIN, 0, [rain])] if rain is not None else []) + ([(VIEW, view[0], view[1:])] if view else []) + [(PLAY, pan, fields)])
         sets.append(steps + ([(FLAG, 0, [flag])] if flag else []))
