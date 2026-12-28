@@ -39,6 +39,7 @@ from scene_stage import ascii_text, bank_frames  # noqa: E402
 
 TI_HZ = 32
 EVENT = 14
+FLASH = 0x40                            # a beat that opens on a flash (scene.c)
 SET, BANK = 'ffs3', 'ffsq'
 GFX0 = 12                                    # gfx 12: a glide over the beat's hold, no walk cycle (beats.inc)
 SLOTS = 13                                   # scene.c's ACTOR_SLOTS (NUNIT + 2)
@@ -562,6 +563,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         if only is not None:
             return tuple(a for _, a in acts)
         gone = {c for ep in now for c in ep['cids']}
+        hide = sp.CUT.get(st.sid, {}).get('hide', ())       # hidden whole by what stands in front (beats.inc)
         for cid in cast:
             if cid in gone:
                 continue
@@ -583,7 +585,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                                         strip_of(st.who[cid]['sheet'], shown, flip, h))))
                 continue
             who_[slot[cid]] = cid
-            acts.append((near, (slot[cid] << 4 | gfx[cid], (min(63, max(0, dep)) << 2) | (2 if flip else 0),
+            acts.append((near, (slot[cid] << 4 | gfx[cid], (min(63, max(0, dep)) << 2) | (2 if flip else 0) | (st.who[cid]['sheet'] in hide),
                                 int(round(sx)) - fx, int(round(sy)) - fy,
                                 key_of(st.who[cid]['sheet'], shown, flip))))
         owner[t] = who_
@@ -610,8 +612,8 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                     held.setdefault(sg.shown(ep, u), []).append((v - u, u))
             if held:
                 u = max(held.values(), key=lambda h: sum(d for d, _ in h))[0][1]
-                whole.update({k: None for k in ep['slots']})
-                whole.update({a[0] >> 4: a for a in state(mid, ep, u)})
+                strips = list(state(mid, ep, u))
+                whole.update({k: strips for k in ep['slots']})
         for u, v in zip(inside, cuts):
             theirs = owners(u)
             here = {a[0] >> 4: a for a in states.get(u) or state(u) if theirs.get(a[0] >> 4) == mine.get(a[0] >> 4)}
@@ -622,8 +624,8 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         out = []
         for a in state(mid):
             if a[0] >> 4 in whole:                 # its strips together, where the first one was
-                out += [b for b in whole.values() if b]
-                whole = dict.fromkeys(whole)
+                out += whole[a[0] >> 4]            # (each body at its own depth: 02A, a sword on the floor
+                whole[a[0] >> 4].clear()           # came before Wiegraf during the lines alone)
                 continue
             w = {k: v for k, v in seen.get(a[0] >> 4, {}).items() if k is not None}
             key = max(w, key=w.get) if w else (a[1] & 2, a[4])
@@ -647,7 +649,8 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                    | {ln['t'] for ln in st.lines} | turns)
     states = {t: state(t) for t in times}
     opened = {t: st.line_at(t) is not None for t in times}
-    times = sorted(set(times) | {tc for tc, _, _ in st.ps1_cam if times[0] < tc < st.end})
+    flashes = sp.CUT.get(st.sid, {}).get('flash', ())
+    times = sorted(set(times) | {tc for tc, _, _ in st.ps1_cam if times[0] < tc < st.end} | set(flashes))
     for t in times:
         if t not in states:
             states[t], opened[t] = state(t), st.line_at(t) is not None
@@ -697,11 +700,11 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         acts = states[t]
         # a hold ends where the stage changes, a line opens or the PS1 camera moves by a
         # window step (8 px): the TI window pans with the PS1's, not in one jump at its end
-        nxt = next((u for u in times[k + 1:] if states[u] != acts or opened[u] or camkey(u) != camkey(t)), st.end)
+        nxt = next((u for u in times[k + 1:] if states[u] != acts or opened[u] or u in flashes or camkey(u) != camkey(t)), st.end)
         frames = max(1, int(round(nxt * TI_HZ)) - cum)
         t0 = cum / TI_HZ
         cum += frames
-        first = owners(t)
+        first, starts = owners(t), t0
         # a slot that changed hands: one frame's beat puts it there (a longer hold would glide it)
         jump = beats and frames > 1 and any(last.get(k, w) != w for k, w in first.items())
         # glued bodies come or go in slots of their own: the player lets one new actor in per
@@ -728,9 +731,10 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             t_end = min(st.end, t0 + h / TI_HZ)
             end, then = state(t_end), owners(t_end)
             there = {a[0] >> 4: a for a in end if then.get(a[0] >> 4) == first.get(a[0] >> 4)}
-            aim = tuple((a[0], there[a[0] >> 4][1] & ~2 | a[1] & 2) + there[a[0] >> 4][2:4] + a[4:]
+            # as near as the nearer end: the floor he leaves was drawn over whoever goes to the back (02A, Ramza)
+            aim = tuple((a[0], max(there[a[0] >> 4][1] & ~3, a[1] & ~3) | a[1] & 3) + there[a[0] >> 4][2:4] + a[4:]
                         if a[0] >> 4 in there else a for a in acts)   # the pose and its flip: the start's
-            beats.append(dict(event=EVENT, actors=aim, hold=h, speaker='', text='', t=t, line=None,
+            beats.append(dict(event=EVENT | (FLASH if t in flashes and t0 == starts else 0), actors=aim, hold=h, speaker='', text='', t=t, line=None,
                               tc=t0 + h / TI_HZ, ends=ends(max(t, lit), t_end)))
             t0 += h / TI_HZ
             frames -= h
@@ -845,7 +849,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         b['pan'] = (b['win'][0] - ox) | b['vstep'] & 7
         b['actors'] = tuple((g, f, x - ox, y - oy - sky, q) for g, f, x, y, q in b['actors'])
     splits = far_pairs(st, beats, slot, ox, oy + sky)
-    planes = spic.window(p['planes'], fx + ox, fy + oy + sky, pw, ph - sky).tobytes()
+    planes = spic.window(p['planes'], fx + ox, fy + oy + sky, pw, ph - sky, p['around']).tobytes()
     stride = pw // 8 | (ph - sky - 100) // 8 << 8 | (sky // 8 & 7) << 13 | (sky // 8 >> 3) << 6
     # the beats' bank (opening_assets.dialogue's layout), one STORY step
     blob = []
@@ -855,7 +859,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                  window=dict(x=fx + ox, y=fy + oy + sky, w=pw, h=ph - sky, sky=sky),
                  poses=[p for _, p in sorted([(k, [int(p[0]), p[1], bool(p[2])]) for p, k in logical.items()] +
                                              [(k, ['half', p[3], int(p[0]), p[1], bool(p[2])]) for p, k in strips.items()] + list(group_pose.items()))],
-                 beats=[[b['hold'], b['event'] >> 7, b['pan'] & ~7, b['vstep'], [list(map(int, a)) for a in b['actors']],
+                 beats=[[b['hold'], b['event'] >> 7 | (b['event'] & FLASH) >> 5, b['pan'] & ~7, b['vstep'], [list(map(int, a)) for a in b['actors']],
                          [b['line'], *b['page']] if b['text'] else None] for b in beats])
     (out / 'stage.json').write_text(json.dumps(stage))
     parts = dict(planes=planes, stride=stride, cols=pw // 8, rows=ph - sky, pan=beats[0]['pan'],
@@ -1028,10 +1032,9 @@ def record(sid, log=print):
                     r['poses'].append(a[4])
                 a[4] = r['poses'].index(a[4])
         r['beats'] += end[1]
-    w = r['window']                                 # the white rows on top are sky, never stored: a battle's bank
-    import scene_picture as spic                    # starts at its first drawn row (the end of 003 rises 120 rows)
-    top = spic.window(sc.scene_picture(sp.part(sid)[0], r['view'], trim=r['trim'], outline=r['outline'])['planes'][:2], w['x'], 0, w['w'], w['y'] + w['h'])
-    up = max(0, int(np.nonzero(top.any(axis=(0, 2)))[0][0]) - w['y'])
+    w = r['window']                                 # the blank rows on top are sky, never stored: a battle's bank
+    blank = sc.scene_picture(sp.part(sid)[0], r['view'], trim=r['trim'], outline=r['outline'])['blank']     # starts at its
+    up = max(0, int(np.nonzero(~blank[:, w['x']:w['x'] + w['w']].all(1))[0][0]) - w['y'])      # first drawn row (the end of 003 rises 120 rows)
     if up:                                          # (the camera goes down in 8-row steps: moved by 4 rows at most)
         w.update(y=w['y'] + up, h=w['h'] - (up + 4) // 8 * 8, sky=w['sky'] + (up + 4) // 8 * 8)
     for b in r['beats']:

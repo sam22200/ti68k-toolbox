@@ -14,8 +14,10 @@ Nothing ships from here: scenebatch.hold draws only the pictures the user has ap
 (manifest/scene_poses.json, `groups`)."""
 import contextlib
 import hashlib
+import json
 import struct
 from fractions import Fraction
+from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
@@ -78,7 +80,7 @@ def overlap(a, b):
 def drawn(st):
     """{t: {cid: body}}: at each sample seen from the TI's view, what the PS1 draws of each actor."""
     import scenepilot as sp
-    out = {}
+    out, sub = {}, sp.CUT.get(st.sid, {}).get('sub', {})
     for cid, samples in st.tr.items():
         for s in samples:
             # (the PS1's picture is 256 x 240, its x from 128: a pair riding off it needs no picture)
@@ -86,6 +88,7 @@ def drawn(st):
                 continue
             w, z = st.who[cid], s['zoom'] / 4096
             pid = sp.pose_of(w, s['frame'], s['anim'])
+            pid = sub.get((w['sheet'], pid), pid)
             if s['mount'] == 1 and not str(pid).startswith('E'):
                 pid = 'M%d' % s['frame']           # in the saddle
             try:
@@ -144,6 +147,16 @@ def blade(arm, flip, scale):
     out[ndimage.binary_dilation(thick)] = 3
     out[thick] = 0
     return out
+
+
+BLADES = json.loads((Path(__file__).parent.parent / 'manifest/scene_blades.json').read_text())
+
+
+def blades(sheet, pid):
+    """The swords drawn in an event pose, [tip x, y, guard x, y] in source pixels from the feet: at the
+    TI's size they were a broken black line, or cut by the 16 columns (the user, 2026-12-28: « rends
+    bien visibles les épées »)."""
+    return BLADES.get(str(sheet), {}).get(str(pid), [])
 
 
 def linked(a, b):
@@ -229,6 +242,11 @@ def picture(bodies, lead, seam=False):
             for over, w in arms:
                 if over:
                     out[w >= 0] = w[w >= 0]
+            if not part:
+                for x0, y0, x1, y1 in blades(sheet, pid):
+                    ax, ay = b['at'][0] - at[0], b['at'][1] - at[1]
+                    out = bright(out, *(int(round(v * look['scale'])) for v in
+                                        (ax + (-x0 if flip else x0), ay + y0, ax + (-x1 if flip else x1), ay + y1)))
     return out
 
 
@@ -243,14 +261,18 @@ def together(bodies):
     return g
 
 
+POINT = 2.5                     # TI pixels of a blade's point, one pixel wide: it tapers (the user, 2026-12-28)
+
+
 def bright(g, x0, y0, x1, y1):
-    """A sword drawn in its bearer's body, a black line once converted: its blade again, white, two
-    pixels wide, ringed in black, and the white outline around it. From the feet, in TI pixels."""
-    on = np.zeros(g.shape, bool)
+    """A sword drawn in its bearer's body, a black line once converted: its blade again, white, one
+    pixel wide (two read as a club: the user, 2026-12-28), ringed in black, its point the black line
+    alone, and the white outline around it. From the feet, in TI pixels."""
+    on, tip = np.zeros((2, *g.shape), bool)
     for t in np.linspace(0, 1, 41):
         x, y = int(x0 + (x1 - x0) * t + SIZE // 2), int(y0 + (y1 - y0) * t + FOOT)
-        on[y, x:x + 2] = True
-    ring = ndimage.binary_dilation(on) & ~on
+        (on if np.hypot(x1 - x0, y1 - y0) * t >= POINT else tip)[y, x] = True
+    ring = (ndimage.binary_dilation(on) | tip) & ~on
     out = g.copy()
     out[ring], out[on] = 3, 0
     out[ndimage.binary_dilation(on | ring) & (out < 0)] = 0
@@ -317,6 +339,8 @@ def lying(st, shots, times, found):
         if k not in wide:
             if ss.fmb_of(k[0]) or not str(k[1]).startswith('E'):
                 wide[k] = False
+            elif blades(*k):                       # its sword leaves the frame
+                wide[k] = True
             else:
                 g, err = ss.ti_frame(*k)
                 wide[k] = 'does not fit' in (err or '') if g is None else held[k] >= WIDE_HELD and \

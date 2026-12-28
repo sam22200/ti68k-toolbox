@@ -18,6 +18,11 @@ static void actor_flip(u8 *p)
         : "+a"(a0) : "a"(a1), [n] "i"(UNIT_FB / 4 - 1) : "d0", "d1", "d2", "memory", "cc");
 }
 #endif
+#ifdef ACTOR_OWN                        // in RAM already, a 208-byte copy: a glued body's strips change together
+#define ACTOR_WAITS(id) (!ACTOR_OWN(id))
+#else
+#define ACTOR_WAITS(id) 1
+#endif
 static const u8 *actor_frame(u16 logical, u8 slot)
 {
     u16 frame_key = ACTOR_KEY(logical), id = frame_key & 0x7FFF, best = 0;
@@ -30,11 +35,11 @@ static const u8 *actor_frame(u16 logical, u8 slot)
         // Animation alone can wait a frame (its pose still cached); a new actor never
         // borrows another's appearance. One ordinary miss per frame bounds decompression.
         e = W->actor_ent[slot];
-        if (!W->actor_budget && W->actor_key[slot] != 0xFFFF && slot < ACTOR_UNITS && ac_key[e] == W->actor_key[slot]) {
+        if (ACTOR_WAITS(id) && !W->actor_budget && W->actor_key[slot] != 0xFFFF && slot < ACTOR_UNITS && ac_key[e] == W->actor_key[slot]) {
             ac_age[e] = W->ac_now;
             return (const u8 *)acache[e];
         }
-        if (W->actor_budget) W->actor_budget--;
+        if (ACTOR_WAITS(id) && W->actor_budget) W->actor_budget--;
         ZB(20);
         // The least recently drawn entry: never one drawn this frame (AC_N > 13 actors).
         for (e = 0; e < ac_live; e++) {

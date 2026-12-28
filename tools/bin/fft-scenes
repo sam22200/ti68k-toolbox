@@ -19,6 +19,8 @@ records (games/fft/manifest/scenes/SSS.json) and log to games/fft/x/studio/scene
                                           views, another scene's picture), never to be stored twice
   fft-scenes gates S                      the same, then the three preconditions of a scene rip: view, characters,
                                           poses (exit 1 while one is missing)
+  fft-scenes variants S FILE              the sheet the user chooses the scene's look from: without lines, edges,
+                                          edges and objects, each in five tones (outline's `tone`)
   fft-scenes render S ps1|ti ROT FILE     a view of the scene map under the record's trim
   fft-scenes camera S                     the script's camera (CAMERA instructions, read from the
                                           disc): each shot's point on the TI canvas, its frames,
@@ -77,6 +79,7 @@ def main():
     p = sub.add_parser('owned'); p.add_argument('scene')
     p = sub.add_parser('crop'); p.add_argument('scenes', nargs='+')
     p = sub.add_parser('camera'); p.add_argument('scene')
+    p = sub.add_parser('variants'); p.add_argument('scene'); p.add_argument('file')
     p = sub.add_parser('render'); p.add_argument('scene'); p.add_argument('kind', choices=('ps1', 'ti'))
     p.add_argument('rot', type=int); p.add_argument('file')
     p = sub.add_parser('notes'); p.add_argument('scene', nargs='?')
@@ -129,6 +132,10 @@ def main():
         rep = sc.rip(s)
         if not rep.get('shipped', {}).get('equal', True):      # a shipped scene must come back whole
             sys.exit('rip %s: differs from %s' % (s, rep['shipped']['file']))
+    elif a.cmd == 'variants':
+        import scenevariants
+        print('ringed: ' + (', '.join(scenevariants.sheet(s, a.file)) or
+                            'nothing found: look at the picture and name the objects by hand'))
     elif a.cmd == 'camera':
         import scenecam
         scenecam.sc = sc

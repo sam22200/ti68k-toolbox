@@ -122,7 +122,8 @@ assert sc._valid('trim', dict(view=2, walls=1, hmax=8, caps=1)) == dict(view=2, 
 fake = np.arange(40, dtype=np.uint8)[None, None, :].repeat(212, 1).repeat(6, 0) + 1
 real_picture = sc.scene_picture
 sc.scene_picture = lambda sid, rot=None, trim='record', canvas=None, outline=None: dict(
-    grey=np.zeros((212, 320), np.uint8), planes=fake, canvas=(64, 212), found=(np.full((212, 320), -1), []))
+    grey=np.zeros((212, 320), np.uint8), planes=fake, canvas=(64, 212), around=0,
+    blank=np.zeros((212, 320), bool), found=(np.full((212, 320), -1), []))
 assert sc.frame_value('001') == dict(x=-24, y=48, w=224), 'the shipped window when none is decided'
 packed = []
 pack, extract.zx0pack.pack = extract.zx0pack.pack, lambda raw: packed.append(raw) or b'z'
@@ -692,15 +693,16 @@ assert 'carte de scène' in str(trial.trial(23, run=False)), 'no battle to try t
 # the visual design rules (skill fft-visual-design): a shipped scene on a map of its own has its edges
 # and its main objects ringed. The furniture finder misses what touches a wall or the ground's mesh (the
 # mill's chests): an empty list means « look at the picture and name them », never « there are none ».
-OWED = {'001', '007', '025'}                       # shipped before this check: only ever shrinks
-EDGES_ONLY = {'044', '04c', '02a'}                 # the user, 2026-12-28: « A », the edges alone (the mill, the cellar)
+OWED = set()                                       # shipped before this check: only ever shrinks
+PLAIN = {'025'}                                    # the user's own choice, 2026-12-28: « 025 - go e1 », no line at all
+EDGES_ONLY = {'044', '04c', '02a', '001', '007'}   # the user, 2026-12-28: the edges alone (« A » the mill, « e2 » the others)
 PAINTED = {'01c'}                                  # its own painter's edges (tools/igros_scene.py)
 
 
 def unruled(sid, rec):
     """What a stage record lacks of the mandatory rules, None when it follows them."""
-    if sc.battle_map(sid.partition('@')[0]) or sid in PAINTED:
-        return None                                # a battle map's rip has them
+    if sc.battle_map(sid.partition('@')[0]) or sid in PAINTED | PLAIN:
+        return None                                # a battle map's rip has them; the user's exception
     o = rec['outline'] or {}
     return 'edges' if not o.get('edges') else None if o.get('objects') or sid in EDGES_ONLY else 'main objects'
 
@@ -713,4 +715,34 @@ stages_ = {f.stem: json.loads(f.read_text()) for f in (Path(sc.__file__).parent.
 lacks_ = {k: unruled(k, r) for k, r in stages_.items() if unruled(k, r)}
 assert not {k: v for k, v in lacks_.items() if k not in OWED}, 'visual design rules not followed: %s' % lacks_
 assert OWED <= set(lacks_), 'done, take them out of OWED: %s' % (OWED - set(lacks_))
+# an indoor scene is black where the source draws nothing, with a light grey line round the room; the
+# black foot goes with it, a small gap inside stays without a line
+grey_, blank_ = np.zeros((60, 60), np.uint8), np.ones((60, 60), bool)
+blank_[20:40, 20:40], blank_[30, 30] = False, True
+grey_[40:44, 20:40] = 3                                   # a foot under the floor
+in_ = __import__('scene_picture').indoors(grey_, blank_)
+assert (in_[blank_] == 3).all() and (in_[20:40, 20] == 1).all() and (in_[39, 20:40] == 1).all()
+assert (in_[21:39, 21:39][~blank_[21:39, 21:39]] == 0).all()
+# 02A: Elmdor lies wounded and Gustav ends on the floor, poses lower than their cell (both stood, 2026-12-28)
+import spritestudio as ss_  # noqa: E402
+assert ss_.lift_of(27, 'E13:214') == (4, False) and ss_.lift_of(100, 'E12:227') == (0, True)
+assert ss_.lift_of(100, '23') == (4, False) and ss_.lift_of(100, 'E12:210') == (0, False)
+assert ss_.ti_frame(27, 'E13:214')[0] is not None and ss_.ti_frame(100, 'E12:229')[0] is not None
+# a sword in a scene is a white line one pixel wide, ringed in black (the user, 2026-12-28), and its poses exist
+import scenegroups  # noqa: E402
+g_ = scenegroups.bright(np.full((scenegroups.SIZE, scenegroups.SIZE), -1), -12, -10, -2, -10)
+row_ = scenegroups.FOOT - 10
+assert (g_[row_, 23:29] == 0).all() and (g_[[row_ - 1, row_ + 1]][:, 23:29] == 3).all(), g_[row_ - 2:row_ + 3]
+for sheet_, poses_ in scenegroups.BLADES.items():
+    for pose_, lines_ in poses_.items() if sheet_ != 'note' else ():
+        assert ss_.ps1_rgba(int(sheet_), pose_)[..., 3].any() and all(len(l_) == 4 for l_ in lines_), (sheet_, pose_)
+assert scenepilot.CUT['02a']['flash'] and scenepilot_ti.FLASH == 0x40         # the mortal blow
+# a character the user has settled gets no sheet of looks
+import lookvariants  # noqa: E402
+for key_ in ('bom', 'behi'):
+    try:
+        lookvariants.sheet(key_, '/dev/null')
+    except ValueError:
+        continue
+    raise AssertionError(key_)
 print('scenes: records, decisions, notes, timeline, trim, rip, gates and 3DS client, camera, outline, pilot: OK')

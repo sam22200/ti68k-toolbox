@@ -108,12 +108,14 @@ static u8 pic_sky;
 // A STORY picture's stride word: its byte columns in bits 0-5 (40 at most); bits 8-12 the
 // 8-row steps it is taller than the screen (the placement extractor's vertical scroll; 0: 100
 // rows, 31: 348); its sky in 8-row steps, low 3 bits in 13-15, high 2 in 6-7 (248 rows at
-// most): white rows drawn above the picture, never stored (the PS1 camera opening in the sky
+// most): blank rows drawn above the picture, never stored (the PS1 camera opening in the sky
 // and coming down to the ground, or going back up at the end: 9 of the 17 chapter I scenes,
 // 035 by 260 rows)
 #define PIC_COLS(w) ((u16)((w) & 63))
 #define PIC_ROWS(w) ((u16)(100 + (((w) >> 8) & 31) * 8))
 #define PIC_SKY(w) ((u8)((((w) >> 13) | (((w) >> 3) & 0x18)) << 3))
+// The sky's colour: black over an indoor picture, black around, so in its first corner; else white
+#define PIC_AROUND ((vbuf[0] & vbuf[pic_plane]) == 255 ? 255 : 0)
 static void pic_shape(u16 w)
 {
     pic_word = w; pic_stride = PIC_COLS(w); pic_rows = PIC_ROWS(w); pic_sky = PIC_SKY(w);
@@ -405,14 +407,20 @@ static void turn_picture(void)
 
 static void advance(void)
 {
-    u8 event = opening_beat()[0];
+    u8 event = opening_beat()[0], i;
+    const u8 *a;
     if (st.open_beat + 1 < OPENING_BEATS) {
         st.open_beat++;
         // bit 7 of a beat's event: its dialogue box at the top (the placement extractor
-        // puts it where it hides fewer actors); the event is the low seven bits
-        if (!((opening_beat()[0] ^ event) & 0x7F)) {
+        // puts it where it hides fewer actors); the event is the low six bits,
+        // bit 6 a flash (scene_flash)
+        if (!((opening_beat()[0] ^ event) & 0x3F)) {
             opening_dialog_reset(); st.open_top = opening_beat()[0] >> 7;
             if(turn_step&&st.open_beat>=turn_step[1])turn_picture();
+            // a one-frame beat puts a changed slot in its place: there on this very frame, or a
+            // glued body's new strips were drawn once at the old ones' feet (02A)
+            else if(opening_beat()[2]==1)for(i=0,a=opening_beat()+4;i<BEAT_N(opening_beat());i++,a+=8)
+                if((a[0]&15)==12){W->feet[a[0]>>4].x=(s16)RD16(a+2,0);W->feet[a[0]>>4].y=(s16)RD16(a+4,0);}
             return;
         }
         st.open_beat--;                 // another event's: never seen in this one's fade
@@ -766,7 +774,7 @@ static void overlay_wipe(u8 y0, u8 y1, s16 front)
         s16 r = (s16)row + st.open_vpan;              /* < 0: the sky, blank */
         u16 at = (u16)(r < 0 ? 0 : r) * pic_stride + (st.open_pan >> 3);
         for (k = 0; k < 20; k++) {                       /* draw_picture's row, then qshade */
-            u8 a = r < 0 ? 0 : vbuf[at + k], b = r < 0 ? 0 : vbuf[pic_plane + at + k];
+            u8 a = r < 0 ? PIC_AROUND : vbuf[at + k], b = r < 0 ? a : vbuf[pic_plane + at + k];
             bl[k] = (u8)(b | ~a); bd[k] = (u8)(b | a);
             if (dark) { a = bl[k]; b = bd[k]; bl[k] = (u8)(b | ~a); bd[k] = (u8)(b | a); }
         }
@@ -840,7 +848,7 @@ static void draw_picture(void)
     if(st.open_fade>=DISSOLVE){draw_dissolve();i=CAPTION_ROWS;}
     if(st.open_vpan<0){                     // the sky above the picture: blank rows
         i=(u8)(st.open_vpan<-100?100:-st.open_vpan);
-        memset(rt_light,0,(u16)i*RT_PBYTES);memset(rt_dark,0,(u16)i*RT_PBYTES);
+        memset(rt_light,PIC_AROUND,(u16)i*RT_PBYTES);memset(rt_dark,PIC_AROUND,(u16)i*RT_PBYTES);
     }
     for(;i<100;i++) {
         u16 at=(u16)(i+st.open_vpan)*pic_stride+(st.open_pan>>3);
@@ -965,6 +973,21 @@ static void draw_narration(void)
     }
 }
 
+// A mortal blow's flash (a beat's bit 6; the user, 2026-12-28), an eighth of a second as on the PS1:
+// the picture two levels lighter, then one.
+static void scene_flash(u8 most)
+{
+    u8 r, w;
+    for (r = 0; r < 100; r++) {
+        PlaneWord *l = (PlaneWord *)((u8 *)rt_light + (u16)r * RT_PBYTES), *d = (PlaneWord *)((u8 *)rt_dark + (u16)r * RT_PBYTES);
+        for (w = 5; w; w--, l++, d++) {
+            u32 a = *l, b = *d;
+            *l = most ? a & b : b & ~a;
+            *d = most ? 0 : a & b;
+        }
+    }
+}
+
 void game_render(void)
 {
     u8 i;
@@ -1034,6 +1057,7 @@ void game_render(void)
             // both): a frame or two later, never both in one frame.
             if (W->dialog_drawn != 0xFFFF || W->actor_budget) { ZB(22); opening_dialog_draw(); ZE(22); }
         }
+        else if ((b[0] & 0x40) && st.open_clock < 4) scene_flash(st.open_clock < 2);
     }
     if (st.open_fade && st.open_fade < DISSOLVE) scene_fade(st.open_fade);
     if(st.skip_ask)scene_skip_draw(st.skip_ask,rt_frame);

@@ -264,7 +264,9 @@ def compiled(sid, event, lines, bank, pool=None, part=None):
         still, fall = (a[cut] for a in igros_scene.scene_water(p, m, rec['water']))
         assert still.shape == (w['h'], w['w']), 'the window leaves the canvas'
         water = igros_scene.water_record(fall, igros_scene.glints(still, p['grey'][cut]), igros_scene.SPEED[m])[0]
-    planes = scene_picture.window(p['planes'], w['x'], w['y'], w['w'], w['h']).tobytes()
+    planes = scene_picture.window(p['planes'], w['x'], w['y'], w['w'], w['h'], p['around']).tobytes()
+    around = planes[0] & planes[w['w'] // 8 * w['h']] == 255        # what scene.c fills the sky with (PIC_AROUND)
+    assert not w['sky'] or around == bool(p['around']), 'scene %s: its picture does not start on what is around it' % sid
     pool = pool or scene_pack.PoseBank({sid: new})
     chunks, number = pool.pick(new) if new else ([], {})
     keys = [(0x8000 if flip else 0) | (k if k < old else scene_pack.OWN | number[new[k - old]]) for k, flip in table]
@@ -275,7 +277,7 @@ def compiled(sid, event, lines, bank, pool=None, part=None):
         shown = rec.get('speakers', {})
         speaker = shown.get(str(line[0]), shown.get(speaker, speaker)) if line else ''
         actors = [a[:4] + [a[4] & WALK | pose[a[4] & ~WALK]] for a in actors] if part else actors
-        blob.append(beat(event | (0x80 if top else 0), hold, x, vstep, actors, ascii_text(speaker),
+        blob.append(beat(event & 0x3F | top << 7 & 0x80 | (top & 2) << 5, hold, x, vstep, actors, ascii_text(speaker),
                          ascii_text(text)[line[1]:line[2]] if line else ''))
     script = scene_pack.script(scenes.beat_block(blob), keys, bank if new else '', chunks, len(planes))
     stride = w['w'] // 8 | (w['h'] - 100) // 8 << 8 | (w['sky'] // 8 & 7) << 13 | (w['sky'] // 8 >> 3) << 6

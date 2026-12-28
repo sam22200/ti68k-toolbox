@@ -476,8 +476,9 @@ def trimmed(polys, nx, nz, trim, rot=None):
     Studio's default crop, 2026-12-21; the shipped chapel has none, its picture byte for byte),
     whatever stands on those rows more than one unit above its tile's lowest polygon goes too:
     the flat tops of the cut walls, beams, sills and upper floors that stayed floating in
-    mid-air (the user: Lesalia's wall tops, Lionel's black bars, Bethla's floor slabs); the floor
-    stays. With "tops", those rows lose only what stands wholly above that height (the chapel's
+    mid-air (the user: Lesalia's wall tops, Lionel's black bars, Bethla's floor slabs), and so does
+    what lies within one unit of `hmax`, a wall's top with no floor under it on its tile (00D: a
+    black slab in front of Ramza by his father's bed, 2026-12-28); the floor stays. With "tops", those rows lose only what stands wholly above that height (the chapel's
     cornice, its walls whole up to the vault). None (every combat map): nothing.
 
     A scene map in the map Studio has a cut per view and scene, {views: {rot: [trim or None]}}:
@@ -508,6 +509,7 @@ def trimmed(polys, nx, nz, trim, rot=None):
             near_u = wu and u > (nx if rot in (0, 2) else nz) - wu - .01
             near_w = ww and w > (nz if rot in (0, 2) else nx) - ww - .01
             if (near_u or near_w) and (h.max() - h.min() > 1 or low and h.min() > low[(int(x), int(z))] + 1
+                                       or low and hmax is not None and h.min() >= hmax - 1
                                        or h.min() >= trim.get('tops', 1e9)):
                 out.add(i)
     return out
