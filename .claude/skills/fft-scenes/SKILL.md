@@ -166,6 +166,8 @@ scene, and the row before and after it**: the scenes between two battles are the
 TI's 160x100 cannot. Show them to the user, who picks normal or face to face per scene (`staging`,
 web or 3DS). Never for a shot and reverse shot the PS1 cuts between. On map beats the scene's
 record turns it on; a cinematic scene takes a `split` in its stage record (01C): `campaign/FACE_TO_FACE.md`.
+**Exception, decided (2026-12-28)**: lines said on the battlefield by two people far apart, whom one camera
+would visit in turn, take `"split": true` in `encounters.json`; the camera never goes back and forth.
 
 ## Checks
 

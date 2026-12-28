@@ -22,6 +22,8 @@ flows before starting Bar/Fur Shop or campaign extraction.
 
 **In battle (2026-12-28)** the cards and the Status plate show the same FMA1 portrait
 (`monster_formation_portrait`): until then a monster had a human's face there.
+The chocobo's is 6 rows higher than the review's (`monster_formation_bank.chocobo_up`; the user): the
+card's "Lv" hid its beak. The 15 others are untouched.
 
 ## Runtime behavior
 

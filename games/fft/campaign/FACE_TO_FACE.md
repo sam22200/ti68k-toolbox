@@ -153,9 +153,21 @@ It is the face to face above: no plate, no counts.
 - **Orbonne's gate** (003): events 4 and 5, one split over both.
 - **Gariland** (009): before the battle (event 10). The thieves stand on two levels, so a camp higher
   than `F2F_TALL` (48 px) is framed on its speaker too, as a wide one. Not the quarrel (event 11): by
-  Ramza's first turn both camps are on one screen and a split shows the same people twice; a cue
-  ignores `MS_FACE`, its one camera glides to the speaker. Nor after the victory: no enemy stands.
+  Ramza's first turn both camps are on one screen and a split shows the same people twice; its one
+  camera glides to the speaker. Nor after the victory: no enemy stands.
 - **Igros** (01C, in the scene player): Teta's group up at the door, Ramza's down by the stairs.
+
+- **The Windmill Shed** (046; the user, 2026-12-28: the camera going back and forth between Wiegraf and
+  Ramza was « un peu débile »): before, during (three cues) and after the battle. Rule: two people who
+  answer each other from afar in a battle get the split, never a camera that goes from one to the other.
+
+**Lines whose speakers are told** (`who` in `manifest/encounters.json`, `"split": true` there sets `MS_FACE`,
+on a cue too): the camps are those speakers alone, not everyone on the field. When they stand within
+72x26 px (`F2F_NEAR_W/H`) each half would show them both: nothing is split, one camera between them, which
+no line moves. The rest of the battle is drawn in both halves (`map_still`); a monster is not cut at the
+line, it shows only wholly on its side. A cue gives the speakers' facings back at its end
+(`st.open_next`). Measured on ti3ds-pc over Delita's cue: 19 images/s on average, 17 with the gliding
+camera; 10 at worst in both. `check_flow.py` (`windmill`): no camera moves from the first line to the last.
 
 **In the scene player**, a stage record's `split` {from, to, left, right} becomes a SPLIT step
 (`tools/scenes.py`) before the picture's. Over those beats the halves leave the scene's window for their
