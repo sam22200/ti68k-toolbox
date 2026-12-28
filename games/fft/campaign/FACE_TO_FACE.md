@@ -144,3 +144,11 @@ the PS1 frames together; when the PS1 cuts from one to the other (shot and rever
 the TI follows its camera like any scene (`studio/SCENE_STUDIO.md`, the placement
 extractor's windows). 11c: no staging. Chapter I: none either (02a's Ramza and Wiegraf fit
 in 100 rows; the seven face-to-face candidates of 315 lines all fit with the box placed).
+
+## Trials of 2026-12-27 (the user: a « VS » at Gariland, Orbonne's gate and Igros)
+
+Shown, not decided. Orbonne's gate: `MS_FACE` on event 4, as built. Gariland before the battle
+(event 10): the thieves stand on two levels, so a camp higher than `F2F_TALL` (48 px) is framed on
+its speaker too, as a wide one. Gariland's quarrel (event 11): by Ramza's first turn both camps are
+on one screen and the split shows the same people twice: one camera, gliding to the speaker. Igros
+(01C, a picture scene): `scene.c` has no split; the trial is a mock-up from two films of the scene.

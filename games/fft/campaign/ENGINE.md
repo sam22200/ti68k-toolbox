@@ -1221,7 +1221,8 @@ constant offsets.
   identical frame by frame; from the gate, only frame-counter phases differ (the dialogue's
   continuation blink, banner sweep, idle poses), the counter restarting with the program.
   The chain (then; now fftbat, M4 below): fftscn(0), fftopen, fftscn(1), fftgar (test door
-  99: fftopen(5), fftscn(1), fftgar(61)). The Academy is a scene of `ffs1` (its picture with the eight actors drawn in,
+  99: fftopen(5), fftscn(1), fftgar(61)). The Academy is a scene of `ffs1` (since
+  2026-12-27 played from its stage record `manifest/scenes/stages/007.json`, its people moving; before, its picture with the eight actors drawn in,
   15 beats; 4,142 bytes with the card instead of the Academy program and bank, ~13.6 KB);
   its dialogue now has the shared style (gradient, six lines, continuation blink; validated).
   Every dialogue shows a known speaker's portrait, framed beside the box (validated):
