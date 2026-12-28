@@ -13,7 +13,7 @@ State/Unit offsets come from the TI compiler itself (state_layout.c compiled wit
 cached in campaign/x/state_layout.json and rebuilt when fft.h changes). The battle's State is
 the AMS heap block of sizeof(State)+sizeof(BattleBag) bytes + malloc's handle word (battle_state).
 """
-import importlib.machinery, importlib.util, json, re, struct, subprocess, sys, time
+import importlib.machinery, importlib.util, json, os, re, struct, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -40,16 +40,16 @@ def layout():
     if CACHE.exists() and CACHE.stat().st_mtime > max(p.stat().st_mtime for p in sources):
         return json.loads(CACHE.read_text())
     CACHE.parent.mkdir(parents=True, exist_ok=True)
-    out = CACHE.with_suffix('.s')
+    out = CACHE.with_name('state_layout-%d.s' % os.getpid())   # the gate's map trials rebuild it at once
     tigcc = ROOT / 'tools/gcc4ti-bin'
     env = {'PATH': f'{tigcc}/bin:/usr/bin:/bin', 'TIGCC': str(tigcc)}
     subprocess.run(['tigcc', '-S', '-Os', '-mno-bss', '-mregparm=5', '-I' + str(ROOT / 'tools/extgraph/lib'),
                     str(HERE / 'state_layout.c'),
                     '-o', str(out)], cwd=CACHE.parent, env=env, check=True, capture_output=True)
-    text = out.read_text()                      # a zero is emitted as `.skip 2`
+    text = out.read_text(); out.unlink()        # a zero is emitted as `.skip 2`
     lay = {k: int(v) for k, v in re.findall(r'^layout_(\w+):\s*\n\s*\.word\s+(\d+)', text, re.M)}
     lay.update({k: 0 for k in re.findall(r'^layout_(\w+):\s*\n\s*\.skip\s+2', text, re.M)})
-    CACHE.write_text(json.dumps(lay, indent=0))
+    out.write_text(json.dumps(lay, indent=0)); out.replace(CACHE)   # never seen half written
     return lay
 
 
