@@ -964,14 +964,16 @@ void game_render(void)
         if (half) { opening_clip = half; st.open_pan = (u8)split_cam[2 * half - 2]; st.open_vpan = split_cam[2 * half - 1]; }
         ZB(24); if (scene_water) water_glints(); ZE(24);
         for (i = 0, a = b + 4; i < BEAT_N(b); i++, a += 8) {
-            u8 slot = a[0] >> 4;
+            u8 slot = a[0] >> 4; u16 pose;
             // a placement-extractor actor entering on this frame's beat change: not placed
             // yet (opening_positions runs before advance), so drawn from the next frame on,
             // never once at its slot's old feet
             if ((a[0] & 15) == 12 && !(st.open_seen & (1U << slot))) continue;
             // wholly past the line: nothing fetched
             if (half) { s16 x = W->feet[slot].x - st.open_pan; if (half == 1 ? x - 8 >= 88 : x + 8 <= 72) continue; }
-            opening_actor(a[0] & 15, slot, W->feet[slot].x, W->feet[slot].y, a[1], RD16(a + 6, 0));
+            pose = RD16(a + 6, 0);              // bit 15: a walk's five pictures from there, its middle one at rest
+            if (pose & 0x8000) pose = (u16)((pose & 0x7FFF) + (W->feet_k[slot] ? walk_seq[st.tick & 15] : 2));
+            opening_actor(a[0] & 15, slot, W->feet[slot].x, W->feet[slot].y, a[1], pose);
 #if !defined(__m68k__) && defined(TILOG_H)
             // the scene pilot's trace of the real player (studio/scenepilot_ti.py), PC only
             tilog("act %u %u %u %d %d %u %u %u %u %u %d",(unsigned)rt_frame,(unsigned)st.open_beat,(unsigned)slot,

@@ -71,6 +71,8 @@ def view_kept(sid):
     """The view a scene is drawn from: the user's own decision, else the script's camera's
     (view_of_camera); a part's, the one the PS1 holds the longest in it (the recorded yaws)."""
     whole, ev = part(sid)
+    if shot_of(sid):
+        return shot_of(sid)[0]
     if ev is None:
         d = sc.record(whole)['decisions'].get('view') or {} if (sc.RECORDS / (whole + '.json')).exists() else {}
         if d.get('author') == 'user' and d.get('state') in ('approved', 'locked'):
@@ -144,7 +146,41 @@ def part(sid):
     """'003@6' -> ('003', 6): one event of a scene as a scene of its own (a story battle's end,
     the PS1 looking from another view than at its opening), or (sid, None)."""
     sid, _, ev = str(sid).partition('@')
-    return sid, int(ev) if ev else None
+    return sid, int(ev.partition('.')[0]) if ev else None
+
+
+VIEW_MIN = 1.5                 # s: a view the PS1's camera only turns through is no shot
+VIEW_REST = 200                # of a turn's 4096: this close to where it stops, the camera has turned
+
+
+def views(sid):
+    """The shots of a part on a battle map, whose four views are ripped (the user, 2026-12-28: a
+    scene there turns as the original does): [(view, from, to)] in the part's seconds, one per
+    view the PS1's camera rests on; the time it spends turning between two is no shot's."""
+    whole = sid.partition('.')[0]
+    clk = clock(whole)
+    ys = [(clk(s['f'] / T60), s['yaw']) for s in sc.cast(part(sid)[0])['cast'] if s.get('yaw') is not None]
+    ys = [y for y in ys if y[0] is not None]
+    held = []
+    for t, y in ys:
+        if held and held[-1][0] == ps1_rot(y):
+            held[-1][1].append((t, y))
+        else:
+            held.append((ps1_rot(y), [(t, y)]))
+    out = []
+    for k, (view, at) in enumerate(held):
+        end = held[k + 1][1][0][0] if k + 1 < len(held) else None
+        rest = sorted(y % 4096 for _, y in at)[len(at) // 2]
+        near = [t for t, y in at if abs((y - rest + 2048) % 4096 - 2048) < VIEW_REST]
+        if (end or ys[-1][0]) - at[0][0] >= VIEW_MIN:
+            out.append((view, near[0], end and min(end, next((t for t, _ in at if t > near[-1]), end))))
+    return out
+
+
+def shot_of(sid):
+    """'003@6.2' -> (view, from, to): its shot 2 (views), a stage of its own; None for a whole part."""
+    n = str(sid).partition('.')[2]
+    return views(sid)[int(n)] if n else None
 
 
 def cuts(sid):
@@ -230,6 +266,10 @@ def cut_list(sid, cs):
 def span(sid):
     """The stage seconds a part plays: from its event's first line, less PART_LEAD, to the next
     event's first line; (0, None) for a whole scene."""
+    cut = shot_of(sid)
+    if cut:
+        start = span(sid.partition('.')[0])[0]
+        return start + cut[1], None if cut[2] is None else start + cut[2]
     sid, ev = part(sid)
     if ev is None:
         return 0, None
@@ -567,6 +607,7 @@ class Stage:
         self.tr = {cid: seen_from(self.rot, v, seqs[self.who[cid]['sheet']]) if self.who[cid]['sheet'] in seqs else v
                    for cid, v in self.tr.items()}
         self.lines = [dict(ln, t=clk(ln['f'] / T60)) for ln in self.track['lines'] if ev is None or ln['event'] == ev]
+        self.lines = [ln for ln in self.lines if ln['t'] is not None or not shot_of(self.part)]
         self.end = max(s['t'] for v in self.tr.values() for s in v)
         # a replay that ran into its frame cap (059: 40000 frames, the scene over at 52 s)
         # leaves a last sample long after anything moved: the scene ends a second after the

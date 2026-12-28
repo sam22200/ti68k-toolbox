@@ -18,10 +18,17 @@ taste of ours. A picture that breaks a **mandatory** line is not shown as finish
 | **The outer edge follows one rule on battle maps and scenes** (below): solid line, black foot, nothing beside water | every view of every map **and every story scene** | **mandatory** (2026-12-27) |
 | Windows, doors, carpets, wall panels | scenes | proposed only when it helps |
 | **White outline around every character** | everywhere | **mandatory** |
+| **The camera turns and scrolls** on a scene played on a ripped battle map, as the original's does (below) | story scenes on battle maps | **mandatory** (2026-12-28) |
 | **No scenery cut to white**: what a view's window leaves out above is still drawn, at least its edges (below) | battle maps | **mandatory** (2026-12-27) |
 
 - A scene on a battle map takes that map's rip, edges included. A scene on its own map gets the
   same edges: a raw extraction (« mal rippée », 11C, 2026-12-22) is never a finished scene.
+- **A scene on a battle map uses its four views** (the user, 2026-12-28: « on a déjà les 4 vues [...] on peut faire des
+  rotations [...] et même des scrollings »). The four orientations are ripped and in the package: a scene there never stays
+  on one view while the PS1's camera turns, and never lets a wall hide the people it shows. Take the original's views in its
+  order, scroll with it from one group to the next, climb or come down with it. Orbonne's abduction (003, event 6) kept to
+  one view, with everybody behind the church: reported as a broken scene. Still true: the camera is **at rest while people
+  talk**, it moves between two lines. A scene on its own map (one view ripped) scrolls only.
 - **An outline must contrast with what is behind it**: white on dark, black on light (`inverse`), softer for a
   secondary object (`soft`). White around a bed on a white floor cannot be seen.
 - Trees and other thin props already have the maps' white outline: do not draw a second one over it.
@@ -71,6 +78,9 @@ camera that climbs to them. How, the maps concerned, the limits to tell the user
   gestures as in [fft-unit-gestures](../fft-unit-gestures/SKILL.md): few frames, first and last kept.
 - A known speaker has their **portrait and name** beside the box.
 - Menus: the eleven rules of `games/fft/campaign/CHOICE_MENU.md`; a full-screen view replaces the one it opens from.
+- **Reuse the animation the game already has** (the user, 2026-12-28), in scenes as in battle: whoever moves walks,
+  with the battle's walk; nobody slides on one still picture. Check it on the film beside the PS1's: same gesture,
+  and it looks good; otherwise propose, with and without.
 - **Transitions, mandatory** (the user, 2026-12-26: « la règle c'est full fade noir »): in every story scene, on a
   fixed picture or on a battle map, between two shots, two scenes or two programs, the picture goes down to **full
   black through the greys** and comes up the same way (`games/fft/scene_fade.inc`, `campaign/loading.c`). Never the
@@ -98,7 +108,9 @@ camera that climbs to them. How, the maps concerned, the limits to tell the user
 3. Some black and some white, and no half of the screen in one flat grey or burnt white?
 4. The picture shown is what the calculator draws (160x100, enlarged by whole pixels), beside today's.
 5. Transitions: grey, down to full black? No dots outside the town's services?
-6. Secondary objects: said as a proposal, with and without.
+6. A scene on a battle map: does it turn and scroll where the PS1's camera does, everyone in sight?
+7. Whoever moves, walks? An action the game already animates plays that animation?
+8. Secondary objects: said as a proposal, with and without.
 
 ## State (2026-12-26)
 
