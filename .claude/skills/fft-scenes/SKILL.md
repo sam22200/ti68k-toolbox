@@ -159,6 +159,10 @@ of Dorter in Wiegraf's scene and a 4 KB one of Mandalia in 018). The build takes
 and stops if it does not hold the scene's window. Announce the weight **without the picture**, and say which
 battle lends it. Same question for bodies, portraits, texts: look for them in the package first.
 
+**Two scenes on one map share their picture** (044 and 04c, the mill before and after its battle: 5.6 KB once):
+`scenes.linked` stores a picture once when its bytes are the same. So give them the same view, trim, outline and window
+(`OPENING`'s `frame` moves a scene onto the other's rows), then announce the picture once for the pair.
+
 ## Traps
 
 - **A TI sprite is 16 pixels wide**: glued bodies are laid out at the source's size, converted
