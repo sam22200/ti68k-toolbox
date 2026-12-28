@@ -51,13 +51,13 @@ TABLES = [('RSM_PRE', 'rsm_pre', 'B'), ('BAG_INIT', 'bag_init', 'B'), ('GEN_BASE
 # for (slot + 1), the count, then per sequence its stage, the beats' event, MS_* flags (1 after,
 # 2 fades in, 4 actors placed by the beats, 8 camera set, 16 face to face: from the scene's
 # Studio record, scene_staging.py; 64 a cue, 128 the camera on a unit: map_cue.inc), rot, s16
-# camx (a unit's slot), camy (a cue: the slots that must stand)
+# camx (a unit's slot; a cue: << 8, map_cue.inc's fifth byte: Ramza's turn, any HP), camy (a cue: the slots that must stand)
 MS_AFTER, MS_FADE, MS_PLACED, MS_CAMERA, MS_CUE, MS_LOOK, STANDING = 1, 2, 4, 8, 64, 128, 16
 SCRIPT = {'opening': [(3, 4, MS_FADE, 0, 0, 0),                     # the gate, from the scene
                       (6, 5, 0, 0, 0, 0)],                          # player's fade; the banter
           # Gariland's three moments, as the disc's: the thief's line before the battle (event 10), the
           # quarrel at Ramza's first turn, Delita and the thief standing (11), Ramza's word after it (12)
-          'campaign': [(3, 10, MS_FADE | MS_LOOK, 0, 1, 0), (6, 11, MS_CUE | MS_LOOK, STANDING, 1, 0b11),
+          'campaign': [(3, 10, MS_FADE | MS_LOOK, 0, 1, 0), (6, 11, MS_CUE | MS_LOOK, STANDING, (4 << 5 | 6) - 256 << 8 | 1, 0b1000011),
                        (4, 12, MS_AFTER | MS_FADE | MS_LOOK, 0, 6, 0)]}
 WATCH = {'opening': 0, 'campaign': 7}           # the unit a cue waits for (map_cue.inc): its slot + 1
 # Per chapter (campaign/ENGINE.md M4): Ramza's unit, a unit's frame cost (k cycles: Orbonne's

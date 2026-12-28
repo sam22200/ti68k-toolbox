@@ -190,9 +190,11 @@ def story():
     check('no path opens after it', [f"{noises.count('sfx 118')}"], ['0'])
     # Sweegy Woods, the story's: the deployment, tune 2 under its lines and its battle, the victory, the
     # map. Dorter: Wiegraf's scene between the two and the hut's after the victory (event 025,
-    # tune 57), both played whole ([ENTER] alone once their text is there)
+    # tune 57), both played whole ([ENTER] alone once their text is there). The Windmill Shed: its scene
+    # on arriving at Fovoham Plains and the one after its victory (event 044, tune 63; event 04C, tune 68)
     for place, band, want in (('Sweegy Woods', 12, ['music 42', 'music 2', 'music 43', 'music 27']),
-                              ('Dorter', 14, ['music 42', 'music 59', 'music 7', 'music 43', 'music 57', 'music 27'])):
+                              ('Dorter', 14, ['music 42', 'music 59', 'music 7', 'music 43', 'music 57', 'music 27']),
+                              ('the Windmill Shed', 16, ['music 63', 'music 42', 'music 11', 'music 43', 'music 68', 'music 27'])):
         for _ in range(4):
             emu.keys('SHIFT', gap=200)
         emu.frames(400); listen(); del tunes[:], noises[:]
@@ -204,7 +206,7 @@ def story():
                 won = False
             elif not won and emu.read('open_stage') == 0 and emu.read('banner') and not emu.read('end'):
                 emu.frames(120); poke('end', 1); won = True
-            emu.keys(ti3ds_story.KEYS[i % 4] if tunes[-1:] not in (['music 59'], ['music 57']) else 'ENTER', gap=30); listen()
+            emu.keys(ti3ds_story.KEYS[i % 4] if tunes[-1:] not in (['music 59'], ['music 57'], ['music 63'], ['music 68']) else 'ENTER', gap=30); listen()
             if tunes[-1:] == ['music 57'] and not hut:
                 hut = len(noises)
             if tunes[-1:] == ['music 27']:
@@ -212,10 +214,12 @@ def story():
         if tunes[-6:-2] == ['music 7', 'music 43'] * 2:           # won by hand before Delita's first turn: its lines come after
             del tunes[-6:-4]
         check('its tunes', tunes[-len(want):], want)
-    check("Wiegraf's scene: the grip, the shove, the sword", [e for e in noises[:hut] if e in ('sfx 82', 'sfx 59', 'sfx 24', 'sfx 35', 'sfx 27', 'sfx 101', 'sfx 61')],
-          ['sfx 82', 'sfx 59', 'sfx 24', 'sfx 35', 'sfx 27', 'sfx 101', 'sfx 61'])
-    check('the hut: the first blow, the two kicks and the falls', [e for e in noises[hut:] if e in ('sfx 44', 'sfx 24', 'sfx 83', 'sfx 82', 'sfx 150', 'sfx 25')],
-          ['sfx 44', 'sfx 24', 'sfx 83', 'sfx 82', 'sfx 44', 'sfx 24', 'sfx 150', 'sfx 25', 'sfx 44', 'sfx 24', 'sfx 150'])
+        if place != 'Dorter':
+            continue
+        check("Wiegraf's scene: the grip, the shove, the sword", [e for e in noises[:hut] if e in ('sfx 82', 'sfx 59', 'sfx 24', 'sfx 35', 'sfx 27', 'sfx 101', 'sfx 61')],
+              ['sfx 82', 'sfx 59', 'sfx 24', 'sfx 35', 'sfx 27', 'sfx 101', 'sfx 61'])
+        check('the hut: the first blow, the two kicks and the falls', [e for e in noises[hut:] if e in ('sfx 44', 'sfx 24', 'sfx 83', 'sfx 82', 'sfx 150', 'sfx 25')],
+              ['sfx 44', 'sfx 24', 'sfx 83', 'sfx 82', 'sfx 44', 'sfx 24', 'sfx 150', 'sfx 25', 'sfx 44', 'sfx 24', 'sfx 150'])
 
 try:
     if a.story:

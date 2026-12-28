@@ -27,7 +27,9 @@ def main():
     review=(reference/'ffmr.bin').read_bytes();assert hashlib.sha256(review).hexdigest()==approved['bank_sha256']
     raw=bank.from_review(review);write_changed(out/'ffma.bin',raw)
     # Prove that all retained body/portrait bytes are lossless, not a new art pass.
-    for i in range(16):assert raw[bank.FRAME_BASE+660*i:bank.FRAME_BASE+660*(i+1)]==review[4136+660*i:4136+660*(i+1)]
+    for i in range(16):
+        record=review[4136+660*i:4136+660*(i+1)]       # (but the chocobo's portrait, raised)
+        assert raw[bank.FRAME_BASE+660*i:bank.FRAME_BASE+660*(i+1)]==(record if i else bank.chocobo_up(record))
     reports={};common=[HERE/'check_monster_formation.c',ROOT/'runtime/core/rt_core.c']
     cases=[('manage',[],[('before',0),('formation',1),('status',12),('status-chocobo',10),('status-hydra',13),
                          ('selected-chocobo',20),('selected-black-chocobo',21),('selected-morbol',24)]),

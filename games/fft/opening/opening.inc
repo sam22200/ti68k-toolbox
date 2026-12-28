@@ -16,6 +16,8 @@ static void opening_setup(u8 letter);
 #endif
 static void opening_actor(u8 gfx,u8 slot,s16 x,s16 y,u8 face,u16 logical);
 #include "../map_cue.inc"
+static const u8 *opening_beat(void);
+static const u8 *map_seq(u8 stage);
 // Only map beats call this: it lives in BEATS, not in the resident core.
 // after the battle, the chapter's own state (the charges waiting) put back
 static void opening_after(void)
@@ -26,10 +28,14 @@ static void opening_after(void)
         s16 x=r[1]==255?st.unit[U_RAMZA].x:r[1],z=r[2]==255?st.unit[U_RAMZA].z:r[2];
         if(HAS_MAP_SCRIPT&&MAP_SCRIPT[0]){x=st.unit[MAP_SCRIPT[0]-1].x;z=st.unit[MAP_SCRIPT[0]-1].z;}
         u8 i,saved=W->actor_budget;
+        u16 told=opening_beat()[1]>>4?RD16(map_seq(st.open_stage),3):0;   // the speakers' slots (mapcold.inc)
         st.scene_hide=0;W->actor_budget=255;
         for(i=0;i<NUNIT;i++) {
             Unit *u=&st.unit[i];u8 dir;
-            if(u->team==TEAM_ENEMY){st.scene_hide|=(u16)(1U<<i);continue;}
+            if(u->team==TEAM_ENEMY){
+                if(!(told>>i&1)){st.scene_hide|=(u16)(1U<<i);continue;}
+                if(!u->hp)u->hp=1;              // Wiegraf has his word, even struck down at one blow
+            }
             if(u->hp) {
                 s16 dx=x-u->x,dz=z-u->z;
                 if(abs(dx)>abs(dz))u->face=dx>0?0:1;
@@ -43,7 +49,7 @@ static void opening_after(void)
         // not their roles. Warm both while entering the scene, before fade-in.
         if(opening_story) {
             const u8 *b=opening_story+RD16(opening_story+2,st.open_beat),*a=b+4;
-            for(i=0;i<b[1];i++,a+=8)actor_frame(RD16(a+6,0),a[0]>>4);
+            for(i=0;i<(b[1]&15);i++,a+=8)actor_frame(RD16(a+6,0),a[0]>>4);
         }
         W->actor_budget=saved;
     }

@@ -105,10 +105,40 @@ def mesh_blob(disc, files):
     return bytes(mesh)
 
 
-def polygons(mesh):
-    """The primary mesh's triangles: (3 x (x, y, z), 3 x (u, v) or None, palette, page);
+# The maps whose animated meshes are drawn, stopped where the original starts them: the TI turns
+# nothing (user 2026-12-28, the windmill). They are painted over the finished look (look.base's
+# `still`), which they would otherwise re-quantise. The other maps ignore theirs.
+STILL_PARTS = {73: 'gears', 103: 'sails'}
+
+
+def still_parts(mesh, m=None):
+    """The polygons of map m's animated parts (mesh header 0x90..0xAC), each at the pose of its first
+    instruction's keyframe (battle_map_load_saved_state_record); [] for a map not in STILL_PARTS."""
+    import math
+    if (MAP if m is None else m) not in STILL_PARTS:
+        return []
+    keys = struct.unpack_from('<I', mesh, 0x8c)[0] + 8
+    steps = keys + 0x80 * 0x50 + 8                   # each part's 16 instructions of 4 bytes
+    out = []
+    for i, p in enumerate(struct.unpack_from('<8I', mesh, 0x90)):
+        first = mesh[steps + 64 * i]
+        if not p or not first:
+            continue
+        rx, ry, rz, _, *move = struct.unpack_from('<7h', mesh, keys + (first - 1) * 0x50)
+        turn = np.eye(3)
+        for axis, a in enumerate((rx, ry, rz)):      # libgte RotMatrix: X x Y x Z
+            c, s, r = math.cos(a * math.pi / 2048), math.sin(a * math.pi / 2048), np.eye(3)
+            u, w = ((1, 2), (2, 0), (0, 1))[axis]
+            r[u, u], r[u, w], r[w, u], r[w, w] = c, -s, s, c
+            turn = turn @ r
+        out += [(np.rint(v @ turn.T + move), *q) for v, *q in polygons(mesh, p)]
+    return out
+
+
+def polygons(mesh, p=None):
+    """The primary mesh's triangles (p: another geometry chunk's): (3 x (x, y, z), 3 x (u, v) or None, palette, page);
     quads ABCD split into ABC and BDC (the PS1's order). Untextured polygons are black."""
-    p = struct.unpack_from('<I', mesh, 0x40)[0]
+    p = p or struct.unpack_from('<I', mesh, 0x40)[0]
     ntt, ntq, nut, nuq = struct.unpack_from('<4H', mesh, p)
     o = p + 8
     def verts(n, k):
@@ -342,6 +372,7 @@ MAP_CROP = {
     26:  (195, 62),   # Weapon storage of Yardow: 18,404, nothing lost
     32:  (194, 60),   # Slums in Dorter: 18,480, 60 head rows of view 2 drawn from the archive (build.HEADS)
     62:  (180, 74),   # Chapel of Orbonne: 18,432, the empty vault above the room
+    103: (202, 18),   # Windmill Shed: 14,296, the sails' 18 head rows of view 3 drawn from the archive (build.HEADS)
     88:  (198, 32),   # Finath River: 18,464, 6 head rows
     100: (164, 58),   # Public Cemetery: 18,472, 16 head rows
     # The five battle maps still over the cap once the underside goes (2026-12-09: the user
@@ -544,7 +575,7 @@ def frame(mesh, nx, nz, maxh, m=None):
     oy, sc_h = SC_OY0, 6 * (nx + nz) + 6 * maxh + 8
     if m not in FRAME_SHIPPED:
         import map_budget
-        b = map_budget.bounds(polygons(mesh), nx, nz)
+        b = map_budget.bounds(polygons(mesh) + still_parts(mesh, m), nx, nz)
         y0 = min(t[2] for t in b) - SC_OY + SC_OY0          # bounds() reads the global SC_OY
         y1 = max(t[3] for t in b) - SC_OY + SC_OY0
         oy += max(0, int(np.ceil(4 - y0)))

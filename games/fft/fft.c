@@ -34,6 +34,7 @@ static const u8 *contour_gfx;            // masks appended to the existing first
 #include "base.inc"
 #ifdef FFT_CHAPTER
 #include "identity_pool.h"
+#include "monster_formation.h"
 #if MOD_CORE || MOD_PART(MOD_BODY) || MOD_PART(MOD_SCENARIO)
 #include "monster_ko.h"                 // MOD_BODY draws the KO poses (companion.inc)
 #endif
@@ -7831,6 +7832,7 @@ const char *unit_name(u8 i)
     if (u->gfx == UG_DELITA) return "Delita";
 #ifdef FFT_CHAPTER
     if (u->gfx == UG_ALGUS) return "Algus";
+    if (u->gfx == UG_WIEGRAF) return "Wiegraf";
 #endif
     {
 #ifdef FFT_CHAPTER
@@ -7953,7 +7955,10 @@ static void unit_card_battle(u8 i,u8 layout,u8 part,u8 context)
     d.job=GFX_CHEMIST(gfx)?"Chemist":"Squire";
 #endif
 #ifdef FFT_CHAPTER
-    d.portrait=identity_portrait(pgfx,pgfx[UI_PORTRAITS+gfx]);
+    // a monster's is the Formation page's (ffma, checked by the packages): its gfx is no body of ffcp's
+    {const u8 *q;
+     d.portrait=unit_monster(u)&&(q=rt_file("ffma",RT_NULL))?monster_formation_portrait(q,u->job):
+         identity_portrait(pgfx,pgfx[UI_PORTRAITS+gfx]);}
 #else
     d.portrait=igfx+UI_PORTRAITS+(u16)gfx*348;
 #endif

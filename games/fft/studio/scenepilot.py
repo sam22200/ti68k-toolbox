@@ -556,7 +556,12 @@ def box(ln):
 # film pictures 440-690, 8 s): the TI has no zoom, so its picture is taller, walls whole up to
 # the vault, and the window comes down it, a row every `ticks` TI frames, before the first
 # line (beats.inc's glide). trim: over the record's, `tops` takes out the near walls' cornice.
-OPENING = {'001': dict(rows=80, ticks=3, still=16, ps1=(440, 690), trim=dict(hmax=40, tops=8.5))}
+OPENING = {'001': dict(rows=80, ticks=3, still=16, ps1=(440, 690), trim=dict(hmax=40, tops=8.5)),
+           # the mill, from the white over the whole map (free: PIC_SKY) down to its floor, and back up
+           # out of sight at the end (user 2026-12-28: « démarrer au-dessus de la map »)
+           '044': dict(rows=184, ticks=1, still=8, ps1=(0, 60), trim=dict(hmax=40)),
+           # (on 044's frame, 5 rows lower than its own: one picture for both)
+           '04c': dict(rows=184, ticks=1, still=8, ps1=(0, 60), trim=dict(hmax=40), frame=dict(y=86))}
 
 
 class Stage:
@@ -573,7 +578,7 @@ class Stage:
         cut = sc.value(sid, 'trim')                 # the record's own (001), over the measured one
         if cut and cut['view'] == self.rot:
             cut = dict(cut, **OPENING.get(sid, {}).get('trim', {}))
-            self.trim, self.frame = cut, scenecrop.frame_on(sid, cut, self.rot)
+            self.trim, self.frame = cut, dict(scenecrop.frame_on(sid, cut, self.rot), **OPENING.get(sid, {}).get('frame', {}))
         self.nx, self.nz, _ = scenecrop._geometry(self.s['map'])
         self.outline = sc.value(sid, 'outline')     # the objects ringed or taken out (035's cypress)
         p = sc.scene_picture(sid, self.rot, trim=self.trim, outline=self.outline)

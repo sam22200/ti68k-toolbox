@@ -212,6 +212,13 @@ the engine names a battle: `STAGED` (`fft.c`) is the descriptor's PARTY bit 2.
 - **Sequences** (`MAP_SCRIPT`, `map_cue.inc`): 8 bytes each. When: before, after (`MS_AFTER`), or
   during (`MS_CUE`, once each, as the watched unit's turn starts or once it is KO). Conditions:
   the answer given, the watched unit standing or KO. The words are the disc's own events.
+- **A cue's own condition** (the Windmill Shed, 2026-12-28; the sequence's fifth byte): `turn`, the slot whose
+  turn it waits for (absent: the watched unit's); `next`, once the cue before it was played; `hp`, that unit's
+  share of HP or less, in quarters (absent: any; 4 x HP <= 3 x max for 75 %: within 2 % of the source's rounding). `who` names
+  its speakers' slots: they must stand, and the camera goes to each, or holds them all in a still
+  `split` ([face to face](FACE_TO_FACE.md)). Checked by `check_flow.py` (`windmill`).
+- **The word after the victory**: the enemies leave the field, but the watched one still standing (Wiegraf at 25 %)
+  stays to speak, back on his feet with 1 HP if one blow took him to 0; `who` and `split` as in a cue.
 - **Gariland's three moments** (2026-12-27, `chapter_desc.SCRIPT`), as the disc's events: the thief's
   line before the battle (10), the quarrel as Ramza's first turn starts (11, a cue: Delita and the
   thief must stand, the slots of the cue's last word), Ramza's word after it (12). All six lines were
@@ -228,4 +235,6 @@ the engine names a battle: `STAGED` (`fft.c`) is the descriptor's PARTY bit 2.
   his KO is then the defeat, said after his last words; the first answer drops it.
 - **The view** a sequence with `look` opens on is the entry's `view`: the one that hides nobody
   who speaks (`fft-studio visibility N`). Mandalia's view 0 hid Algus behind a rock (78 %).
+- **`never`**: items left out of an enemy's random draw. A slot holds two candidates, and the Windmill's
+  knight has three accessories in the source (the third, id 201, is left out).
 - The choice is not saved: it only lives in the battle (`st.cue`), nothing later reads it yet.

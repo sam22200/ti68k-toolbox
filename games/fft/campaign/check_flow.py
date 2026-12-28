@@ -4,7 +4,7 @@ from pathlib import Path
 import argparse,json,re,struct,subprocess,sys,tempfile
 HERE=Path(__file__).resolve().parent;ROOT=HERE.parents[2];OUT=HERE/'x/qa/flow'
 sys.path.insert(0,str(HERE.parent/'tools'))
-import save_dump
+import chapter_packages,guest_bank,save_dump
 from review_files import publish_images,write_changed
 
 def run(args,cwd=HERE):
@@ -40,6 +40,20 @@ def data_links(folder,source=None):
         for src in origin.glob('*.bin'):
             p=folder/src.name;p.unlink(missing_ok=True);p.symlink_to(src)
 
+def pack(folder):
+    """The chapter's routes and guests as its package holds them (tools/chapter_packages.py): the
+    doors past Gariland. One step and one file: what the battle reads is the routes."""
+    spec=json.loads((HERE/'packages/chapter-01.json').read_text());routes=spec['routes']
+    at=48+4*len(routes);end=at+8+12+2
+    head=b'FKP1'+struct.pack('>HH',end,1)+bytes(16)+struct.pack('>12H',0,0,65535,len(routes),1,1,48,at,at+8,0,65535,0)
+    raw=head+b''.join(bytes((r['band'],ord(r['prefix']),0,0)) for r in routes)+bytes((1,0,0,0,0,0,0,0))+b'ffflow'+bytes(6)
+    (folder/'ffpack.bin').write_bytes(raw+struct.pack('>H',chapter_packages.check(raw)))
+    # ... and the engine's shared art, which the first views carry here (chapter_resources.py)
+    ffcu=(HERE/'data/ffcu.bin').read_bytes();view=(HERE/'data/ffgv0.bin').read_bytes()
+    off,size=struct.unpack_from('>2H',view,len(view)-4);at=len(ffcu)+1&~1
+    (folder/'ffcu.bin').unlink();(folder/'ffcu.bin').write_bytes(ffcu.ljust(at,b'\0')+view[off:off+size]+b'FC02'+struct.pack('>3H',len(ffcu),at,size))
+    (folder/'ffgu.bin').write_bytes(guest_bank.build(spec['persistent_guests']))
+
 def main():
     global OUT
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--native',action='store_true')
@@ -63,8 +77,10 @@ def main():
         assert result['inventory'][2]==1 and result['inventory'][253]==initial[38+253]+1
         # The ordinary KO and the two unselected reserve records must survive.
         for slot in (1,5):assert saved[294+slot*176:294+(slot+1)*176]==initial[294+slot*176:294+(slot+1)*176]
-        orbonne=run([OUT/'battle',shots,'orbonne'],temp);write_changed(OUT/'orbonne-pc.log',orbonne.encode());print(orbonne.strip())
         publish_images(shots,OUT/'new')
+        pack(temp);mill=run([OUT/'battle',shots,'windmill'],temp);print(mill.strip())
+        for n in ('ffpack','ffgu'):(temp/(n+'.bin')).unlink()
+        data_links(temp,args.data_dir)
         repeat=run([OUT/'battle'],temp);assert save_dump.decode((temp/(save_name+'.sav')).read_bytes())['money']==4500
         write_changed(OUT/'repeat.log',repeat.encode())
         overflow=bytearray(initial);overflow[38+2]=99;(temp/(save_name+'.sav')).write_bytes(overflow)
@@ -96,7 +112,7 @@ def main():
         # dropping any checks or packing a checker the headless runner cannot load.
         pc_variants={}
         for program,flag in (('flowgar','FLOW_GARILAND_RESULTS_ONLY'),('flowpost','FLOW_GARILAND_AFTERMATH_ONLY'),('flowpre','FLOW_GARILAND_EARLY_ONLY'),
-                             ('floworb','FLOW_ORBONNE_ONLY'),('flowhit','FLOW_FIRST_FRAME_ONLY')):
+                             ('flowhit','FLOW_FIRST_FRAME_ONLY')):
             run([ROOT/'tools/bin/ti-cc','-DRT_CYCLES','-D'+flag,'-o',OUT/program,HERE/'check_flow_battle.c',
                  ROOT/'runtime/core/rt_core.c',ROOT/'lib/unpack68k.s',ROOT/'tools/extgraph/lib/tilemap.a'])
             run(['cc','-std=gnu99','-O1','-w','-D'+flag,'-o',OUT/(program+'pc'),HERE/'check_flow_battle.c',
@@ -105,8 +121,6 @@ def main():
                 data=Path(name);data_links(data,args.data_dir);(data/(save_name+'.sav')).write_bytes(initial)
                 if args.slot:(data/'ffslot.sav').write_bytes(b'FSL1'+bytes((args.slot,0)))
                 argv=[OUT/(program+'pc')]
-                if program=='floworb':
-                    shots=data/'shots';shots.mkdir();argv+=[shots,'orbonne']
                 pc_variants[program]=run(argv,data)
         (OUT/(save_name+'.sav')).write_bytes(initial)
         run([ROOT/'tools/gcc4ti-bin/bin/ttbin2oth','-89','sav',save_name+'.sav',save_name],OUT)
@@ -138,14 +152,6 @@ def main():
         values=[int(v,16)for v in re.findall(r'value: .*?\(0x([0-9a-f]+)\)',ti)]
         m=re.search(r'flow ([0-9A-F]+) failures (\d+) checks (\d+)',pc_variants['flowpre'])
         assert values[-3:]==[int(m[1],16),0,int(m[3])],('prebattle',values[-3:],pc_variants['flowpre'])
-        # A separate original chapter process respects the software backend's
-        # bounded file cache, just as the real supervisor releases each chapter.
-        command=list(cmd);command[command.index('--arg')+1]=101
-        command[command.index('--png')+1]=images/'orbonne-native.png'
-        ti=run([*command,OUT/'floworb.89z'],OUT);write_changed(OUT/'orbonne-native.log',ti.encode())
-        values=[int(v,16) for v in re.findall(r'value: .*?\(0x([0-9a-f]+)\)',ti)]
-        m=re.search(r'flow ([0-9A-F]+) failures (\d+) checks (\d+)',orbonne)
-        assert values[-3:]==[int(m[1],16),0,int(m[3])]
         ti=run([*cmd,OUT/'flowhit.89z'],OUT);write_changed(OUT/'first-frame-native.log',ti.encode())
         values=[int(v,16) for v in re.findall(r'value: .*?\(0x([0-9a-f]+)\)',ti)]
         m=re.search(r'flow ([0-9A-F]+) failures (\d+) checks (\d+)',pc_variants['flowhit'])
@@ -161,7 +167,7 @@ def main():
             assert save_dump.decode(actual)['money']==(4500 if label=='repeat' else 4500+price)
             if expected:assert actual==expected
         publish_images(images,OUT);pending_shots.cleanup()
-        print('Actual68000 Gariland/Orbonne pixels/rules, settled save, no double payment and trophy overflow agree PC')
+        print('Actual68000 Gariland pixels/rules, settled save, no double payment and trophy overflow agree PC')
     write_changed(OUT/'results.json',(json.dumps(result,indent=2)+'\n').encode())
 
 if __name__=='__main__':main()

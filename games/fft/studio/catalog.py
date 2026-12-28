@@ -245,7 +245,7 @@ def make_thumb(m, rot=None):
         rot = notes().get(str(m), {}).get('thumb_rot', 0)
     g = ms.geometry(m)
     with ms.canvas(g, source_camera=True):
-        rgb, _, visible = cpr.colour_view(g['polys'], g['tex'], g['pal'], rot, g['nx'], g['nz'], g['sc_h'])
+        rgb, _, visible = cpr.colour_view(g['polys'] + g['parts'], g['tex'], g['pal'], rot, g['nx'], g['nz'], g['sc_h'])
     drawn = (rgb < 250).any(2)
     rows, cols = drawn.any(1).nonzero()[0], drawn.any(0).nonzero()[0]
     if len(rows):

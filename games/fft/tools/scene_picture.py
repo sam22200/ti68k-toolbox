@@ -248,16 +248,17 @@ def render(disc, files, m, rot, trim=None, canvas=None, found=False):
             objs = furniture(polys, tex, pal, top, nx, nz)
             gone = {i for o in objs if o['key'] in remove for i in o['polys']}
             polys = [q for i, q in enumerate(polys) if i not in gone]
-        oy, rows = canvas or canvas_rows(polys, rot, nx, nz)
+        drawn = polys + extract.still_parts(mesh, m)       # a mill's stopped gears: drawn whole, not furniture
+        oy, rows = canvas or canvas_rows(drawn, rot, nx, nz)
         extract.SC_OY = oy
-        out = extract.render(polys, tex, pal, rot, nx, nz, rows, return_depth=True, return_index=True,
+        out = extract.render(drawn, tex, pal, rot, nx, nz, rows, return_depth=True, return_index=True,
                              return_poly=found)
         lum, diag, cidx = out[0], out[1], out[4]
         if found:
             K = extract.K
             top = extract.terrain(mesh, nx, nz)[1]
             objs = furniture(polys, tex, pal, top, nx, nz)
-            of = np.full(len(polys) + 1, -1, np.int16)
+            of = np.full(len(drawn) + 1, -1, np.int16)
             for k, o in enumerate(objs):
                 of[o['polys']] = k
             lab = of[out[5]].reshape(rows, K, 320, K)        # pid -1 reads of[-1], no object

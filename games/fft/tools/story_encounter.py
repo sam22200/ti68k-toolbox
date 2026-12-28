@@ -43,12 +43,13 @@ HERE = Path(__file__).resolve().parents[1]
 MANIFEST = HERE / 'manifest/encounters.json'
 VIEWS = ('v0', 'v1', 'v2', 'v3', 'a', 'i')     # the map's banks, as its shipped route holds them
 # mapbeats.inc MS_*, and the conditions in a sequence's rot byte
-MS_AFTER, MS_FADE, MS_CHOICE, MS_CUE, MS_LOOK = 1, 2, 32, 64, 128
+MS_AFTER, MS_FADE, MS_FACE, MS_CHOICE, MS_CUE, MS_LOOK = 1, 2, 16, 32, 64, 128
 ANSWER = {None: 0, 0: 1 << 2, 1: 2 << 2}
 WATCHED = {None: 0, 'up': 1 << 4, 'down': 2 << 4}
 FIRST_STAGE = 16                                # st.open_stage of the first sequence
-NAMED = {4: 'DELITA', 7: 'ALGUS'}               # ENTD id: his body (units.CHARS, units.EXTRAS)
-GENERIC = {0x4A: 'SQUIRE_%s', 0x4B: 'CHEMIST_%s', 0x4C: 'KNIGHT_%s', 0x4D: 'ARCHER_%s', 0x50: 'WIZARD_%s', 0x53: 'THIEF_%s'}
+NAMED = {4: 'DELITA', 7: 'ALGUS', 0x20: 'WIEGRAF'}      # ENTD id: his body (units.CHARS, units.EXTRAS)
+GENERIC = {0x4A: 'SQUIRE_%s', 0x4B: 'CHEMIST_%s', 0x4C: 'KNIGHT_%s', 0x4D: 'ARCHER_%s',
+           0x4E: 'MONK_%s', 0x50: 'WIZARD_%s', 0x53: 'THIEF_%s'}
 TYPE_MONSTER = 3
 FIELD_SLOTS = 6                                 # unit_setup.inc: the tiles of a random formation
 WLD_BASE, RANDOM_PTR = 0x80067000, 0x80096a40   # WLDCORE.BIN, its random battles' table
@@ -95,6 +96,8 @@ def beats(e, evt):
         head = bytes((FIRST_STAGE + i, 0, 0, 0))
         for m in s['messages']:
             name, text = story_text.message(evt, s['event'], m)
+            if name in s.get('who', {}):                # his slot: the cue's camera goes to him (BEAT_WHO)
+                head = bytes((FIRST_STAGE + i, s['who'][name] + 1 << 4, 0, 0))
             out.append(head + name.encode() + b'\0' + text.encode() + b'\0')
         if 'choice' in s:
             name, _ = story_text.message(evt, s['event'], s['choice'])      # (its text: too wide a menu)
@@ -109,11 +112,16 @@ def script(e):
     for i, s in enumerate(e['script']):
         flags = {'before': MS_FADE if i and s.get('answer') is None else 0,   # (an answer follows its menu at once)
                   'during': MS_CUE, 'after': MS_AFTER | MS_FADE}[s['when']]
-        flags |= MS_LOOK | (MS_CHOICE if 'choice' in s else 0)
+        flags |= MS_LOOK | (MS_CHOICE if 'choice' in s else 0) | (MS_FACE if s.get('split') else 0)   # split: face to face (mapcold.inc)
         if s['when'] != 'during':
             flags = scene_staging.flags(s['event'], flags, faces)
-        out += struct.pack('>4B2h', FIRST_STAGE + i, FIRST_STAGE + i, flags,
-                           (0 if s['when'] == 'during' else e['view']) | ANSWER[s.get('answer')] | WATCHED[s.get('watched')], s['look'], 0)
+        # a cue's own condition (map_cue.inc): whose turn (the watched unit's), after the cue before it, his share of HP; its
+        # speakers stand
+        cue = (s.get('turn', e['watch']) if s['when'] == 'during' else 0) | (16 if s.get('next') else 0) | s.get('hp', 100) // 25 << 5
+        assert s.get('hp', 25) in (25, 50, 75) and (s['when'] == 'during' or not {'turn', 'next', 'hp'} & set(s))
+        out += struct.pack('>6BH', FIRST_STAGE + i, FIRST_STAGE + i, flags,
+                           (0 if s['when'] == 'during' else e['view']) | ANSWER[s.get('answer')] | WATCHED[s.get('watched')], cue, s['look'],
+                           sum(1 << k for k in s.get('who', {}).values()))
     return out
 
 
@@ -125,8 +133,9 @@ def body_of(rec, names):
     return names.index(name)
 
 
-def candidates(d, rec, level):
-    """Per UnitDef slot, its item, or the two the draw chooses between (255: none)."""
+def candidates(d, rec, level, never=()):
+    """Per UnitDef slot, its item, or the two the draw chooses between (255: none);
+    `never`: the encounter's "never", the items left out where the source draws from three."""
     if rec[10] >= 94:                               # a monster wears nothing
         return bytes((255,)) * 10
     out = bytearray()
@@ -134,14 +143,14 @@ def candidates(d, rec, level):
         v = rec[18 + k]
         items = [] if v == battle.NONE else [v]
         if v == battle.RANDOM:
-            items = d.candidates(rec[10], level, cat)
+            items = [i for i in d.candidates(rec[10], level, cat) if i not in never]
             if len(items) > 2:
                 raise ValueError(f'{len(items)} candidates for one slot: the draw holds two')
         out += bytes((items + [255, 255])[:2])
     return out
 
 
-def unit(d, rec, names, place):
+def unit(d, rec, names, place, never=()):
     """A guest's or an enemy's 28-byte UnitDef from its ENTD record."""
     job, monster = rec[10], rec[10] >= 94
     drawn = lambda v: 0 if v > 100 else v           # 0: Brave, Faith and birthday are drawn
@@ -157,7 +166,7 @@ def unit(d, rec, names, place):
     kind = TYPE_MONSTER if monster else battle.T_MALE if rec[1] & 0x80 else battle.T_FEMALE
     level = 1 if rec[3] == 254 else rec[3]          # 254: the party's; a guest restored has his own
     out = bytes((body_of(rec, names), job, kind, level, drawn(rec[6]), drawn(rec[7]))) + struct.pack('>H', day)
-    out += bytes((x, z, battle.FACE[face], team)) + candidates(d, rec, level) + bytes((job_set, battle.reaction_code(rec)))
+    out += bytes((x, z, battle.FACE[face], team)) + candidates(d, rec, level, never) + bytes((job_set, battle.reaction_code(rec)))
     return out + struct.pack('>2H', learned, draw)
 
 
@@ -225,7 +234,7 @@ def descriptor(e, raw, d, limit):
         records = [d.entd(e['entd'], s) for s in range(16)]
     placed = {int(k): v for k, v in e.get('placed', {}).items()}
     source = [(s, r) for s, r in enumerate(records) if r[0] and s not in e.get('left', ())]
-    defs = [unit(d, r, names, placed.get(s)) for s, r in source]
+    defs = [unit(d, r, names, placed.get(s), e.get('never', ())) for s, r in source]
     spoils = [bytes(r[30:32]) for _, r in source]
     ramza_at = len(defs)
     defs += [ramza] + [recruit] * (limit - 1)

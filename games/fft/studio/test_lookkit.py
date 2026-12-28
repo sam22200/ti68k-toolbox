@@ -73,7 +73,7 @@ WATERS = [('still', 'dark', 0), ('still', 'texture', 9), ('rapid', 'light', 4), 
           ('falls', 'light', 51), ('falls', 'texture', 2), ('none', 'dark', 3), ('still', 'scales-light', 17),
           ('rapid', 'scales-dark', 6), ('plain', 'scales-light', 17)]   # mode, tone, frame
 TONES = ('texture', 'light', 'dark', 'scales-light', 'scales-dark')   # the clients' tone numbers (lookkit_water)
-CASES = [(22, 0), (22, 1), (22, 2), (22, 3), (56, 0), (56, 1), (74, 0), (83, 1), (28, 2), (76, 0), (50, 2), (77, 2)]
+CASES = [(22, 0), (22, 1), (22, 2), (22, 3), (56, 0), (56, 1), (74, 0), (83, 1), (28, 2), (76, 0), (50, 2), (77, 2), (103, 0), (103, 3), (73, 1)]
 
 
 def line(p):
@@ -116,13 +116,13 @@ def main():
             for p in EDGE_LOOKS:
                 g, _ = look.render(k, dict(p, edge=1))
                 white = 0 if look.normal(p)['under'] >= (1 if p.get('style') == 'c2-light' else 2) else 3
-                for side in (k['border'], k['shore']):
+                for side in (k['border'] * (k['still'] == 0), k['shore'] * (k['still'] == 0)):
                     for v, want in ((1, 3), (2, white)):
                         holes = (g[(side == v) & ~k['outline']] != want).sum()
                         assert not holes, 'map %d view %d: %d dots on the outer edge with %r' % (m, rot, holes, p)
                 assert not (look.render(k, p)[1] & (k['shore'] > 0)).any(), 'a line beside water: map %d view %d' % (m, rot)
             bg = np.fliplr(look.base(m, rot)['bg'])
-            edge = k['ledge'] & ndimage.binary_dilation(bg) & ~k['outline'] & (k['border'] != 2)
+            edge = k['ledge'] & ndimage.binary_dilation(bg) & ~k['outline'] & (k['border'] != 2) & (k['still'] == 0)
             for p in EDGE_LOOKS:
                 holes = (look.render(k, p)[0][edge] != 3).sum()
                 assert not holes, 'map %d view %d: %d dots on the edge with %r' % (m, rot, holes, p)

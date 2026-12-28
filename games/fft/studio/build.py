@@ -87,8 +87,8 @@ def planes(m, rot, params):
 
 
 # Views whose bank also holds the scenery its window cuts above (band_views.with_head): Dorter's
-# high roof, 60 rows of view 2, and a corner of view 1.
-HEADS = {32: (1, 2)}
+# high roof, 60 rows of view 2, and a corner of view 1; the windmill's sails, 18 rows of view 3.
+HEADS = {32: (1, 2), 103: (3,)}
 
 
 def bank(m, rot, params):

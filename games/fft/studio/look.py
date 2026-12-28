@@ -416,7 +416,9 @@ def _polyset(m):
         g['polyset'] = hashlib.sha256(repr([(v.tobytes(), None if uv is None else np.asarray(uv).tobytes(),
                                              pl, pg) for v, uv, pl, pg in g['polys']]).encode()
                                       + (repr([(r, sorted(c)) for r, c in g['cut'].items()] + [g['shown']]).encode()
-                                         if g['cut'] else b'')).hexdigest()[:16]
+                                         if g['cut'] else b'')
+                                      + repr([v.tobytes() for v, *_ in g['parts']]).encode() * bool(g['parts'])
+                                      ).hexdigest()[:16]
     return g['polyset']
 
 
@@ -444,11 +446,13 @@ def base(m, rot):
         rgb = np.stack([c & 31, c >> 5 & 31, c >> 10 & 31])
         hi = rgb.max(0)
         sat = np.where(cidx >= 0, (hi - rgb.min(0)) / np.maximum(hi, 1), 0.0)
-        return dict(small=lum.reshape(h, K, extract.SC_W, K).mean((1, 3)),
+        tile = diag[K // 2::K, K // 2::K]
+        still, tile = _still(m, g, rot, lum, zb, tile) if g['parts'] else (np.zeros(tile.shape, np.uint8), tile)
+        return dict(small=lum.reshape(h, K, extract.SC_W, K).mean((1, 3)), still=still,
                     sat=sat.reshape(h, K, extract.SC_W, K).mean((1, 3)),
                     bg=(lum == extract.BG).reshape(h, K, extract.SC_W, K).mean((1, 3)) > .5,
                     ground=_ground(m, rot),
-                    face=face[K // 2::K, K // 2::K], diag=diag[K // 2::K, K // 2::K],
+                    face=face[K // 2::K, K // 2::K], diag=tile,
                     pal=(cidx[K // 2::K, K // 2::K] >> 4).astype(np.int8),
                     mat=_pixel_material(cidx, ramps(g['pal']), h, K),
                     mode=_pixel_mode(lum, h, K),
@@ -458,6 +462,33 @@ def base(m, rot):
     with _mem_lock:
         _mem[k] = out
     return out
+
+
+SAIL_BEAM = 75          # the sails' luminance below which a pixel is a beam, not cloth
+GEAR_CUTS = (20, 60, 98)   # the gears' own thresholds, percentiles: next to no white, their foot stands on a pale floor
+
+
+def _still(m, g, rot, lum, zb, tile):
+    """(still, tile diagonals): the map's animated parts, stopped (extract.STILL_PARTS), as painted
+    over the finished look, whose greys they do not move: 1 white .. 4 black, 5 the line around
+    them, black on a light pixel and white on a dark one. A windmill's sails: white cloth, black
+    beams (user 2026-12-28, « A, voiles blanches »); gears: their own four greys. They cover and
+    hide like scenery, their line included."""
+    from scipy import ndimage
+    K, h = extract.K, g['sc_h']
+    with ms.canvas(g):
+        lum2, diag2, _, zb2 = extract.render(g['parts'], g['tex'], g['pal'], rot, g['nx'], g['nz'], h, return_depth=True)
+    seen = zb2 > zb
+    on = seen[K // 2::K, K // 2::K]
+    if not on.any():
+        return np.zeros(tile.shape, np.uint8), tile
+    small = np.where(seen, lum2, lum).reshape(h, K, extract.SC_W, K).mean((1, 3))
+    own = np.where(small < SAIL_BEAM, 4, 1) if extract.STILL_PARTS[m] == 'sails' \
+        else quantise(small, np.percentile(small[on], GEAR_CUTS)) + 1
+    line = ndimage.binary_dilation(on) & ~on
+    near = ndimage.maximum_filter(np.where(on, diag2[K // 2::K, K // 2::K], -1), 3)
+    still = np.where(line, 5, np.where(on, own, 0)).astype(np.uint8)
+    return still, np.where(on | line, np.maximum(tile, near), tile)
 
 
 def ramps(pal, hue_bins=8, grey=.18):
@@ -1037,6 +1068,8 @@ def kit(m, rot):
         out['cover'] = s['cover']
         out['rimb'] = _rim_distance(np.fliplr(b['ground'])[top:top + rows], ~s['cover'])
     out['drawn'] = _drawn(out)
+    out['still'] = np.fliplr(b['still'])
+    out['bg'] = out['bg'] & (out['still'] == 0)      # (the drawn background keeps the land's outer edge)
     for a in out.values():
         if isinstance(a, np.ndarray):
             a.flags.writeable = False
@@ -1405,7 +1438,11 @@ def render(k, params, q=None):
         on = (k['shore'] > 0) & ~(k['outline'] & bool(k['outline_default'] if p['outline'] is None else p['outline']))
         g[on] = np.where((k['shore'][on] == 2) & (p['under'] >= (1 if p['style'] == 'c2-light' else 2)), 0, 3)
         mask = mask | on
-    return g, mask
+    s = k['still']                            # the stopped sails or gears over everything
+    g[s == 5] = np.where(g[s == 5] < 2, 3, 0)
+    on = (s > 0) & (s < 5)
+    g[on] = s[on] - 1
+    return g, mask & (s == 0)
 
 
 def edges(k, g, level):
@@ -1645,7 +1682,8 @@ def kit_bytes(m, rot, units=True):
     After the stream, outside it (2026-12-22, no version change: a client that does not know
     it reads up to the stream's end and stops), f64 q_top q1 q2: the thresholds without the
     underside (the look's `thresholds` knob 1); then (2026-12-27) u32 length and a zlib stream,
-    u8 shore[H*W]: the outer edge beside water, 1 a black line, 2 a white one (the `edge` knob 1).
+    u8 shore[H*W]: the outer edge beside water, 1 a black line, 2 a white one (the `edge` knob 1);
+    then (2026-12-28), on a map with stopped parts only, the same for u8 still[H*W] (_still).
     Bank planes and the units live on the window's rows of the canvas."""
     import struct
     import zlib
@@ -1690,6 +1728,9 @@ def kit_bytes(m, rot, units=True):
                                  k['rim'], len(pairs), *k['q'], k['med'], len(z), len(k['matM']), len(k['elnames']))
     shore = zlib.compress(k['shore'].tobytes(), 6)
     out = head + z + struct.pack('<3d', *k['q_top']) + struct.pack('<I', len(shore)) + shore
+    if k['still'].any():
+        still = zlib.compress(k['still'].tobytes(), 6)
+        out += struct.pack('<I', len(still)) + still
     with _mem_lock:
         _mem[mk] = out
     return out

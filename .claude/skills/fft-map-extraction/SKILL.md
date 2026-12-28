@@ -11,6 +11,9 @@ around protruding props such as cacti. This is the default graphical direction
 for subsequent FFT map extractions. Preserve this approval instead of reopening
 the A..E style choice. Its palette IDs and numeric thresholds are map-specific.
 
+**Before extracting a map, `fft-scenes owned map:N`**: a battle already fought there lends its banks (a second battle costs its
+descriptor alone, ~6 KB), and the scenes on that map will show these views: never the same picture twice.
+
 The banks are stored **by columns** (RC / RD, a quarter smaller, same pixels): how and why, in
 [fft-scenes' column storage page](../fft-scenes/references/column-storage.md).
 
@@ -63,6 +66,12 @@ a rework:
   reads it) and SC_H by the bottom. Gariland and Orbonne keep their canvas
   (`FRAME_SHIPPED`: their banks are byte-identical). `MAP_CROP` offsets are on the
   new canvas: the old windows were converted to keep the same pixels.
+
+- **Animated meshes are not in the primary mesh** (header 0x90..0xAC: maps 2, 6, 36, 38, 40, 41, 47, 53, 55, 73, 83, 103):
+  a windmill's sails, a mill's gears were simply missing. `extract.STILL_PARTS` names the maps that draw theirs, stopped
+  at their first keyframe (`still_parts`); `look._still` paints them over the finished look, so no grey of the map moves:
+  sails white with black beams (user 2026-12-28), gears in their own greys, one line around. No cycle at run time; they
+  vanish during the low-poly turn (tiles only). Look at the original's picture for a missing moving part at every rip.
 
 Water is its own pass: [still water and falls](references/water-and-falls.md)
 says how to find them (the terrain does not mark side-face falls; the disc's

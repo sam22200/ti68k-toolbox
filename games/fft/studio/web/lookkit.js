@@ -33,6 +33,9 @@ export async function parse(buf, inflate) {
   // then the outer edge beside water (the `edge` knob 1, look.kit_bytes 2026-12-27): 1 a black line, 2 a white one
   const ze = start + zlen + 24, zn = buf.byteLength >= ze + 4 ? dv.getUint32(ze, true) : 0;
   k.shore = zn ? await inflate(new Uint8Array(buf, ze + 4, zn)) : new Uint8Array(k.W * k.H);
+  // then a windmill's sails or gears, painted last (look._still): 1 white .. 4 black, 5 the line around them
+  const zs = ze + 4 + zn, sn = zn && buf.byteLength >= zs + 4 ? dv.getUint32(zs, true) : 0;
+  k.still = sn ? await inflate(new Uint8Array(buf, zs + 4, sn)) : null;
   const body = await inflate(new Uint8Array(buf, start, zlen));
   const b = body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength);
   const n = k.W * k.H;
@@ -260,6 +263,10 @@ export function render(k, look) {
   if (Number(p.volumes)) volumes(k, out, Number(p.volumes), ledges, Number(p.fold));
   if (Number(p.edge) && ledges) for (let j = 0, i = top * W; j < rows * W; j++, i++)   // the outer edge's line beside water too
     if (k.shore[i] && !(outline && k.bits[i] & 32)) out[j] = k.shore[i] === 2 && under >= lt ? 0 : 3;
+  if (k.still) for (let j = 0, i = top * W; j < rows * W; j++, i++) {
+    const s = k.still[i];
+    if (s) out[j] = s === 5 ? (out[j] < 2 ? 3 : 0) : s - 1;
+  }
   return out;
 }
 

@@ -30,7 +30,8 @@ TI = {'001': 'in the game', '003': 'in the game', '007': 'in the game (fixed pic
       '00F': 'in the game', '00D': 'in the game: on leaving Gariland',
       '018': 'in the game', '01A': 'in the game: on arriving at Igros',
       '01C': 'in the game', '01E': 'in the game', '021': "in the game, Wiegraf's scene (022) between the deployment and the battle",
-      '025': 'in the game'}
+      '025': 'in the game', '044': 'in the game: on arriving at Fovoham Plains', '046': 'in the game',
+      '04C': 'in the game'}
 
 
 def main():

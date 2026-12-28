@@ -98,6 +98,25 @@ def scene_set(mapping, steps):
     return bytes(body)
 
 
+def linked(scenes):
+    """The sets of several scenes (their steps), one after the other in one variable, and their
+    offsets there. A picture a later scene shows too is stored in that one only: the earlier
+    set's offset runs past its own end (044 and 04c, the same mill before and after the battle)."""
+    even = lambda b: b + bytes(len(b) & 1)                                                         # noqa: E731
+    shown = lambda s: s[0] == PLAY and isinstance(s[2][0], bytes)                                   # noqa: E731
+    last = {s[2][0]: (i, j) for i, steps in enumerate(scenes) for j, s in enumerate(steps) if shown(s)}
+    away = {(i, j): last[s[2][0]] for i, steps in enumerate(scenes) for j, s in enumerate(steps)
+            if shown(s) and last[s[2][0]][0] != i}
+    build = lambda at: [even(scene_set('', [(k, a, [at.get((i, j), 0)] + list(f[1:]) if (i, j) in away else f)    # noqa: E731
+                                            for j, (k, a, f) in enumerate(steps)])) for i, steps in enumerate(scenes)]
+    sets = build({})
+    head, at = 6 + 2 * (len(sets) + 1), [0]
+    for s in sets:
+        at.append(at[-1] + len(s))
+    where = {k: at[i] + struct.unpack_from('>H', sets[i], 12 + 8 * j + 2)[0] - at[k[0]] for k, (i, j) in away.items()}
+    return build(where), [head + a for a in at]
+
+
 def opening():
     """ffs0: the title strip, then the chapel from its stage record (scene_stage.py), its poses
     in ffsq; ffost, full, keeps only the beats played on the battle map."""
@@ -166,7 +185,8 @@ def card():
 # lines it speaks, the story flag + 1 it sets). The k-th is fftscn(16 + k): its set is in `ffsa`
 # ("FSCN", u16 count, count + 1 u16 offsets, the sets), their poses together in `ffsr`. One variable
 # for all: AMS keeps a folder's entries by tens, 140 bytes a battle would lose (2026-12-26).
-CHAPTER = [('00d', 14, 4), ('018', 25, 5), ('01a', 27, 6), ('01c', 29, 7), ('021', 34, 0), ('025', 38, 10), ('003@6', 6, 0)]
+CHAPTER = [('00d', 14, 4), ('018', 25, 5), ('01a', 27, 6), ('01c', 29, 7), ('021', 34, 0), ('025', 38, 10), ('003@6', 6, 0),
+           ('044', 69, 0), ('04c', 77, 12)]
 
 
 def chapter():
@@ -177,23 +197,26 @@ def chapter():
     import scene_pack
     import scenestudio
     pool = scene_pack.PoseBank({sid: scene_stage.poses(sid)[0] for sid in ['007'] + [s for c in CHAPTER for s in scene_stage.shots(c[0])]})
-    sets = []
+    sets, pictures = [], {}
     for sid, event, flag in CHAPTER:
         steps = []
         for shot in scene_stage.shots(sid):
             ids = {b[5][0] for b in scene_stage.record(shot)['beats'] if b[5]}
             pan, fields, poses, water = scene_stage.compiled(shot, event, {m: scenestudio.line_text(event, m) for m in ids}, 'ffsr', pool)
             rain, view = scene_stage.record(shot).get('rain'), scene_stage.battle_view(shot)
+            if not view:                        # one map, one view: one picture (the user, 2026-12-28)
+                where = scenestudio.scene(scene_stage.whole(shot))['map'], scene_stage.record(shot)['view']
+                other, picture = pictures.setdefault(where, (shot, fields[0]))
+                assert picture == fields[0], ('scenes %s and %s store two pictures of map %d, view %d: give them the same trim, '
+                                              'outline and window (fft-scenes owned %s)' % (other, shot, *where, shot))
             steps += (scene_stage.turn(shot) + scene_stage.split(shot) + ([(WATER, 0, [water])] if water else []) +
                       ([(RAIN, 0, [rain])] if rain is not None else []) + ([(VIEW, view[0], view[1:])] if view else []) + [(PLAY, pan, fields)])
-        out = scene_set('', steps + ([(FLAG, 0, [flag])] if flag else []))
-        sets.append(out + bytes(len(out) & 1))
-        print('scene', sid, len(out), 'bytes')
+        sets.append(steps + ([(FLAG, 0, [flag])] if flag else []))
     academy(pool)
     assert len(sets) <= 16, 'a second variable: ffsb'
-    at = [6 + 2 * (len(sets) + 1)]
-    for s in sets:
-        at.append(at[-1] + len(s))
+    sets, at = linked(sets)
+    for (sid, *_), s in zip(CHAPTER, sets):
+        print('scene', sid, len(s), 'bytes')
     out = b'FSCN' + struct.pack('>%dH' % (len(at) + 1), len(sets), *at) + b''.join(sets)
     (HERE / 'campaign/data/ffsa.bin').write_bytes(out)
     (HERE / 'campaign/data/ffsr.bin').write_bytes(poses)

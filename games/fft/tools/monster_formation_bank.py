@@ -33,6 +33,24 @@ def pack(records, names):
     return raw
 
 
+CHOCOBO_UP=6
+
+
+def chocobo_up(record):
+    """The chocobo's portrait 6 rows higher (the user, 2026-12-28: the battle card's "Lv" hid its
+    beak): the crest loses its tip, the neck goes on down to the same last row."""
+    out=bytearray(record[:312])
+    neck=0x0007FFFF                                     # its columns, right of the beak
+    for p in range(3):
+        rows=struct.unpack('>29I',record[312+116*p:428+116*p])
+        off=0xFFFFFFFF^neck if p==2 else 0              # (the third plane: 1 shows what is behind)
+        new=list(rows[CHOCOBO_UP:28])                   # to the beak's last row
+        new.append(rows[28]&~neck&0xFFFFFFFF|rows[26]&neck)
+        new+=[off|rows[26]&neck]*(28-len(new))+[off|rows[28]&neck]
+        out+=struct.pack('>29I',*new)
+    return bytes(out)
+
+
 def from_review(raw):
     if len(raw)!=14696 or raw[:8]!=b'FMR1\0\x10\0\xff' or raw[8:56]!=bytes(i//3 for i in range(48)):
         raise ValueError('Expected approved FMR1 review bank')
@@ -42,7 +60,8 @@ def from_review(raw):
         end=record.find(b'\0')
         if end<0 or any(record[end:]):raise ValueError('Invalid FMR1 name')
         names.append(record[:end])
-    return pack([raw[4136+660*i:4136+660*(i+1)]for i in range(16)],names)
+    records=[raw[4136+660*i:4136+660*(i+1)]for i in range(16)]
+    return pack([chocobo_up(records[0])]+records[1:],names)
 
 
 def validate(raw):

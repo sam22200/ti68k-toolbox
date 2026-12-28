@@ -117,6 +117,23 @@
    "at": "2026-12-20T16:41:35-06:00",
    "by": "claude",
    "before": "ripped"
+  },
+  {
+   "map": 103,
+   "name": "Windmill Shed",
+   "chapter": 1,
+   "band": 15,
+   "prefix": "u",
+   "location": null,
+   "keep": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "at": "2026-12-28T10:12:15-06:00",
+   "by": "claude",
+   "before": "approved"
   }
  ]
 }

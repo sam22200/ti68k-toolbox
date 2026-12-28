@@ -200,7 +200,7 @@ def geometry(m):
                 if len(boxes) == len(scenes):
                     b = np.array(boxes)
                     shown[rot] = tuple(int(v) for v in (*np.maximum(b[:, :2].min(0), 0), *b[:, 2:].max(0)))
-        _geo[k] = dict(mesh=mesh, nx=nx, nz=nz, maxh=maxh, tex=tex, pal=pal, polys=polys,
+        _geo[k] = dict(mesh=mesh, nx=nx, nz=nz, maxh=maxh, tex=tex, pal=pal, polys=polys, parts=extract.still_parts(mesh, m),
                        cells=cells, sc_h=sc_h, oy=oy, cut=cut, shown=shown)
     return _geo[k]
 
@@ -398,6 +398,7 @@ def source_view(m, rot, underside=None):
                 if underside is not None:
                     extract.OVERRIDE[(m, 'underside')] = underside
                     polys = extract.shipped_polygons(g['mesh'], g['nx'], g['nz'], m)
+                polys = polys + g['parts']
                 rgb, _, _ = cpr.colour_view(polys, g['tex'], g['pal'], rot, g['nx'], g['nz'], g['sc_h'])
                 _, diag, _ = extract.render(polys, g['tex'], g['pal'], rot, g['nx'], g['nz'], g['sc_h'])
             finally:

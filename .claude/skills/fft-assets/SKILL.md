@@ -10,6 +10,10 @@ Everything below was read from the local retail US disc
 artwork or a generated bank**: add the generated header to the nearest
 `.gitignore`, as `map.h`, `units.h` and `chicken_art.h` are.
 
+**Before ripping anything, check the game does not already hold it** (the user, 2026-12-28): a map or a scene,
+`fft-scenes owned S|map:N`; a pose, `games/fft/tools/pose_doubles.py`; an effect, `campaign/effects.json`; a portrait, the
+`common_portraits.py` banks. Share by reference, never a copy.
+
 Read [reading an original effect](references/effects.md) before rebuilding any combat
 effect: how to find what one actually does (its animation records, not its atlas picture),
 and what four greys and a 360,000-cycle frame allow of it. `tools/effect_anim.py` decodes

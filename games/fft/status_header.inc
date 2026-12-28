@@ -4,6 +4,7 @@
 // into each image that draws them -- SCREENS (draw_status) and MASTERY (the job pages) -- and
 // into the one-piece build once. Needs unit_sheet.inc with US_PORTRAIT and US_WIDTH.
 #include "identity_pool.h"
+#include "monster_formation.h"
 // The battle fills the campaign's own unit plate (../unit_sheet.inc), so a unit reads the
 // same here as in the management sheet, in Formation and on the deployment screen. What the
 // battle has and a saved roster has not -- live HP and MP against their maxima, and CT --
@@ -33,7 +34,11 @@ static void status_plate(u8 i)
     u8 gfx = u->gfx;
 #ifdef FFT_CHAPTER
     gfx = GFX_PORTRAIT(gfx); d->job = JOB_NAME(u->job);
-    d->portrait = identity_portrait(pgfx, pgfx[UI_PORTRAITS + gfx]);
+    {   // (a monster's as on the battle's cards, fft.c unit_card_battle)
+        const u8 *q;
+        d->portrait = unit_monster(u) && (q = rt_file("ffma", RT_NULL)) ? monster_formation_portrait(q, u->job) :
+            identity_portrait(pgfx, pgfx[UI_PORTRAITS + gfx]);
+    }
 #else
     d->job = GFX_CHEMIST(gfx) ? "Chemist" : "Squire";
     d->portrait = igfx + UI_PORTRAITS + (u16)gfx * 348;

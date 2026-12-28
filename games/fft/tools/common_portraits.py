@@ -94,7 +94,8 @@ EVENT_FACES = [('Alma', 29), ('Balbanes', 0), ('Dycedarg', 3), ('Fencer', 48), (
 # ('Cadet', 'Cadet ': the Academy's two, a boy then a girl; their sheets' faces are already in, for the menus)
 # ('Thief ': Gariland's leader, a squire by his body; Mandalia's thieves have a thief's)
 SCENE_PORTRAITS = [('Zalbag', 'ZARU'), ('Knight ', 'WIGU'), ('Cadet', 'MINA_M'), ('Cadet ', 'MINA_W'),
-                   ('Hokuten Knight', 'KNIGHT_M'), ('Thief ', 'MINA_M'), ('Knight  ', 'DILY2')]
+                   ('Hokuten Knight', 'KNIGHT_M'), ('Thief ', 'MINA_M'), ('Knight  ', 'DILY2'),
+                   ('Wiegraf', 'WIGU'), ('Golagros', 'KNIGHT_M', 11)]        # (11: portrait())
 EVENT_ALIASES = {'Lord Dycedarg': 'Dycedarg', 'Fencer of Death Corps': 'Fencer'}
 
 
@@ -113,8 +114,8 @@ def main():
     from identity_assets import write_changed
     disc, files = extract.disc_files(sys.argv[1])
     faces = [portrait(disc, files, spr) for _, spr in PORTRAITS]
-    def store(spr):
-        raw=portrait(disc,files,spr)
+    def store(spr,palette=8):
+        raw=portrait(disc,files,spr,palette=palette)
         if raw not in faces:faces.append(raw)
         return faces.index(raw)
     gariland=[store(spr)for _,spr,_ in units.CHARS+units.EXTRAS]
@@ -127,7 +128,7 @@ def main():
             management.append(store(spr))
     index = {name: i for i, (name, _) in enumerate(PORTRAITS)}
     names = list(index.items()) + [(alias, index[name]) for alias, name in ALIASES.items()]
-    scene = {name: store(spr) for name, spr in SCENE_PORTRAITS}
+    scene = {name: store(*spr) for name, *spr in SCENE_PORTRAITS}
     for name, k in EVENT_FACES:
         scene[name] = len(faces)
         faces.append(evtface(disc, files, k))

@@ -482,9 +482,9 @@ void game_scenario(u16 n)
         if (size < 6 || RD32(set, 0) != 0x4653434EUL || k >= RD16(set, 2) || size < 10 + 2 * k) { set = RT_NULL; return; }
         at = RD16(set, 3 + k); end = RD16(set, 4 + k);
         if (at & 1 || end > size || at > end) { set = RT_NULL; return; }
-        set += at; size = (u16)(end - at);
-    }
-    asset_size=size;
+        // (its assets may be a later scene's: the same picture, stored once, scenes.py linked)
+        asset_size = (u16)(size - at); set += at; size = (u16)(end - at);
+    } else asset_size=size;
     if (!W || !set || size<12 || !pgfx || !cgfx || !contour_gfx || !abank[0] || !abank[1] ||
         RD16(set,0)!=0x4653||(RD16(set,1)!=0x4331&&RD16(set,1)!=0x4332)) { set = RT_NULL; return; }
     scene_assets=set;scene_steps=set+12;
