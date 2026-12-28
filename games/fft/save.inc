@@ -350,7 +350,7 @@ static void party_load(void)
             const u8 *p=save.deploy[i];u8 j,legal=0;
             if(p[0]>=save.n||save_egg(&save,p[0])||prop_away(&save.missions.dispatches,p[0])||(mask&(1U<<p[0]))){valid=0;break;}
             mask|=(u16)(1U<<p[0]);
-            for(j=0;j<25;j++){const u8 *c=QS_DEPLOY(flow_bank,stage)+4+3*j;if(c[0]&&c[1]==p[1]&&c[2]==p[2])legal=1;}
+            for(j=0;j<50;j++){const u8 *c=QS_DEPLOY(flow_bank,stage);if(j>=25){if(!(c[3]&QD_TWO))break;c+=QD_BYTES-75;}c+=4+3*j;if(c[0]&&c[1]==p[1]&&c[2]==p[2])legal=1;}
             for(j=0;j<i;j++)if(save.deploy[j][1]==p[1]&&save.deploy[j][2]==p[2])legal=0;
             if(!legal||p[3]>=4){valid=0;break;}
             if(save.unit[p[0]].type==2)has_ramza=1;

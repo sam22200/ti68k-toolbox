@@ -2,9 +2,9 @@
 """A story battle after Gariland: the descriptor of its route, from the disc's own encounter.
 
 manifest/encounters.json holds what is authored per battle: its door and route, the encounter
-(ENTD) and squad (ATTACK.OUT) of the disc, where a unit the event places stands, the slots the
+(ENTD) and squad (ATTACK.OUT; "squads": two of them) of the disc, where a unit the event places stands, the slots the
 event removes before the battle ("left"), the unit the
-beats watch, the view the scene and the battle open on (nobody hidden: fft-studio visibility), and the sequences of the disc's messages played around and during the battle.
+beats watch, the view the scene and the battle open on (nobody hidden: fft-studio visibility; a sequence may have its own), and the sequences of the disc's messages played around and during the battle.
 Everything else is the disc's: jobs, levels, equipment, abilities, tiles, spoils, texts.
 
 The map's banks are the shipped route's of the same map (tools/chapter_packages.py packs a
@@ -120,7 +120,7 @@ def script(e):
         cue = (s.get('turn', e['watch']) if s['when'] == 'during' else 0) | (16 if s.get('next') else 0) | s.get('hp', 100) // 25 << 5
         assert s.get('hp', 25) in (25, 50, 75) and (s['when'] == 'during' or not {'turn', 'next', 'hp'} & set(s))
         out += struct.pack('>6BH', FIRST_STAGE + i, FIRST_STAGE + i, flags,
-                           (0 if s['when'] == 'during' else e['view']) | ANSWER[s.get('answer')] | WATCHED[s.get('watched')], cue, s['look'],
+                           (0 if s['when'] == 'during' else s.get('view', e['view'])) | ANSWER[s.get('answer')] | WATCHED[s.get('watched')], cue, s['look'],
                            sum(1 << k for k in s.get('who', {}).values()))
     return out
 
@@ -264,9 +264,13 @@ def main():
     for e in encounters() + fields(disc, files):
         raw = (args.data / f"ff{e['map_route']}d.bin").read_bytes()
         source = source_map(e)
-        limits = {squads[battle.SQUADS + 12 * x['squad'] + 8] for x in e.get('formations', [e])}
-        assert len(limits) == 1
-        limit = limits.pop()
+        if 'squads' in e:                               # two squads, each on its side of the map
+            limit = sum(squads[battle.SQUADS + 12 * k + 8] for k in e['squads'])
+            assert len(e['squads']) == 2 and limit <= 5
+        else:
+            limits = {squads[battle.SQUADS + 12 * x['squad'] + 8] for x in e.get('formations', [e])}
+            assert len(limits) == 1
+            limit = limits.pop()
         terrain, geometry, _ = surface_data.terrain(disc, files, source)
         body = surface_data.attach_descriptor(descriptor(e, raw, d, limit), surface_data.encode(
             terrain, geometry['width'], geometry['height'], with_terrain=True))

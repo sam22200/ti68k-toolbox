@@ -12,6 +12,9 @@ static const u8 *qpart(const u8 *bank,u8 n){return bank+qword(bank+4+2*n);}
 // flag + 1 it sets, and the bank offsets of its deployment (Q_DEPLOY's layout), its beats and
 // its deployment's title.
 #define QS_BYTES 10
+// A deployment: door, limit, facing, 25 tiles (legal, x, z), Ramza's; its facing's QD_TWO: a second squad's follows.
+#define QD_BYTES 80
+#define QD_TWO 0x80
 #define QS_DOOR(e) qword(e)
 #define QS_DEPLOY(bank,e) ((bank)+qword((e)+4))
 #define QS_BEATS(bank,e) ((bank)+qword((e)+6))

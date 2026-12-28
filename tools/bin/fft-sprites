@@ -16,10 +16,14 @@ games/fft/x/sprite-studio/events.jsonl.
                                            a proposal (the user approves it on the page)
   fft-sprites propose PERSON [--threshold 8]   Claude's arbitration as proposals
   fft-sprites shift PERSON POSE DX DY [--note T]   a pose moved in its 16 x 26 cell (S7), proposed
+  fft-sprites pixels PERSON POSE [Y,X,G ...] [--note T]   a pose's touch-up under the look in force: grey G
+                                           (0-3, -1 transparent) at row Y, column X; proposed; none removes it
   fft-sprites gif PERSON ANIM OUT.gif [--back] [--speed S]   PS1 | TI 1:1 | TI x3, original timing
   fft-sprites look PERSON [KNOB=V ...] [--poses 9,10|native30] [--sweep KNOB] [--png OUT] [--propose]
                                            the TI look: print it, render poses under it (a sweep:
                                            one row per value), measure its bytes, propose it
+  fft-sprites variants PERSON FILE         the sheet the user chooses a look from: fifteen looks that differ, 1 to 15
+  fft-sprites walk OUT.gif PERSON ...      them walking side by side, and any step where their eyes jump
 """
 import argparse
 import json
@@ -48,9 +52,13 @@ def main():
     s.add_argument('--sub'); s.add_argument('--costume', action='store_true')
     s = sub.add_parser('shift'); s.add_argument('person'); s.add_argument('pose')
     s.add_argument('dx', type=int); s.add_argument('dy', type=int); s.add_argument('--note')
+    s = sub.add_parser('pixels'); s.add_argument('person'); s.add_argument('pose')
+    s.add_argument('px', nargs='*'); s.add_argument('--note')
     s = sub.add_parser('propose'); s.add_argument('person'); s.add_argument('--threshold', type=int, default=8)
     s = sub.add_parser('gif'); s.add_argument('person'); s.add_argument('anim'); s.add_argument('out')
     s.add_argument('--back', action='store_true'); s.add_argument('--speed', type=float, default=1.0)
+    s = sub.add_parser('variants'); s.add_argument('person'); s.add_argument('file')
+    s = sub.add_parser('walk'); s.add_argument('file'); s.add_argument('persons', nargs='+')
     s = sub.add_parser('look'); s.add_argument('person'); s.add_argument('knobs', nargs='*')
     s.add_argument('--poses', default='native30'); s.add_argument('--sweep'); s.add_argument('--png')
     s.add_argument('--zoom', type=int, default=3); s.add_argument('--bg', type=int, default=1)
@@ -113,6 +121,17 @@ def main():
         print('bytes', json.dumps(ss.look_cost(a.person, pids, look)))
         if a.propose:
             ss.set_look(a.person, look, by='claude', note=a.note)
+    elif a.cmd == 'variants':
+        import lookvariants
+        for n, (look, words, near) in enumerate(lookvariants.sheet(a.person, a.file)):
+            print('%2s %-60s %4.1f %% %s' % (n + 1 if n < 15 else 'M', words, 100 * near, json.dumps(look)))
+    elif a.cmd == 'walk':
+        import walkplate
+        for k, jumps in walkplate.plate(a.persons, a.file).items():
+            print(k, 'jumps %s' % jumps if jumps else 'steady')
+    elif a.cmd == 'pixels':
+        ss.set_pixels(a.person, a.pose, ss.sheet_look(ss.person(a.person)['canonical']),
+                      [[int(v) for v in p.split(',')] for p in a.px], by='claude', note=a.note)
     elif a.cmd == 'shift':
         i = ss.person(a.person)['canonical']
         was = ss.cut(i, a.pose)

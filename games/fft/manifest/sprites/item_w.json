@@ -1,0 +1,93 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "item_w",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "881601f139343401",
+ "poses": {
+  "21": {}
+ },
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "light": -2,
+   "contrast": -1
+  },
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-28T15:04:11-06:00",
+  "note": "choix de l'utilisateur sur la planche des deux chimistes, 2026-12-28 : « A pour les chimistes »"
+ },
+ "undo": [
+  {
+   "at": "2026-12-28T15:04:11-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": null,
+     "after": {
+      "value": {
+       "light": -2,
+       "contrast": -1
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-28T15:04:11-06:00",
+      "note": "choix de l'utilisateur sur la planche des deux chimistes, 2026-12-28 : « A pour les chimistes »"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T15:04:13-06:00",
+   "what": "eye_rows 21",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "21"
+     ],
+     "before": null,
+     "after": {
+      "eye_rows": {
+       "value": -2,
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T15:04:13-06:00",
+       "note": "l'utilisateur, 2026-12-28 : la pose la plus à droite a un problème d'yeux ; relevés d'une rangée TI"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T15:10:20-06:00",
+   "what": "eye_rows 21",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "21"
+     ],
+     "before": {
+      "eye_rows": {
+       "value": -2,
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T15:04:13-06:00",
+       "note": "l'utilisateur, 2026-12-28 : la pose la plus à droite a un problème d'yeux ; relevés d'une rangée TI"
+      }
+     },
+     "after": {}
+    }
+   ]
+  }
+ ],
+ "redo": [],
+ "sheets": [
+  "ITEM_W"
+ ]
+}

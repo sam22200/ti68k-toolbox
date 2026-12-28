@@ -30,7 +30,7 @@ F(Scene,State,set_id) F(Scene,State,skip_ask)
 #elif SCREEN == 2
 S(Deploy, sizeof dp)
 F(Deploy,Deployment,row) F(Deploy,Deployment,col) F(Deploy,Deployment,unit) F(Deploy,Deployment,n) F(Deploy,Deployment,confirm)
-F(Deploy,Deployment,note) F(Deploy,Deployment,done) F(Deploy,Deployment,placed)
+F(Deploy,Deployment,note) F(Deploy,Deployment,done) F(Deploy,Deployment,placed) F(Deploy,Deployment,squad)
 #elif SCREEN == 3
 S(Map, sizeof wm)
 F(Map,Wm,at) F(Map,Wm,moving) F(Map,Wm,menu) F(Map,Wm,row) F(Map,Wm,screen) F(Map,Wm,trow) F(Map,Wm,buy) F(Map,Wm,cat)

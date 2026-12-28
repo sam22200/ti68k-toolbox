@@ -2,7 +2,7 @@
 "scene":"007",
 "view":2,
 "trim":null,
-"outline":{"edges":1,"own":true,"objects":{}},
+"outline":{"edges":1,"own":true,"objects":{},"tone":"relief"},
 "window":{"x":120,"y":108,"w":184,"h":108,"sky":0},
 "narration":1,
 "speakers":{"1":"Cadet","2":"Cadet "},

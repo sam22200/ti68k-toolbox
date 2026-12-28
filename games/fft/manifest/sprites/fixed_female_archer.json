@@ -1,0 +1,465 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "fixed_female_archer",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "f2adea073e174cc6",
+ "poses": {
+  "9": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": 1,
+      "contrast": 2,
+      "hair": 1
+     },
+     "px": [
+      [
+       8,
+       4,
+       0
+      ],
+      [
+       8,
+       5,
+       2
+      ],
+      [
+       9,
+       4,
+       0
+      ],
+      [
+       9,
+       5,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:25:04-06:00",
+    "note": "utilisateur, 2026-12-28 : « corrige aussi l'archère sur les deux pas » : le bord gris foncé du visage devant l'œil, sur tous les pas"
+   }
+  },
+  "10": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": 1,
+      "contrast": 2,
+      "hair": 1
+     },
+     "px": [
+      [
+       8,
+       4,
+       0
+      ],
+      [
+       8,
+       5,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:25:04-06:00",
+    "note": "utilisateur, 2026-12-28 : « corrige aussi l'archère sur les deux pas » : le bord gris foncé du visage devant l'œil, sur tous les pas"
+   }
+  },
+  "11": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": 1,
+      "contrast": 2,
+      "hair": 1
+     },
+     "px": [
+      [
+       7,
+       4,
+       0
+      ],
+      [
+       7,
+       5,
+       2
+      ],
+      [
+       8,
+       4,
+       0
+      ],
+      [
+       8,
+       5,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:25:04-06:00",
+    "note": "utilisateur, 2026-12-28 : « corrige aussi l'archère sur les deux pas » : le bord gris foncé du visage devant l'œil, sur tous les pas"
+   }
+  },
+  "2": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": 1,
+      "contrast": 2,
+      "hair": 1
+     },
+     "px": [
+      [
+       7,
+       4,
+       0
+      ],
+      [
+       7,
+       5,
+       2
+      ],
+      [
+       8,
+       4,
+       0
+      ],
+      [
+       8,
+       5,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:25:04-06:00",
+    "note": "utilisateur, 2026-12-28 : « corrige aussi l'archère sur les deux pas » : le bord gris foncé du visage devant l'œil, sur tous les pas"
+   }
+  },
+  "4": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": 1,
+      "contrast": 2,
+      "hair": 1
+     },
+     "px": [
+      [
+       7,
+       10,
+       2
+      ],
+      [
+       7,
+       11,
+       0
+      ],
+      [
+       8,
+       10,
+       2
+      ],
+      [
+       8,
+       11,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:25:04-06:00",
+    "note": "utilisateur, 2026-12-28 : « corrige aussi l'archère sur les deux pas » : le bord gris foncé du visage devant l'œil, sur tous les pas"
+   }
+  }
+ },
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "light": 1,
+   "contrast": 2,
+   "hair": 1
+  },
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-28T15:00:18-06:00",
+  "note": "choix de l'utilisateur sur la planche femmes face aux hommes (« M », le look le plus proche de la version homme validée), 2026-12-28 : « ok pour toutes les variantes qui matchent le plus »"
+ },
+ "undo": [
+  {
+   "at": "2026-12-28T15:00:18-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": null,
+     "after": {
+      "value": {
+       "light": 1,
+       "contrast": 2,
+       "hair": 1
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-28T15:00:18-06:00",
+      "note": "choix de l'utilisateur sur la planche femmes face aux hommes (« M », le look le plus proche de la version homme validée), 2026-12-28 : « ok pour toutes les variantes qui matchent le plus »"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:25:04-06:00",
+   "what": "pixels 9",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "9"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": 1,
+         "contrast": 2,
+         "hair": 1
+        },
+        "px": [
+         [
+          8,
+          4,
+          0
+         ],
+         [
+          8,
+          5,
+          2
+         ],
+         [
+          9,
+          4,
+          0
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:25:04-06:00",
+       "note": "utilisateur, 2026-12-28 : « corrige aussi l'archère sur les deux pas » : le bord gris foncé du visage devant l'œil, sur tous les pas"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:25:04-06:00",
+   "what": "pixels 10",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "10"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": 1,
+         "contrast": 2,
+         "hair": 1
+        },
+        "px": [
+         [
+          8,
+          4,
+          0
+         ],
+         [
+          8,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:25:04-06:00",
+       "note": "utilisateur, 2026-12-28 : « corrige aussi l'archère sur les deux pas » : le bord gris foncé du visage devant l'œil, sur tous les pas"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:25:04-06:00",
+   "what": "pixels 11",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "11"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": 1,
+         "contrast": 2,
+         "hair": 1
+        },
+        "px": [
+         [
+          7,
+          4,
+          0
+         ],
+         [
+          7,
+          5,
+          2
+         ],
+         [
+          8,
+          4,
+          0
+         ],
+         [
+          8,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:25:04-06:00",
+       "note": "utilisateur, 2026-12-28 : « corrige aussi l'archère sur les deux pas » : le bord gris foncé du visage devant l'œil, sur tous les pas"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:25:04-06:00",
+   "what": "pixels 2",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "2"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": 1,
+         "contrast": 2,
+         "hair": 1
+        },
+        "px": [
+         [
+          7,
+          4,
+          0
+         ],
+         [
+          7,
+          5,
+          2
+         ],
+         [
+          8,
+          4,
+          0
+         ],
+         [
+          8,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:25:04-06:00",
+       "note": "utilisateur, 2026-12-28 : « corrige aussi l'archère sur les deux pas » : le bord gris foncé du visage devant l'œil, sur tous les pas"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:25:04-06:00",
+   "what": "pixels 4",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "4"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": 1,
+         "contrast": 2,
+         "hair": 1
+        },
+        "px": [
+         [
+          7,
+          10,
+          2
+         ],
+         [
+          7,
+          11,
+          0
+         ],
+         [
+          8,
+          10,
+          2
+         ],
+         [
+          8,
+          11,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:25:04-06:00",
+       "note": "utilisateur, 2026-12-28 : « corrige aussi l'archère sur les deux pas » : le bord gris foncé du visage devant l'œil, sur tous les pas"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": [],
+ "sheets": [
+  "YUMI_W"
+ ]
+}

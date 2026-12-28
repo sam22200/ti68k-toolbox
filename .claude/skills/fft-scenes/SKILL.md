@@ -65,6 +65,17 @@ A picture is the last check, never the source.
   line does so on the TI too, at the PS1's length (001: 8 s). The fixed shots start after it.
 - **People carried, hugged or riding are one picture**, one outline around the whole.
 - **A blow is one picture**: bearer, blade and trail.
+- **Swords show, and a mortal blow flashes** (the user, 2026-12-28: « dans les scènes cinématiques rends bien
+  visibles les épées et essaie de mettre un flash quand un coup d'épée mortel intervient »), in every scene:
+  - a blade the PS1 draws inside the body comes out as a black line: give its two ends, tip and guard, in
+    `manifest/scene_blades.json` (sheet, pose, source pixels from the feet) and it is drawn white, **one pixel wide,
+    pointed** (two read as a club), ringed in black. Drawn, held, planted, and **left on the floor** by whoever falls;
+  - the flash is `CUT[scene]['flash'] = (seconds,)`, the moment the blade goes in: the PS1 film's brightness peak
+    gives it. Four frames, two of them two greys lighter, two one grey lighter (`scene.c` `scene_flash`);
+  - two bodies in contact: the one the PS1 draws in front goes in `front`; a gesture that carries the action (blade
+    raised, planted, the body down) goes in `keep`, what it replaces in `sub`. Check on film, frame by frame: no
+    piece of a body missing or astray for one frame.
+  - The nine lessons of the first fight done this way: [scene-to-game.md](references/scene-to-game.md) "A fight in a small room".
 - **A scene on a map that is also fought on shows the map Studio's rip.** The scene decides view,
   frame and camera only: no trim, no look of its own.
 - **Poses**: the base look is approved first, then Claude makes the poses the scenes really draw and
@@ -89,6 +100,7 @@ A picture is the last check, never the source.
 ```sh
 export PATH=$PWD/tools/bin:$PATH
 fft-scenes gates S                       # view, characters, poses: what is not approved yet
+fft-scenes variants S sheet.png          # MANDATORY: the user picks the look (lines x tones) before anything below
 fft-scenes record S                      # the PS1 film and its trace
 fft-scenes camera S                      # the script's shots
 PY=tools/pyenv/bin/python
@@ -190,8 +202,8 @@ would visit in turn, take `"split": true` in `encounters.json`; the camera never
 - The film jumps to the scenario with Ramza alone: a guest's line can be missing.
 - Do not flip the view in record 001 by hand: the shipped opening is built from it.
 
-## State (2026-12-26)
+## State (2026-12-28)
 
-In the game, from their stage records: 001, 00D, 018, 01A, 01C (its water moving), 021 (its rain), 025. The other scenes of chapter I
+In the game, from their stage records: 001, 00D, 018, 01A, 01C (its water moving), 021 (its rain), 025, 02A, 044, 04C. The other scenes of chapter I
 play as films and were reviewed; they enter one by one, with the user.
 **A scene on a map that is fought on carries no picture**: the player reads the battle's own view (018, 021).

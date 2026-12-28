@@ -2,7 +2,7 @@
 "scene":"025",
 "view":2,
 "trim":null,
-"outline":{"edges":1,"own":true,"objects":{},"rug":{"tiles":[3,1,5,6],"level":5,"light":true}},
+"outline":{"objects":{},"tone":"relief"},
 "window":{"x":120,"y":82,"w":160,"h":100,"sky":0},
 "poses":[
 [4,"E11:217",false],

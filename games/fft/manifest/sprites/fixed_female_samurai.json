@@ -1,0 +1,6605 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "fixed_female_samurai",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "f2adea073e174cc6",
+ "poses": {
+  "1": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       8,
+       2
+      ],
+      [
+       6,
+       10,
+       2
+      ],
+      [
+       7,
+       7,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:10-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "2": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       5,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:10-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "3": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       6,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       9,
+       6,
+       2
+      ],
+      [
+       9,
+       10,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:10-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "4": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       5,
+       1
+      ],
+      [
+       6,
+       7,
+       1
+      ],
+      [
+       7,
+       4,
+       1
+      ],
+      [
+       7,
+       5,
+       1
+      ],
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       4,
+       1
+      ],
+      [
+       8,
+       5,
+       1
+      ],
+      [
+       9,
+       10,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:10-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "5": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       5,
+       2
+      ],
+      [
+       6,
+       7,
+       2
+      ],
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       7,
+       8,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:10-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "6": {},
+  "7": {},
+  "8": {},
+  "9": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       7,
+       8,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       10,
+       1
+      ],
+      [
+       9,
+       11,
+       1
+      ],
+      [
+       10,
+       5,
+       2
+      ],
+      [
+       10,
+       10,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:10-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "10": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       5,
+       2
+      ],
+      [
+       9,
+       10,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:10-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "11": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       5,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:10-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "12": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       6,
+       11,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       10,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:10-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "13": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       7,
+       8,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       10,
+       1
+      ],
+      [
+       9,
+       11,
+       1
+      ],
+      [
+       10,
+       5,
+       2
+      ],
+      [
+       10,
+       10,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:10-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "14": {},
+  "15": {},
+  "16": {},
+  "17": {},
+  "18": {},
+  "19": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       8,
+       8,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       9,
+       1
+      ],
+      [
+       9,
+       10,
+       1
+      ],
+      [
+       9,
+       11,
+       1
+      ],
+      [
+       10,
+       10,
+       1
+      ],
+      [
+       10,
+       11,
+       1
+      ],
+      [
+       11,
+       10,
+       2
+      ],
+      [
+       11,
+       11,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:10-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "20": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       9,
+       7,
+       1
+      ],
+      [
+       9,
+       8,
+       1
+      ],
+      [
+       9,
+       9,
+       1
+      ],
+      [
+       10,
+       6,
+       1
+      ],
+      [
+       10,
+       7,
+       1
+      ],
+      [
+       10,
+       8,
+       1
+      ],
+      [
+       11,
+       7,
+       1
+      ],
+      [
+       11,
+       8,
+       1
+      ],
+      [
+       12,
+       6,
+       2
+      ],
+      [
+       12,
+       12,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:10-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "21": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       11,
+       10,
+       1
+      ],
+      [
+       11,
+       11,
+       1
+      ],
+      [
+       12,
+       10,
+       1
+      ],
+      [
+       12,
+       11,
+       1
+      ],
+      [
+       13,
+       10,
+       1
+      ],
+      [
+       13,
+       11,
+       1
+      ],
+      [
+       14,
+       10,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:10-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "22": {},
+  "23": {},
+  "24": {},
+  "25": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       6,
+       11,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       5,
+       2
+      ],
+      [
+       9,
+       7,
+       2
+      ],
+      [
+       9,
+       10,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "26": {},
+  "27": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       5,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "28": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       4,
+       2
+      ],
+      [
+       6,
+       5,
+       1
+      ],
+      [
+       6,
+       11,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       9,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       5,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "29": {},
+  "30": {},
+  "31": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       4,
+       2
+      ],
+      [
+       6,
+       5,
+       1
+      ],
+      [
+       6,
+       11,
+       1
+      ],
+      [
+       6,
+       12,
+       2
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       9,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       5,
+       2
+      ],
+      [
+       9,
+       12,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "32": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       4,
+       2
+      ],
+      [
+       6,
+       5,
+       1
+      ],
+      [
+       6,
+       11,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       9,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       5,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "33": {},
+  "34": {},
+  "35": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       5,
+       8,
+       1
+      ],
+      [
+       5,
+       10,
+       1
+      ],
+      [
+       6,
+       9,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       8,
+       5,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "36": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       4,
+       8,
+       1
+      ],
+      [
+       4,
+       9,
+       1
+      ],
+      [
+       4,
+       10,
+       1
+      ],
+      [
+       4,
+       11,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "37": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       6,
+       1
+      ],
+      [
+       6,
+       7,
+       1
+      ],
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       9,
+       1
+      ],
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       7,
+       8,
+       1
+      ],
+      [
+       8,
+       6,
+       1
+      ],
+      [
+       8,
+       7,
+       1
+      ],
+      [
+       8,
+       8,
+       1
+      ],
+      [
+       9,
+       5,
+       2
+      ],
+      [
+       9,
+       6,
+       2
+      ],
+      [
+       9,
+       7,
+       2
+      ],
+      [
+       9,
+       8,
+       2
+      ],
+      [
+       9,
+       12,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "38": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       5,
+       6,
+       1
+      ],
+      [
+       5,
+       7,
+       1
+      ],
+      [
+       5,
+       8,
+       1
+      ],
+      [
+       5,
+       10,
+       1
+      ],
+      [
+       6,
+       6,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "39": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       4,
+       2
+      ],
+      [
+       6,
+       5,
+       1
+      ],
+      [
+       6,
+       11,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       9,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       5,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "40": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       5,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "41": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       6,
+       11,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "42": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       6,
+       11,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "43": {},
+  "44": {},
+  "45": {},
+  "46": {},
+  "47": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       5,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "48": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       4,
+       2
+      ],
+      [
+       6,
+       5,
+       1
+      ],
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       5,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "49": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       6,
+       11,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "50": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       11,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       9,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "51": {},
+  "52": {},
+  "53": {},
+  "54": {},
+  "55": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       6,
+       11,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "56": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       6,
+       11,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "57": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       4,
+       2
+      ],
+      [
+       6,
+       5,
+       1
+      ],
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       6,
+       11,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       5,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "58": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       4,
+       2
+      ],
+      [
+       6,
+       5,
+       1
+      ],
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       6,
+       11,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ],
+      [
+       9,
+       5,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  },
+  "59": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -2,
+      "contrast": 2,
+      "materials": 1
+     },
+     "px": [
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       6,
+       11,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       7,
+       10,
+       1
+      ],
+      [
+       7,
+       11,
+       1
+      ],
+      [
+       8,
+       10,
+       1
+      ],
+      [
+       8,
+       11,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:03:11-06:00",
+    "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+   }
+  }
+ },
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "light": -2,
+   "contrast": 2,
+   "materials": 1
+  },
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-28T16:54:51-06:00",
+  "note": "choix de l'utilisateur sur la planche (M, la plus proche du samouraï homme), 2026-12-28 : « samurai f go m »"
+ },
+ "undo": [
+  {
+   "at": "2026-12-28T16:58:17-06:00",
+   "what": "pixels 45",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "45"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:58:17-06:00",
+   "what": "pixels 46",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "46"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:58:17-06:00",
+   "what": "pixels 47",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "47"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:58:17-06:00",
+   "what": "pixels 48",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "48"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          4,
+          2
+         ],
+         [
+          6,
+          5,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:58:17-06:00",
+   "what": "pixels 49",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "49"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:58:17-06:00",
+   "what": "pixels 50",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "50"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          11,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          8,
+          9,
+          1
+         ],
+         [
+          8,
+          10,
+          2
+         ],
+         [
+          8,
+          11,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:58:17-06:00",
+   "what": "pixels 51",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "51"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:58:17-06:00",
+   "what": "pixels 52",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "52"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:58:17-06:00",
+   "what": "pixels 53",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "53"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:58:17-06:00",
+   "what": "pixels 54",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "54"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:58:17-06:00",
+   "what": "pixels 55",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "55"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:58:17-06:00",
+   "what": "pixels 56",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "56"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:58:17-06:00",
+   "what": "pixels 57",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "57"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          4,
+          2
+         ],
+         [
+          6,
+          5,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:58:17-06:00",
+   "what": "pixels 58",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "58"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          4,
+          2
+         ],
+         [
+          6,
+          5,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:58:17-06:00",
+   "what": "pixels 59",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "59"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:10-06:00",
+   "what": "pixels 1",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "1"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          7,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:16-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          7,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:10-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:10-06:00",
+   "what": "pixels 2",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "2"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:16-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:10-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:10-06:00",
+   "what": "pixels 3",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "3"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          9,
+          6,
+          2
+         ],
+         [
+          9,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:16-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          6,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          9,
+          6,
+          2
+         ],
+         [
+          9,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:10-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:10-06:00",
+   "what": "pixels 4",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "4"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          5,
+          2
+         ],
+         [
+          7,
+          5,
+          2
+         ],
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          9,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:16-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          5,
+          1
+         ],
+         [
+          6,
+          7,
+          1
+         ],
+         [
+          7,
+          4,
+          1
+         ],
+         [
+          7,
+          5,
+          1
+         ],
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          4,
+          1
+         ],
+         [
+          8,
+          5,
+          1
+         ],
+         [
+          9,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:10-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:10-06:00",
+   "what": "pixels 5",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "5"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          5,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          7,
+          8,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          5,
+          2
+         ],
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          7,
+          8,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:10-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:10-06:00",
+   "what": "pixels 9",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "9"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          10,
+          5,
+          2
+         ],
+         [
+          10,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          7,
+          8,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          10,
+          1
+         ],
+         [
+          9,
+          11,
+          1
+         ],
+         [
+          10,
+          5,
+          2
+         ],
+         [
+          10,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:10-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:10-06:00",
+   "what": "pixels 10",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "10"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ],
+         [
+          9,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          5,
+          2
+         ],
+         [
+          9,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:10-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:10-06:00",
+   "what": "pixels 11",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "11"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:10-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:10-06:00",
+   "what": "pixels 12",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "12"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ],
+         [
+          9,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          6,
+          11,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:10-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:10-06:00",
+   "what": "pixels 13",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "13"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          10,
+          5,
+          2
+         ],
+         [
+          10,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          7,
+          8,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          10,
+          1
+         ],
+         [
+          9,
+          11,
+          1
+         ],
+         [
+          10,
+          5,
+          2
+         ],
+         [
+          10,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:10-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:10-06:00",
+   "what": "pixels 19",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "19"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          8,
+          10,
+          2
+         ],
+         [
+          8,
+          11,
+          2
+         ],
+         [
+          9,
+          9,
+          1
+         ],
+         [
+          9,
+          10,
+          2
+         ],
+         [
+          11,
+          10,
+          2
+         ],
+         [
+          11,
+          11,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          8,
+          8,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          9,
+          1
+         ],
+         [
+          9,
+          10,
+          1
+         ],
+         [
+          9,
+          11,
+          1
+         ],
+         [
+          10,
+          10,
+          1
+         ],
+         [
+          10,
+          11,
+          1
+         ],
+         [
+          11,
+          10,
+          2
+         ],
+         [
+          11,
+          11,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:10-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:10-06:00",
+   "what": "pixels 20",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "20"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          9,
+          7,
+          2
+         ],
+         [
+          9,
+          8,
+          2
+         ],
+         [
+          10,
+          7,
+          2
+         ],
+         [
+          10,
+          8,
+          1
+         ],
+         [
+          11,
+          8,
+          1
+         ],
+         [
+          12,
+          6,
+          2
+         ],
+         [
+          12,
+          12,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          9,
+          7,
+          1
+         ],
+         [
+          9,
+          8,
+          1
+         ],
+         [
+          9,
+          9,
+          1
+         ],
+         [
+          10,
+          6,
+          1
+         ],
+         [
+          10,
+          7,
+          1
+         ],
+         [
+          10,
+          8,
+          1
+         ],
+         [
+          11,
+          7,
+          1
+         ],
+         [
+          11,
+          8,
+          1
+         ],
+         [
+          12,
+          6,
+          2
+         ],
+         [
+          12,
+          12,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:10-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:10-06:00",
+   "what": "pixels 21",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "21"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          11,
+          10,
+          2
+         ],
+         [
+          13,
+          11,
+          2
+         ],
+         [
+          14,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          11,
+          10,
+          1
+         ],
+         [
+          11,
+          11,
+          1
+         ],
+         [
+          12,
+          10,
+          1
+         ],
+         [
+          12,
+          11,
+          1
+         ],
+         [
+          13,
+          10,
+          1
+         ],
+         [
+          13,
+          11,
+          1
+         ],
+         [
+          14,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:10-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 25",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "25"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ],
+         [
+          9,
+          7,
+          2
+         ],
+         [
+          9,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          6,
+          11,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          5,
+          2
+         ],
+         [
+          9,
+          7,
+          2
+         ],
+         [
+          9,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 27",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "27"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 28",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "28"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          4,
+          2
+         ],
+         [
+          6,
+          5,
+          2
+         ],
+         [
+          6,
+          11,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          8,
+          9,
+          1
+         ],
+         [
+          8,
+          10,
+          2
+         ],
+         [
+          8,
+          11,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          4,
+          2
+         ],
+         [
+          6,
+          5,
+          1
+         ],
+         [
+          6,
+          11,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          9,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 31",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "31"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          4,
+          2
+         ],
+         [
+          6,
+          5,
+          2
+         ],
+         [
+          6,
+          11,
+          2
+         ],
+         [
+          6,
+          12,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          8,
+          9,
+          1
+         ],
+         [
+          8,
+          10,
+          2
+         ],
+         [
+          8,
+          11,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ],
+         [
+          9,
+          12,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          4,
+          2
+         ],
+         [
+          6,
+          5,
+          1
+         ],
+         [
+          6,
+          11,
+          1
+         ],
+         [
+          6,
+          12,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          9,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          5,
+          2
+         ],
+         [
+          9,
+          12,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 32",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "32"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          4,
+          2
+         ],
+         [
+          6,
+          5,
+          2
+         ],
+         [
+          6,
+          11,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          8,
+          9,
+          1
+         ],
+         [
+          8,
+          10,
+          2
+         ],
+         [
+          8,
+          11,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          4,
+          2
+         ],
+         [
+          6,
+          5,
+          1
+         ],
+         [
+          6,
+          11,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          9,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 35",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "35"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          9,
+          1
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          10,
+          2
+         ],
+         [
+          8,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          5,
+          8,
+          1
+         ],
+         [
+          5,
+          10,
+          1
+         ],
+         [
+          6,
+          9,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          8,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 36",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "36"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          4,
+          11,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          11,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          4,
+          8,
+          1
+         ],
+         [
+          4,
+          9,
+          1
+         ],
+         [
+          4,
+          10,
+          1
+         ],
+         [
+          4,
+          11,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 37",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "37"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          7,
+          2
+         ],
+         [
+          6,
+          8,
+          2
+         ],
+         [
+          7,
+          6,
+          2
+         ],
+         [
+          7,
+          8,
+          1
+         ],
+         [
+          8,
+          6,
+          2
+         ],
+         [
+          8,
+          8,
+          1
+         ],
+         [
+          9,
+          5,
+          2
+         ],
+         [
+          9,
+          6,
+          2
+         ],
+         [
+          9,
+          7,
+          2
+         ],
+         [
+          9,
+          8,
+          2
+         ],
+         [
+          9,
+          12,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          6,
+          1
+         ],
+         [
+          6,
+          7,
+          1
+         ],
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          9,
+          1
+         ],
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          7,
+          8,
+          1
+         ],
+         [
+          8,
+          6,
+          1
+         ],
+         [
+          8,
+          7,
+          1
+         ],
+         [
+          8,
+          8,
+          1
+         ],
+         [
+          9,
+          5,
+          2
+         ],
+         [
+          9,
+          6,
+          2
+         ],
+         [
+          9,
+          7,
+          2
+         ],
+         [
+          9,
+          8,
+          2
+         ],
+         [
+          9,
+          12,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 38",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "38"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          5,
+          6,
+          2
+         ],
+         [
+          5,
+          8,
+          2
+         ],
+         [
+          6,
+          6,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          5,
+          6,
+          1
+         ],
+         [
+          5,
+          7,
+          1
+         ],
+         [
+          5,
+          8,
+          1
+         ],
+         [
+          5,
+          10,
+          1
+         ],
+         [
+          6,
+          6,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 39",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "39"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          4,
+          2
+         ],
+         [
+          6,
+          5,
+          2
+         ],
+         [
+          6,
+          11,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          8,
+          9,
+          1
+         ],
+         [
+          8,
+          10,
+          2
+         ],
+         [
+          8,
+          11,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          4,
+          2
+         ],
+         [
+          6,
+          5,
+          1
+         ],
+         [
+          6,
+          11,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          9,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 40",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "40"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 41",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "41"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          6,
+          11,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 42",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "42"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          6,
+          11,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 47",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "47"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 48",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "48"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          4,
+          2
+         ],
+         [
+          6,
+          5,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          4,
+          2
+         ],
+         [
+          6,
+          5,
+          1
+         ],
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 49",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "49"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          6,
+          11,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 50",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "50"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          11,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          8,
+          9,
+          1
+         ],
+         [
+          8,
+          10,
+          2
+         ],
+         [
+          8,
+          11,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          11,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          9,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 55",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "55"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          6,
+          11,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 56",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "56"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          6,
+          11,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 57",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "57"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          4,
+          2
+         ],
+         [
+          6,
+          5,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          4,
+          2
+         ],
+         [
+          6,
+          5,
+          1
+         ],
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          6,
+          11,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 58",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "58"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          4,
+          2
+         ],
+         [
+          6,
+          5,
+          2
+         ],
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          4,
+          2
+         ],
+         [
+          6,
+          5,
+          1
+         ],
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          6,
+          11,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ],
+         [
+          9,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:03:11-06:00",
+   "what": "pixels 59",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "59"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          10,
+          2
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:58:17-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai f go m » ; noirs voisins des yeux en gris, bandeau de profil calmé"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -2,
+         "contrast": 2,
+         "materials": 1
+        },
+        "px": [
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          6,
+          11,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          7,
+          10,
+          1
+         ],
+         [
+          7,
+          11,
+          1
+         ],
+         [
+          8,
+          10,
+          1
+         ],
+         [
+          8,
+          11,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:03:11-06:00",
+       "note": "utilisateur, 2026-12-28 : « samurai femme bien mais enlève l'espèce de ligne gris foncé au niveau de l'œil à droite »"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": [],
+ "sheets": [
+  "SAMU_W"
+ ]
+}

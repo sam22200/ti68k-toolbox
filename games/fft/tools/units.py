@@ -38,7 +38,7 @@ CHARS = [('RAMZA', 'RAMUZA', 'TYPE1'), ('DELITA', 'DILY', 'TYPE1'), ('SQUIRE_M',
 # order: a guest keeps his number (UG_*, save.gfx) from one battle to the next, so append only.
 EXTRAS = [('ALGUS', 'ARU', 'TYPE1'), ('THIEF_M', 'THIEF_M', 'TYPE1'), ('KNIGHT_M', 'KNIGHT_M', 'TYPE1'),
           ('ARCHER_M', 'YUMI_M', 'TYPE1'), ('WIZARD_M', 'KURO_M', 'TYPE2'), ('WIEGRAF', 'WIGU', 'TYPE1'),
-          ('KNIGHT_F', 'KNIGHT_W', 'TYPE1'), ('MONK_F', 'MONK_W', 'TYPE1')]
+          ('KNIGHT_F', 'KNIGHT_W', 'TYPE1'), ('MONK_F', 'MONK_W', 'TYPE1'), ('MONK_M', 'MONK_M', 'TYPE1')]
 # Their palette of the sheet when it is not the first: Orbonne's enemies' (opening_assets.py), whose
 # pictures are already in the banks (the user, 2026-12-27, rather than Dorter's own green, 3)
 PALETTE = {'KNIGHT_M': 2, 'ARCHER_M': 2}
@@ -247,7 +247,7 @@ def ramps(pal):
 # record manifest/sprites/<person>.json whose look is 'approved' names the person's sheets;
 # every generator converting one of them passes approved_look(file, frame). A pose's approved
 # shift (S7: dx, dy TI pixels, the pose moved inside the 16 x 26 cell) comes with it as the
-# look's 'shift'. No such record: None, the shipped converter. FFT_SPRITE_RECORDS: another
+# look's 'shift', and its approved touch-up as the look's 'pixels' (retouched). No such record: None, the shipped converter. FFT_SPRITE_RECORDS: another
 # folder (tests).
 _approved = {}
 
@@ -260,7 +260,7 @@ def approved_look(file, pose=None):
     import decision_rule
     folder = Path(os.environ.get('FFT_SPRITE_RECORDS') or Path(__file__).resolve().parents[1] / 'manifest/sprites')
     if folder not in _approved:
-        looks, shifts = {}, {}
+        looks, shifts, pixels = {}, {}, {}
         for f in sorted(folder.glob('*.json')) if folder.is_dir() else []:
             rec = json.loads(f.read_text())
             look = rec.get('look') or {}
@@ -268,17 +268,31 @@ def approved_look(file, pose=None):
                 look = {}
             sh = {p: tuple(decision_rule.value(s['shift'])) for p, s in rec.get('poses', {}).items()
                   if decision_rule.in_force(s.get('shift'))[0]}
+            px = {p: decision_rule.value(s['pixels']) for p, s in rec.get('poses', {}).items()
+                  if decision_rule.in_force(s.get('pixels'))[0]}
             for name in rec.get('sheets') or []:
+                if px:
+                    pixels[name] = px
                 if decision_rule.in_force(look)[0]:
                     looks[name] = dict(decision_rule.value(look) or {})
                 if sh:
                     shifts[name] = sh
-        _approved[folder] = looks, shifts
-    looks, shifts = _approved[folder]
-    sh = shifts.get(file, {}).get(str(pose)) if pose is not None else None
-    if sh:
-        return dict(looks.get(file) or {}, shift=sh)
-    return looks.get(file)
+        _approved[folder] = looks, shifts, pixels
+    own = {k: v[file][str(pose)] for k, v in zip(('shift', 'pixels'), _approved[folder][1:])
+           if pose is not None and str(pose) in v.get(file, {})}
+    looks = _approved[folder][0]
+    return dict(looks.get(file) or {}, **own) if own else looks.get(file)
+
+
+def retouched(out, look, base):
+    """A pose's touch-up on its finished frame, in place: look['pixels'] = {look, px: [[row, column,
+    grey, -1 transparent], ...]}, the few pixels no rule gets right (an eye the user corrects). Only
+    under the look it was drawn on: another one gives other greys around it."""
+    t = look.get('pixels')
+    if t and {k: v for k, v in look.items() if k not in ('shift', 'pixels', 'cut') and v != base.get(k)} == t['look']:
+        for y, x, g in t['px']:
+            out[y, x] = g
+    return out
 
 
 def thresholds(look):
@@ -420,6 +434,40 @@ def find_walk_face(home, cv):
 BACKS = {(96, 0), (128, 0), (96, 40), (128, 40), (160, 40), (192, 40), (0, 80), (192, 216)}
 TURNED = {(32, 0), (160, 0), (192, 0), (0, 40), (32, 40), (64, 40)}
 FRONT = (64, 0)
+SIDE = (0, 0)
+KNEEL = (160, 216)               # the crouch (pose 21): one head for every body, bowed, turned left
+KNEEL_EYES = [(-3, -14, -13.5, -13.5), (-1, -13, -12.0, -12.0)]        # its eyes on 60 bodies of 85, from the anchor
+
+
+def kneel_face(cv, eyes):
+    """The crouched head's two eyes, the front one brought to the edge of the face, a TI column at most:
+    it stood one too far back on many bodies (the user, 2026-12-28). The eyes searched when they are a
+    pair in the right place, else the other bodies' (a lock of hair, a hat's shadow or a single eye was
+    found); left alone where there is no skin (a mask, a wide hat)."""
+    if np.isin(cv[AY - 14:AY - 10, AX - 6:AX + 2], SKIN).sum() < 8:
+        return eyes
+    if len(eyes) != 2 or eyes[1][0] - eyes[0][0] > 3 or not -5 <= eyes[0][0] - AX <= -1:
+        eyes = [(x + AX, y + AY, mid + AY, c + AY) for x, y, mid, c in KNEEL_EYES]
+    row, edge = int(eyes[0][2]) - EDGE // 2, []
+    for y in range(row, row + EDGE):
+        x = int(eyes[0][0])
+        while cv[y, x]:
+            x -= 1
+        edge.append(x + 1 - AX)
+    at = math.floor((eyes[0][0] - AX + .5) * SCALE)
+    front = front_column(float(np.mean([e[2] for e in eyes])) - AY, row - AY, edge, SCALE, .5)
+    at = at if front is None else max(front, at - 1)
+    return [(AX + (at + 2 * k + .5) / SCALE - .5, *e[1:]) for k, e in enumerate(eyes)]
+
+
+def front_face(cv, eyes):
+    """The eyes of a head facing us: those searched, or, when none was found, the two dots either side of
+    the middle an eye one source row high leaves (the female samurai's, the user 2026-12-28)."""
+    if not eyes:
+        for y in range(AY - 24, AY - 20):
+            if cv[y, AX - 1] == cv[y, AX + 1] == 1 != cv[y, AX]:
+                return [(x, y - 1, y, y - .5) for x in (AX - 1, AX + 1)]
+    return eyes
 
 
 def pose_face(spr, tiles, cv):
@@ -442,8 +490,14 @@ def pose_face(spr, tiles, cv):
             return ('face', -1) + found + (edge,)
         if attack and ref and ref[2][2] is not None:
             return 'back', 0, 0, 0, [], None
-        return 'front' if not attack and FRONT in at else 'own', 0, 0, 0, sorted(find_eyes(cv)), None
+        if not attack and at.get(KNEEL) == 0:
+            return 'own', 0, 0, 0, kneel_face(cv, sorted(find_eyes(cv))), None
+        if not attack and FRONT in at:
+            return 'front', 0, 0, 0, front_face(cv, sorted(find_eyes(cv))), None
+        return 'own', 0, 0, 0, sorted(find_eyes(cv)), None
     eyes = sorted(find_eyes(cv))
+    if SIDE in at and len(eyes) == 2 and eyes[1][0] - eyes[0][0] > 4:      # a lock of hair, not the other eye
+        eyes = eyes[1:] if any(at.values()) else eyes[:1]
     turn = next((1 if fx else -1 for p, fx in at.items() if p in TURNED), 0) if ref else 0
     if turn and bob < 0 and len(ref[0]) == 2 and len(eyes) == 1:
         # the front eye on the outline (Dycedarg's step 9, user 2026-12-24): the walk's own two.
@@ -474,8 +528,8 @@ def compose(spr, tiles):
 
 def sprite(spr, tiles, lift=0, look=None):
     """One frame at the TI's size: greys 0-3, -1 transparent, H x W."""
-    lk = dict(LOOK, scale=SCALE, skin=SKIN_STEP)   # a caller may set units.SCALE (the opening's chocobo)
-    lk.update(look or {})
+    base = dict(LOOK, scale=SCALE, skin=SKIN_STEP)   # a caller may set units.SCALE (the opening's chocobo)
+    lk = dict(base, **(look or {}))
     scale = lk['scale']
     pal = np.frombuffer(spr[:32], '<u2').astype(int)
     lum = (pal & 31) * .299 + (pal >> 5 & 31) * .587 + (pal >> 10 & 31) * .114
@@ -504,7 +558,10 @@ def sprite(spr, tiles, lift=0, look=None):
         ty = np.floor((ys - oy + bob * np.clip((oy - ys) / SHIN, 0, 1) + .5) * scale).astype(int) + FOOT - lift + dy
         ok = (ty >= 1) & (ty < H) & (tx >= 1) & (tx < W - 1)        # room for the outline (a raised
                                                                     # hand's top row cut in 7 swing frames)
-        assert not (o & (ty >= H - 1)).any(), 'a frame does not fit 26 rows'
+        if lk.get('cut'):                                           # a dropped sword, lower than the feet
+            ok &= ty < H - 1
+        else:
+            assert not (o & (ty >= H - 1)).any(), 'a frame does not fit 26 rows'
         cell = ty * W + tx
         def acc(m):
             return np.bincount(cell[ok & m], minlength=H * W).reshape(H, W)
@@ -620,7 +677,7 @@ def sprite(spr, tiles, lift=0, look=None):
                 out[y, pos[0][1] + 1] = min(out[y, pos[0][1] + 1], lk['eye_mid'])
     ring = (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]) & ~m
     out[ring] = 0                                                   # white outline
-    return out
+    return retouched(out, lk, base)
 
 
 # the battle's objects (BATTLE/OTHER.SPR, palette 0), boxes of the sheet (x, y, w, h): a crystal (one

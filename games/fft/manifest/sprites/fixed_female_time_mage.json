@@ -1,0 +1,47 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "fixed_female_time_mage",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "50ef576850c9c2a3",
+ "poses": {},
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "light": -2,
+   "contrast": 2
+  },
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-28T16:45:26-06:00",
+  "note": "choix de l'utilisateur sur la planche (M, le réglage du mage du temps homme), 2026-12-28 : « time mage female - M mais la pose de droite doit reprendre les yeux qu'on avait faits pour le male » : la règle de la pose accroupie les lui donne"
+ },
+ "undo": [
+  {
+   "at": "2026-12-28T16:45:26-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": null,
+     "after": {
+      "value": {
+       "light": -2,
+       "contrast": 2
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-28T16:45:26-06:00",
+      "note": "choix de l'utilisateur sur la planche (M, le réglage du mage du temps homme), 2026-12-28 : « time mage female - M mais la pose de droite doit reprendre les yeux qu'on avait faits pour le male » : la règle de la pose accroupie les lui donne"
+     }
+    }
+   ]
+  }
+ ],
+ "redo": [],
+ "sheets": [
+  "TOKI_W"
+ ]
+}

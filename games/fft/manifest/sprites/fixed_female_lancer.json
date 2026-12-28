@@ -1,0 +1,2625 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "fixed_female_lancer",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "f2adea073e174cc6",
+ "poses": {
+  "1": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       5,
+       9,
+       1
+      ],
+      [
+       5,
+       10,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       8,
+       9,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "5": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       5,
+       6,
+       1
+      ],
+      [
+       5,
+       7,
+       1
+      ],
+      [
+       6,
+       7,
+       1
+      ],
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       7,
+       7,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ],
+      [
+       8,
+       7,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "10": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "9": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       5,
+       9,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       7,
+       8,
+       1
+      ],
+      [
+       8,
+       6,
+       1
+      ],
+      [
+       9,
+       6,
+       0
+      ],
+      [
+       9,
+       9,
+       1
+      ],
+      [
+       9,
+       10,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "11": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       3,
+       8,
+       1
+      ],
+      [
+       4,
+       7,
+       0
+      ],
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ],
+      [
+       8,
+       9,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "12": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       5,
+       2
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "13": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       5,
+       9,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       7,
+       8,
+       1
+      ],
+      [
+       8,
+       5,
+       2
+      ],
+      [
+       8,
+       6,
+       1
+      ],
+      [
+       9,
+       5,
+       2
+      ],
+      [
+       9,
+       6,
+       0
+      ],
+      [
+       9,
+       9,
+       1
+      ],
+      [
+       9,
+       10,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "2": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       3,
+       8,
+       1
+      ],
+      [
+       4,
+       7,
+       0
+      ],
+      [
+       6,
+       8,
+       1
+      ],
+      [
+       6,
+       10,
+       1
+      ],
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ],
+      [
+       8,
+       9,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "4": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       3,
+       7,
+       1
+      ],
+      [
+       4,
+       8,
+       0
+      ],
+      [
+       6,
+       5,
+       1
+      ],
+      [
+       6,
+       7,
+       1
+      ],
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       7,
+       9,
+       1
+      ],
+      [
+       8,
+       6,
+       1
+      ],
+      [
+       8,
+       9,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "3": {},
+  "6": {},
+  "7": {},
+  "8": {},
+  "14": {},
+  "15": {},
+  "16": {},
+  "17": {},
+  "18": {},
+  "19": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       9,
+       5,
+       1
+      ],
+      [
+       10,
+       5,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "20": {},
+  "21": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       12,
+       7,
+       3
+      ],
+      [
+       12,
+       8,
+       0
+      ],
+      [
+       13,
+       5,
+       2
+      ],
+      [
+       13,
+       6,
+       1
+      ],
+      [
+       13,
+       7,
+       3
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "22": {},
+  "23": {},
+  "24": {},
+  "25": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "26": {},
+  "27": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "28": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "29": {},
+  "30": {},
+  "31": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "32": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       8,
+       1
+      ],
+      [
+       8,
+       8,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "33": {},
+  "34": {},
+  "35": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       6,
+       6,
+       1
+      ],
+      [
+       7,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "36": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       7,
+       1
+      ],
+      [
+       8,
+       7,
+       0
+      ],
+      [
+       8,
+       8,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:01-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "37": {},
+  "38": {},
+  "39": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:02-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "40": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:02-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "41": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:02-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "42": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:02-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "43": {},
+  "44": {},
+  "45": {},
+  "46": {},
+  "47": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:02-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "48": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:02-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "49": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:02-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "50": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       8,
+       1
+      ],
+      [
+       8,
+       8,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:02-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "51": {},
+  "52": {},
+  "53": {},
+  "54": {},
+  "55": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:02-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "56": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:02-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "57": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:02-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "58": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:02-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  },
+  "59": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 1
+     },
+     "px": [
+      [
+       7,
+       6,
+       1
+      ],
+      [
+       8,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T17:09:02-06:00",
+    "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+   }
+  }
+ },
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "light": -1,
+   "contrast": 1
+  },
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-28T16:53:11-06:00",
+  "note": "choix de l'utilisateur sur la planche (M, le réglage du lancier homme), 2026-12-28 : « lancer femal go m », sauf deux pixels noirs du casque à côté des yeux de profil (pose 1), à retoucher"
+ },
+ "undo": [
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 10",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "10"
+     ],
+     "before": {},
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:01-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 11",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "11"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          3,
+          8,
+          1
+         ],
+         [
+          4,
+          7,
+          0
+         ],
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          8,
+          9,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:06:29-06:00",
+       "note": "utilisateur, 2026-12-28 : « refais la pose de marche des lancers, là ça saute au niveau des yeux » : la tête de l'image 10 sur toute la marche"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          3,
+          8,
+          1
+         ],
+         [
+          4,
+          7,
+          0
+         ],
+         [
+          6,
+          8,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          7,
+          9,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ],
+         [
+          8,
+          9,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:01-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 12",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "12"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          8,
+          5,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:06:29-06:00",
+       "note": "utilisateur, 2026-12-28 : « refais la pose de marche des lancers, là ça saute au niveau des yeux » : la tête de l'image 10 sur toute la marche"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          5,
+          2
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:01-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 13",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "13"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          5,
+          9,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          7,
+          8,
+          1
+         ],
+         [
+          8,
+          5,
+          2
+         ],
+         [
+          9,
+          5,
+          2
+         ],
+         [
+          9,
+          9,
+          1
+         ],
+         [
+          9,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:06:29-06:00",
+       "note": "utilisateur, 2026-12-28 : « refais la pose de marche des lancers, là ça saute au niveau des yeux » : la tête de l'image 10 sur toute la marche"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          5,
+          9,
+          1
+         ],
+         [
+          6,
+          10,
+          1
+         ],
+         [
+          7,
+          8,
+          1
+         ],
+         [
+          8,
+          5,
+          2
+         ],
+         [
+          8,
+          6,
+          1
+         ],
+         [
+          9,
+          5,
+          2
+         ],
+         [
+          9,
+          6,
+          0
+         ],
+         [
+          9,
+          9,
+          1
+         ],
+         [
+          9,
+          10,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:01-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 14",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "14"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 15",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "15"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 16",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "16"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 17",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "17"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 18",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "18"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 19",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "19"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          9,
+          5,
+          1
+         ],
+         [
+          10,
+          5,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:01-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 20",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "20"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 21",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "21"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          12,
+          7,
+          3
+         ],
+         [
+          12,
+          8,
+          0
+         ],
+         [
+          13,
+          5,
+          2
+         ],
+         [
+          13,
+          6,
+          1
+         ],
+         [
+          13,
+          7,
+          3
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:01-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 22",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "22"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 23",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "23"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 24",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "24"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 25",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "25"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:01-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 26",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "26"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 27",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "27"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:01-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 28",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "28"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:01-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 29",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "29"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 30",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "30"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 31",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "31"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:01-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 32",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "32"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          8,
+          1
+         ],
+         [
+          8,
+          8,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:01-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 33",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "33"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 34",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "34"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 35",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "35"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          6,
+          6,
+          1
+         ],
+         [
+          7,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:01-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:01-06:00",
+   "what": "pixels 36",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "36"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          7,
+          1
+         ],
+         [
+          8,
+          7,
+          0
+         ],
+         [
+          8,
+          8,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:01-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 37",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "37"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 38",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "38"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 39",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "39"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:02-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 40",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "40"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:02-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 41",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "41"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:02-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 42",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "42"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:02-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 43",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "43"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 44",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "44"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 45",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "45"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 46",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "46"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 47",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "47"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:02-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 48",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "48"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:02-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 49",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "49"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:02-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 50",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "50"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          8,
+          1
+         ],
+         [
+          8,
+          8,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:02-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 51",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "51"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 52",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "52"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 53",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "53"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 54",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "54"
+     ],
+     "before": null,
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 55",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "55"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:02-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 56",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "56"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:02-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 57",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "57"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:02-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 58",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "58"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:02-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T17:09:02-06:00",
+   "what": "pixels 59",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "59"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 1
+        },
+        "px": [
+         [
+          7,
+          6,
+          1
+         ],
+         [
+          8,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T17:09:02-06:00",
+       "note": "utilisateur, 2026-12-28 : « pour les femmes ptete fait un seul oeil alors »"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": [],
+ "sheets": [
+  "RYU_W"
+ ]
+}

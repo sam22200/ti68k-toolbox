@@ -1,0 +1,51 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "bom",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "1456a6cd641c776a",
+ "poses": {},
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "light": -3,
+   "contrast": 2,
+   "line": false
+  },
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-28T16:34:50-06:00",
+  "note": "choix de l'utilisateur sur la planche (4), 2026-12-28 : « sinon la bombe go 4 » ; yeux non redessinés (sa décision du 2026-12-25, confirmée)",
+  "body": "FMB1"
+ },
+ "undo": [
+  {
+   "at": "2026-12-28T16:34:50-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": null,
+     "after": {
+      "value": {
+       "light": -3,
+       "contrast": 2,
+       "line": false
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-28T16:34:50-06:00",
+      "note": "choix de l'utilisateur sur la planche (4), 2026-12-28 : « sinon la bombe go 4 » ; yeux non redessinés (sa décision du 2026-12-25, confirmée)",
+      "body": "FMB1"
+     }
+    }
+   ]
+  }
+ ],
+ "redo": [],
+ "sheets": [
+  "BOM"
+ ]
+}

@@ -38,6 +38,9 @@ import decision_rule
 import extract
 
 GREYS = (25, 55, 82)
+# An outline decision's `tone`: other thresholds, and how far each pixel is pushed from its surroundings (relief: the
+# lit side of a thing whitens, its shaded side blackens). None: GREYS, the recipe's. `fft-scenes variants` shows them all.
+TONES = {'contrast': ((36, 55, 70), 0), 'light': ((13, 36, 66), 0), 'dark': ((40, 72, 92), 0), 'relief': (GREYS, 1)}
 LAYERS = 2
 RECORDS = Path(__file__).resolve().parent.parent / 'manifest' / 'scenes'
 
@@ -77,7 +80,20 @@ def foot(k):
     return (k['rimd'] > 0) & (k['rimd'] <= extract.RIM_NO_UNDERSIDE)
 
 
-def look_greys(m, rot, trim, edges=0, own=None):
+def toned(small, drawn, tone=None):
+    """(luminances, their three thresholds over the drawn pixels) of a tone: one of TONES, None the recipe's."""
+    if not tone:
+        return small, np.percentile(small[drawn], GREYS)
+    from scipy import ndimage
+    at, relief = TONES[tone]
+    if relief:
+        near = lambda a: ndimage.gaussian_filter(a, 10)
+        around = near(np.where(drawn, small, 0)) / np.maximum(near(drawn.astype(float)), 1e-6)
+        small = np.where(drawn, small + relief * (small - around), small)
+    return small, np.percentile(small[drawn], at)
+
+
+def look_greys(m, rot, trim, edges=0, own=None, tone=None):
     """(greys on the map Studio's canvas, its tile (0, 0) row) of scene map m's view under its
     look there and the scene's own trim (objects taken out included). edges: no look of the user's
     there: the default's lines (heights and silhouettes; 2: the folds too, busy in a small room) on
@@ -107,7 +123,8 @@ def look_greys(m, rot, trim, edges=0, own=None):
                     g = look.edges(k, g, edges)
                     g[foot(k)] = 3
                     return g, oy
-                q = np.percentile(k['small'][~k['bg'] & ~k['under']], GREYS)
+                small, q = toned(k['small'], ~k['bg'] & ~k['under'], tone)
+                k = dict(k, small=small)
                 g = look.render(k, dict(mapstudio.decision(m, 'look'), volumes=edges), q)[0]
                 g[foot(k)] = 3
                 return g, mapstudio.geometry(m)['oy']
@@ -618,7 +635,7 @@ def picture(lum, diag, cidx, pal, canvas, found=None, outlined=None):
     H = lum.shape[0] // K
     small = lum.reshape(H, K, 320, K).mean((1, 3))
     bg = (lum == extract.BG).reshape(H, K, 320, K).mean((1, 3)) > .5
-    q = np.percentile(small[~bg], GREYS)
+    small, q = toned(small, ~bg, (outlined or {}).get('tone'))
     g = np.where(small > q[2], 0, np.where(small > q[1], 1, np.where(small > q[0], 2, 3))).astype(np.uint8)
     g[bg] = 0
     if outlined and found:
@@ -652,12 +669,26 @@ def repaint(p, grey, oy, found=None, outlined=None):
     p['planes'][0], p['planes'][1] = np.packbits(g & 1, axis=1), np.packbits(g >> 1, axis=1)
 
 
-def window(planes, x, y, w, h=100):
+def indoors(grey, blank):
+    """An indoor scene's greys on black instead of white: black where the source draws nothing
+    (`blank`: the black foot added under a floor to end it on white goes with it), and a light
+    grey line around what it draws (the user, 2026-12-28)."""
+    from scipy import ndimage
+    parts, _ = ndimage.label(blank)
+    wide = np.isin(parts, np.nonzero(np.bincount(parts.ravel()) > 400)[0]) & blank    # not a gap inside the room
+    g = np.where(blank, 3, grey).astype(np.uint8)
+    g[~blank & ndimage.binary_dilation(wide, np.ones((3, 3)))] = 1
+    return g
+
+
+def window(planes, x, y, w, h=100, around=0):
     """The planes' window: h rows from y, w / 8 byte columns from x (both on byte columns),
-    blank outside the canvas, as the scene set stores it before packing."""
+    blank outside the canvas (the grey `around`: scenestudio.scene_picture's), as the scene set
+    stores it before packing."""
     if x % 8 or w % 8:
         raise ValueError('window: x and w on byte columns (multiples of 8)')
     out = np.zeros((planes.shape[0], h, w // 8), np.uint8)
+    out[:2] = 255 if around else 0
     rows = planes.shape[1]
     for j in range(w // 8):
         c = x // 8 + j

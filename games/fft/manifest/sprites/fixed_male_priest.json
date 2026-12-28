@@ -1,0 +1,76 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "fixed_male_priest",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "50ef576850c9c2a3",
+ "poses": {},
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "contrast": 2
+  },
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-28T16:54:15-06:00",
+  "note": "choix de l'utilisateur, 2026-12-28 : « ok priest go 9 » (après comparaison de 13, 9 et 14 sur toutes les poses)"
+ },
+ "undo": [
+  {
+   "at": "2026-12-28T16:42:58-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": null,
+     "after": {
+      "value": {
+       "light": 1,
+       "contrast": 2
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-28T16:42:58-06:00",
+      "note": "choix de l'utilisateur sur la planche (13), 2026-12-28 : « priest male 13 »"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:54:15-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {
+       "light": 1,
+       "contrast": 2
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-28T16:42:58-06:00",
+      "note": "choix de l'utilisateur sur la planche (13), 2026-12-28 : « priest male 13 »"
+     },
+     "after": {
+      "value": {
+       "contrast": 2
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-28T16:54:15-06:00",
+      "note": "choix de l'utilisateur, 2026-12-28 : « ok priest go 9 » (après comparaison de 13, 9 et 14 sur toutes les poses)"
+     }
+    }
+   ]
+  }
+ ],
+ "redo": [],
+ "sheets": [
+  "SIRO_M"
+ ]
+}

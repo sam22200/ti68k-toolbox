@@ -1,0 +1,1048 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "larg",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "50ef576850c9c2a3",
+ "poses": {
+  "9": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": -1
+     },
+     "px": [
+      [
+       9,
+       8,
+       0
+      ],
+      [
+       7,
+       9,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T16:16:29-06:00",
+    "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » ; « un pixel gris foncé dans ses cheveux à côté de l'œil à droite […] changer ce pixel en gris clair » ; « larg largement après »"
+   }
+  },
+  "10": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": -1
+     },
+     "px": [
+      [
+       8,
+       8,
+       0
+      ],
+      [
+       7,
+       9,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T16:16:31-06:00",
+    "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » ; « un pixel gris foncé dans ses cheveux à côté de l'œil à droite […] changer ce pixel en gris clair » ; « larg largement après »"
+   }
+  },
+  "11": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": -1
+     },
+     "px": [
+      [
+       8,
+       8,
+       0
+      ],
+      [
+       7,
+       9,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T16:16:33-06:00",
+    "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » ; « un pixel gris foncé dans ses cheveux à côté de l'œil à droite […] changer ce pixel en gris clair » ; « larg largement après »"
+   }
+  },
+  "12": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": -1
+     },
+     "px": [
+      [
+       8,
+       8,
+       0
+      ],
+      [
+       7,
+       9,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T16:16:34-06:00",
+    "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » ; « un pixel gris foncé dans ses cheveux à côté de l'œil à droite […] changer ce pixel en gris clair » ; « larg largement après »"
+   }
+  },
+  "13": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": -1
+     },
+     "px": [
+      [
+       9,
+       8,
+       0
+      ],
+      [
+       8,
+       9,
+       1
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T16:16:36-06:00",
+    "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » ; « un pixel gris foncé dans ses cheveux à côté de l'œil à droite […] changer ce pixel en gris clair » ; « larg largement après »"
+   }
+  },
+  "21": {
+   "pixels": {
+    "value": {
+     "look": {
+      "contrast": -1
+     },
+     "px": [
+      [
+       12,
+       3,
+       2
+      ],
+      [
+       12,
+       4,
+       3
+      ],
+      [
+       12,
+       5,
+       1
+      ],
+      [
+       12,
+       6,
+       3
+      ],
+      [
+       12,
+       7,
+       0
+      ],
+      [
+       13,
+       4,
+       3
+      ],
+      [
+       13,
+       5,
+       0
+      ],
+      [
+       13,
+       6,
+       3
+      ],
+      [
+       13,
+       7,
+       0
+      ],
+      [
+       10,
+       8,
+       1
+      ],
+      [
+       14,
+       4,
+       2
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-28T16:46:07-06:00",
+    "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » ; « un pixel gris foncé dans ses cheveux à côté de l'œil à droite […] changer ce pixel en gris clair » ; « larg largement après » ; « décaler les yeux un pixel à gauche »"
+   }
+  }
+ },
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "contrast": -1
+  },
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-28T16:01:00-06:00",
+  "note": "choix de l'utilisateur sur la planche de 15 (n° 12), 2026-12-28 : « larg je dirais 12 », avec deux retouches d'yeux"
+ },
+ "undo": [
+  {
+   "at": "2026-12-28T16:01:00-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": null,
+     "after": {
+      "value": {
+       "contrast": -1
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-28T16:01:00-06:00",
+      "note": "choix de l'utilisateur sur la planche de 15 (n° 12), 2026-12-28 : « larg je dirais 12 », avec deux retouches d'yeux"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:01:02-06:00",
+   "what": "pixels 9",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "9"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          9,
+          8,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:01:02-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:01:03-06:00",
+   "what": "pixels 10",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "10"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          8,
+          8,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:01:03-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » (même œil, marche)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:01:05-06:00",
+   "what": "pixels 11",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "11"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          8,
+          8,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:01:05-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » (même œil, marche)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:01:07-06:00",
+   "what": "pixels 12",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "12"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          8,
+          8,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:01:07-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » (même œil, marche)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:01:09-06:00",
+   "what": "pixels 13",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "13"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          9,
+          8,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:01:09-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » (même œil, marche)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:01:10-06:00",
+   "what": "pixels 21",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "21"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          12,
+          3,
+          2
+         ],
+         [
+          12,
+          4,
+          3
+         ],
+         [
+          12,
+          5,
+          1
+         ],
+         [
+          12,
+          6,
+          3
+         ],
+         [
+          12,
+          7,
+          0
+         ],
+         [
+          13,
+          4,
+          3
+         ],
+         [
+          13,
+          5,
+          0
+         ],
+         [
+          13,
+          6,
+          3
+         ],
+         [
+          13,
+          7,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:01:10-06:00",
+       "note": "utilisateur 2026-12-28 : « décaler les yeux un pixel à gauche »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:16:29-06:00",
+   "what": "pixels 9",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "9"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          9,
+          8,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:01:02-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop »"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          9,
+          8,
+          0
+         ],
+         [
+          7,
+          9,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:16:29-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » ; « un pixel gris foncé dans ses cheveux à côté de l'œil à droite […] changer ce pixel en gris clair » ; « larg largement après »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:16:31-06:00",
+   "what": "pixels 10",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "10"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          8,
+          8,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:01:03-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » (même œil, marche)"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          8,
+          8,
+          0
+         ],
+         [
+          7,
+          9,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:16:31-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » ; « un pixel gris foncé dans ses cheveux à côté de l'œil à droite […] changer ce pixel en gris clair » ; « larg largement après »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:16:33-06:00",
+   "what": "pixels 11",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "11"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          8,
+          8,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:01:05-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » (même œil, marche)"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          8,
+          8,
+          0
+         ],
+         [
+          7,
+          9,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:16:33-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » ; « un pixel gris foncé dans ses cheveux à côté de l'œil à droite […] changer ce pixel en gris clair » ; « larg largement après »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:16:34-06:00",
+   "what": "pixels 12",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "12"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          8,
+          8,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:01:07-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » (même œil, marche)"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          8,
+          8,
+          0
+         ],
+         [
+          7,
+          9,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:16:34-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » ; « un pixel gris foncé dans ses cheveux à côté de l'œil à droite […] changer ce pixel en gris clair » ; « larg largement après »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:16:36-06:00",
+   "what": "pixels 13",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "13"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          9,
+          8,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:01:09-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » (même œil, marche)"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          9,
+          8,
+          0
+         ],
+         [
+          8,
+          9,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:16:36-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » ; « un pixel gris foncé dans ses cheveux à côté de l'œil à droite […] changer ce pixel en gris clair » ; « larg largement après »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:16:38-06:00",
+   "what": "pixels 21",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "21"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          12,
+          3,
+          2
+         ],
+         [
+          12,
+          4,
+          3
+         ],
+         [
+          12,
+          5,
+          1
+         ],
+         [
+          12,
+          6,
+          3
+         ],
+         [
+          12,
+          7,
+          0
+         ],
+         [
+          13,
+          4,
+          3
+         ],
+         [
+          13,
+          5,
+          0
+         ],
+         [
+          13,
+          6,
+          3
+         ],
+         [
+          13,
+          7,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:01:10-06:00",
+       "note": "utilisateur 2026-12-28 : « décaler les yeux un pixel à gauche »"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          12,
+          3,
+          2
+         ],
+         [
+          12,
+          4,
+          3
+         ],
+         [
+          12,
+          5,
+          1
+         ],
+         [
+          12,
+          6,
+          3
+         ],
+         [
+          12,
+          7,
+          0
+         ],
+         [
+          13,
+          4,
+          3
+         ],
+         [
+          13,
+          5,
+          0
+         ],
+         [
+          13,
+          6,
+          3
+         ],
+         [
+          13,
+          7,
+          0
+         ],
+         [
+          10,
+          8,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:16:38-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » ; « un pixel gris foncé dans ses cheveux à côté de l'œil à droite […] changer ce pixel en gris clair » ; « larg largement après » ; « décaler les yeux un pixel à gauche »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-28T16:46:07-06:00",
+   "what": "pixels 21",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "21"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          12,
+          3,
+          2
+         ],
+         [
+          12,
+          4,
+          3
+         ],
+         [
+          12,
+          5,
+          1
+         ],
+         [
+          12,
+          6,
+          3
+         ],
+         [
+          12,
+          7,
+          0
+         ],
+         [
+          13,
+          4,
+          3
+         ],
+         [
+          13,
+          5,
+          0
+         ],
+         [
+          13,
+          6,
+          3
+         ],
+         [
+          13,
+          7,
+          0
+         ],
+         [
+          10,
+          8,
+          1
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:16:38-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » ; « un pixel gris foncé dans ses cheveux à côté de l'œil à droite […] changer ce pixel en gris clair » ; « larg largement après » ; « décaler les yeux un pixel à gauche »"
+      }
+     },
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "contrast": -1
+        },
+        "px": [
+         [
+          12,
+          3,
+          2
+         ],
+         [
+          12,
+          4,
+          3
+         ],
+         [
+          12,
+          5,
+          1
+         ],
+         [
+          12,
+          6,
+          3
+         ],
+         [
+          12,
+          7,
+          0
+         ],
+         [
+          13,
+          4,
+          3
+         ],
+         [
+          13,
+          5,
+          0
+         ],
+         [
+          13,
+          6,
+          3
+         ],
+         [
+          13,
+          7,
+          0
+         ],
+         [
+          10,
+          8,
+          1
+         ],
+         [
+          14,
+          4,
+          2
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-28T16:46:07-06:00",
+       "note": "utilisateur 2026-12-28 : « son œil en L est trop pâté donc retirer le pixel de trop » ; « un pixel gris foncé dans ses cheveux à côté de l'œil à droite […] changer ce pixel en gris clair » ; « larg largement après » ; « décaler les yeux un pixel à gauche »"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": [],
+ "sheets": [
+  "RAGU"
+ ]
+}

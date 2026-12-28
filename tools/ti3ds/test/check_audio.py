@@ -191,9 +191,11 @@ def story():
     # Sweegy Woods, the story's: the deployment, tune 2 under its lines and its battle, the victory, the
     # map. Dorter: Wiegraf's scene between the two and the hut's after the victory (event 025,
     # tune 57), both played whole ([ENTER] alone once their text is there). The Windmill Shed: its scene
-    # on arriving at Fovoham Plains and the one after its victory (event 044, tune 63; event 04C, tune 68)
+    # on arriving at Fovoham Plains and the one after its victory (event 044, tune 63; event 04C, tune 68).
+    # The Cellar of Sand Mouse: Wiegraf's scene after its victory (event 02A, tune 54)
     for place, band, want in (('Sweegy Woods', 12, ['music 42', 'music 2', 'music 43', 'music 27']),
                               ('Dorter', 14, ['music 42', 'music 59', 'music 7', 'music 43', 'music 57', 'music 27']),
+                              ('the Cellar of Sand Mouse', 17, ['music 42', 'music 8', 'music 43', 'music 54', 'music 27']),
                               ('the Windmill Shed', 16, ['music 63', 'music 42', 'music 11', 'music 43', 'music 68', 'music 27'])):
         for _ in range(4):
             emu.keys('SHIFT', gap=200)
@@ -206,7 +208,7 @@ def story():
                 won = False
             elif not won and emu.read('open_stage') == 0 and emu.read('banner') and not emu.read('end'):
                 emu.frames(120); poke('end', 1); won = True
-            emu.keys(ti3ds_story.KEYS[i % 4] if tunes[-1:] not in (['music 59'], ['music 57'], ['music 63'], ['music 68']) else 'ENTER', gap=30); listen()
+            emu.keys(ti3ds_story.KEYS[i % 4] if tunes[-1:] not in (['music 59'], ['music 57'], ['music 63'], ['music 68'], ['music 54']) else 'ENTER', gap=30); listen()
             if tunes[-1:] == ['music 57'] and not hut:
                 hut = len(noises)
             if tunes[-1:] == ['music 27']:

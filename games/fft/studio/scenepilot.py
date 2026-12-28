@@ -502,6 +502,10 @@ def budget(sid, who, tr, lines, speaker_of):
         if k not in kept:
             kept.add(k)
             why[k] = 'temps %.1f s, %s px de la pose de combat, %d o' % (q['t'], q['dist'], q['bytes'])
+    own = CUT.get(sid, {})                         # a scene whose poses were chosen by hand
+    for k in own.get('keep', ()):
+        kept.add(k)
+        why[k] = 'choisie à la main'
     ranked = set(kept)
     # a kept animated gesture: first, last, held, every other frame
     for (cid, anim), seq in gest.items():
@@ -516,6 +520,7 @@ def budget(sid, who, tr, lines, speaker_of):
                     (n in (0, len(uniq) - 1) or p == held or n % 2 == 0):
                 kept.add(k)
                 why[k] = 'geste animé %d de %s : début, fin, tenue ou une image sur deux' % (anim, who[cid]['key'])
+    kept -= set(own.get('sub', ()))
     # what replaces the others: the gesture's previous kept frame, else the nearest battle pose
     sub = {}
     for q in scene:
@@ -527,7 +532,7 @@ def budget(sid, who, tr, lines, speaker_of):
             if who[cid]['sheet'] == q['sheet'] and q['pose'] in seq:
                 before = [p for p in seq[:seq.index(q['pose'])] if (q['sheet'], p) in kept]
                 prev = before[-1] if before else prev
-        sub[k] = prev or q['near'] or ss.idle_pose(q['sheet'])
+        sub[k] = own.get('sub', {}).get(k) or prev or q['near'] or ss.idle_pose(q['sheet'])
         if sub[k] != q['near'] or q['dist'] is None:      # the distance to what really replaces it
             keys, d = ss.distances(q['sheet'], [q['pose'], sub[k]])
             q['near'], q['dist'] = sub[k], int(d[0, 1]) if len(keys) == 2 else None
@@ -551,6 +556,22 @@ def box(ln):
     w = min(132, len(ln['text']) * 4 + 8) if n == 1 else 132
     return 6 + 7 * n, w, FACE_X + (160 - FACE_X - w) // 2, min(156, len(ln.get('speaker') or '') * 4 + 8)
 
+
+# What the user chose for a scene's picture, over its record. 02A (2026-12-28, « A »): edges alone, no ringed
+# object; the slab in the middle of the room (5.3) is not on the PS1's film.
+CUT = {'02a': dict(trim=dict(remove=['5.3']), outline=dict(edges=1, own=True, objects={}, tone='relief'),   # the user, 2026-12-28: « go e2 »
+                   # Wiegraf into the passage behind the pillar, hidden by it (the PS1 fades him there); Delita comes from behind it
+                   hide=(32, 4), walk_on={32: (-26, 0, .34)},
+                   # Gustav raises his sword, leaps, charges, is run through and falls; Wiegraf's own poses, his sword
+                   # drawn (manifest/scene_blades.json); Elmdor lies wounded. The poses between them are left out
+                   keep={(100, 'E12:%d' % n) for n in (210, 213, 215, 219, 222, 227, 229, 231)} | {(27, 'E13:214')},
+                   sub={(sheet, '%s:%d' % (bank, n)): '%s:%d' % (bank, to) for sheet, bank, to, ns in (
+                       (100, 'E12', 210, (211,)), (100, 'E12', 213, (212, 214)), (100, 'E12', 215, (216, 217)),
+                       (100, 'E12', 219, (218, 220)), (100, 'E12', 222, (221, 223, 224)), (100, 'E12', 227, (225, 226, 228)),
+                       (100, 'E12', 229, (230,)), (32, 'E13', 217, (218,)), (32, 'E13', 221, (220,)), (32, 'E13', 223, (222,)),
+                       (32, 'E13', 226, (225,)), (32, 'E13', 228, (227, 229)), (32, 'E13', 234, (233, 235))) for n in ns},
+                   front=(100,),                   # as deep as Wiegraf, before him on the PS1's film
+                   flash=(13.17,))}                # s: the PS1's screen lights up as the sword goes in
 
 # A scene the PS1 opens with its camera coming down from the vault, zoomed and turning (001:
 # film pictures 440-690, 8 s): the TI has no zoom, so its picture is taller, walls whole up to
@@ -577,10 +598,10 @@ class Stage:
         self.trim, self.frame = self.crop['trim'], self.crop['frame']
         cut = sc.value(sid, 'trim')                 # the record's own (001), over the measured one
         if cut and cut['view'] == self.rot:
-            cut = dict(cut, **OPENING.get(sid, {}).get('trim', {}))
+            cut = dict(cut, **OPENING.get(sid, {}).get('trim', {}), **CUT.get(sid, {}).get('trim', {}))
             self.trim, self.frame = cut, dict(scenecrop.frame_on(sid, cut, self.rot), **OPENING.get(sid, {}).get('frame', {}))
         self.nx, self.nz, _ = scenecrop._geometry(self.s['map'])
-        self.outline = sc.value(sid, 'outline')     # the objects ringed or taken out (035's cypress)
+        self.outline = sc.value(sid, 'outline') or CUT.get(sid, {}).get('outline')     # the objects ringed or taken out (035's cypress)
         p = sc.scene_picture(sid, self.rot, trim=self.trim, outline=self.outline)
         self.grey, (self.oy, self.rows), self.diag = p['grey'], p['canvas'], p['diag']
         self.K = extract.K
@@ -608,11 +629,20 @@ class Stage:
         self.side = {}
         self.missing = {}
         self.who = persons(sid)
+        front = {c for c, w in self.who.items() if w['sheet'] in CUT.get(sid, {}).get('front', ())}
+        self.tr = {c: [dict(s, ot=s['ot'] - 1) if c in front and 'ot' in s else s for s in v] for c, v in self.tr.items()}
         seqs = {i['id']: i['seq'] for i in ss.sheets()}
         self.tr = {cid: seen_from(self.rot, v, seqs[self.who[cid]['sheet']]) if self.who[cid]['sheet'] in seqs else v
                    for cid, v in self.tr.items()}
         self.lines = [dict(ln, t=clk(ln['f'] / T60)) for ln in self.track['lines'] if ev is None or ln['event'] == ev]
         self.lines = [ln for ln in self.lines if ln['t'] is not None or not shot_of(self.part)]
+        for v in self.tr.values():              # one who fades out on the PS1 walks on until hidden: (dx, dz, seconds)
+            more = CUT.get(sid, {}).get('walk_on', {}).get(v[0]['sheet'])
+            if more and 'end' in v[-1]:
+                a = v[-1]
+                b = dict(a, x=a['x'] + more[0], z=a['z'] + more[1], t=a['end'] + more[2], end=a['end'] + more[2] + .05)
+                del a['end']
+                v.append(b)
         self.end = max(s['t'] for v in self.tr.values() for s in v)
         # a replay that ran into its frame cap (059: 40000 frames, the scene over at 52 s)
         # leaves a last sample long after anything moved: the scene ends a second after the
@@ -981,7 +1011,7 @@ def picture_bytes(st, wins):
     x0, x1 = min(w[0] for w in wins) // 8 * 8, max(w[0] for w in wins) + 160
     y0, y1 = min(w[1] for w in wins), max(w[1] for w in wins) + 100
     w, ya, yb = (x1 - x0 + 7) // 8 * 8, max(0, y0), min(y1, st.rows)
-    pl = np.concatenate([sp.window(p['planes'], x0, y, w) for y in range(ya, yb, 100)], 1)[:, :yb - ya]
+    pl = np.concatenate([sp.window(p['planes'], x0, y, w, around=p['around']) for y in range(ya, yb, 100)], 1)[:, :yb - ya]
     return dict(w=w, h=yb - ya, raw=pl.nbytes, packed=len(extract.zx0pack.pack(pl.tobytes())))
 
 

@@ -25,7 +25,7 @@ picture, or goes back to the user with the nine side by side.
    ahead in the head, not in its middle: the front eye **against the edge of the face**, that edge
    softened to dark grey (Ramza's pose 12 is the user's model: « ça semble idéal »). Facing us
    (pose 3) they are centred. Pose 4 is pose 2 mirrored, and so is its picture.
-5. **Both eyes stay visible**, and **they never move in the head** from one frame to the next.
+5. **Both eyes stay visible** (one under a visor: « One eye or two » below), and **they never move in the head** from one frame to the next.
 6. **The head bounces** one whole TI row on the low frames of the walk (9 and 13), and the hair's
    shades live. A head locked in place looked frozen.
 7. **Keep the details**: hair, chin, collar and shoulder. The legs absorb the bounce.
@@ -40,12 +40,61 @@ picture, or goes back to the user with the nine side by side.
 | 1, 5 | side, one eye | `own` |
 | 6, 7, 8, 20, 22, 26, 29, 30, 33 | from the back: no eyes | `back` |
 | 19, 35, 36, 84 and up | the walk's own head, moved | `face` where it is found |
+| 21 | the crouch: one bowed head for every body, turned left | `own`, eyes from `kneel_face` |
 
 - The head is **one drawing** in most poses. `find_walk_face` looks for the 7 x 7 pixels around
   the walk's eyes (40 of 49 equal) and takes the eyes from there. Searched anew, they were put on a
   shadow in Ramza's pose 36.
+- **The crouch (21) looks ahead too** (the user, 2026-12-28: « il faut les yeux un pixel plus à gauche [...] corriger
+  cette pose globalement »): its front eye goes to the edge of the face, one TI column at most, and a body whose
+  eyes were not found (a lock of hair, a hat's shadow) takes the other bodies' place. 31 drawings of 85 changed;
+  none where no skin shows (wide hats, masks). A pose touched up by hand (`pixels`) keeps its own picture.
+- **What a hat, a collar or a headband adds to the eyes** (the user, 2026-12-28, on seven jobs). Look for these on
+  every human look before showing it, on 9, 12, 3, 1, 14 and 21:
+  - a helmet's hole, flap, tip or visor shadow drawn black on the eyes' rows, or on the row above, reads as a third
+    eye (both mediators, both lancers): black there turns dark grey, dark grey right beside an eye turns light;
+  - a collar ahead of the face takes the front eye to its own outline (both calculators): `eye_dx` +1;
+  - an eye one source row high is not found (`front_face`: the female samurai facing us), and a lock of hair five
+    columns away was taken for the second eye of a side view (`SIDE`);
+  - a mask has no eye the search knows (the female mime): two eyes 1 x 2 put by hand, the front one against the edge.
+  What a rule cannot tell from the drawing is a touch-up per pose (`fft-sprites pixels`), on every pose that shows
+  that head, never on the standing one alone.
 - An attack frame is drawn from the sheet's other half; `units.Page.home` keeps the standing one.
 - 24 sheets have no reference face (helmets, one eye): their eyes are searched in each pose.
+
+## Tuning a face with the user (2026-12-28, seven jobs, « franchement parfait »)
+
+What the converter draws is a start: helmets, collars, masks and hoods were settled by the user, face by face.
+
+- **What a good face is, at 16 x 26**: a clear white or light patch, the eyes inside it, and nothing dark touching
+  them. Dark grey ahead of, under or right over an eye makes it a blot. Where the face is small and pale, its edge
+  beside the front eye goes **light grey**, not dark grey (the female calculator's C, chosen over three other faces);
+  the dark grey edge of the approved nine stays for faces with skin shades around.
+- **Count the vertical black strokes on the eyes' rows**: more than the eyes themselves and one too many is read as an
+  eye (a collar, a visor, a hood's edge). Remove the stroke, do not move the eyes away from it.
+- **One eye or two**: two, as everybody. **One** under a visor that hides the other on the PS1 (both lancers, the
+  user's A), with two facing us. One in a side view, always. On the female calculator one eye was tried and refused:
+  « le calc femme doit avoir deux yeux ».
+- **A mask** (mime) has two eyes put by hand, although the PS1 shows holes.
+- **The brother and the sister**: when one is approved (« parfait »), take **what was done around the eyes**, not the
+  cells: the male calculator's face copied onto the female kept a third stroke, her own collar.
+- **A line of dark grey behind the back eye** (hair, headband) reads as a scar: light grey (the female samurai).
+- **Hats**: a light helmet needs one dark row, its brim, between it and the face (the mediators' D).
+- **The same knobs are not the same darkness** on two bodies: show them side by side. The user has the last word on
+  how close: the geomancer's F is paler than what was recommended, and it is what they chose.
+
+How to work it out:
+
+1. A first remark (« un peu bizarre ») gets one correction. A second one on the same face gets **four faces that really
+   differ**, side by side on the walk's steps, the approved brother above: three small touch-ups in a row were refused.
+2. Draw the face once, on step 10, and carry that head to 9, 11, 12, 13, 2 and 4 (mirrored) by its own bounce: drawn
+   step by step, the eyes jump (« ça saute au niveau des yeux », the lancers, the mime).
+3. Then the poses that do not share that head, each looked at: facing us (3), the sides (1, 5), crouched (21), and the
+   **raised arm** (28, 31, 32, 39, 48, 56, 57): a collar removed at the eyes' height had cut the arm in two.
+4. `fft-sprites walk OUT.gif PERSON ...`: them walking side by side, large and near real size, and any step where the
+   eyes leave their place on the head. Send that GIF: it is what the user judges, a still sheet hides the jump.
+5. Record with `fft-sprites pixels`, on every pose, the user's words in the note. Never while the checks run:
+   `studio/test_batch.py` fails when a record changes under it.
 
 ## The knobs (the Studio's « Yeux » list)
 
@@ -91,7 +140,7 @@ drawing on images over five rounds (2026-12-25): one drawing for all was refused
 |---|---|---|---|
 | Chocobo | CYOKO | upright, black then white; light -3, contrast +2 | - |
 | Goblin | GOB | its own: black between greys, circled, « parfait » | against the outline: invisible |
-| Bomb | BOM | **as it ships, no knob** | the grey slant |
+| Bomb | BOM | **as it ships, no knob, no treatment** (confirmed 2026-12-28) | the grey slant, chosen first then dropped on the film |
 | Panther | HYOU | grey slant | black |
 | Piscodaemon | IKA | its own: **one** eye, a slanted brow | two eyes (a false detection) |
 | Skeleton | SUKERU | its own slanted socket, front and back; cape +1, limbs -1 | a 2x2 black block; a flat grey body |

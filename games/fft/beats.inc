@@ -238,8 +238,17 @@ static void opening_actor(u8 gfx,u8 slot,s16 x,s16 y,u8 face,u16 logical)
         // The rear abduction is a staged foreground shot: the static battle
         // mesh lacks the original event's moving/hidden parts. Preserve the
         // tactical terrain shader in battle and the chapel's own cover here.
-        u16 covered=ON_PICTURE||opening_tactical_cover?c->cm[r]&RD16(g,3*UNIT_SH+r):0;
+#if ON_PICTURE
+        // What stands in front leaves the body's white shape. An actor of a stage with bit 0 of its
+        // depth byte is hidden whole, as on the PS1 (02A: Wiegraf leaves behind the pillar); at the
+        // feet, only by what hides the legs too: the floor in front is no cover.
+        u8 hide=gfx==12&&face&1;
+        u16 covered=c->cm[r]&(hide?r>UNIT_FOOT-5?c->cm[UNIT_FOOT-5]:0xFFFF:RD16(g,3*UNIT_SH+r));
+        l[r]=RD16(g,r)&~covered;d[r]=RD16(g,UNIT_SH+r)&~covered;m[r]=RD16(g,2*UNIT_SH+r)|(hide?covered:0);
+#else
+        u16 covered=opening_tactical_cover?c->cm[r]&RD16(g,3*UNIT_SH+r):0;
         l[r]=RD16(g,r)&~covered;d[r]=RD16(g,UNIT_SH+r)&~covered;m[r]=RD16(g,2*UNIT_SH+r);
+#endif
     }
     if(opening_clip){
         // the split line (x 87 at the top of the screen, 14 px of tilt over 99 rows): the

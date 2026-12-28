@@ -2,7 +2,7 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "fixed_male_chemist",
  "disc": "7af579c7bcfd46f2",
- "converter": "9d8370ec066b55cf",
+ "converter": "ea460e42ce7ffe09",
  "poses": {
   "E2:213": {
    "verdict": {
@@ -91,5 +91,14 @@
    ]
   }
  ],
- "redo": []
+ "redo": [],
+ "look_claude": {
+  "value": {
+   "light": 1,
+   "contrast": 2
+  },
+  "by": "claude",
+  "at": "2026-12-28T15:04:09-06:00",
+  "note": "choix de l'utilisateur sur la planche des deux chimistes, 2026-12-28 : « A pour les chimistes »"
+ }
 }

@@ -434,7 +434,7 @@ def _face_meta(i, p):
     spr, tiles = ss.source(i, p)[:2]
     kind, *how, eyes, edge = ss.units.pose_face(spr, tiles, ss.units.compose(spr, tiles))
     ax, ay = ss.units.AX, ss.units.AY
-    return ','.join(['%d' % v for v in (ss.units.LIFT.get(f, 0) if bank is None else 0, *ss.shift_of(i, p),
+    return ','.join(['%d' % v for v in (ss.lift_of(i, p)[0], *ss.shift_of(i, p),
                                         FACES.index(kind), *how, len(edge[2]) if edge else 0)]
                     + (['%r' % edge[0], '%d' % edge[1]] + ['%d' % v for v in edge[2]] if edge else [])
                     + ['%r' % float(v) for x, *ys in eyes for v in (x - ax, *(y - ay for y in ys))])
@@ -646,13 +646,15 @@ _srcs = {}
 def all_src(pre, i, pids):
     """src.spp and src.txt: look_src for every pose, so that the console draws the animations and
     the poses itself the moment a knob moves (ti.spp again took the PC ~10 s, user 2026-12-24).
-    src.txt: 'ox,oy' (fam_head for a monster), then a line a pose, its face (fam_pose); '-': no source in
+    src.txt: 'ox,oy' (fam_head for a monster), then a line a pose, its face (fam_pose); '-': a touch-up, a cut, or no source in
     the body's own colours, the PC's picture stays. No look in them: sent once."""
-    at = (i, tuple(pids), tuple(tuple(ss.shift_of(i, p)) for p in pids))
+    at = (i, tuple(pids), tuple(tuple(ss.shift_of(i, p)) for p in pids), json.dumps([ss.pixels_of(i, p) for p in pids]))
     if at not in _srcs:
         cvs, meta, pals = [], [], []
         for p in pids:
             try:
+                if ss.pixels_of(i, p) or not ss.fmb_of(i) and ss.lift_of(i, p)[1]:
+                    raise KeyError(p)                   # touched up by hand, or cut: the PC's picture
                 cv, pal = ss.compose(i, p), bytes(ss.source(i, p)[0][:32])
                 face = fam_pose(i, p) if ss.fmb_of(i) else _face_meta(i, p)
             except (KeyError, AssertionError, IndexError, ValueError):

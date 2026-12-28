@@ -95,7 +95,11 @@ EVENT_FACES = [('Alma', 29), ('Balbanes', 0), ('Dycedarg', 3), ('Fencer', 48), (
 # ('Thief ': Gariland's leader, a squire by his body; Mandalia's thieves have a thief's)
 SCENE_PORTRAITS = [('Zalbag', 'ZARU'), ('Knight ', 'WIGU'), ('Cadet', 'MINA_M'), ('Cadet ', 'MINA_W'),
                    ('Hokuten Knight', 'KNIGHT_M'), ('Thief ', 'MINA_M'), ('Knight  ', 'DILY2'),
-                   ('Wiegraf', 'WIGU'), ('Golagros', 'KNIGHT_M', 11)]        # (11: portrait())
+                   ('Wiegraf', 'WIGU'), ('Golagros', 'KNIGHT_M', 11),
+                   ('Gustav', 'KNIGHT_M', 11), ('Elmdor', 'ERU'),
+                   # the yard of the Cellar of Sand Mouse, by the job of who speaks (event 40)
+                   ('Death Corps Knight', 'KNIGHT_M', 11), ('Knight', 'KNIGHT_M', 11), ('Guard', 'KNIGHT_M', 11),
+                   ('Archer', 'YUMI_M'), ('Soldier', 'MONK_M')]        # (11: portrait())
 EVENT_ALIASES = {'Lord Dycedarg': 'Dycedarg', 'Fencer of Death Corps': 'Fencer'}
 
 

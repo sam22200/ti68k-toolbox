@@ -419,8 +419,12 @@ def _valid(key, v):
                 rug = dict(tiles=[int(k) for k in rug['tiles']], level=float(rug['level']), light=bool(rug.get('light')))
                 if len(rug['tiles']) != 4:
                     raise ValueError('outline.rug: {tiles: [x0, z0, x1, z1], level, light}')
+            tone = v.get('tone')
+            if tone and tone not in sp.TONES:
+                raise ValueError('outline.tone: ' + ' | '.join(sp.TONES))
             v = dict(lines, objects=dict(sorted(objs.items())), **({'shade': shade} if shade else {}),
-                     **({'rug': rug} if rug else {})) if objs or lines or shade else None
+                     **({'rug': rug} if rug else {}), **({'tone': tone} if tone else {})) \
+                if objs or lines or shade or tone else None
     else:
         raise ValueError('unknown decision %r (view, trim, frame, staging, weather, outline)' % key)
     return v
@@ -1217,7 +1221,10 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
     removes (found still lists them, for the pages; diag: the depth of what is drawn).
     On a battle map (battle_map): no trim, no outline, no furniture listed, and the map Studio's
     greys once the map is ripped (map_rip; `rip` names it, None: the scene recipe's, for now).
-    On any other map: the look the user gave it in the map Studio, once there is one."""
+    On any other map: the look the user gave it in the map Studio, once there is one; an indoor
+    one (the map Studio's `indoor` decision) is black where nothing is drawn, as on the PS1 (sp.indoors), any
+    other and every battle map white (the user, 2026-12-28). `blank`: where nothing is drawn,
+    `around`: its grey."""
     import extract
     import scene_picture as sp
     m = scene(sid)['map']
@@ -1259,7 +1266,8 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
     elif (outline or {}).get('edges'):                 # the battle maps' lines (skill fft-visual-design)
         t = dict(trim or dict(view=rot), remove=gone) if gone else trim
         own = p['grey'] if outline.get('own') else None
-        sp.repaint(p, *sp.look_greys(m, rot, t, outline['edges'], p if outline.get('own') else None))
+        sp.repaint(p, *sp.look_greys(m, rot, t, outline['edges'], p if outline.get('own') else None,
+                                       outline.get('tone')))
         if own is not None:                            # a ringed object keeps its own drawing, no line across it
             ringed = [i for i, o in enumerate(r[5][1]) if outline.get('objects', {}).get(o['key'])]
             p['grey'] = np.where(np.isin(r[5][0], ringed), own, p['grey']).astype(np.uint8)
@@ -1271,6 +1279,11 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
             sp.rug(p, [scenecrop.screen(t, h, rot, nx, nz, p['canvas'][0]) for t in
                        ((x0 - .5, z0 - .5), (x1 + .5, z0 - .5), (x1 + .5, z1 + .5), (x0 - .5, z1 + .5))],
                    outline['rug'].get('light', False))
+    p['blank'], p['around'] = p['grey'] == 0, 0
+    if not fought and _ms().decision(m, 'indoor'):
+        p['blank'] = (p['rgb'] == 255).all(2)          # a white texel is at most 248
+        p['around'] = 3
+        sp.repaint(p, sp.indoors(p['grey'], p['blank']), p['canvas'][0])
     return p
 
 
@@ -1284,8 +1297,8 @@ def view_picture(sid, kind, rot, trim='record'):
 
 def default_frame(sid):
     """The window a scene opens on: 160 x 100, centred on the trimmed view's terrain."""
-    pic = view_picture(sid, 'ti', value(sid, 'view'))
-    ys, xs = np.nonzero(pic < 255)
+    pic = scene_picture(sid, value(sid, 'view'))['blank']
+    ys, xs = np.nonzero(~pic)
     if not len(xs):
         return dict(x=80, y=0, w=160)
     cx, cy = (xs.min() + xs.max()) // 2, (ys.min() + ys.max()) // 2
@@ -1309,7 +1322,7 @@ def rip(sid, log=print):
     fr = frame_value(sid)
     p = scene_picture(sid, rot, outline='record')
     pl, g = p['planes'], p['grey']
-    cols = sp.window(pl, fr['x'], fr['y'], fr['w'])
+    cols = sp.window(pl, fr['x'], fr['y'], fr['w'], around=p['around'])
     # the greys through the same window: a pixel column per plane, 40 byte columns wide
     cut = sp.window(g.reshape(-1, 40, 8).transpose(2, 0, 1), fr['x'], fr['y'], fr['w']).transpose(1, 2, 0)
     cut = cut.reshape(100, fr['w'])
@@ -1320,9 +1333,9 @@ def rip(sid, log=print):
     Image.fromarray(GREYS[cut]).save(out / 'picture.png')
     Image.fromarray(GREYS[g]).save(out / 'view.png')
     trim = value(sid, 'trim')
-    full = scene_picture(sid, rot, trim=None, canvas=p['canvas'])['grey']
+    full = scene_picture(sid, rot, trim=None, canvas=p['canvas'])['blank']
     rep = dict(view=rot, frame=fr, trim=trim, canvas=list(p['canvas']), planes=int(pl.shape[0]), raw=cols.size, zx0=len(packed),
-               ink=int((cut > 0).sum()), trimmed_pixels=int(((full > 0) & (g == 0)).sum()), made=now(),
+               ink=int((cut > 0).sum()), trimmed_pixels=int((~full & p['blank']).sum()), made=now(),
                note='two colour planes and %d depth layers, as the scene player reads them' % sp.LAYERS)
     shipped = TI_SCENES.get(sid, {}).get('picture')
     if shipped and (FFT / shipped).exists():

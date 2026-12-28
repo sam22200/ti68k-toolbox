@@ -14,8 +14,10 @@ Nothing ships from here: scenebatch.hold draws only the pictures the user has ap
 (manifest/scene_poses.json, `groups`)."""
 import contextlib
 import hashlib
+import json
 import struct
 from fractions import Fraction
+from pathlib import Path
 
 import numpy as np
 from scipy import ndimage
@@ -78,7 +80,7 @@ def overlap(a, b):
 def drawn(st):
     """{t: {cid: body}}: at each sample seen from the TI's view, what the PS1 draws of each actor."""
     import scenepilot as sp
-    out = {}
+    out, sub = {}, sp.CUT.get(st.sid, {}).get('sub', {})
     for cid, samples in st.tr.items():
         for s in samples:
             # (the PS1's picture is 256 x 240, its x from 128: a pair riding off it needs no picture)
@@ -86,6 +88,7 @@ def drawn(st):
                 continue
             w, z = st.who[cid], s['zoom'] / 4096
             pid = sp.pose_of(w, s['frame'], s['anim'])
+            pid = sub.get((w['sheet'], pid), pid)
             if s['mount'] == 1 and not str(pid).startswith('E'):
                 pid = 'M%d' % s['frame']           # in the saddle
             try:
@@ -144,6 +147,16 @@ def blade(arm, flip, scale):
     out[ndimage.binary_dilation(thick)] = 3
     out[thick] = 0
     return out
+
+
+BLADES = json.loads((Path(__file__).parent.parent / 'manifest/scene_blades.json').read_text())
+
+
+def blades(sheet, pid):
+    """The swords drawn in an event pose, [tip x, y, guard x, y] in source pixels from the feet: at the
+    TI's size they were a broken black line, or cut by the 16 columns (the user, 2026-12-28: « rends
+    bien visibles les épées »)."""
+    return BLADES.get(str(sheet), {}).get(str(pid), [])
 
 
 def linked(a, b):
@@ -229,6 +242,11 @@ def picture(bodies, lead, seam=False):
             for over, w in arms:
                 if over:
                     out[w >= 0] = w[w >= 0]
+            if not part:
+                for x0, y0, x1, y1 in blades(sheet, pid):
+                    ax, ay = b['at'][0] - at[0], b['at'][1] - at[1]
+                    out = bright(out, *(int(round(v * look['scale'])) for v in
+                                        (ax + (-x0 if flip else x0), ay + y0, ax + (-x1 if flip else x1), ay + y1)))
     return out
 
 
@@ -243,14 +261,18 @@ def together(bodies):
     return g
 
 
+POINT = 2.5                     # TI pixels of a blade's point, one pixel wide: it tapers (the user, 2026-12-28)
+
+
 def bright(g, x0, y0, x1, y1):
-    """A sword drawn in its bearer's body, a black line once converted: its blade again, white, two
-    pixels wide, ringed in black, and the white outline around it. From the feet, in TI pixels."""
-    on = np.zeros(g.shape, bool)
+    """A sword drawn in its bearer's body, a black line once converted: its blade again, white, one
+    pixel wide (two read as a club: the user, 2026-12-28), ringed in black, its point the black line
+    alone, and the white outline around it. From the feet, in TI pixels."""
+    on, tip = np.zeros((2, *g.shape), bool)
     for t in np.linspace(0, 1, 41):
         x, y = int(x0 + (x1 - x0) * t + SIZE // 2), int(y0 + (y1 - y0) * t + FOOT)
-        on[y, x:x + 2] = True
-    ring = ndimage.binary_dilation(on) & ~on
+        (on if np.hypot(x1 - x0, y1 - y0) * t >= POINT else tip)[y, x] = True
+    ring = (ndimage.binary_dilation(on) | tip) & ~on
     out = g.copy()
     out[ring], out[on] = 3, 0
     out[ndimage.binary_dilation(on | ring) & (out < 0)] = 0
@@ -298,6 +320,55 @@ def blows(st, shots, times, found):
             kept = [i for _, i in at]
             out.append(dict(cids=(cid,), lead=cid, t0=ts[0], t1=min(t, stop), shots=at, pics=pics, sub={},
                             kept=list(dict.fromkeys(kept)), gesture=False))
+    return out
+
+
+WIDE_LOSS, WIDE_HELD = 40, 1.           # cells a 16-column frame cuts off, and how long it is seen, to be worth strips
+
+
+def lying(st, shots, times, found):
+    """The moments one person alone is too wide for a 16 x 26 frame (02A: a body on the floor, a sword
+    pointed): episodes of one, drawn in strips as glued bodies are."""
+    held, wide = {}, {}
+    for t, u in zip(times, times[1:] + times[-1:]):
+        for b in shots[t].values():
+            held[b['body'][:2]] = held.get(b['body'][:2], 0) + u - t
+
+    def is_wide(body):
+        k = body[:2]
+        if k not in wide:
+            if ss.fmb_of(k[0]) or not str(k[1]).startswith('E'):
+                wide[k] = False
+            elif blades(*k):                       # its sword leaves the frame
+                wide[k] = True
+            else:
+                g, err = ss.ti_frame(*k)
+                wide[k] = 'does not fit' in (err or '') if g is None else held[k] >= WIDE_HELD and \
+                    (together([[*k, False, 0, 0]]) >= 0).sum() - (g >= 0).sum() >= WIDE_LOSS
+        return wide[k]
+    out = []
+    for cid in st.tr:
+        runs = []
+        for t in times:
+            b = shots[t].get(cid)
+            if b is None or any(cid in ep['cids'] and ep['t0'] <= t < ep['t1'] for ep in found):
+                continue
+            if not is_wide(b['body']):
+                runs.append([])
+            elif runs and runs[-1] and t - runs[-1][-1] <= GAP:
+                runs[-1].append(t)
+            else:
+                runs.append([t])
+        for ts in filter(None, runs):
+            nxt = next((t for t in times if t > ts[-1]), st.end)
+            pics, seq = {}, []
+            for t in ts:
+                g = together([[*shots[t][cid]['body'], 0, 0]])
+                seq.append(pic_id(g))
+                pics[seq[-1]] = g
+            kept, sub = pb.frame_rule(seq, [b - a for a, b in zip(ts, ts[1:] + [nxt])])
+            out.append(dict(cids=(cid,), lead=cid, t0=ts[0], t1=nxt, shots=list(zip(ts, seq)), pics=pics, sub=sub,
+                            kept=kept, gesture=False, bodies={i: [[*shots[t][cid]['body'], 0, 0]] for t, i in zip(ts, seq)}))
     return out
 
 
@@ -400,7 +471,7 @@ def episodes(st):
             continue
         first = shots[ts[0]]
         lead = min(ep['cids'], key=lambda c: (first[c]['mount'] != 2, first[c]['gesture'], c))
-        pics, keys, seq = {}, {}, []
+        pics, keys, seq, rows = {}, {}, [], {}
         for t in ts:
             bs = [shots[t][c] for c in ep['cids']]
             at = shots[t][lead]['at']
@@ -411,6 +482,8 @@ def episodes(st):
                 g = picture(bs, lead)
                 same = pic_id(g)
                 pics[same] = g
+                if not any(b['arms'] or b['mount'] for b in bs):       # as a stage record's "together"
+                    rows[same] = [[*b['body'], *map(int, np.subtract(b['at'], at))] for b, _ in order(bs)]
                 keys.setdefault(frames, []).append((off, same))
             seq.append(same)
         waits = [b - a for a, b in zip(ts, ts[1:] + [t1])]
@@ -424,8 +497,9 @@ def episodes(st):
         kept, sub = pb.frame_rule(seq, waits)
         sub = {**{i: sub.get(j, j) for i, j in near.items()}, **sub}
         out.append(dict(cids=ep['cids'], lead=lead, t0=ts[0], t1=t1, shots=list(zip(ts, seq)), pics=pics, sub=sub,
-                        kept=kept, gesture=any(shots[t][c]['gesture'] for t in ts for c in ep['cids'])))
-    return out + blows(st, shots, times, out)
+                        kept=kept, gesture=any(shots[t][c]['gesture'] for t in ts for c in ep['cids']), bodies=rows))
+    out += blows(st, shots, times, out)
+    return out + lying(st, shots, times, out)
 
 
 def shown(ep, t):

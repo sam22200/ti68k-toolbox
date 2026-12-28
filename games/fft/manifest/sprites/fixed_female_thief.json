@@ -1,0 +1,45 @@
+{
+ "schema": "FFT_STUDIO_SPRITE_1",
+ "person": "fixed_female_thief",
+ "disc": "7af579c7bcfd46f2",
+ "converter": "50ef576850c9c2a3",
+ "poses": {},
+ "costumes": {},
+ "notes": [],
+ "look": {
+  "value": {
+   "contrast": 1
+  },
+  "state": "proposed",
+  "by": "claude",
+  "at": "2026-12-28T16:48:04-06:00",
+  "note": "choix de l'utilisateur sur la planche (M, le réglage du voleur homme), 2026-12-28 : « thief female go M et pb yeux pose à droite » : la règle de la pose accroupie lui rend ses deux yeux"
+ },
+ "undo": [
+  {
+   "at": "2026-12-28T16:48:04-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": null,
+     "after": {
+      "value": {
+       "contrast": 1
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-28T16:48:04-06:00",
+      "note": "choix de l'utilisateur sur la planche (M, le réglage du voleur homme), 2026-12-28 : « thief female go M et pb yeux pose à droite » : la règle de la pose accroupie lui rend ses deux yeux"
+     }
+    }
+   ]
+  }
+ ],
+ "redo": [],
+ "sheets": [
+  "THIEF_W"
+ ]
+}
