@@ -42,11 +42,17 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   Dorter. Arriving there runs `fftdep(1400)` and `fftbat(1400)` (band 14, prefix `5`, event 021: a knight, three
   archers, two wizards, four to deploy; five lines before the battle, three at Delita's first turn, after BATTLE START
   (`banner_setup.inc` holds a first-turn cue); story flag 9), Wiegraf's scene (`fftscn(20)`, event 022, which sets no flag)
-  between the two, and at once after the victory the hut's (`fftscn(21)`, event 025, story flag 10, the chapter's
-  `completion_flag` until the thread grows; a save made after the victory, before that scene existed, plays it first).
+  between the two, and at once after the victory the hut's (`fftscn(21)`, event 025, story flag 10; a save made
+  after the victory, before that scene existed, plays it first).
   View 2 is 252 rows tall and 202 hold: its 60 top rows, the high roof, are drawn from the archive (picture only,
   `band_views.with_head`; the user's choice over the edges alone, 2026-12-27), its reach squares on the screen before the units
-  (`tiles_above`, nothing stored), and the camera climbs to them (`CAM_HEAD`). Next: battle 027, the Cellar of Sand Mouse.
+  (`tiles_above`, nothing stored), and the camera climbs to them (`CAM_HEAD`). The hut opens Fovoham Plains and Lenalia Plateau on the way (nothing
+  there yet). Arriving at Fovoham plays the mill before the battle (`fftscn(23)`, event 044, no flag), then
+  `fftdep(1600)` and `fftbat(1600)` (band 16, prefix `6`, map 103 as route `u`, event 046: Wiegraf, a knight, two monks,
+  a chocobo; three cues one after the other; won when Wiegraf is down to 25 % of his HP; story flag 11) and at once the
+  mill after it (`fftscn(24)`, event 04C, story flag 12, the chapter's `completion_flag` until the thread grows). Both
+  scenes show one stored picture. Route `u`'s own 6 v 6 does not ship. The windmill is wired ahead of the original's order:
+  the Cellar of Sand Mouse (027), Lenalia's battle and the scenes between are still to do.
 - The world map keeps towns (Shop, Soldier Office, Bar, Propositions, Fur Shop), hiring,
   Formation and fields after the story steps. `packages/shipped.json` holds the six maps
   shipped by the Studio's Livrer (bands from 3 up, door = band x 100): Mandalia 085 (300),
