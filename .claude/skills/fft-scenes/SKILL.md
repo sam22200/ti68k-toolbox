@@ -125,8 +125,8 @@ scene, and the row before and after it**: the scenes between two battles are the
 
 `scenepilot_ti.py S` lists in `build.json` (`splits`) the lines whose two speakers the PS1 shows together but the
 TI's 160x100 cannot. Show them to the user, who picks normal or face to face per scene (`staging`,
-web or 3DS). Never for a shot and reverse shot the PS1 cuts between. The split runs on map beats;
-the scene player does not have it yet: say so before proposing it on a cinematic scene.
+web or 3DS). Never for a shot and reverse shot the PS1 cuts between. On map beats the scene's
+record turns it on; a cinematic scene takes a `split` in its stage record (01C): `campaign/FACE_TO_FACE.md`.
 
 ## Checks
 

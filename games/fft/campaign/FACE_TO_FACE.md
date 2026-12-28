@@ -86,8 +86,8 @@ choice; where they disagree with this one, this one is true.
   belongs to a scene whose `staging` in force is `face`; a proposal is not in force, a
   sequence whose actors the beats place (`MS_PLACED`) keeps one camera. Orbonne's script
   (`chapter_desc.py`) and Gariland's (`flow_assets.py`) go through it, so `make from-iso`
-  rebuilds the same flags from the same records. No record turns it on yet: nothing shipped
-  changes until the user picks `face` for a scene (scene 003 is Orbonne's gate).
+  rebuilds the same flags from the same records. On since 2026-12-28: 003 (Orbonne's gate) and
+  009 (Gariland); the scene player has its own (last section).
 - **Framing** (`mapbeats.inc` `f2f_aim`): two camps, the enemies and everyone else, living
   and on the map. Each camp's feet box gives its centre (body middle = feet - 13); a camp
   wider than 52 px (`F2F_WIDE`) is framed on the line's speaker (`unit_name` = the beat's
@@ -145,10 +145,23 @@ the TI follows its camera like any scene (`studio/SCENE_STUDIO.md`, the placemen
 extractor's windows). 11c: no staging. Chapter I: none either (02a's Ramza and Wiegraf fit
 in 100 rows; the seven face-to-face candidates of 315 lines all fit with the box placed).
 
-## Trials of 2026-12-27 (the user: a « VS » at Gariland, Orbonne's gate and Igros)
+## Shipped: Orbonne's gate, Gariland, Igros (2026-12-28)
 
-Shown, not decided. Orbonne's gate: `MS_FACE` on event 4, as built. Gariland before the battle
-(event 10): the thieves stand on two levels, so a camp higher than `F2F_TALL` (48 px) is framed on
-its speaker too, as a wide one. Gariland's quarrel (event 11): by Ramza's first turn both camps are
-on one screen and the split shows the same people twice: one camera, gliding to the speaker. Igros
-(01C, a picture scene): `scene.c` has no split; the trial is a mock-up from two films of the scene.
+The user asked for a « VS » in the three on 2026-12-27, saw the films, then: « Ajoute le VS d'abord ».
+It is the face to face above: no plate, no counts.
+
+- **Orbonne's gate** (003): events 4 and 5, one split over both.
+- **Gariland** (009): before the battle (event 10). The thieves stand on two levels, so a camp higher
+  than `F2F_TALL` (48 px) is framed on its speaker too, as a wide one. Not the quarrel (event 11): by
+  Ramza's first turn both camps are on one screen and a split shows the same people twice; a cue
+  ignores `MS_FACE`, its one camera glides to the speaker. Nor after the victory: no enemy stands.
+- **Igros** (01C, in the scene player): Teta's group up at the door, Ramza's down by the stairs.
+
+**In the scene player**, a stage record's `split` {from, to, left, right} becomes a SPLIT step
+(`tools/scenes.py`) before the picture's. Over those beats the halves leave the scene's window for their
+own cameras, then come back to it, and the line goes where they meet (`scene.c` `split_move`). The
+cameras are chosen by hand, x on a byte column. People the PS1 shows only later must be in the split's
+beats, in the record. `draw_split` copies by bytes: a picture's stride can be odd (01C: 27), which
+`f2f_rows`' longs cannot read. Datasheet cycles, a whole frame of 01C: 183k before, 239k split and
+still, 311k gliding, 358k at most (the box opening). `scene-test`: each half is the plain view at its
+camera, the line is whole, the halves meet again.
