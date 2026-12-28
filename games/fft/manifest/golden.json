@@ -1013,12 +1013,12 @@
    "sha256": "8a53321d5889340cde5c77280af54e254a84280b872ee41309ed16ae03943c2a"
   },
   "games/fft/campaign/data/ffsurf1.89y": {
-   "bytes": 58190,
-   "sha256": "c3299b46bb0ba192d391b5a7c0c34b27b4000179867d864e8a9e59269d4d94b2"
+   "bytes": 58456,
+   "sha256": "57f4f432f389ab9e5a901570815e57c3eae06e7ff9bd0c60f73bbd30a0bf59e1"
   },
   "games/fft/campaign/data/ffsurf1.bin": {
-   "bytes": 58094,
-   "sha256": "e4a745fba00654c3dde170c4134e7ff4c7bcde0e0acd323e2e1228655ec6f789"
+   "bytes": 58360,
+   "sha256": "ea9051fd6283ad4b4e1e1fe95ebca5d05359dea018c20bf09ba01de4ad304e06"
   },
   "games/fft/campaign/data/ffsurf2.89y": {
    "bytes": 106,
