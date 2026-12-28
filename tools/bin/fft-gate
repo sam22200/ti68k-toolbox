@@ -781,7 +781,8 @@ def server_tree_update(a):
     """The server's tree moved to origin/main without losing a live record: refused while
     8091 listens; the records are set aside (kept in ~/workspace/.fft-gate/aside/DATE), the
     tree checked out (-f: its modified records are in the copy), the records copied back over
-    main's (live wins; the ledger as a union; the built map catalogue stays main's: the live
+    main's (live wins, but a record nobody touched there takes main's: 01c's old one had undone its
+    split, 2026-12-28; the ledger as a union; the built map catalogue stays main's: the live
     one had kept its sizes of 2026-12-09), and the generated data, headers and packages taken from the gate's tree (its
     own, never rebuilt, dated from 2026-12-20: the effect films crashed on it, 2026-12-25).
     Holds the snapshot lock meanwhile."""
@@ -801,6 +802,8 @@ def server_tree_update(a):
     before = len(st().splitlines())
     git('fetch', '--quiet', 'origin', cwd=SERVER_TREE)
     old = git('rev-parse', 'HEAD', cwd=SERVER_TREE)
+    files = lambda *c: set(git(*c, '--', 'games/fft/manifest', cwd=SERVER_TREE).splitlines())   # noqa: E731
+    same = files('ls-files') - files('diff', '--name-only', 'HEAD')     # as checked out: nothing live in them
     git('checkout', '--quiet', '-f', '--detach', 'origin/main', cwd=SERVER_TREE)
     n = 0
     for p in keep:
@@ -808,7 +811,7 @@ def server_tree_update(a):
             if not f.is_file():
                 continue
             dst = man / f.relative_to(aside)
-            if str(dst.relative_to(SERVER_TREE)) == BUILT and dst.exists():
+            if str(dst.relative_to(SERVER_TREE)) in same or str(dst.relative_to(SERVER_TREE)) == BUILT and dst.exists():
                 continue
             data = f.read_bytes()
             if str(dst.relative_to(SERVER_TREE)) == LEDGER:

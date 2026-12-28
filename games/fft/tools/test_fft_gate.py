@@ -368,7 +368,14 @@ class Keeper(unittest.TestCase):
         g = self.g
         sh(self.work, 'git', 'switch', '--quiet', '-c', 'r', 'origin/main')
         man = self.work / 'games/fft/manifest'
-        (man / 'scenes').mkdir(parents=True)
+        (man / 'scenes/stages').mkdir(parents=True)
+        for f in ('01c', '01d', '01e'):                           # the server's checkout has them
+            (man / f'scenes/stages/{f}.json').write_text('{"old": 1}')
+        sh(self.work, 'git', 'add', 'games')
+        sh(self.work, 'git', 'commit', '--quiet', '-m', 'stages')
+        for f in ('01c', '01d'):
+            (man / f'scenes/stages/{f}.json').write_text('{"main": 1}')
+        (man / 'scenes/stages/01e.json').unlink()
         (man / 'scenes/001.json').write_text('{"main": 1}')
         (man / 'ledger.jsonl').write_text('{"m": 1}\n')
         (man / 'batches').mkdir()
@@ -381,7 +388,7 @@ class Keeper(unittest.TestCase):
         server = self.tmp / 'server'
         sh(self.work, 'git', 'worktree', 'add', '--quiet', '--detach', str(server), 'HEAD~1')
         sm = server / 'games/fft/manifest'
-        (sm / 'scenes').mkdir(parents=True)
+        (sm / 'scenes/stages/01d.json').write_text('{"live": 5}')
         (sm / 'scenes/001.json').write_text('{"live": 1}')        # untracked there, tracked on main
         (sm / 'scenes/01a.json').write_text('{"live": 2}')
         (sm / 'ledger.jsonl').write_text('{"s": 1}\n')
@@ -402,6 +409,9 @@ class Keeper(unittest.TestCase):
         self.assertEqual(sh(server, 'git', 'rev-parse', 'HEAD'), sh(self.work, 'git', 'rev-parse', 'origin/main'))
         self.assertEqual((sm / 'scenes/001.json').read_text(), '{"live": 1}')
         self.assertEqual((sm / 'scenes/01a.json').read_text(), '{"live": 2}')
+        self.assertEqual((sm / 'scenes/stages/01c.json').read_text(), '{"main": 1}')  # untouched there: main's
+        self.assertEqual((sm / 'scenes/stages/01d.json').read_text(), '{"live": 5}')
+        self.assertFalse((sm / 'scenes/stages/01e.json').exists())                    # untouched, gone from main
         self.assertEqual((sm / 'ledger.jsonl').read_text(), '{"m": 1}\n{"s": 1}\n')
         self.assertEqual((sm / 'batches/b001.json').read_text(), '{"live": 3}')
         self.assertEqual((sm / 'maps/022.json').read_text(), '{"live": 4}')
