@@ -381,7 +381,7 @@ def far_pairs(st, beats, slot, ox, oy):
 def folder(sid):
     """A scene's trial (x/studio/scenes/S/ti-real), a part's beside it (003@6: ti-real-6)."""
     whole, ev = sp.part(sid)
-    return sc.WORK / whole / ('ti-real' if ev is None else 'ti-real-%d' % ev)
+    return sc.WORK / whole / ('ti-real' if ev is None else 'ti-real-' + sid.partition('@')[2])
 
 
 def build(sid='00d', rows=3, st=None, bud=None, log=print):
@@ -895,6 +895,13 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
 
 
 BETWEEN = 8                             # ticks (32 Hz): a picture shown less is between two poses
+STEPS = range(9, 19)                    # the battle's walk, from the front (9-13) and from behind (14-18)
+
+
+def step(pose):
+    """A picture of the walk: the battle has it already, and without it a walker slides (the
+    user, 2026-12-28, on the Academy's knight): never taken out."""
+    return str(pose[1]).isdigit() and int(pose[1]) in STEPS
 
 
 def thin(r):
@@ -915,7 +922,7 @@ def thin(r):
         for k, (pose, first, end, ticks) in enumerate(seq):
             passing = 0 < k < len(seq) - 1 and ticks <= BETWEEN and seq[k + 1][1] == end
             held[pose] = held.get(pose, False) or not passing
-    gone = [p for p in held if not held[p]]
+    gone = [p for p in held if not held[p] and not step(poses[p])]
     for slot, seq in runs.items():
         for k in range(len(seq) - 2, -1, -1):
             if seq[k][0] in gone:
