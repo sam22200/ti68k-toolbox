@@ -19,7 +19,7 @@ No scene is C code. Three data layers, all generated offline:
    disc's event text, actor positions **sampled from the original running in the emulator**
    at each message (`x/opening/choreography/scene-*.json`), and Python edits (silent beats,
    the Chocobo). Played by `campaign/scene.c` (`step_start` :138, `advance` :194).
-3. **Beats on the battle map** (Orbonne gate, banter, aftermath): 8-byte sequences typed in
+3. **Beats on the battle map** (Orbonne gate, banter; its aftermath too until 2026-12-28, now a scene): 8-byte sequences typed in
    Python (`tools/chapter_desc.py:48-54`, Gariland `tools/flow_assets.py:121`), played by
    `mapbeats.inc` as module `MOD_BEATS`. Shared logic `beats.inc` (actors 1 px a frame,
    camera 8 px every 4 frames).

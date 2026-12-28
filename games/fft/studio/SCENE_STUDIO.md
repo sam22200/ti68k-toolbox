@@ -310,7 +310,8 @@ TI takes them as they are; from another view `seen_from` applies the game's own 
 player draws a beat's actors in its order, so `Stage.near` sorts them back to front.
 
 `003@6` is event 6 of scene 003 as a scene of its own (`scenepilot.part`), in the view the PS1
-holds the longest in it (0: the abduction was hidden behind the chapel from view 2).
+holds the longest in it (0: the abduction was hidden behind the chapel from view 2). In the game it is
+five shots, one record a view (`003@6.0` to `.4`), the map turning between them (2026-12-28).
 
 People carried, hugged or riding are ripped as ONE picture (`scenegroups.py`): the bodies laid
 out at the source's size as the PS1 lays them out, each in its own palette, one white outline

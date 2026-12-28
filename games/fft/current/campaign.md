@@ -26,7 +26,7 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   two position-independent images `fftstory` runs from its stack: every byte of the supervisor
   comes out of a battle's heap (1,004 bytes won at Orbonne and Gariland).
 - Pilot chain (`chapter-01.json` steps, `launcher.c`): `fftscn(0)` Orbonne title/chapel,
-  `fftbat(100)`, `fftscn(1)` Academy then the **Save screen** (`save_prompt`, source event
+  `fftbat(100)`, `fftscn(22)` the abduction, `fftscn(1)` Academy then the **Save screen** (`save_prompt`, source event
   0x008), `fftdep(200)` deployment (Gariland only, 8 legal cells, up to 5 units, Ramza
   required), `fftscn(2)`, `fftbat(200)`, then `fp_story`'s world-map loop. Details:
   [FLOW.md](../campaign/FLOW.md).

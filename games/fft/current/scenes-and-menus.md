@@ -121,7 +121,7 @@ applied atomically, saved answer wins) and BRANCH steps
 speakers: **on where the scene's Studio record says so** (`staging` = `face`: Orbonne's gate, Gariland;
 +35k a frame at Orbonne's gate, [FACE_TO_FACE.md](../campaign/FACE_TO_FACE.md)). [MODE]
 moves any dialogue box to the top of the screen and back, the name tab under it.
-Opening (chapel, Orbonne battle, abduction): [opening/README.md](../opening/README.md); before it, after New Game, Alazlam's introduction (`ffs9`, `tools/prologue.py`, [FLOW.md](../campaign/FLOW.md)). Every new screen also gets its music: skill `fft-sound`.
+Opening (chapel, Orbonne battle): [opening/README.md](../opening/README.md); the abduction after it is scene set 22 (`003@6`), whose map **turns between its views** with the battle's own low-poly code, one picture a quarter turn, nothing stored (a TURN step, `campaign/scene_turn.inc`, skill `fft-scenes`); before it, after New Game, Alazlam's introduction (`ffs9`, `tools/prologue.py`, [FLOW.md](../campaign/FLOW.md)). Every new screen also gets its music: skill `fft-sound`.
 
 **Campaign systems.** Persistent guests, FGP1 ([GUESTS.md](../campaign/GUESTS.md));
 named-target/protect objectives, FGO1 ([OBJECTIVES.md](../campaign/OBJECTIVES.md));

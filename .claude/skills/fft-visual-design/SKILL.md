@@ -23,6 +23,9 @@ taste of ours. A picture that breaks a **mandatory** line is not shown as finish
 
 - A scene on a battle map takes that map's rip, edges included. A scene on its own map gets the
   same edges: a raw extraction (« mal rippée », 11C, 2026-12-22) is never a finished scene.
+- **A ripped battle map gives scrolling and rotations for free: use them** (the user, 2026-12-28). As soon as a map is
+  fought on, its four orientations are in the package: a scene there scrolls and turns with no picture stored (10 bytes a
+  turn). Ask it for every new scene: is its map fought on? Then plan its camera with both.
 - **A scene on a battle map uses its four views** (the user, 2026-12-28: « on a déjà les 4 vues [...] on peut faire des
   rotations [...] et même des scrollings »). The four orientations are ripped and in the package: a scene there never stays
   on one view while the PS1's camera turns, and never lets a wall hide the people it shows. Take the original's views in its
@@ -31,7 +34,8 @@ taste of ours. A picture that breaks a **mandatory** line is not shown as finish
   talk**, it moves between two lines. A scene on its own map (one view ripped) scrolls only.
 - **Between two views, the short low-poly turn** (the user, 2026-12-28, on Orbonne's end, five transitions side by side:
   « je préfère la variante D »): one picture at 45 degrees for a quarter turn, two (67.5 and 112.5) for a half turn, with the
-  battle's own turn engine, the camera gliding from one framing to the next; about 0.5 to 0.7 s (estimated). Refused: the
+  battle's own turn engine, the camera gliding from one framing to the next; 0.4 s and 1 s on screen (measured).
+  **This fast turn is for story scenes only: a battle's rotation keeps its three angles.** Refused: the
   bare cut (« des grosses coupures »), the full turn (0.8 to 1.6 s: too slow). The next view's poses are ready before it shows.
 - **An outline must contrast with what is behind it**: white on dark, black on light (`inverse`), softer for a
   secondary object (`soft`). White around a bed on a white floor cannot be seen.
