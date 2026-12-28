@@ -6,7 +6,8 @@ No textured-turn bank, per-angle background, depth buffer or new assembly is add
 
 ## Method and limits
 
-`draw_turn` already projects all tile corners, sorts terrain columns back to front and
+(Since 2026-12-28 the renderer is `turn_map.inc` + `poly_fill.inc`, shared by the battle's `draw_turn` and
+the scenes' `campaign/scene_turn.inc`.) `draw_turn` already projects all tile corners, sorts terrain columns back to front and
 compares their corner heights to neighbouring columns. A four-bit local mask keeps
 top lips bordering a lower neighbour. After filling each column's sides and top,
 `turn_edge` draws these lips black on white/light-grey tops, white on dark-grey/black

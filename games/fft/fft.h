@@ -37,8 +37,7 @@ typedef u8 AbId;
 typedef u8 LearnBits;
 #endif
 
-typedef struct { u8 c[4]; u8 look[5]; u8 walk, stand, water; } Tile;   // map.h, extract.py (walk 2:
-                                                                    // crossed, not stopped on)
+#include "low_poly.h"                   // Tile, Dst
 // battle.h (tools/battle.py): FFT's numbers for the Gariland battle
 typedef struct { u8 growth[5], mult[5], move, jump, cev, row; } Job;   // raw stats HP MP SP PA MA; row:
                                                                     // its JP's career slot
