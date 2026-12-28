@@ -95,7 +95,10 @@ Start and returns with Cross; L1/R1 selects roster members. Cursor pyramids and
 the orientation arrow also appear with a single squad, so they must not be
 treated as proof of a second area. The original has four25-cell squad buffers.
 
-The active native deployments are the staged battles' (below): Gariland and Mandalia. Later encounters must add
+The active native deployments are the staged battles' (below). The Cellar of Sand Mouse (027, 2026-12-28) is the first
+with two squads: [ALPHA] on the first's panel goes to the second, [ESC] comes back, the grids sliding up or down
+(the original slides them sideways). Two stacked boxes, 1 over 2, show which is on screen, the arrow which way
+the other lies (`deploy_squads`, `deploy_swap_slide`; `make deploy-test`); one squad alone shows none of it. Later encounters must add
 their own grids/world coordinates, per-squad capacities, upper-level bits and
 unique assignments across groups. Do not clone the Gariland grid, silently
 discard units to fit five saved slots, or add inactive area-switch controls here.
@@ -219,6 +222,8 @@ the engine names a battle: `STAGED` (`fft.c`) is the descriptor's PARTY bit 2.
   `split` ([face to face](FACE_TO_FACE.md)). Checked by `check_flow.py` (`windmill`).
 - **The word after the victory**: the enemies leave the field, but the watched one still standing (Wiegraf at 25 %)
   stays to speak, back on his feet with 1 HP if one blow took him to 0; `who` and `split` as in a cue.
+- **A view per sequence** (the cellar, 2026-12-28): `view` beside a sequence's `look` turns the map for it alone. The
+  picture fades out and in between two of them (the original turns there; `MOD_ZONE` has no room for the short turn).
 - **Gariland's three moments** (2026-12-27, `chapter_desc.SCRIPT`), as the disc's events: the thief's
   line before the battle (10), the quarrel as Ramza's first turn starts (11, a cue: Delita and the
   thief must stand, the slots of the cue's last word), Ramza's word after it (12). All six lines were

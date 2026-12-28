@@ -16,6 +16,7 @@ taste of ours. A picture that breaks a **mandatory** line is not shown as finish
 | **Main objects outlined** (table, bed, altar, statue, column) | every scene | **mandatory** |
 | **Secondary objects outlined** (chair, crate, stool) | scenes | proposed scene by scene; the user decides |
 | **The outer edge follows one rule on battle maps and scenes** (below): solid line, black foot, nothing beside water | every view of every map **and every story scene** | **mandatory** (2026-12-27) |
+| **Black around an indoor scene**, with a light grey line round the room; white around an outdoor scene and any map also fought on (below) | story scenes | **mandatory** (2026-12-28) |
 | Windows, doors, carpets, wall panels | scenes | proposed only when it helps |
 | **White outline around every character** | everywhere | **mandatory** |
 | **The camera turns and scrolls** on a scene played on a ripped battle map, as the original's does (below) | story scenes on battle maps | **mandatory** (2026-12-28) |
@@ -51,9 +52,37 @@ taste of ours. A picture that breaks a **mandatory** line is not shown as finish
   terrain, so that a floor never melts into the page or floats (the user, 2026-12-27: same rules for a battle map and a
   scene). Automatic: `extract.RIM_NO_UNDERSIDE` for a battle map, `scene_picture.foot` for a scene (what the view shows
   decides, not a setting). A view whose black skirt shows has none: the skirt is its thickness.
+- **Around the scenery: black indoors, white outdoors** (the user, 2026-12-28: « rendre en noir les pourtours des scènes
+  cinématiques d'intérieur et garder le blanc pour les scènes cinématiques d'extérieur »). Automatic: the map's `indoor`
+  decision, unless the map is fought on. Black wherever the PS1 draws nothing (`scene_picture.indoors`), the black foot
+  included, since black needs none, and **one light grey line round what it draws** (picked over none, dark grey and white).
+  A battle map stays white, in battle and in its scenes: tried black on Gariland, « ça fait pas beau ». **Ask again for a
+  battle fought indoors.** Black behind people shows what white hid: film the scene and look at every body.
+- **A wall cut for the view leaves no slab in the air**: 00D shipped with the top of a cut wall floating, white on white,
+  over two people by the bed; seen only once the surroundings were black (`extract.trimmed`, `caps`, 2026-12-28).
 - A scene with a painter of its own (`tools/igros_scene.py`) takes its outer edge from the look kit too
   (`ledge`, `border`, `shore`): 01C kept dots on its back edge until 2026-12-27.
 - Every scene is refined **with the user**, one by one: show today's picture beside the proposal.
+- **Every scene ripped is shown as variants, and the user picks** (the user, 2026-12-28: « propose 3 variantes et je
+  décide »), before any film, pose or packing: 1 without lines, 2 the edges, 3 the edges with the main and secondary objects
+  ringed. Each in five tones, since it costs nothing (« tu peux faire plus de variantes »): normal, contrasted, lighter,
+  darker, lights pushed. One command, 5 s; **the whole step stays under 5 minutes** (the user):
+  `fft-scenes variants S sheet.png`. The pick (« B2 ») is the scene's `outline`: `edges`, `objects`, `tone`. The mandatory
+  lines above say what to recommend, never a reason to skip the sheet. Objects the finder misses are named by hand first.
+- **Every character whose look the user has not chosen is shown as fifteen looks, and the user picks, one character at a
+  time** (the user, 2026-12-28: « fais des planches de 15 propositions et je te les choisis un par un »), before any pose
+  of theirs is made or drawn in a scene: `fft-sprites variants PERSON sheet.png`, a few seconds. **Read first what the
+  user already chose** ([faces-and-eyes.md](../fft-assets/references/faces-and-eyes.md), family by family for the monsters):
+  its eye rules hold in every cell, and a settled one gets no sheet (the Bomb was sent twice although « today's » had
+  been chosen on 2026-12-25; the tool refuses those now, `lookvariants.SETTLED` and the approved records). **Fifteen that really
+  differ**: a light and a contrast can cancel out (the user spotted two the same), so the tool picks the furthest apart and
+  prints by how much. Above them: the other body's look when the user approved it (the male knight for the female
+  one) and, on its right, « M », the look that brings this body closest to it (the user, 2026-12-28). The pick (« 7 ») is proposed to their record with the user's words in its note.
+  The sheet shows six poses, both steps and the front among them: on four, the white mage's 13 was chosen, then refused
+  once seen whiter elsewhere. Two bodies of a job must look as dark as each other: the same knobs do not do it (the
+  geomancers' 9), `lookvariants.match` does. **Then show the picks walking**, all together (`fft-sprites walk OUT.gif
+  PERSON ...`), with the faces tuned as `fft-assets`' `references/faces-and-eyes.md` says (« Tuning a face with the user »).
+  At the start of a scene or a battle, list who is in it (`fft-scenes gates S`) and make the missing sheets first.
 
 How: edges are `studio/look.py` (style `c2`, `outline`, `volumes`); objects are `tools/scene_picture.py`
 (`objects`, names P main, S secondary, C columns, V windows, D doors, T carpets) and the scene's `outline`
@@ -86,6 +115,8 @@ camera that climbs to them. How, the maps concerned, the limits to tell the user
 ## People, screens, motion
 
 - Characters: eyes and faces as in [faces-and-eyes](../fft-assets/references/faces-and-eyes.md);
+  a few pixels the user corrects on one pose: `fft-sprites pixels PERSON POSE Y,X,G ...`, kept in the record under the
+  look they were drawn on; the same fault on the walk's other frames is corrected with it, or the face flickers;
   gestures as in [fft-unit-gestures](../fft-unit-gestures/SKILL.md): few frames, first and last kept.
 - A known speaker has their **portrait and name** beside the box.
 - Menus: the eleven rules of `games/fft/campaign/CHOICE_MENU.md`; a full-screen view replaces the one it opens from.
@@ -114,7 +145,7 @@ camera that climbs to them. How, the maps concerned, the limits to tell the user
 
 ## Before showing a picture
 
-1. Edges on? The map's four sides without one dot, no line beside water, a black foot where no underside shows? The same on a scene as on a battle map. Main objects outlined, and does each outline stand out from its background?
+1. Edges on? The map's four sides without one dot, no line beside water, a black foot where no underside shows? Black and its light grey line around an indoor scene? The same on a scene as on a battle map. Main objects outlined, and does each outline stand out from its background?
 2. People outlined in white, no shadow, faces readable at 1x?
 3. Some black and some white, and no half of the screen in one flat grey or burnt white?
 4. The picture shown is what the calculator draws (160x100, enlarged by whole pixels), beside today's.
@@ -129,6 +160,6 @@ camera that climbs to them. How, the maps concerned, the limits to tell the user
 carpet nor the windows (approved 2026-12-26). 001 has them on its own greys (approved the same day). 01A too, its table
 and chairs ringed in black, the cloth dark grey (approved the same day). The other
 chapter I scenes do not: they are owed, with the user, as each scene is refined.
-Checked 2026-12-28: every shipped scene has its edges; 001, 007 and 025 still have no ringed object (`OWED` in
-`test_scenes.py`; the edges already go round them). **The mill (044, 04C) and the cellar (02A) keep the edges alone: the
-user's choice on the variants, 2026-12-28 (`EDGES_ONLY`).**
+The user's choices on the variants, 2026-12-28, kept in `test_scenes.py`: the mill (044, 04C), the cellar (02A), the
+chapel (001) and the Academy (007) take the edges alone (`EDGES_ONLY`; « e2 »: tone `relief` for the last three); the hut
+(025) takes « e1 », no line at all (`PLAIN`), its own carpet instead of the drawn one.

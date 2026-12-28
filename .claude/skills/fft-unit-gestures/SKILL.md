@@ -145,7 +145,8 @@ The TI's blades and their anchors: `games/fft/campaign/CORE_WEAPONS.md`.
 
 1. `tools/pyenv/bin/python games/fft/tools/action_anims.py --abilities` lists what each ability
    plays (charge hold, cast start, action); `--anim 0x73` the uses of one animation.
-2. The look comes first: the poses are made after the character's look is approved.
+2. The look comes first: the poses are made after the user has picked the character's look on its sheet of fifteen
+   (`fft-sprites variants PERSON sheet.png`, skill `fft-visual-design`).
 3. Check the shared pictures on that body before relying on them:
    `spritestudio.ti_frame(sheet, frame)[0]` of both, count the pixels that differ. More than a
    handful for 21 / 72 means that sheet needs its own.

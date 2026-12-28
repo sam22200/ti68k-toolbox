@@ -96,7 +96,34 @@ Cells the conversion lost (an eye: 025's Delita) are redrawn by a fifth field of
 second kick): look at every blow in the film beside the PS1, and write its beats by hand after the line.
 
 A sword drawn in its bearer's body turns into a black line: a sixth field `[x0, y0, x1, y1]` on that body redraws its
-blade white, two pixels wide, ringed in black (from the feet, in TI pixels; 021's raised and pointed sword).
+blade white, one pixel wide, pointed, ringed in black (tip first, from the feet, in TI pixels; 021's raised and pointed
+sword). A scene not recorded yet takes it from `manifest/scene_blades.json` instead (next section).
+
+## A fight in a small room (02A, approved 2026-12-28)
+
+What the fight between Wiegraf and Gustav taught, in the order to work. Everything the user chose by hand for one scene
+sits in **one place, `scenepilot.CUT[scene]`**; nothing is patched in the record afterwards.
+
+1. **List the gesture on the PS1 first**: raised, leap, charge, run through, falls, on the floor. Keep one picture a
+   step (`keep`) and say what replaces the others (`sub`). Without it the automatic pass had kept neither the leap nor
+   the fall, and the fight read as two people standing.
+2. **Who is in front?** Two bodies on neighbouring tiles have the same depth: read it on the film and name the sheet in
+   `front`. Then check it **in every phase: the gesture, the lines, the wait after**. The sword on the floor came over
+   Wiegraf only while someone spoke: the line's still picture put all the wide bodies at one depth
+   (`scenepilot_ti.line_state`, now each at its own). A fault that shows in one phase alone is in what builds that phase.
+3. **Someone behind a pillar or a wall** is hidden whole, white outline included (`hide`); before, his outline stood on
+   the pillar. One the PS1 fades out on the spot walks on until the scenery hides him (`walk_on`, a direction and seconds).
+4. **Swords**: tip and guard measured on the PS1 picture, tip first. Two pixels read as a club; one, with the last
+   2.5 pixels as a black point (`scenegroups.POINT`), reads as a sword. Same for the one left on the floor.
+5. **The flash** falls on the frame the blade goes in, not on the shout or the recoil (`flash`, seconds on the PS1's film).
+6. **Lying bodies** go lower than a 26-row cell: `lift_of` raises them, else they stand or lose their sword.
+7. **Film it, then look at every frame around a change of pose**, not a contact sheet: a stray strip lasted one frame
+   (the strips changed one frame before their place did), a body was missing for one frame (one picture decoded a frame).
+   Both are fixed in the player (`ACTOR_WAITS`, `scene.c`'s one-frame beats): a new one is a new fault, not a known limit.
+8. **A slab, a beam in the middle of the room** that the PS1's camera never shows: take it out (`trim.remove`) after
+   checking on the film. Indoors: black around, a light grey line at the picture's edge.
+9. Show it as a GIF beside the PS1 **at the real pace** (each frame's own duration): a GIF with merged frames drifted
+   and made good timing look wrong.
 
 ## Traps
 
