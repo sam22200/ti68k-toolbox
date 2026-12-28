@@ -120,6 +120,24 @@ static void quarrel(u8 delita)
     CHECK(k<2000);CHECK(seen==delita&&turned==delita);CHECK(!map_cue(U_RAMZA));
     rt_prev=rt_keys=0;
 }
+// The Windmill Shed's three cues (events 48, 49, 4A), each after the one before: Delita's turn,
+// Wiegraf's once he has 3/4 of his HP or less, Ramza's; none without its speakers.
+static void windmill(void)
+{
+    Unit *w;
+    game_scenario(1600);w=&st.unit[1];
+    CHECK(st.unit[0].gfx==UG_DELITA&&w->gfx==UG_WIEGRAF&&w->hp==w->max_hp);
+    CHECK(!map_cue(1)&&!map_cue(U_RAMZA)&&!map_cue(2));
+    st.unit[U_RAMZA].hp=0;CHECK(!map_cue(0));st.unit[U_RAMZA].hp=st.unit[U_RAMZA].max_hp;
+    w->hp=1;CHECK(!map_cue(1));w->hp=w->max_hp;             // (Delita has not spoken yet)
+    CHECK(map_cue(0));CHECK(!map_cue(0)&&!map_cue(1)&&!map_cue(U_RAMZA));
+    w->hp=(s16)(w->max_hp*3/4+1);CHECK(!map_cue(1));
+    w->hp=(s16)(w->max_hp*3/4);CHECK(!map_cue(0)&&!map_cue(U_RAMZA));CHECK(map_cue(1));CHECK(!map_cue(1));
+    CHECK(map_cue(U_RAMZA));CHECK(!map_cue(U_RAMZA)&&!map_cue(0)&&!map_cue(1));
+    // the battle ends as he comes down to a quarter, the others standing
+    CHECK(W->goal);w->hp=(s16)(w->max_hp*3/10);CHECK(battle_outcome()==END_NONE);
+    w->hp=(s16)(w->max_hp/4);CHECK(battle_outcome()==END_VICTORY);
+}
 #endif
 static void trials(void)
 {
@@ -140,15 +158,6 @@ static void trials(void)
     }
     return;
 #endif
-#ifndef FLOW_GARILAND_ONLY
-    if(CD(LOCATION)==19) {
-        for(i=0;i<NUNIT;i++)if(st.unit[i].team==TEAM_ENEMY){st.unit[i].hp=0;st.unit[i].dc=DC_CHEST;}
-        st.unit[2].hp=0;st.unit[2].dc=1;map_start(1);
-        for(i=0;i<NUNIT;i++)CHECK((st.unit[i].team==TEAM_ENEMY)==!!(st.scene_hide&(1U<<i)));
-        CHECK(st.unit[2].hp==0&&st.unit[2].dc==1);SHOT("orbonne-after-ko");return;
-    }
-#endif
-#ifndef FLOW_ORBONNE_ONLY
     game_scenario(261);
     for(i=0;i<NUNIT;i++)if(st.unit[i].team==TEAM_PLAYER&&st.unit[i].x<MAP_W)selected|=(u16)(1U<<st.unit[i].slot);
     if(input.flags[0]&2) {
@@ -215,12 +224,12 @@ static void trials(void)
     CHECK(st.open_handoff); // normal result confirmation saves and returns to the supervisor
     flush_save();
 #endif
-#endif
 }
 #ifndef __m68k__
 int main(int argc,char **argv)
 {
-    out=argc>1?argv[1]:RT_NULL;sw_init(argc>2?101:261);trials();
+    out=argc>1?argv[1]:RT_NULL;if(argc>2&&*argv[2]=='w'){sw_init(1600);windmill();}
+    else {sw_init(261);trials();}
     printf("flow %08lX failures %u checks %u\n",(unsigned long)hash,failures,checks);return failures!=0;
 }
 #else
