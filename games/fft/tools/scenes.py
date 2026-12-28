@@ -23,6 +23,8 @@ then the chapel (PLAY) from its stage record, tools/scene_stage.py. Layout, big-
     WATER  a = water record (tools/igros_scene.py): the falls' ropes and the glints of the
            next step, which must be a STORY or a PLAY.
     FLAG   a = flag1..256 set once the scene is over, watched or skipped: the map's `skip_flag`.
+    SPLIT  a = from beat << 8 | to beat (excluded), b, c = the left and right halves' cameras, x << 8 | y:
+           the next PLAY's screen in two over those beats (FACE_TO_FACE.md); first of what goes with it.
     RAIN   a = the first beat of the next step, a PLAY, on which it rains (rain.inc, the battle's).
     VIEW   arg = a view, a = the letter of a battle's route, b = the first row, c = the first byte
            column: the next PLAY's picture is that window of the battle's own bank (view_window.inc);
@@ -41,7 +43,7 @@ import re
 import struct
 
 HERE = Path(__file__).resolve().parents[1]
-TITLE, STORY, CARD, NARRATE, OVERLAY, CHOICE, BRANCH, WATER, PLAY, FLAG, RAIN, VIEW = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
+TITLE, STORY, CARD, NARRATE, OVERLAY, CHOICE, BRANCH, WATER, PLAY, FLAG, RAIN, VIEW, SPLIT = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
 
 
 def beats(story):
@@ -178,7 +180,7 @@ def chapter():
         ids = {b[5][0] for b in scene_stage.record(sid)['beats'] if b[5]}
         pan, fields, poses, water = scene_stage.compiled(sid, event, {m: scenestudio.line_text(event, m) for m in ids}, 'ffsr', pool)
         rain, view = scene_stage.record(sid).get('rain'), scene_stage.battle_view(sid)
-        out = scene_set('', ([(WATER, 0, [water])] if water else []) + ([(RAIN, 0, [rain])] if rain else []) +
+        out = scene_set('', scene_stage.split(sid) + ([(WATER, 0, [water])] if water else []) + ([(RAIN, 0, [rain])] if rain else []) +
                         ([(VIEW, view[0], view[1:])] if view else []) + [(PLAY, pan, fields)] + ([(FLAG, 0, [flag])] if flag else []))
         sets.append(out + bytes(len(out) & 1))
         print('scene', sid, len(out), 'bytes')

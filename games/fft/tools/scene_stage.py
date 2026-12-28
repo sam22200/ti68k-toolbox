@@ -15,6 +15,8 @@ The record holds no asset and no text: the picture, the poses and the lines come
   speakers {name of the disc, or a message's number: name shown}: whose portrait it is ('Knight ', common_portraits.py)
   narration: how many of the first beats are said over the darkened picture (007: scenes.py's packed NARRATE)
   rain: the first beat under the rain
+  split {from, to, left, right}: the screen in two halves from that beat to the other (excluded), each at
+         its own camera [x, 8-row step down] in the picture (campaign/FACE_TO_FACE.md): a SPLIT step
   beats: [hold, bit 7, window x, 8-row step down, [[slot and group, face, x, y, pose]...], line]
          line: null, or [message, first character, last]: a page of the disc's line
 
@@ -101,6 +103,13 @@ def poses(sid):
             new.append(r)
         table.append((known[r], flip))
     return new, table, len(old)
+
+
+def split(sid):
+    """The record's face to face as the SPLIT step before the picture's (scenes.py): [] or [the step]."""
+    import scenes
+    s = record(sid).get('split')
+    return [(scenes.SPLIT, 0, [s['from'] << 8 | s['to']] + [x << 8 | 8 * y for x, y in (s['left'], s['right'])])] if s else []
 
 
 def battle_view(sid):

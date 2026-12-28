@@ -33,7 +33,7 @@
 #define ZE(n)
 #endif
 
-enum { STEP_TITLE = 1, STEP_STORY, STEP_CARD, STEP_NARRATE, STEP_OVERLAY, STEP_CHOICE, STEP_BRANCH, STEP_WATER, STEP_PLAY, STEP_FLAG, STEP_RAIN, STEP_VIEW };
+enum { STEP_TITLE = 1, STEP_STORY, STEP_CARD, STEP_NARRATE, STEP_OVERLAY, STEP_CHOICE, STEP_BRANCH, STEP_WATER, STEP_PLAY, STEP_FLAG, STEP_RAIN, STEP_VIEW, STEP_SPLIT };
 enum { OPEN_PLAY, OPEN_TITLE, OPEN_CHAPEL, OPEN_GATE, OPEN_AFTER, OPEN_DONE, OPEN_BANTER, OPEN_CHOICE };
 #define NUNIT FFT_CORE_UNIT_MAX         // scripted role capacity; beats carry their own counts
 #define COVER_H UNIT_SH
@@ -88,6 +88,11 @@ static const u8 *picture_source;
 // low or a high fall). RT_NULL: a still picture.
 static const u8 *scene_water;
 static u16 rain_from;                   // the PLAY's first beat under the rain (a RAIN step before it), 65535: none
+// Face to face over the next PLAY's picture (a SPLIT step, campaign/FACE_TO_FACE.md): from beat, to
+// beat (excluded), then the cameras of the left and right halves, x, y. RT_NULL: none.
+static const u8 *split_step;
+static u8 split_on;                     // the screen is split: the halves' cameras, left x, y, right x, y,
+static s16 split_cam[4];                // x on a byte column (outside State: its size is how the 3DS app knows it)
 static u8 water_ph;                     // the rope phase last written into the picture (255: none)
 #define PIC_STRIDE_MAX 40                // a picture is 320 pixels wide at most
 static u16 pic_stride, pic_plane, picture_bytes, pic_word, pic_rows;
@@ -278,7 +283,7 @@ static u8 battle_picture(const u8 *s)
 // A step begins (the battle engine's opening_stage for the chapel).
 static void step_start(void)
 {
-    const u8 *s, *water = RT_NULL, *view = RT_NULL;
+    const u8 *s, *water = RT_NULL, *view = RT_NULL, *split = RT_NULL;
     u16 rain = 65535;
     for (;;) {
         if (st.step >= RD16(set, 5)) { st.done = 1;scene_progress();tilog("scene done");return; }
@@ -312,6 +317,7 @@ static void step_start(void)
         // what goes with the next picture
         if (s[0] == STEP_RAIN) { rain = RD16(s, 1); st.step++; continue; }
         if (s[0] == STEP_VIEW) { view = s; st.step++; continue; }
+        if (s[0] == STEP_SPLIT) { split = s; st.step++; continue; }
         if (s[0] == STEP_WATER) { water = scene_assets + RD16(s, 1); st.step++; continue; }
         st.open_clock = 0; st.open_seen = 0;
         memset(W->actor_key, 255, sizeof W->actor_key);
@@ -333,7 +339,7 @@ static void step_start(void)
                 zx0_unpack(scene_assets + RD16(s, 1), vbuf);
                 picture_source=scene_assets+RD16(s,1);
             }
-            scene_water = water; rain_from = rain;
+            scene_water = water; rain_from = rain; split_step = split; split_on = 0;
             water_ph = 255;
             st.open_stage = OPEN_CHAPEL;
             if(s[0]!=STEP_OVERLAY){opening_find(opening_story[RD16(opening_story, 1)]);st.open_top=opening_beat()[0]>>7;}
@@ -443,7 +449,7 @@ void game_scenario(u16 n)
     u16 size,asset_size,i,required=0,rebuilt=0;
     memset(&st, 0, sizeof st); st.set_id = (u8)n;
     if(!scene_save_dirty)scene_save_loaded=0;
-    picture_source=RT_NULL;scene_water=RT_NULL;
+    picture_source=RT_NULL;scene_water=RT_NULL;split_step=RT_NULL;
     // 16 and more: story number n & 15 of ffsa, ffsb... ("FSCN", u16 count, count + 1 u16 offsets)
     name[3] = (char)(n < 16 ? '0' + n : 'a' - 1 + (n >> 4));
     set = resource_file(name, &size);
@@ -503,6 +509,14 @@ void game_scenario(u16 n)
         if(s[0]==STEP_FLAG){if(!RD16(s,1)||RD16(s,1)>FLAG_N){set=RT_NULL;return;}continue;}
         if(s[0]==STEP_RAIN||s[0]==STEP_VIEW){u8 next=i+1<RD16(set,5)?step_at((u8)(i+1))[0]:0;
             if(next!=STEP_PLAY&&(s[0]!=STEP_RAIN||next!=STEP_VIEW)){set=RT_NULL;return;}continue;}
+        if(s[0]==STEP_SPLIT){            // first of what goes with a PLAY; both cameras inside its picture
+            u8 j=(u8)(i+1),k;u16 w;
+            while(j<RD16(set,5)&&(step_at(j)[0]==STEP_WATER||step_at(j)[0]==STEP_RAIN||step_at(j)[0]==STEP_VIEW))j++;
+            if(j>=RD16(set,5)||step_at(j)[0]!=STEP_PLAY||s[2]>=s[3]){set=RT_NULL;return;}
+            w=RD16(step_at(j),2);
+            for(k=4;k<8;k+=2)if(s[k]&7||s[k]+RT_W>PIC_COLS(w)*8||s[k+1]+100>PIC_ROWS(w)){set=RT_NULL;return;}
+            continue;
+        }
         if(s[0]==STEP_WATER){            // falls inside the next picture's colour plane, glints on it
             const u8 *w;u16 at=RD16(s,1),k,plane,rows;u8 ph,next;
             next=i+1<RD16(set,5)?step_at((u8)(i+1))[0]:0;
@@ -603,6 +617,28 @@ static u8 scene_skip_remaining(void)
     }
     step_start();return 0;
 }
+// The split: both halves leave the scene's window for their own cameras, and come back to it, where
+// the line goes away. x by whole byte columns (the picture is copied, never rotated).
+static void split_move(void)
+{
+    const u8 *s=split_step;u8 k,on,apart=0;
+    if(!s)return;
+    on=st.open_beat>=s[2]&&st.open_beat<s[3];
+    if(!split_on){
+        if(!on)return;
+        split_on=1;
+        split_cam[0]=split_cam[2]=st.open_pan&~7;
+        split_cam[1]=split_cam[3]=st.open_vpan<0?0:st.open_vpan;
+    }
+    for(k=0;k<4;k++){
+        s16 to=on?s[4+k]:k&1?(st.open_vpan<0?0:st.open_vpan):st.open_pan&~7,d=to-split_cam[k],n=d<0?-d:d,m;
+        if(!n)continue;
+        m=k&1?(n>>2<4?4:n>>2):((n>>2)&~7)<8?8:(n>>2)&~7;
+        if(m>n)m=n;
+        split_cam[k]+=d<0?-m:m;apart=1;
+    }
+    if(!on&&!apart)split_on=0;
+}
 u8 game_update(void)
 {
     if(st.done) {
@@ -644,7 +680,7 @@ u8 game_update(void)
         }
         return !input_pressed(K_ESC);
     }
-    opening_positions();
+    opening_positions(); split_move();
     if (input_pressed(K_CATALOG)) { st.open_white ^= 1; W->dialog_key = 0xFFFF; }
     if (input_pressed(DLG_TOP_KEY)) { st.open_top ^= 1; W->dialog_key = 0xFFFF; }
     if (input_pressed(K_B)) { transition(); return !st.done; }
@@ -779,6 +815,56 @@ static void draw_picture(void)
         memcpy((u8 *)rt_dark+(u16)i*RT_PBYTES,vbuf+pic_plane+at,20);
     }
 }
+// The two halves, cut along the battles' line (f2f_copy.inc: x 87 at the top, 73 at the bottom, white |
+// black | white). By bytes: a picture's stride can be odd, which the battle's copy by longs cannot take.
+// A band of rows with one line column, one plane: 9 bytes of the left half, the 3 the line crosses
+// (m: per byte, the left half's pixels, all but the line's, its black), 8 of the right half.
+// A frame's 200 rows: 122k cycles, 225k in C with memcpy (ti-cycles).
+static void split_rows(const u8 *a, const u8 *b, u8 *o, u16 n, const u8 *m)
+{
+#ifdef __m68k__
+    register const u8 *a0 asm("%a0") = a;
+    register const u8 *a2 asm("%a2") = b + 9;
+    register u8 *a1 asm("%a1") = o;
+    register const u8 *a3 asm("%a3") = m;
+    register u16 d2 asm("%d2") = (u16)(n - 1);
+    register u16 d3 asm("%d3") = (u16)(pic_stride - 12);
+    register u16 d4 asm("%d4") = (u16)(pic_stride - 11);
+#define SPLIT_B "\tmove.b\t(%%a0)+,(%%a1)+\n"
+#define SPLIT_M(l, w, k) "\tmove.b\t(%%a0)+,%%d0\n\tmove.b\t(%%a2)+,%%d1\n\teor.b\t%%d1,%%d0\n" \
+    "\tand.b\t" #l "(%%a3),%%d0\n\teor.b\t%%d1,%%d0\n\tand.b\t" #w "(%%a3),%%d0\n\tor.b\t" #k "(%%a3),%%d0\n\tmove.b\t%%d0,(%%a1)+\n"
+#define SPLIT_R "\tmove.b\t(%%a2)+,(%%a1)+\n"
+    asm volatile(
+        "0:\n" SPLIT_B SPLIT_B SPLIT_B SPLIT_B SPLIT_B SPLIT_B SPLIT_B SPLIT_B SPLIT_B
+        SPLIT_M(0, 1, 2) SPLIT_M(3, 4, 5) SPLIT_M(6, 7, 8)
+        SPLIT_R SPLIT_R SPLIT_R SPLIT_R SPLIT_R SPLIT_R SPLIT_R SPLIT_R
+        "\tadda.w\t%%d3,%%a0\n\tadda.w\t%%d4,%%a2\n\tlea\t10(%%a1),%%a1\n\tdbra\t%%d2,0b\n"
+        : "+a"(a0), "+a"(a1), "+a"(a2), "+d"(d2) : "a"(a3), "d"(d3), "d"(d4) : "d0", "d1", "cc", "memory");
+#undef SPLIT_B
+#undef SPLIT_M
+#undef SPLIT_R
+#else
+    for(;n;n--,a+=pic_stride,b+=pic_stride,o+=RT_PBYTES){
+        u8 k;
+        memcpy(o,a,9);memcpy(o+12,b+12,8);
+        for(k=0;k<3;k++)o[9+k]=(u8)((((a[9+k]^b[9+k])&m[3*k])^b[9+k])&m[3*k+1])|m[3*k+2];
+    }
+#endif
+}
+static void draw_split(void)
+{
+    const u8 *a=vbuf+(u16)split_cam[1]*pic_stride+(split_cam[0]>>3);
+    const u8 *b=vbuf+(u16)split_cam[3]*pic_stride+(split_cam[2]>>3);
+    u8 *l=(u8 *)rt_light,*d=(u8 *)rt_dark,y=0,n,k,m[9];
+    s16 lx=87,acc=0;
+    for(;y<100;y+=n,lx--){
+        u32 left=0xFFFFFFUL>>(lx-72),line=7UL<<(94-lx),black=1UL<<(95-lx);
+        for(k=0;k<3;k++){u8 sh=(u8)(16-8*k);m[3*k]=(u8)~(left>>sh);m[3*k+1]=(u8)~(line>>sh);m[3*k+2]=(u8)(black>>sh);}
+        for(n=0;y+n<100;){n++;if((acc+=14)>=99){acc-=99;break;}}
+        split_rows(a,b,l,n,m);split_rows(a+pic_plane,b+pic_plane,d,n,m);
+        k=n;while(k--){a+=pic_stride;b+=pic_stride;l+=RT_PBYTES;d+=RT_PBYTES;}
+    }
+}
 // The falls' ropes, written into the picture's light plane when their phase moves (1 px down
 // every 1 << speed frames): the pixels of each fall byte's mask take its phase's light-plane pattern
 // (white ropes, light grey between: the dark plane is clear there), the others are untouched.
@@ -816,6 +902,8 @@ static void water_glints(void)
         u8 b = (u8)~(0xC0 >> (x & 7));          // x even: both pixels in one byte
         p += 2;
         if (x < 0 || x >= RT_W || y < 0 || y >= 100) continue;
+        if (opening_clip && (x < 72 ? opening_clip == 2 : x > 88 ? opening_clip == 1 :      // split: its half only
+            opening_clip == 1 ? x + 2 >= 87 - 14 * y / 99 : x < 89 - 14 * y / 99)) continue;
         ((u8 *)rt_light)[o] &= b; ((u8 *)rt_dark)[o] &= b;
     }
 }
@@ -868,16 +956,21 @@ void game_render(void)
     else if (st.open_stage == OPEN_DONE) draw_card();
     else {
         const u8 *b = opening_beat(), *a = b + 4;
+        u8 pan = st.open_pan, half = split_on; s16 vpan = st.open_vpan;
         ZB(23); if (scene_water) water_falls(); ZE(23);
         ZB(21);
-        draw_picture();
+        ZB(27); if (half) draw_split(); else draw_picture(); ZE(27);
+        do {                                // once, or a half at a time, each at its own camera
+        if (half) { opening_clip = half; st.open_pan = (u8)split_cam[2 * half - 2]; st.open_vpan = split_cam[2 * half - 1]; }
         ZB(24); if (scene_water) water_glints(); ZE(24);
-        for (i = 0; i < BEAT_N(b); i++, a += 8) {
+        for (i = 0, a = b + 4; i < BEAT_N(b); i++, a += 8) {
             u8 slot = a[0] >> 4;
             // a placement-extractor actor entering on this frame's beat change: not placed
             // yet (opening_positions runs before advance), so drawn from the next frame on,
             // never once at its slot's old feet
             if ((a[0] & 15) == 12 && !(st.open_seen & (1U << slot))) continue;
+            // wholly past the line: nothing fetched
+            if (half) { s16 x = W->feet[slot].x - st.open_pan; if (half == 1 ? x - 8 >= 88 : x + 8 <= 72) continue; }
             opening_actor(a[0] & 15, slot, W->feet[slot].x, W->feet[slot].y, a[1], RD16(a + 6, 0));
 #if !defined(__m68k__) && defined(TILOG_H)
             // the scene pilot's trace of the real player (studio/scenepilot_ti.py), PC only
@@ -887,6 +980,8 @@ void game_render(void)
                   (int)st.open_vpan);
 #endif
         }
+        } while (half && ++half < 3);
+        opening_clip = 0; st.open_pan = pan; st.open_vpan = vpan;
 #if !defined(__m68k__) && defined(TILOG_H)
         if(!b[2])tilog("box %u %u %u %u",(unsigned)rt_frame,(unsigned)st.open_top,(unsigned)W->dialog_h,(unsigned)W->dialog_w);
 #endif
