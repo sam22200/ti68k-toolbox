@@ -114,13 +114,19 @@ static int begins(uint32_t a)                        /* rt_state = &x; rt_state_
     return P_NONE;
 }
 
+static int live(uint32_t a)                          /* begins(a), and its pointer holds its state */
+{
+    uint32_t x = au_rd32(a + 2), p = au_rd32(a + 6);
+    return x < RAM - L_Manage && p < RAM - 4 && au_rd32(p) == x;
+}
+
 static int here(uint32_t a)                          /* the code at `a` names a program's state: which one */
 {
     uint32_t v;
     int k = begins(a);
     if (k) {
         s = au_rd32(a + 2); state_ptr = au_rd32(a + 6);
-        return s < RAM - L_Manage && state_ptr < RAM - 4 && au_rd32(state_ptr) == s ? k : P_NONE;
+        return live(a) ? k : P_NONE;
     } else if (au_rd16(a) == 0x4878 && au_rd32(a + 2) == (L_Scene << 16 | 0x4267u) && au_rd16(a + 6) == 0x487A) {
         v = a + 8 + (uint32_t)(int16_t)au_rd16(a + 8);           /* memset(&st, 0, sizeof st) */
         if (v >= RAM - L_Manage || !au_m[v + L_Scene__open_stage]) return P_NONE;
@@ -168,18 +174,21 @@ static int answer(void)                              /* the sound of the key tha
 }
 
 /* A program's block may still hold the last scene's code and state past its own (the formation's,
-   2026-12-25: taken for a scene, it kept the map's tune): the program at the block's start is the one that runs. */
+   2026-12-25: taken for a scene, it kept the map's tune): the program at the block's start is the one that runs.
+   And a program may hold what looks like a scene before its own start (the deployment, 2026-12-28, the same
+   tune kept): one whose pointer names its state runs, wherever it is. */
 static int leftover(void)
 {
     uint32_t a;
-    if (prog == P_SCENE && !(au_now % 12)) for (a = block; a < code; a += 2) if (begins(a)) return 1;
+    if (prog == P_SCENE && !(au_now % 12))
+        for (a = block; a + 16 < end; a += 2) if (begins(a) && (a < code || live(a))) return 1;
     return 0;
 }
 
 static void find_program(void)
 {
     uint32_t a, h, p;
-    int starts;
+    int starts, k;
     if (prog) {
         if (!leftover() && au_rd32(slot) == block && (state_ptr ? here(code) == prog : au_rd32(code) == (0x48780000u | L_Scene))) return;
         if (prog != P_SCENE && !held && (h = (uint32_t)answer()))                /* the key that left it */
@@ -192,9 +201,14 @@ static void find_program(void)
         if (end < p + 4096 || end > RAM) continue;
         for (a = p, starts = 0; a + 16 < end; a += 2) {
             starts |= begins(a);                     /* a program not started yet: a scene past it is a leftover */
-            if ((prog = here(a)) && (prog != P_SCENE || !starts)) { slot = h; block = p; code = a; fresh = 1; story = work = money = 0; return; }
-            prog = P_NONE;
+            if (!(k = here(a)) || (k == P_SCENE && (starts || prog))) continue;
+            slot = h; block = p; code = a; prog = k;
+            if (k != P_SCENE) break;                 /* a scene: unless a program further on runs */
         }
+        if (!prog) continue;
+        if (prog == P_SCENE) here(code);             /* its state again */
+        fresh = 1; story = work = money = 0;
+        return;
     }
 }
 
@@ -221,6 +235,7 @@ static int deploy(void)
     au_play(T_DEPLOY, 30);
     for (i = 0; i < 25; i++) put |= au_m[s + L_Deploy__placed + i] != old[L_Deploy__placed + i];
     if (UP(Deploy__done)) return S_DONE;
+    if (N(Deploy__squad) != O(Deploy__squad)) return N(Deploy__squad) ? S_DONE : S_CANCEL;   /* the other squad: START, CROSS */
     if (UP(Deploy__note)) return N(Deploy__note) == 2 ? S_TAKEN : S_REFUSED;
     if (put) return N(Deploy__n) == O(Deploy__n) ? S_SWAP : answer();
     return MOVED(L_Deploy__row, L_Deploy__col, L_Deploy__unit, L_Deploy__confirm, L_Deploy__note) ? answer() : 0;

@@ -3,14 +3,15 @@
 #define L_CD_PARTY 86
 #define L_CD_SOURCE_MAP 104
 #define L_CD_UNIT_NAMES 46
-#define L_Deploy 32
+#define L_Deploy 58
 #define L_Deploy__col 1
 #define L_Deploy__confirm 4
 #define L_Deploy__done 6
 #define L_Deploy__n 3
 #define L_Deploy__note 5
-#define L_Deploy__placed 7
+#define L_Deploy__placed 8
 #define L_Deploy__row 0
+#define L_Deploy__squad 7
 #define L_Deploy__unit 2
 #define L_Item 30
 #define L_Item__wp 8
