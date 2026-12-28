@@ -20,6 +20,9 @@ Do not let gfx255 fall through the human16-column actor lookup or replace a
 monster with human artwork. Then finish actual deploy/Save/Continue/battle/result
 flows before starting Bar/Fur Shop or campaign extraction.
 
+**In battle (2026-12-28)** the cards and the Status plate show the same FMA1 portrait
+(`monster_formation_portrait`): until then a monster had a human's face there.
+
 ## Runtime behavior
 
 Formation shows whole silhouettes, portraits, individual names and species/job
