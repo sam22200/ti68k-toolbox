@@ -207,7 +207,7 @@ def dialogue(disc,files,chapel_tiles,cam,scene_pose):
         return lines
     for q in records:
         event,mid=q['event'],q['message'];key=(event,mid)
-        if key in seen:continue
+        if key in seen or event==6:continue     # event 6, the abduction: the chapter's scene 003@6 (tools/scenes.py)
         seen.add(key)
         b=raw[event*8192:(event+1)*8192];at=struct.unpack_from('<I',b)[0]
         starts=[at]+[i+1 for i in range(at,8192) if b[i]>=254]
@@ -217,7 +217,6 @@ def dialogue(disc,files,chapel_tiles,cam,scene_pose):
         body=' '.join(s.strip() for s in lines if s!='|').strip().replace('Rad, Ramza','Rad, Ramza')
         beats.append(dict(event=event,message=mid,speaker=name,text=body,actors=[],duration=0,pan=0))
     scene_rows=json.loads((HERE/'x/opening/choreography/scene-02.json').read_text())
-    ending_rows=json.loads((HERE/'x/opening/choreography/scene-06.json').read_text())
     direction=((2,1,0,3),(0,3,1,2),(1,2,3,0),(3,0,2,1))
     sheet_gfx={2:0,5:1,52:2,23:3,101:4,100:5,102:6,98:7,96:8,12:9,19:10}
     def stage(row,chapel=False):
@@ -241,45 +240,13 @@ def dialogue(disc,files,chapel_tiles,cam,scene_pose):
         return sorted(result,key=lambda a:a[3]>>2)
     for beat in beats:
         event,mid=beat['event'],beat['message']
-        rows=scene_rows if event==2 else ending_rows if event==6 else []
+        rows=scene_rows if event==2 else []
         row=next((r for r in rows if r['event']==event and any(m['message']==mid for m in r['messages'])),None)
         if event==2:
             assert row is not None,(event,mid)
             beat['actors']=stage(row,True)
             # 160 of the window's 224 pixels, in steps of 8, the people in the middle
             xs=[a[1] for a in beat['actors']];beat['pan']=max(0,min(64,round(((min(xs)+max(xs))/2-80)/8)*8))
-        elif event==6:
-            if row:beat['actors']=stage(row)
-    # The first source event-6 snapshot begins just after Ovelia's first cry.
-    after=next(b for b in beats if b['event']==6)
-    if not after['actors']:after['actors']=stage(ending_rows[0])
-    # Use a single rear-of-monastery orientation throughout the conclusion.
-    # Silent frames preserve punch/collapse and a departure, independent of text speed.
-    for mid,at in ((12,1200),(14,1680)):
-        index=next(i for i,b in enumerate(beats) if b['event']==6 and b['message']==mid)+1
-        row=min((r for r in ending_rows if r['event']==6),key=lambda r:abs(r['frame']-at))
-        fallen=stage(row)
-        if mid==12:
-            standing=next(b['actors'] for b in beats if b['event']==6 and b['message']==11)
-            wind=[a.copy() for a in standing];blow=[a.copy() for a in standing]
-            for group,frame in ((wind,27),(blow,31)):
-                for a in group:
-                    if (a[0]&15)==1:a[4]=scene_pose(1,frame,bool(a[3]&2),{})
-                    if (a[0]&15)==9 and frame==31:a[4]=scene_pose(9,19,bool(a[3]&2),{})
-            beats[index:index]=[dict(event=6,message=-1,speaker='',text='',actors=wind,duration=8,pan=0),
-                                dict(event=6,message=-1,speaker='',text='',actors=blow,duration=8,pan=0),
-                                dict(event=6,message=-1,speaker='',text='',actors=fallen,duration=36,pan=0)]
-        else:beats.insert(index,dict(event=6,message=-1,speaker='',text='',actors=fallen,duration=36,pan=0))
-    # The retail escape switches to movie choreography. Its native substitute
-    # reuses the retail Chocobo sheet and the already extracted rider poses.
-    departure=next(i for i,b in enumerate(beats) if b['event']==6 and b['message']==15)
-    row=min((r for r in ending_rows if r['event']==6),key=lambda r:abs(r['frame']-1392))
-    riders=stage(row);keepers=[a for a in riders if a[0]>>4 not in (5,6,7)]
-    bird=scene_pose(11,2,False,{})
-    pose_delita=next(a[4] for a in riders if (a[0]&15)==1)
-    pose_ovelia=next(a[4] for a in riders if (a[0]&15)==9)
-    keepers += [[(7<<4)|11,300,118,80,bird],[(5<<4)|1,300,110,84,pose_delita],[(6<<4)|9,306,107,85,pose_ovelia]]
-    beats.insert(departure,dict(event=6,message=-2,speaker='',text='',actors=keepers,duration=100,pan=1))
     # Preserve the same source art/title strip that the management prototype uses.
     title=source_title(disc,files)
     # Bank: beat count, directory; each beat has event, actor count, actors, two NUL strings.

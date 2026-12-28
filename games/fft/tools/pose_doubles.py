@@ -38,7 +38,7 @@ def name(p):
 def stored():
     """({record: [(scene, its pose entry)]} of the pictures the scenes store, the never drawn ones, the battle's)."""
     where, idle, old = {}, [], scene_stage.bank_frames('ffca') + scene_stage.bank_frames('ffcb')
-    for sid in ['001', '007'] + [s for s, _, _ in scenes.CHAPTER]:
+    for sid in ['001', '007'] + [s for c in scenes.CHAPTER for s in scene_stage.shots(c[0])]:
         new, table, n = scene_stage.poses(sid)
         rec = scene_stage.record(sid)
         drawn = {a[4] for b in rec['beats'] for a in b[4]}
@@ -81,7 +81,7 @@ def gesture(sheet, pose, other, mirrored):
 
 def doubles(where, old, limit=LIMIT):
     """[(cells apart, mirrored, picture, the one like it)], the closest first."""
-    recs = [r for r in where if (grid(r) >= 0).sum() >= SMALL and where[r][0][1][0] != 'together']
+    recs = [r for r in where if (grid(r) >= 0).sum() >= SMALL and where[r][0][1][0] not in ('together', 'half')]
     all_ = np.stack([grid(r) for r in recs + old])
     out = []
     for i, r in enumerate(recs):

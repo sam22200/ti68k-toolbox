@@ -1,6 +1,6 @@
 // Native opening adapter for the common tactical engine: the beats played on the battle map
-// (gate, banter, aftermath) and the battle. The title and chapel before it and the chapter
-// card after it are the scene player's (campaign/scene.c, ffs0/ffs1).
+// (gate, banter) and the battle. The title and chapel before it, the abduction and the chapter
+// card after it are the scene player's (campaign/scene.c).
 #define OPENING_BEATS RD16(opening_story, 0)   // the beats bank's count
 typedef char OpeningDiskLayout[(sizeof(UnitDef)==28 && sizeof(Item)==30 && sizeof(Job)==14 && sizeof(Ability)==12)?1:-1];
 #if MOD_CORE

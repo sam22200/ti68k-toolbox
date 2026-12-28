@@ -67,7 +67,9 @@ cancels all player automation; new battles reset to manual.
 **Banners and loot** (from EVENTS, history): banner text reveals 12 px/tick, shade 8
 px/tick, full message held 40 ticks, ENTER/2nd skips; strips pre-rasterised offline
 (`tools/banner.py`) and read from `ffti`. KO -> crystal/chest: white flash + 32-tick
-dissolve after the camera pans; conversions queue one by one; crystal cycles 8
+dissolve after the camera pans, under a strip with the unit's name (black diamond: an enemy;
+`loot_draw`, MOD_TURN; no sound of its own, as the original), held 24 ticks more (`MORPH_FRAMES`
+56); conversions queue one by one; crystal cycles 8
 `OTHER.SPR` images x 4 ticks; chest from `OTHER.SPR` palette 0 box (225,6,23,22) at
 14x14, floats 0,0,1,1,2,2,1,1 px x 8 ticks. Doors 69-72 (crystal, chest, two, covered).
 
@@ -119,7 +121,7 @@ applied atomically, saved answer wins) and BRANCH steps
 speakers: **on where the scene's Studio record says so** (`staging` = `face`: Orbonne's gate, Gariland;
 +35k a frame at Orbonne's gate, [FACE_TO_FACE.md](../campaign/FACE_TO_FACE.md)). [MODE]
 moves any dialogue box to the top of the screen and back, the name tab under it.
-Opening (chapel, Orbonne battle, abduction): [opening/README.md](../opening/README.md); before it, after New Game, Alazlam's introduction (`ffs9`, `tools/prologue.py`, [FLOW.md](../campaign/FLOW.md)). Every new screen also gets its music: skill `fft-sound`.
+Opening (chapel, Orbonne battle): [opening/README.md](../opening/README.md); the abduction after it is scene set 22 (`003@6`), whose map **turns between its views** with the battle's own low-poly code, one picture a quarter turn, nothing stored (a TURN step, `campaign/scene_turn.inc`, skill `fft-scenes`); before it, after New Game, Alazlam's introduction (`ffs9`, `tools/prologue.py`, [FLOW.md](../campaign/FLOW.md)). Every new screen also gets its music: skill `fft-sound`.
 
 **Campaign systems.** Persistent guests, FGP1 ([GUESTS.md](../campaign/GUESTS.md));
 named-target/protect objectives, FGO1 ([OBJECTIVES.md](../campaign/OBJECTIVES.md));

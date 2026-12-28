@@ -27,7 +27,13 @@ A picture is the last check, never the source.
 - **The look follows [fft-visual-design](../fft-visual-design/SKILL.md)**: edges on every view, the main objects outlined, both
   mandatory; the secondary ones are proposed. Read it before drawing a scene.
 - **Every change of shot or scene is a full fade to black in greys** (same skill, "Transitions"), never the dotted one.
-- **One view per scene**, the PS1's: the one held the longest. 001 keeps view 1.
+  One exception (the user, 2026-12-28): **between two views of a battle map, the short low-poly turn**, drawn live by the
+  battle's own code, one angle a quarter turn (scenes only: a battle's rotation keeps its three): [scene-to-game.md](references/scene-to-game.md) "A scene that turns".
+- **A scene on a battle map turns and scrolls, for free** (2026-12-28): its four views are in the package, no picture to
+  store; check first whether the scene's map is fought on (`fft-visual-design`). It takes the PS1's, in
+  the PS1's order (`cast.json` `yaw`: view = (1 - (yaw - 512) / 1024) mod 4), and scrolls between its groups of people.
+  The camera rests during a conversation; it moves between lines. List the shots (view, from, to) before anything else.
+- **One view for a scene on its own map**, the PS1's: the one held the longest. 001 keeps view 1.
 - **Fixed shots**: « il faut que ce soit fixe ». The window does not move around a dialogue; a box
   hiding someone at the top is an acceptable price, a small move is not. Chapter I went from 525
   moves to 10.
@@ -43,6 +49,14 @@ A picture is the last check, never the source.
   presents one batch. No picture ships, or is drawn in a film, before the user has approved it.
 - **Few frames per movement** (2026-12-26): keep its first and last pictures, drop the ones in between, and
   take a frame another animation already ships when it is close enough. Say what was dropped, and the bytes.
+- **An action the game already animates plays that animation** (the user, 2026-12-28, on the Academy's knight who
+  slid away: « quand on a déjà des animations qui modélisent une action, bah autant utiliser »). The walk first:
+  the battle's five pictures a side are in the common banks for most bodies, so it costs no picture; whoever moves
+  in a beat wears it (`scene_stage.walking`, `scene.c` plays the cycle) and stands on its middle picture. The
+  frame economy above never takes a step out. Before showing: is it the same gesture as the PS1's in this scene,
+  and does it look good on the film? If not, say so and propose the scene's own pictures.
+- **Nobody jumps or appears on a line**: a beat with a line places at once, so whoever walks to his place gets a
+  walking beat before it (1.2 px a tick), and enters by the edge the PS1 uses.
 - **Loading may be slow** (0.8 s at most today), and brief peaks near 400k cycles are accepted.
   Battles keep their budget.
 - Effects stay frozen until chapter I is done; the forced rain and snow are still missing in the

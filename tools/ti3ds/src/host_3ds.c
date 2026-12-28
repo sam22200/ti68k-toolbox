@@ -819,6 +819,9 @@ static void worker(void *arg)
         else { send_phase = 2; j->status = send_report_dir(send_dir); }
     }
     else if (j->kind == JOB_RETRY) j->status = resend();
+    /* recounted here, never by the main loop: ~90 reports are hundreds of SD accesses, and the
+       picture stood still ~10 s every 5 min while the PC was off (2026-12-28). PC away: as before */
+    if (j->kind == JOB_SEND || (j->kind == JOB_RETRY && j->status >= 0)) count_pending();
     j->done = 1;
 }
 
@@ -893,7 +896,6 @@ static void job_poll(void)
             if (bulk_yield && heavy_count) *bug_kick() = 1;   /* the states resume */
             bulk_yield = 0;
         }
-        count_pending();
         bot_dirty = 1;
     }
 }

@@ -87,7 +87,7 @@ def main():
         dims=[int(n) if n.isdigit() else sizes[n] for n in re.findall(r'\[([^]]+)\]',dim)]
         values=[int(n.rstrip('UL'),0) for n in re.findall(r'0x[0-9A-F]+(?:UL)?|\b[0-9]+\b',body)]
         table(name,typ,dims,values)
-    source=(HERE/'fft.c').read_text()+'\n'+(HERE/'setup_glyphs.inc').read_text()+'\n'+(HERE/'window_label.inc').read_text()
+    source='\n'.join((HERE/f).read_text() for f in ('fft.c','poly_fill.inc','turn_map.inc','setup_glyphs.inc','window_label.inc'))
     frames=dict((n,int(v)) for n,v in re.findall(r'#define ((?:WALK|CLIMB)_FRAMES) (\d+)',(HERE/'fft.h').read_text()))
     for name,typ in [('lmask','u16'),('sin32','s16'),('idle_seq','u8'),('walk_seq','u8'),('digits','u8'),('job_jp','u16'),('walk_q','u8'),('walk_h','u8'),('dissolve','u16'),('tri','u8'),('sway','u8'),('bob','u8'),('reflected','u8'),('facing_sprite','u8'),('forecast_arrow','u8'),('forecast_mask','u8')]:
         dim,body=re.search(r'static const '+typ+' '+name+r'((?:\[[^]]+\])+?)\s*=\s*\{(.*?)\};',source,re.S).groups()

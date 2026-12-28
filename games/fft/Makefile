@@ -120,7 +120,7 @@ $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z: action_effect.h action_resolve
 $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z: status_rules.h
 $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z: status_policy.h status_unit.h status_policy.inc status_lifetime.h status_control.h status_runtime.inc turn_order.inc setup_glyphs.inc
 $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z fftcam_pc fftcam.89z fftcamc.89z: core_limits.h
-$(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z fftcam_pc fftcam.89z fftcamc.89z: tactical_grid.h tactical_search.inc
+$(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z fftcam_pc fftcam.89z fftcamc.89z: low_poly.h tactical_grid.h tactical_search.inc
 $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z fftcam_pc fftcam.89z fftcamc.89z: unit_card.h unit_card.inc portrait32.inc choice_menu.h choice_menu.inc
 $(NAME)_pc $(NAME)_test $(NAME).89z $(NAME)c.89z: map.h units.h weapons.h interface.h battle.h art.h fft.h ct_recip.h $(VIEWS:=.bin) fftu.bin fftw.bin ffti.bin
 # Every .inc fft.c pulls in. 131 of the 156 were in no dependency at all, so editing one

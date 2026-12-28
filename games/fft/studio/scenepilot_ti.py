@@ -381,7 +381,7 @@ def far_pairs(st, beats, slot, ox, oy):
 def folder(sid):
     """A scene's trial (x/studio/scenes/S/ti-real), a part's beside it (003@6: ti-real-6)."""
     whole, ev = sp.part(sid)
-    return sc.WORK / whole / ('ti-real' if ev is None else 'ti-real-%d' % ev)
+    return sc.WORK / whole / ('ti-real' if ev is None else 'ti-real-' + sid.partition('@')[2])
 
 
 def build(sid='00d', rows=3, st=None, bud=None, log=print):
@@ -849,7 +849,8 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         blob.append(scene_stage.beat(b['event'], b['hold'], b['pan'] & ~7, b['vstep'], b['actors'], b['speaker'], b['text']))
     stage = dict(scene=sid, view=st.rot, trim=st.trim, outline=st.outline,
                  window=dict(x=fx + ox, y=fy + oy + sky, w=pw, h=ph - sky, sky=sky),
-                 poses=[[int(sheet), pid, bool(flip)] for sheet, pid, flip in logical],
+                 poses=[p for _, p in sorted([(k, [int(p[0]), p[1], bool(p[2])]) for p, k in logical.items()] +
+                                             [(k, ['half', p[3], int(p[0]), p[1], bool(p[2])]) for p, k in strips.items()])],
                  beats=[[b['hold'], b['event'] >> 7, b['pan'] & ~7, b['vstep'], [list(map(int, a)) for a in b['actors']],
                          [b['line'], *b['page']] if b['text'] else None] for b in beats])
     (out / 'stage.json').write_text(json.dumps(stage))
@@ -895,6 +896,13 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
 
 
 BETWEEN = 8                             # ticks (32 Hz): a picture shown less is between two poses
+STEPS = range(9, 19)                    # the battle's walk, from the front (9-13) and from behind (14-18)
+
+
+def step(pose):
+    """A picture of the walk: the battle has it already, and without it a walker slides (the
+    user, 2026-12-28, on the Academy's knight): never taken out."""
+    return str(pose[1]).isdigit() and int(pose[1]) in STEPS
 
 
 def thin(r):
@@ -915,7 +923,7 @@ def thin(r):
         for k, (pose, first, end, ticks) in enumerate(seq):
             passing = 0 < k < len(seq) - 1 and ticks <= BETWEEN and seq[k + 1][1] == end
             held[pose] = held.get(pose, False) or not passing
-    gone = [p for p in held if not held[p]]
+    gone = [p for p in held if not held[p] and not step(poses[p])]
     for slot, seq in runs.items():
         for k in range(len(seq) - 2, -1, -1):
             if seq[k][0] in gone:
@@ -938,17 +946,100 @@ def thin(r):
     return [poses[k] for k in range(len(poses)) if k not in kept]
 
 
+def turning(sid):
+    """A shot's short turn to the next one (the user, 2026-12-28: « la rotation rapide »), both built:
+    the map halfway for a quarter turn, at 67 and 112 degrees for a half one, around the tile that stays
+    nearest the middle of the screen, everyone where the PS1 has them then. (the record's `turn`, its
+    pictures' actors as [slot and group, face, x, y, [sheet, pose, mirrored]]), or None for the last shot."""
+    group, _, n = sid.partition('.')
+    n, shots_ = int(n or 0), sp.views(group) if '.' in sid else []
+    if n + 1 >= len(shots_):
+        return None
+    ids = [sid, '%s.%d' % (group, n + 1)]
+    info = [json.loads((folder(s) / 'build.json').read_text()) for s in ids]
+    st = [sp.Stage(group, rot=v) for v, _, _ in shots_[n:n + 2]]           # the whole part: its own clock
+    sub = [sp.budget(group, t.who, t.tr, t.lines, t.speaker_of)['sub'] for t in st]
+    corner = [(b['window']['x'] + w[0], b['window']['y'] + w[1] - b['window']['sky'])
+              for b, w in zip(info, (info[0]['trace'][-1]['win'], info[1]['trace'][0]['win']))]
+    (a, _, t0), (b, t1, _) = shots_[n:n + 2]
+    quarters = (b - a) % 4
+    if quarters == 2:                               # which way: the PS1 camera's own
+        clk = sp.clock(group)
+        yaw = [s['yaw'] for s in sc.cast(sp.part(sid)[0])['cast'] if s.get('yaw') is not None
+               and t0 - .5 <= (clk(s['f'] / sp.T60) or -9) <= t1 + .5]
+        way = -1 if sum((v - u + 2048) % 4096 - 2048 for u, v in zip(yaw, yaw[1:])) > 0 else 1
+    else:
+        way = 1 if quarters == 1 else -1
+
+    def at(k, tile):
+        x, y, _ = st[k].place((tile[0] + .5) * 28, 0, (tile[1] + .5) * 28)
+        return x - corner[k][0], y - corner[k][1]
+    pivot = min(((x, z) for x in range(st[0].nx) for z in range(st[0].nz)),
+                key=lambda t: (max(abs(x - 80) + 1.4 * abs(y - 50) for x, y in (at(0, t), at(1, t))), t))
+    p, q = at(0, pivot), at(1, pivot)
+    pictures, beats = [], []
+    for step in (6, 10) if quarters == 2 else (4,):    # one picture a quarter turn (the user, 2026-12-28)
+        f = step / (8 * (2 if quarters == 2 else 1))
+        xy = [round(u + (v - u) * f) for u, v in zip(p, q)]
+        k, t, here = f >= .5, t0 + (t1 - t0) * f, []
+        angle = 4 + 8 * a + way * step & 31
+        s_, c_ = SIN32[angle], SIN32[angle + 8 & 31]
+        for cid in st[k].tr:
+            act, who = st[k].actor(cid, t), st[k].who[cid]
+            if act is None or cid not in info[k]['slots'] and str(cid) not in info[k]['slots']:
+                continue
+            x, y, z, _, frame, smp = act
+            pid = sp.pose_of(who, frame, smp['anim'])
+            pid = sub[k].get((who['sheet'], pid), pid)
+            if pid is None or st[k].sprite(cid, pid, False).shape != (26, 16):
+                continue
+            x, z = 2 * (x / 28 - .5 - pivot[0]), 2 * (z / 28 - .5 - pivot[1])
+            near = (x * s_ + z * c_) / 512
+            slot = info[k]['slots'].get(str(cid)) or info[k]['slots'][cid]
+            here.append((near, [slot['slot'] << 4 | slot['gfx'], 63 << 2, round(xy[0] - (x * c_ - z * s_) / 256),
+                                round(xy[1] + near + y / 2), [who['sheet'], pid, bool(st[k].mirrored(smp))]]))
+        pictures.append([way * step, xy])
+        beats.append([TURN_HOLD, 0, 0, 0, [v for _, v in sorted(here, key=lambda h: h[0])], None])
+    return dict(view=a, pivot=list(pivot), pictures=pictures), beats
+
+
+SIN32 = [round(6 * math.sqrt(2) * math.sin(math.radians(11.25 * a)) * 256) for a in range(32)]   # turn_map.inc's
+TURN_HOLD = 1                           # tick: drawing the next picture, or unpacking the next view, holds it 0.2 to 0.4 s
+
+
 def record(sid, log=print):
     """The built scene as the package's stage record (tools/scene_stage.py): approved by the
     user first, it is what the game plays."""
     r = json.loads((folder(sid) / 'stage.json').read_text())
     dropped = thin(r)
+    path = scene_stage.STAGES / (sid + '.json')
+    if path.exists():                               # written by hand, kept
+        r.update({k: v for k, v in scene_stage.record(sid).items() if k in ('rain', 'speakers')})
+    end = turning(sid)
+    if end:
+        r['turn'] = dict({'from': len(r['beats'])}, **end[0])
+        for b in end[1]:
+            for a in b[4]:
+                if a[4] not in r['poses']:
+                    r['poses'].append(a[4])
+                a[4] = r['poses'].index(a[4])
+        r['beats'] += end[1]
+    w = r['window']                                 # the white rows on top are sky, never stored: a battle's bank
+    import scene_picture as spic                    # starts at its first drawn row (the end of 003 rises 120 rows)
+    top = spic.window(sc.scene_picture(sp.part(sid)[0], r['view'], trim=r['trim'], outline=r['outline'])['planes'][:2], w['x'], 0, w['w'], w['y'] + w['h'])
+    up = max(0, int(np.nonzero(top.any(axis=(0, 2)))[0][0]) - w['y'])
+    if up:                                          # (the camera goes down in 8-row steps: moved by 4 rows at most)
+        w.update(y=w['y'] + up, h=w['h'] - (up + 4) // 8 * 8, sky=w['sky'] + (up + 4) // 8 * 8)
+    for b in r['beats']:
+        for a in b[4]:
+            a[3] -= up
+    poses, beats = r.pop('poses'), r.pop('beats')
+    r.update(poses=poses, beats=beats)
     log('images de passage retirées : %s' % (', '.join('%s:%s' % (p[0], p[1]) for p in dropped) or 'aucune'))
     line = lambda v: json.dumps(v, ensure_ascii=False, separators=(',', ':'))                       # noqa: E731
     body = ['"%s":%s' % (k, line(v)) for k, v in r.items() if k not in ('poses', 'beats')]
     body += ['"%s":[\n%s\n]' % (k, ',\n'.join(line(v) for v in r[k])) for k in ('poses', 'beats')]
     scene_stage.STAGES.mkdir(exist_ok=True)
-    path = scene_stage.STAGES / (sid + '.json')
     path.write_text('{\n' + ',\n'.join(body) + '\n}\n')
     log('%s : %d beats, %d poses, %d octets' % (path, len(r['beats']), len(r['poses']), path.stat().st_size))
 

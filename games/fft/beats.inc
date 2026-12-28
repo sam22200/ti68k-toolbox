@@ -3,11 +3,12 @@
 // provides st.open_*, W->dialog*/feet*/cover/status, cover(), actor_frame(), ui_text().
 // BEATS_PICTURE (the scene player): beats over a picture with depth (vbuf, CHAPEL_*), panned;
 // otherwise over the battle map, its camera and its cover masks.
-#ifdef BEATS_PICTURE
+#ifdef BEATS_PICTURE                    // (BEATS_AT_ONCE, scene.c's: a turn's or a cut's people all enter on one frame)
 #define ON_PICTURE 1
 #define PIC_VPAN st.open_vpan
 #else
 #define ON_PICTURE 0
+#define BEATS_AT_ONCE 0
 #define PIC_VPAN 0
 #endif
 #ifndef BEAT_N
@@ -118,7 +119,7 @@ static void opening_positions(void)
             // one placement-extractor actor enters a frame: a new actor always decodes its
             // pose (actors.inc), and 035's seven at once cost 522k cycles; the others wait
             // unseen, so undrawn (scene.c), a frame each
-            if(gfx==12&&enter++)continue;
+            if(gfx==12&&!BEATS_AT_ONCE&&enter++)continue;
             W->actor_key[slot]=0xFFFF; // a scripted role never borrows a battle actor's body
             W->feet[slot].x=x;W->feet[slot].y=y;
             // the chapel's people walk in along its platform: from the upper left in view 1

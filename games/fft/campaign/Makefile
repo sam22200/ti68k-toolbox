@@ -1004,7 +1004,8 @@ fftbatflow_pc fftdep_pc fftmng_pc fftgar_pc fftintro_pc fftmap_pc: save.h save_s
 fftbatflow_pc fftdep_pc fftmng_pc fftgar_pc fftintro_pc fftmap_pc ffttitle_pc fftscn_pc: save_types.h
 fftscn_pc: flow.h flow_draw.inc save.h ../route_part.h ../view_window.inc ../rain.inc
 fftmap_pc fftscn_pc fftgar_pc fftintro_pc fftbatflow_pc: ../dialogue_box.inc
-fftscn_pc fftgar_pc fftintro_pc: ../beats.inc
+fftscn_pc fftgar_pc fftintro_pc: ../beats.inc ../poly_fill.inc ../turn_map.inc ../low_poly.h
+fftscn_pc: scene_turn.inc
 fftgar_pc fftintro_pc: ../stats.inc ../unit_setup.inc ../formula.inc
 fftgar_pc fftintro_pc fftbatflow_pc: ../action_effect.h ../action_resolve.inc
 fftgar_pc fftintro_pc fftbatflow_pc: ../status_rules.h ../common.h
@@ -1154,7 +1155,7 @@ fftgar_pc fftintro_pc fftbatflow_pc: ../creature_art.h ../status_art.h
 pc test cycles ti packed regression-check visual-check: | lzsa1-data contour-assets ../creature_art.h
 fftgar_pc: ../config.inc ../contour.h ../contour_art.inc
 
-../contour.h ../contour_art.inc &: ../tools/contour_assets.py ../art.h ../setup_glyphs.inc ../fft.c ../fft.h ../config.inc ../creature_art.h
+../contour.h ../contour_art.inc &: ../tools/contour_assets.py ../art.h ../setup_glyphs.inc ../fft.c ../poly_fill.inc ../turn_map.inc ../fft.h ../config.inc ../creature_art.h
 	$(PY) ../tools/contour_assets.py
 	@touch ../contour.h ../contour_art.inc
 
@@ -1591,7 +1592,7 @@ data/fftitle.bin: ../tools/title_assets.py
 	$(PY) ../tools/title_assets.py "$(DISC)"
 
 data/ffbm.bin: $(ROOT)/lib/bitmap_font.c $(ROOT)/lib/bitmap_font.h
-data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../tactical_grid.h
+data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../low_poly.h ../tactical_grid.h
 fftscn_pc fftbatflow_pc: $(ROOT)/lib/bitmap_font.c $(ROOT)/lib/bitmap_font.h
 
 data/ffs2.bin: ../tools/scenes.py

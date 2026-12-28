@@ -10,7 +10,8 @@ Playable native content variant of the existing Gariland engine, on the
 CT, menus, attacks, AI, sprites, terrain coverage and rewards are shared.
 
 The current slice is the chapel conversation, the confrontation outside,
-Orbonne's first battle, then Ovelia's abduction and Ramza recognizing Delita.
+Orbonne's first battle. Its victory goes straight to the abduction (event 6), a story scene of the
+scene player since 2026-12-28 (set 22, `003@6`: the original's five shots, turning between them).
 The campaign supervisor in `../campaign/` continues through the Academy and into
 Gariland, releasing each chapter before loading the next.
 This is an adaptation, not a PlayStation executable translation.
@@ -146,9 +147,7 @@ remain bounded adaptations. Special-skill
 reach, splash and presentation are bounded native adaptations, not an oracle
 validated reimplementation of every skill formula.
 
-The scene staging and abduction are compact adaptations using original actors;
-a compact punch/collapse and sprite Chocobo departure replace the movie.
-There is no FMV, music or exact PS1 camera choreography.
+The scene staging before the battle is a compact adaptation using original actors.
 The battle retains its terrain heights. Upper decorative towers beyond the fixed
 native scene origin are cropped; this is not a full-height renderer of map 56.
 Perspective inspection and management menus remain separate existing prototypes.

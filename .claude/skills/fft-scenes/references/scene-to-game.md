@@ -57,6 +57,23 @@ this is the order of work, the weights to announce and the traps.
 - Checked by `view-columns-test` (PC and 68000). 018 and 021: the films with and without the copy are identical.
 - Two battles on one map already share their banks (Mandalia y/d, Sweegy 4/k, Dorter 5/l): the package's duplicate audit.
 
+## A scene that turns
+
+A scene on a map that is fought on changes view as a battle does, but **with one low-poly picture a quarter turn**
+(the battle draws three; the user, 2026-12-28: "dropper des angles"), two for a half turn (one alone was tried and
+refused the same day), then the next view, no fade. **Nothing is stored but 10 bytes a turn**: the scene player draws the pictures with the battle's own code
+(`turn_map.inc`, `poly_fill.inc`, included by `fft.c` and by `campaign/scene_turn.inc`). Never bake them: storing them
+was tried first and refused by the user (« faut le faire avec l'algorithme qu'on a déjà »). The same holds for anything the engine
+already draws.
+
+- One record a view: `003@6.0` ... `003@6.4` are the shots of event 6 of scene 003, one entry `003@6` in `CHAPTER`.
+- `scenepilot_ti.record` writes the shot's last beats and its `"turn"` (view left, pivot tile, angle and pivot's place on
+  each picture); `scene_stage.turn` packs the TURN step; `scene.c` plays it (`turn_picture`).
+- Cost (68000, datasheet cycles, 003@6): 2.05 M a picture on average, 2.69 M at most (0.17 to 0.22 s), then 3.4 M
+  (4.7 M at most) to unpack the next view, the last picture on screen meanwhile. The PS1's own turns take 0.3 to 1.1 s.
+- A window that rises into the sky holds only the rows the battle drew (`sky` counts the others).
+- A body wider than 16 columns beside others: `["half", H, sheet, pose, mirrored]` is one of its strips (the chocobo).
+
 ## Rain
 
 `"rain": N` in the stage record: it rains from beat N (`rain.inc`, the battle's, 6,000 cycles a frame, no storage). The

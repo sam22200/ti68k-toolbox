@@ -54,8 +54,7 @@ TABLES = [('RSM_PRE', 'rsm_pre', 'B'), ('BAG_INIT', 'bag_init', 'B'), ('GEN_BASE
 # camx (a unit's slot), camy (a cue: the slots that must stand)
 MS_AFTER, MS_FADE, MS_PLACED, MS_CAMERA, MS_CUE, MS_LOOK, STANDING = 1, 2, 4, 8, 64, 128, 16
 SCRIPT = {'opening': [(3, 4, MS_FADE, 0, 0, 0),                     # the gate, from the scene
-                      (6, 5, 0, 0, 0, 0),                           # player's fade; the banter
-                      (4, 6, MS_AFTER | MS_FADE | MS_PLACED | MS_CAMERA, 0, 108, 68)],   # aftermath
+                      (6, 5, 0, 0, 0, 0)],                          # player's fade; the banter
           # Gariland's three moments, as the disc's: the thief's line before the battle (event 10), the
           # quarrel at Ramza's first turn, Delita and the thief standing (11), Ramza's word after it (12)
           'campaign': [(3, 10, MS_FADE | MS_LOOK, 0, 1, 0), (6, 11, MS_CUE | MS_LOOK, STANDING, 1, 0b11),
