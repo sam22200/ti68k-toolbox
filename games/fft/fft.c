@@ -7831,6 +7831,7 @@ const char *unit_name(u8 i)
     if (u->gfx == UG_DELITA) return "Delita";
 #ifdef FFT_CHAPTER
     if (u->gfx == UG_ALGUS) return "Algus";
+    if (u->gfx == UG_WIEGRAF) return "Wiegraf";
 #endif
     {
 #ifdef FFT_CHAPTER

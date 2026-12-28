@@ -118,6 +118,8 @@ def synthetic(core, chapter):
             band = {r['prefix']: r['band'] for r in chapter['routes']}   # each route its own band
             ships = {x['prefix']: x['map'] for x in json.loads((HERE/'packages/shipped.json').read_text())['maps']}
             words[44] = band[name[2]]                                     # and map: two shipped
+            played = json.loads((HERE.parent/'manifest/encounters.json').read_text())
+            ships.update((e['route'], ships[e['map_route']]) for e in played['encounters']+played['fields'])
             words[52] = {'o': 56, 'g': 22}.get(name[2], ships.get(name[2], 85))   # routes differ (072)
             words[17]=106
             for s in chapter['steps']:            # a story battle's flag is its descriptor's
@@ -236,7 +238,7 @@ def main():
     later['persistent_guests'] = [g for g in chapter['persistent_guests'] if g['route']=='g']
     later['variables'] = [n for n in chapter['variables'] if not n.startswith('ffo') and n not in ('ffs0', 'ffsq', 'ffsa', 'ffsr', 'ffs9', 'ffgo')]
     later['steps'] = [{**s,'argument':300 if s['program']!='scene' else s['argument']} for s in chapter['steps']
-                      if s.get('skip_flag')!=1 and s['argument'] not in (16, 17, 18, 19, 20, 21, 22, 1000, 1200, 1400)]
+                      if s.get('skip_flag')!=1 and s['argument'] not in (16, 17, 18, 19, 20, 21, 22, 23, 24, 1000, 1200, 1400, 1600)]
     second, shared2, packs2 = packages.build(source, core, [later], out/'continuation', allow_unused=True)
     verify(packages.group_bytes(shared) == packages.group_bytes(shared2))
     verify(second['core_key'] == report['core_key'])

@@ -120,7 +120,13 @@ int main(void)
     point_at(9); assert(sw_step(K_ENTER) && wm.moving);
     for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
     assert(!wm.moving && wm.at == 9 && save.loc == 10 && wm.result == 1400 && !enc_door);
-    fresh.flags[0] = (u8)(fresh.flags[0] & ~192);
+    // Fovoham Plains, by Gariland and Lenalia Plateau: shown after Dorter's hut, its scene on arriving
+    assert(!shown(25) && !shown(29)); fresh.flags[1] = 3; fresh.loc = 7; use_save(&fresh);
+    sw_init(0); assert(sw_step(0) && wm.at == 6 && shown(25) && shown(29));
+    point_at(25); assert(sw_step(K_ENTER) && wm.moving);
+    for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
+    assert(!wm.moving && wm.at == 25 && save.loc == 26 && wm.result == 25523 && !enc_door);
+    fresh.flags[0] = (u8)(fresh.flags[0] & ~192); fresh.flags[1] = 0;
     fresh.loc = 25; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 24);
     assert(sw_step(0)); assert(sw_step(K_D));assert(wm.menu);
