@@ -58,7 +58,7 @@ static void number_show(const u32 *g, u8 width, u8 how, u8 t, s16 x, s16 y)
     u32 rows[NUM_TALL], mask[NUM_TALL], halo[NUM_TALL];
     RtSprite s;
     s.w = 32; s.h = NUM_ROWS;
-    if (!(how & NUM_DIGITS)) y -= t < NUM_RISE ? t : NUM_RISE;
+    if (!(how & NUM_DIGITS) || NUM_GAIN(g)) y -= t < NUM_RISE ? t : NUM_RISE;
     else {
         y -= NUM_RISE;
         if (t < NUM_LANDED) {
