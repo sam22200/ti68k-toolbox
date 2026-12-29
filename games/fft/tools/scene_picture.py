@@ -42,7 +42,8 @@ GREYS = (25, 55, 82)
 # lit side of a thing whitens, its shaded side blackens). None: GREYS, the recipe's. `fft-scenes variants` shows them all.
 TONES = {'contrast': ((36, 55, 70), 0), 'light': ((13, 36, 66), 0), 'dark': ((40, 72, 92), 0), 'relief': (GREYS, 1)}
 # Its `mix`: a second tone for the objects named (`objects`, their keys) and inside `areas` (polygons, canvas pixels), what
-# the furniture finder has no name for: 035's gate. Only on the recipe's own greys, not under `edges`.
+# the furniture finder has no name for: 035's gate. Under `edges`, `ground` alone, a level: what lies flat up to it, water
+# left out, on the recipe's own greys in the second tone (039, the user: « E2 », with « l'herbe et les dalles de B1 »).
 LAYERS = 2
 RECORDS = Path(__file__).resolve().parent.parent / 'manifest' / 'scenes'
 
@@ -243,7 +244,7 @@ def render(disc, files, m, rot, trim=None, canvas=None, found=False):
     """(lum, diag, cidx, pal, (SC_OY, rows)) of map m's view rot at K x the TI's pixels, its
     trim in force, on a canvas that holds the whole trimmed map (the chapel's 320 x 212 at
     SC_OY 64 when it fits), or the canvas given. found adds a sixth: (labels, objects), each
-    TI pixel's object (its index in objects(), -1 none: half its samples or more)."""
+    TI pixel's object (its index in objects(), -1 none: half its samples or more), then the level it lies flat at (level())."""
     saved = extract.MAP, extract.SOURCE_CAMERA, extract.SC_OY
     had = (m, 'trim') in extract.OVERRIDE
     old = extract.OVERRIDE.get((m, 'trim'))
@@ -285,6 +286,8 @@ def render(disc, files, m, rot, trim=None, canvas=None, found=False):
             for k in range(len(objs)):
                 labels[(lab == k).mean((1, 3)) >= .5] = k
             named(labels, objs)
+            flat = np.array([level(q[0]) for q in drawn] + [np.inf])
+            ground = np.median(flat[out[5]].reshape(rows, K, 320, K).swapaxes(1, 2).reshape(rows, 320, -1), 2)
     finally:
         extract.MAP, extract.SOURCE_CAMERA, extract.SC_OY = saved
         if had:
@@ -292,8 +295,15 @@ def render(disc, files, m, rot, trim=None, canvas=None, found=False):
         else:
             extract.OVERRIDE.pop((m, 'trim'), None)
     if found:
-        return lum, diag, cidx, pal, (oy, rows), (labels, objs)
+        return lum, diag, cidx, pal, (oy, rows), (labels, objs, ground)
     return lum, diag, cidx, pal, (oy, rows)
+
+
+def level(v):
+    """The level a polygon lies flat at, or nearly flat: ground, paving, a wall's top. inf: it stands or slopes."""
+    p3 = np.stack([v[:, 0], v[:, 2], -v[:, 1] * 28 / 12], 1).astype(float)
+    n = np.cross(p3[1] - p3[0], p3[2] - p3[0])
+    return -v[:, 1].mean() / 12 if abs(n[2]) > .85 * (np.linalg.norm(n) or 1) else np.inf
 
 
 def canvas_rows(polys, rot, nx, nz):
@@ -684,6 +694,27 @@ def repaint(p, grey, oy, found=None, outlined=None):
     p['planes'][0], p['planes'][1] = np.packbits(g & 1, axis=1), np.packbits(g >> 1, axis=1)
 
 
+ABOVE = 256                                     # rows of sky() over the canvas: as far as a window goes up
+
+
+def sky(p, *tones):
+    """A sky where picture()'s p draws nothing, in place: tones, its (row of the canvas, grey 0-3) from the top
+    down, the greys between two of them in a fine 8 x 8 weave. A dark roof before its dark half gets a white
+    line. It is part of the picture, it scrolls with it; the rows over the canvas are p['around'] (window's)."""
+    from scipy import ndimage
+    bit = lambda n, k: n >> k & 1  # noqa: E731
+    rows, cols = p['grey'].shape
+    y, x = np.mgrid[-ABOVE:rows, :cols]
+    weave = sum((bit(x ^ y, k) * 2 + bit(y, k)) << 2 * (2 - k) for k in range(3))
+    level = np.interp(y, *zip(*tones))
+    g = np.minimum(3, level + (weave + .5) / 64).astype(np.uint8)
+    p['around'] = np.stack([np.packbits(g[:ABOVE] >> k & 1, axis=1) for k in (0, 1)])
+    void = (p['rgb'] == 255).all(2)                    # (a white texel is at most 248)
+    g = np.where(void & (p['grey'] == 0), g[ABOVE:], p['grey']).astype(np.uint8)
+    g[void & (level[ABOVE:] > 1.5) & ndimage.binary_dilation(~void & (p['grey'] >= 2))] = 0
+    repaint(p, g, p['canvas'][0])
+
+
 def indoors(grey, blank):
     """An indoor scene's greys on black instead of white: black where the source draws nothing
     (`blank`: the black foot added under a floor to end it on white goes with it), and a light
@@ -698,12 +729,13 @@ def indoors(grey, blank):
 
 def window(planes, x, y, w, h=100, around=0):
     """The planes' window: h rows from y, w / 8 byte columns from x (both on byte columns),
-    blank outside the canvas (the grey `around`: scenestudio.scene_picture's), as the scene set
-    stores it before packing."""
+    blank outside the canvas (the grey `around`: scenestudio.scene_picture's, or
+    sky()'s rows over it), as the scene set stores it before packing."""
     if x % 8 or w % 8:
         raise ValueError('window: x and w on byte columns (multiples of 8)')
     out = np.zeros((planes.shape[0], h, w // 8), np.uint8)
-    out[:2] = 255 if around else 0
+    above = around if isinstance(around, np.ndarray) else None
+    out[:2] = 255 if above is None and around else 0
     rows = planes.shape[1]
     for j in range(w // 8):
         c = x // 8 + j
@@ -711,4 +743,6 @@ def window(planes, x, y, w, h=100, around=0):
             for r in range(h):
                 if 0 <= y + r < rows:
                     out[:, r, j] = planes[:, y + r, c]
+                elif above is not None and y + r < 0:
+                    out[:2, r, j] = above[:, y + r, c]
     return out

@@ -1268,6 +1268,11 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
         own = p['grey'] if outline.get('own') else None
         sp.repaint(p, *sp.look_greys(m, rot, t, outline['edges'], p if outline.get('own') else None,
                                        outline.get('tone')))
+        if (outline.get('mix') or {}).get('ground'):
+            first, c = p['grey'], r[2][extract.K // 2::extract.K, extract.K // 2::extract.K]
+            ground = (r[5][2] <= outline['mix']['ground']) & ~np.isin(c // 16, _ms().water_palettes(m))
+            sp.repaint(p, *sp.look_greys(m, rot, t, outline['edges'], sp.picture(*r, outlined=dict(tone=outline['mix']['tone']))))
+            p['grey'] = np.where(ground, p['grey'], first).astype(np.uint8)
         if own is not None:                            # a ringed object keeps its own drawing, no line across it
             ringed = [i for i, o in enumerate(r[5][1]) if outline.get('objects', {}).get(o['key'])]
             p['grey'] = np.where(np.isin(r[5][0], ringed), own, p['grey']).astype(np.uint8)
@@ -1284,6 +1289,8 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
         p['blank'] = (p['rgb'] == 255).all(2)          # a white texel is at most 248
         p['around'] = 3
         sp.repaint(p, sp.indoors(p['grey'], p['blank']), p['canvas'][0])
+    if (outline or {}).get('sky'):
+        sp.sky(p, *outline['sky'])
     return p
 
 

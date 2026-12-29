@@ -23,6 +23,7 @@ View from the camera (INTERPRETATION, checked on the chapel): the event CAMERA's
 from TI view (1 - (Y - 512) / 1024) mod 4. effect_anim.camera's measured matrix with the yaw
 negated gives screen x = x - z and depth x + z at Y = 3584, which is scenecrop.screen's view 2,
 the shipped chapel's (Y 3584, view 2)."""
+import bisect
 import json
 import math
 import time
@@ -570,6 +571,26 @@ CUT = {'035': dict(outline=dict(tone='light', objects={'c2.5': 'remove', 'c3.2':
        '037': dict(outline=dict(edges=1, tone='relief', objects={**dict.fromkeys(('3.4', '3.7', '6.1', '6.2', '6.3', 'm2.8', 'm5.8'), 'white'), 't3.3': 'light'}),
                    keep={(9, 'E25:211')},                 # Dycedarg, his eyes shut
                    rooted=(4, 48)),                       # the PS1 nudges them by a few pixels, without a step
+       # the user, 2026-12-29: « E2 » with « l'herbe et les dalles de B1 » (the castle's flat roof, level 19, stays E2)
+       '039': dict(outline=dict(edges=1, objects={}, tone='relief', mix=dict(ground=12, tone='contrast'), sky=[[-92, 3], [-68, 2], [74, 2], [123, 1], [172, 0]]),
+                   # Delita leaves past the picture's left edge, on the grass: straight on, the terrace ends inside it
+                   walk_on={4: (-53, -67, 2., 59.1)},
+                   # on the ground Ramza coughs, his head up and down twice, before and after he says so (the user,
+                   # 2026-12-29: « bouger un peu la tête pour voir qu'il cough »; the PS1's is one pixel, once)
+                   play={1: [[(t, n, 290 + n) for t, n in zip(ts, (235, 234, 235, 234, 233, 235, 234, 235, 234, 233))]
+                             for ts in ((16.8, 17., 17.2, 17.4, 17.7, 18., 18.2, 18.4, 18.6, 18.9), (22.7, 22.9, 23.1, 23.3, 23.6))]},
+                   # Delita takes Ramza by the throat, lets go; strikes Algus down; Ramza holds him, is thrown off;
+                   # Algus rises and points. The pictures between them are left out
+                   keep={(1, 'E17:%d' % n) for n in (231, 233, 234, 235, 236, 238, 239)} |
+                        {(4, 'E17:%d' % n) for n in (242, 214, 217, 244, 221, 225, 227, 230)} |
+                        {(7, 'E18:%d' % n) for n in (211, 212, 219, 221)},
+                   sub={**{(sheet, 'E17:%d' % n): 'E17:%d' % to for sheet, to, ns in (
+                            (1, 233, (232,)), (1, 238, (237,)), (1, 239, (240,)),
+                            (4, 242, (210, 211)), (4, 214, (212, 213)), (4, 217, (215, 216)), (4, 244, (243,)),
+                            (4, 221, (218, 219, 220, 222, 223)), (4, 225, (224,)), (4, 227, (226,)), (4, 230, (228, 229))) for n in ns},
+                        **{(7, 'E18:%d' % n): to for to, ns in (
+                            ('E18:211', (210,)), ('E18:212', (213, 214)), ('89', (215, 216)), ('E18:219', (217, 218, 220)),
+                            ('E18:221', (222, 223))) for n in ns}}),
        '02c': dict(outline=dict(edges=1, objects={}, tone='light')),                             # the user, 2026-12-28: « prend le C2 tel quel »
        '02a': dict(trim=dict(remove=['5.3']), outline=dict(edges=1, own=True, objects={}, tone='relief'),   # the user, 2026-12-28: « go e2 »
                    # Wiegraf into the passage behind the pillar, hidden by it (the PS1 fades him there); Delita comes from behind it
@@ -607,7 +628,9 @@ OPENING = {'001': dict(rows=80, ticks=3, still=16, ps1=(440, 690), trim=dict(hma
            '04c': dict(rows=184, ticks=1, still=8, ps1=(0, 60), trim=dict(hmax=40), frame=dict(y=86)),
            # Dycedarg's room, whole as the PS1 shows it, from the black above it down to the bed
            # (dx: 8 pixels right of the PS1's centre, or its right wall is cut)
-           '037': dict(rows=168, dx=8, ticks=1, still=8, ps1=(0, 48), trim=dict(walls=[2, 0], hmax=40, lids=True))}
+           '037': dict(rows=168, dx=8, ticks=1, still=8, ps1=(0, 48), trim=dict(walls=[2, 0], hmax=40, lids=True)),
+           # the residence, from the white above its roofs down to the terrace
+           '039': dict(rows=208, ticks=1, still=8, ps1=(0, 38))}
 
 
 class Stage:
@@ -663,15 +686,25 @@ class Stage:
             if self.who[cid]['sheet'] in CUT.get(sid, {}).get('rooted', ()):
                 for a in v:
                     a.update({k: v[0][k] for k in ('x', 'z')})
+        for v in self.tr.values():              # movements the TI plays for the PS1's: [(seconds, frame, animation), ...] each
+            for move in CUT.get(sid, {}).get('play', {}).get(v[0]['sheet'], ()):
+                k, n = (bisect.bisect_left([s['t'] for s in v], move[at][0]) for at in (0, -1))
+                times = sorted({m[0] for m in move} | {s['t'] for s in v[k:n] if not s['between']})
+                was = [next(s for s in reversed(v) if s['t'] <= t) for t in times]
+                v[k:n] = [dict(s, t=t, between=False, **dict(zip(('frame', 'anim'), [m for m in move if m[0] <= t][-1][1:]))) for t, s in zip(times, was)]
         self.lines = [dict(ln, t=clk(ln['f'] / T60)) for ln in self.track['lines'] if ev is None or ln['event'] == ev]
         self.lines = [ln for ln in self.lines if ln['t'] is not None or not shot_of(self.part)]
         for v in self.tr.values():              # one who fades out on the PS1 walks on until hidden: (dx, dz, seconds)
             more = CUT.get(sid, {}).get('walk_on', {}).get(v[0]['sheet'])
+            if more and more[3:]:               # ...from there on, instead of the way the PS1 shows
+                v[:] = [s for s in v if s['t'] <= more[3]]
+                v[-1]['end'] = v[-1]['t']
             if more and 'end' in v[-1]:
-                a = v[-1]
-                b = dict(a, x=a['x'] + more[0], z=a['z'] + more[1], t=a['end'] + more[2], end=a['end'] + more[2] + .05)
-                del a['end']
-                v.append(b)
+                a, n = dict(v[-1]), max(1, round(more[2] * 2))     # a sample every half second, as the recording's
+                del v[-1]['end']
+                v += [dict({k: x for k, x in a.items() if k != 'end'}, x=round(a['x'] + more[0] * i / n), z=round(a['z'] + more[1] * i / n),
+                           t=a['end'] + more[2] * i / n) for i in range(1, n + 1)]
+                v[-1]['end'] = v[-1]['t'] + .05
         self.end = max(s['t'] for v in self.tr.values() for s in v)
         # a replay that ran into its frame cap (059: 40000 frames, the scene over at 52 s)
         # leaves a last sample long after anything moved: the scene ends a second after the

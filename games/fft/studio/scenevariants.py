@@ -47,7 +47,7 @@ def sheet(sid, out, zoom=3):
     drawn = lo + np.flatnonzero(np.ptp(base['grey'][lo:hi, w['x']:w['x'] + 160], axis=1))
     y0, tall = min(drawn[0], hi - 100), max(100, drawn[-1] + 1 - drawn[0])
     crop = np.s_[y0:y0 + tall, w['x']:w['x'] + 160]
-    objs = {o['key']: was.get('objects', {}).get(o['key']) or sp.PROPOSED[o['level']] for o in base['found'][1]}
+    objs = {o['key']: was.get('objects', {}).get(o['key'], sp.PROPOSED[o['level']]) for o in base['found'][1]}   # (None: left out)
     objs = {k: st for k, st in objs.items() if st}
     gone = {k: st for k, st in objs.items() if st == sp.REMOVE}
     lines = [dict(objects=gone), dict(was, edges=was.get('edges') or 1, objects=gone),
