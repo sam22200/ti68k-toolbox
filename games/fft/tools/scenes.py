@@ -186,7 +186,7 @@ def card():
 # ("FSCN", u16 count, count + 1 u16 offsets, the sets), their poses together in `ffsr`. One variable
 # for all: AMS keeps a folder's entries by tens, 140 bytes a battle would lose (2026-12-26).
 CHAPTER = [('00d', 14, 4), ('018', 25, 5), ('01a', 27, 6), ('01c', 29, 7), ('021', 34, 0), ('025', 38, 10), ('003@6', 6, 0),
-           ('044', 69, 0), ('04c', 77, 12), ('02a', 43, 14)]
+           ('044', 69, 0), ('04c', 77, 12), ('02a', 43, 14), ('02c', 45, 15)]
 
 
 def chapter():

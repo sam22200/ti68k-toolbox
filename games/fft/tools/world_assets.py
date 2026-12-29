@@ -40,13 +40,14 @@ TILES_MAX = 255
 # Plains, the next battle, show, as on the original's map then; Igros after the scene that follows Mandalia (flag 4),
 # Sweegy Woods after the citadel of Igros (flag 6), Dorter after Sweegy Woods (flag 8),
 # Lenalia Plateau (on the way: its battle is not ripped yet) and Zeklaus Desert, the Cellar of Sand Mouse's place, after
-# Dorter's hut (flag 10), Fovoham Plains, the Windmill Shed's place, after the scene that follows the cellar (flag 14).
+# Dorter's hut (flag 10), Igros again after the scene that follows the cellar (flag 14), Fovoham Plains,
+# the Windmill Shed's place, after Igros's scene (event 02D, flag 15).
 # Per location: the story flag + 1 that shows it, the door its story starts by (the FP_FROM_MAP
 # step of campaign/packages/chapter-01.json: a deployment's or a battle's argument, 25500 + a
 # scene's number; 0 none) and the flag + 1 that story sets (then the location is a town or a
 # field again). A place's entries in the story's order.
 STORY = [(6, 2, 200, 2), (6, 2, 25516, 4), (24, 2, 1000, 3), (2, 5, 25518, 6), (26, 7, 1200, 8), (9, 8, 1400, 9),
-         (28, 10, 1700, 13), (29, 10, 0, 10), (25, 14, 25523, 11)]
+         (28, 10, 1700, 13), (29, 10, 0, 10), (2, 14, 25526, 15), (25, 15, 25523, 11)]
 SCALES = {'100': (1, 1), '75': (3, 4), '67': (2, 3)}
 MAP_SCALE = SCALES['67']
 

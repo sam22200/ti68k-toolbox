@@ -126,8 +126,14 @@ int main(void)
     point_at(28); assert(sw_step(K_ENTER) && wm.moving);
     for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
     assert(!wm.moving && wm.at == 28 && save.loc == 29 && wm.result == 1700 && !enc_door);
-    // Fovoham Plains, by Gariland and Lenalia Plateau: shown after the cellar and the scene that follows, its scene on arriving
-    assert(!shown(25) && shown(29)); fresh.flags[1] = 51; fresh.loc = 7; use_save(&fresh);
+    // Igros again, after the cellar and the scene that follows: Larg's scene on arriving, Fovoham Plains not yet
+    fresh.flags[1] = 51; fresh.loc = 25; use_save(&fresh);
+    sw_init(0); assert(sw_step(0) && wm.at == 24 && shown(2) && !shown(25));
+    point_at(2); assert(sw_step(K_ENTER) && wm.moving);
+    for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
+    assert(!wm.moving && wm.at == 2 && save.loc == 3 && wm.result == 25526 && !enc_door);
+    // Fovoham Plains, by Gariland and Lenalia Plateau: shown after Igros's scene, its own on arriving
+    assert(!shown(25) && shown(29)); fresh.flags[1] = 115; fresh.loc = 7; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 6 && shown(25) && shown(29));
     point_at(25); assert(sw_step(K_ENTER) && wm.moving);
     for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);

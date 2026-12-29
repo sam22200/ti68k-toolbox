@@ -130,6 +130,10 @@
     {
       "event": 12,
       "flag": 2
+    },
+    {
+      "event": 45,
+      "flag": 15
     }
   ],
   "steps": [
@@ -258,6 +262,12 @@
       "program": "scene",
       "argument": 25,
       "skip_flag": 14
+    },
+    {
+      "program": "scene",
+      "argument": 26,
+      "skip_flag": 15,
+      "from_map": true
     },
     {
       "program": "scene",

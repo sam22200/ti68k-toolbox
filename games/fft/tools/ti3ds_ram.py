@@ -116,14 +116,16 @@ GARILAND, MANDALIA, IGROS, SWEEGY, DORTER, FOVOHAM, ZEKLAUS = 7, 25, 3, 27, 10, 
 HAND = {(GARILAND, MANDALIA): (('LEFT', 24), ('UP', 6)), (MANDALIA, IGROS): (('UP', 26), ('LEFT', 12)),
         (IGROS, SWEEGY): (('RIGHT', 58), ('DOWN', 20)), (MANDALIA, SWEEGY): (('RIGHT', 50), ('UP', 2)),
         (SWEEGY, DORTER): (('RIGHT', 20), ('DOWN', 13)), (DORTER, ZEKLAUS): (('RIGHT', 3), ('UP', 19)),
-        (ZEKLAUS, FOVOHAM): (('LEFT', 43), ('UP', 32))}
+        (ZEKLAUS, IGROS): (('LEFT', 84), ('UP', 19)), (IGROS, FOVOHAM): (('UP', 29), ('RIGHT', 36)),   # (up first: Lenalia Plateau catches the hand)
+        # stopped on the way by a random battle
+        (SWEEGY, IGROS): (('UP', 32), ('LEFT', 54)), (MANDALIA, FOVOHAM): (('UP', 50), ('RIGHT', 28))}
 # band: where the party stands when it may leave and the story flag set by then, then its trips: the
 # place, the flag its scenes set (on leaving or on arriving; 0: the battle waits there)
 TRAVEL = {10: (GARILAND, 2, ((MANDALIA, 8), (MANDALIA, 0))),       # (Ramza's father's scene keeps it at Gariland)
           12: (MANDALIA, 16, ((IGROS, 64), (SWEEGY, 0))),
           14: (SWEEGY, 128, ((DORTER, 0),)),
           17: (DORTER, 512, ((ZEKLAUS, 0),)),
-          16: (ZEKLAUS, 8192, ((FOVOHAM, 0),))}        # (8192: Wiegraf's scene after the cellar has played)
+          16: (ZEKLAUS, 8192, ((IGROS, 16384), (FOVOHAM, 0)))}        # (8192: Wiegraf's scene after the cellar has played; 16384: Larg's at Igros)
 
 
 def flags(save):

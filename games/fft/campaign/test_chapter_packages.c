@@ -84,6 +84,7 @@ static unsigned short child(unsigned char program,unsigned short arg)
     if(program==FP_BATTLE&&arg==1600)saved[5]|=4;
     if(program==FP_BATTLE&&arg==1700)saved[5]|=16;
     if(program==FP_SCENE&&arg==25)saved[5]|=32;
+    if(program==FP_SCENE&&arg==26)saved[5]|=64;
     if(program==FP_SCENE&&arg==1)saved[3114]=1;
     if(program==FP_SCENE&&arg==16)saved[4]|=8;
     if(program==FP_SCENE&&arg==17)saved[4]|=16;
@@ -165,7 +166,7 @@ static void trials(void)
     for(i=0;i<fp_word(pack+32);i++){
         const unsigned char *s=pack+start+i*FP_STEP_BYTES;
         CHECK(s[1]==((s[0]==FP_SCENE&&fp_word(s+2)==1)?FP_SAVE_PROMPT:
-            ((s[0]==FP_DEPLOY&&(fp_word(s+2)==1000||fp_word(s+2)==1200||fp_word(s+2)==1400||fp_word(s+2)==1700))||(s[0]==FP_SCENE&&(fp_word(s+2)==16||fp_word(s+2)==18||fp_word(s+2)==23)))?FP_FROM_MAP:0));
+            ((s[0]==FP_DEPLOY&&(fp_word(s+2)==1000||fp_word(s+2)==1200||fp_word(s+2)==1400||fp_word(s+2)==1700))||(s[0]==FP_SCENE&&(fp_word(s+2)==16||fp_word(s+2)==18||fp_word(s+2)==23||fp_word(s+2)==26)))?FP_FROM_MAP:0));
     }
     for(i=1;i<=10;i++){
         unsigned char before[3202];prepare(0,0);stop_at=i;memcpy(before,saved,sizeof before);
@@ -236,10 +237,16 @@ static void trials(void)
     /* The Windmill, on arriving at Fovoham Plains: the scene before it (event 044, which sets nothing),
        its deployment, its battle and the scene after it (event 04C), and the map is told on that very
        call that the chapter ended during the run. */
-    prepare(255,4);saved[5]=51;map_door=FP_SCENE_DOOR+23;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    /* Igros again on the way: Larg's scene (event 02D) and the map; still there for a save made once the Windmill
+       was over, before the scene was in the game. */
+    prepare(255,4);saved[5]=51;map_door=FP_SCENE_DOOR+26;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(calls==3&&programs[1]==FP_SCENE&&arguments[1]==26&&programs[2]==FP_MAP&&arguments[2]==map_arg(saved+4,0));CHECK(saved[4]==255&&saved[5]==115);
+    prepare(255,4);saved[5]=63;map_door=FP_SCENE_DOOR+26;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(calls==3&&programs[1]==FP_SCENE&&programs[2]==FP_MAP&&saved[5]==127);
+    prepare(255,4);saved[5]=115;map_door=FP_SCENE_DOOR+23;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==6&&programs[1]==FP_SCENE&&arguments[1]==23&&programs[2]==FP_DEPLOY&&arguments[2]==1600);
     CHECK(programs[3]==FP_BATTLE&&arguments[3]==1600&&programs[4]==FP_SCENE&&arguments[4]==24);
-    CHECK(programs[5]==FP_MAP&&arguments[5]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[4]==255&&saved[5]==63);
+    CHECK(programs[5]==FP_MAP&&arguments[5]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[4]==255&&saved[5]==127);
     /* A save made once Dorter was won, before the hut was in the game: it plays first. */
     prepare(255,4);saved[5]=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==2&&programs[0]==FP_SCENE&&arguments[0]==21&&programs[1]==FP_MAP);CHECK(saved[5]==3);
@@ -262,7 +269,7 @@ static void trials(void)
     prepare(1,3);lose_once=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==1);
     prepare(3,4);map_returns=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);CHECK(programs[1]==FP_MANAGE);
-    prepare(255,4);saved[5]=63;map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    prepare(255,4);saved[5]=127;map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(programs[1]==FP_TITLE&&arguments[1]==3);
     /* Already complete when it opened, so no announcement -- but the chapter number
        still rides the call, for the marker the map keeps. */
