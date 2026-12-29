@@ -127,7 +127,7 @@ TRAVEL = {10: (GARILAND, 2, ((MANDALIA, 8), (MANDALIA, 0))),       # (Ramza's fa
           14: (SWEEGY, 128, ((DORTER, 0),)),
           17: (DORTER, 512, ((ZEKLAUS, 0),)),
           18: (ZEKLAUS, 8192, ((IGROS, 16384), (FORT, 0))),        # (8192: Wiegraf's scene after the cellar has played; 16384: Larg's at Igros)
-          16: (FORT, 131072, ((IGROS, 262144), (FOVOHAM, 0)))}         # (131072: the Beoulve residence's scene after the fort's; 262144: Dycedarg's room)
+          16: (FORT, 131072, ((IGROS, 524288), (FOVOHAM, 0)))}         # (131072: the Beoulve residence's scene after the fort's; 524288: Dycedarg's room, then the residence at dusk)
 
 
 def flags(save):

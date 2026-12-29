@@ -89,6 +89,7 @@ static unsigned short child(unsigned char program,unsigned short arg)
     if(program==FP_SCENE&&arg==27)saved[6]|=1;
     if(program==FP_SCENE&&arg==28)saved[6]|=2;
     if(program==FP_SCENE&&arg==29)saved[6]|=4;
+    if(program==FP_SCENE&&arg==30)saved[6]|=8;
     if(program==FP_SCENE&&arg==1)saved[3114]=1;
     if(program==FP_SCENE&&arg==16)saved[4]|=8;
     if(program==FP_SCENE&&arg==17)saved[4]|=16;
@@ -257,12 +258,15 @@ static void trials(void)
     /* A save made once the fort was won, before the residence was in the game: it plays first. */
     prepare(255,4);saved[5]=243;saved[6]=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==2&&programs[0]==FP_SCENE&&arguments[0]==28&&programs[1]==FP_MAP);CHECK(saved[6]==3);
-    /* Igros once more: Dycedarg's room (event 038) and the map; still there for a save made once the Windmill was over. */
+    /* Igros once more: Dycedarg's room (event 038), the residence at dusk (event 03A) and the map; still there for a save made once the Windmill was over. */
     prepare(255,4);saved[5]=243;saved[6]=3;map_door=FP_SCENE_DOOR+29;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
-    CHECK(calls==3&&programs[1]==FP_SCENE&&arguments[1]==29&&programs[2]==FP_MAP&&arguments[2]==map_arg(saved+4,0));CHECK(saved[5]==243&&saved[6]==7);
+    CHECK(calls==4&&programs[1]==FP_SCENE&&arguments[1]==29&&programs[2]==FP_SCENE&&arguments[2]==30&&programs[3]==FP_MAP&&arguments[3]==map_arg(saved+4,0));CHECK(saved[5]==243&&saved[6]==15);
     prepare(255,4);saved[5]=255;saved[6]=3;map_door=FP_SCENE_DOOR+29;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
-    CHECK(calls==3&&programs[1]==FP_SCENE&&programs[2]==FP_MAP&&saved[6]==7);
-    prepare(255,4);saved[5]=243;saved[6]=7;map_door=FP_SCENE_DOOR+23;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(calls==4&&programs[1]==FP_SCENE&&programs[2]==FP_SCENE&&programs[3]==FP_MAP&&saved[6]==15);
+    /* A save made after the room, before the dusk was in the game: it plays first. */
+    prepare(255,4);saved[5]=243;saved[6]=7;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(calls==2&&programs[0]==FP_SCENE&&arguments[0]==30&&programs[1]==FP_MAP&&saved[6]==15);
+    prepare(255,4);saved[5]=243;saved[6]=15;map_door=FP_SCENE_DOOR+23;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==6&&programs[1]==FP_SCENE&&arguments[1]==23&&programs[2]==FP_DEPLOY&&arguments[2]==1600);
     CHECK(programs[3]==FP_BATTLE&&arguments[3]==1600&&programs[4]==FP_SCENE&&arguments[4]==24);
     CHECK(programs[5]==FP_MAP&&arguments[5]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[4]==255&&saved[5]==255);
@@ -288,7 +292,7 @@ static void trials(void)
     prepare(1,3);lose_once=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==1);
     prepare(3,4);map_returns=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);CHECK(programs[1]==FP_MANAGE);
-    prepare(255,4);saved[5]=255;saved[6]=7;map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    prepare(255,4);saved[5]=255;saved[6]=15;map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(programs[1]==FP_TITLE&&arguments[1]==3);
     /* Already complete when it opened, so no announcement -- but the chapter number
        still rides the call, for the marker the map keeps. */
