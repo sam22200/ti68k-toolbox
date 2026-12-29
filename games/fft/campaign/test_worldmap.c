@@ -132,8 +132,14 @@ int main(void)
     point_at(2); assert(sw_step(K_ENTER) && wm.moving);
     for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
     assert(!wm.moving && wm.at == 2 && save.loc == 3 && wm.result == 25526 && !enc_door);
-    // Fovoham Plains, by Gariland and Lenalia Plateau: shown after Igros's scene, its own on arriving
-    assert(!shown(25) && shown(29)); fresh.flags[1] = 115; fresh.loc = 7; use_save(&fresh);
+    // the Thieves' Fort, by Mandalia: shown after Igros's scene, its battle on arriving, Fovoham Plains not yet
+    assert(!shown(17)); fresh.flags[1] = 115; fresh.loc = 25; use_save(&fresh);
+    sw_init(0); assert(sw_step(0) && wm.at == 24 && shown(17) && !shown(25));
+    point_at(17); assert(sw_step(K_ENTER) && wm.moving);
+    for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
+    assert(!wm.moving && wm.at == 17 && save.loc == 18 && wm.result == 1800 && !enc_door);
+    // Fovoham Plains, by Gariland and Lenalia Plateau: shown after the fort, its scene on arriving
+    assert(!shown(25) && shown(29)); fresh.flags[1] = 243; use_save(&fresh); assert(!shown(25)); fresh.flags[2] = 1; fresh.loc = 7; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 6 && shown(25) && shown(29));
     point_at(25); assert(sw_step(K_ENTER) && wm.moving);
     for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);

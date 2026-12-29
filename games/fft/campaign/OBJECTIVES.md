@@ -66,7 +66,9 @@ FGO1 is magic4, raw size2, route count2, then16-byte entries:
 `route1,target_hp_percent1,target2,protect2,strip0_offset2,strip1_offset2,width0_1,width1_1,
  target_name_offset2,protect_name_offset2`. Offsets are positive/even relative
 to the entry. The final payload interns equal title strips and NUL-terminated
-uppercase identity strings across the whole chapter. Strip records reuse the
+identity strings, in their own case, across the whole chapter. A protected unit must carry that very name or the
+battle is refused; a target (Wiegraf apart) takes it instead: Miluda fights in a recruit's body, and `unit_name`
+gives her the objective's name. Strip records reuse the
 existing `x,top,rows,stride + light/dark/mask` format. No glyph work, file lookup,
 decompression or whole-bank copy occurs during banner frames. One borrowed
 pointer is kept at Work's cold tail; cache capacities and allocations remain.

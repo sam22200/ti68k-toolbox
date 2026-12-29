@@ -100,7 +100,10 @@ SCENE_PORTRAITS = [('Zalbag', 'ZARU'), ('Knight ', 'WIGU'), ('Cadet', 'MINA_M'),
                    ('Larg', 'RAGU'), ('A well dressed man', 'RAGU'),   # (his voice alone, before he comes in: no face, as on the PS1)
                    # the yard of the Cellar of Sand Mouse, by the job of who speaks (event 40)
                    ('Death Corps Knight', 'KNIGHT_M', 11), ('Knight', 'KNIGHT_M', 11), ('Guard', 'KNIGHT_M', 11),
-                   ('Archer', 'YUMI_M'), ('Soldier', 'MONK_M')]        # (11: portrait())
+                   ('Archer', 'YUMI_M'), ('Soldier', 'MONK_M'),
+                   # the Thieves' Fort (event 02F)
+                   ('Miluda', 'KNIGHT_W', 11), ('Death Corps Priest', 'SIRO_W'), ('Priest', 'SIRO_W'),
+                   ('Death Corps Guard', 'THIEF_M')]        # (11: portrait())
 EVENT_ALIASES = {'Lord Dycedarg': 'Dycedarg', 'Fencer of Death Corps': 'Fencer'}
 
 

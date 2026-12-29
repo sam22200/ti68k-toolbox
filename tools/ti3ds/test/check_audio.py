@@ -192,10 +192,12 @@ def story():
     # map. Dorter: Wiegraf's scene between the two and the hut's after the victory (event 025,
     # tune 57), both played whole ([ENTER] alone once their text is there). The Windmill Shed: its scene
     # on arriving at Fovoham Plains and the one after its victory (event 044, tune 63; event 04C, tune 68).
-    # The Cellar of Sand Mouse: Wiegraf's scene after its victory (event 02A, tune 54)
+    # The Cellar of Sand Mouse: Wiegraf's scene after its victory (event 02A, tune 54). The Thieves' Fort:
+    # Miluda's after its own (event 033) has sounds and no tune, as in the original
     for place, band, want in (('Sweegy Woods', 12, ['music 42', 'music 2', 'music 43', 'music 27']),
                               ('Dorter', 14, ['music 42', 'music 59', 'music 7', 'music 43', 'music 57', 'music 27']),
                               ('the Cellar of Sand Mouse', 17, ['music 42', 'music 8', 'music 43', 'music 54', 'music 27']),
+                              ("the Thieves' Fort", 18, ['music 42', 'music 10', 'music 43', 'music 27']),
                               ('the Windmill Shed', 16, ['music 63', 'music 42', 'music 11', 'music 43', 'music 68', 'music 27'])):
         for _ in range(4):
             emu.keys('SHIFT', gap=200)
@@ -227,7 +229,7 @@ def story():
                 if len(tunes) > 1 and tunes[-1] == 'music 27':
                     break
             check("Larg's scene at Igros, then the map", tunes, ['music 70', 'music 27'])
-            ti3ds_ram.TRAVEL[16] = (ti3ds_ram.IGROS, 16384, ((ti3ds_ram.FOVOHAM, 0),))
+            ti3ds_ram.TRAVEL[18] = (ti3ds_ram.IGROS, 16384, ((ti3ds_ram.FORT, 0),))
         if place != 'Dorter':
             continue
         check("Wiegraf's scene: the grip, the shove, the sword", [e for e in noises[:hut] if e in ('sfx 82', 'sfx 59', 'sfx 24', 'sfx 35', 'sfx 27', 'sfx 101', 'sfx 61')],

@@ -49,6 +49,7 @@ AC_ENTRY, AC_LEND, AC_BOTH = 208, 12, 17   # surface.inc: a pose entry, SURF_AC_
 # hole - avail = heap + 10 on Orbonne, 11432 -> 6696, and Gariland, 10632 -> 5896). With 4 the
 # model saw 6 bytes the engine had not, and forced Orbonne a set (25b+47c+72+65) it then trimmed.
 AVAIL_LOSS = 10
+MODEL = 2                        # in the cache's names: +1 when priced() or sizes() counts otherwise
 
 
 def battles(spec=SPEC):
@@ -217,13 +218,13 @@ PICK_CACHE = (32 - 1) * 208
 
 
 def sizes(fx, r):
-    """The parts of a set without a mask's part, in the order the door copies them (surface.inc
-    surf_begin: each effect's, then the sprites' when it draws with them); None with a mask's."""
-    out = []
+    """The parts of a set in the order the door copies them (surface.inc surf_begin: each effect's,
+    then the sprites' when it draws with them; the masks' last: edge, near, points, zone)."""
+    out, need = [], 0
     for f in fx:
-        if r['needs'][f] & (2 | 4 | 8 | 32):
-            return None
+        need |= r['needs'][f]
         out += [p for p in (r['part'][f], r['p_spr'] if r['spr'][f] else 0) if p and p not in out]
+    out += [r[p] for bit, p in ((2, 'p_edge'), (4, 'p_near'), (32, 'p_zpts'), (8, 'p_zone')) if need & bit]
     return [r['psize'][p] for p in out]
 
 
@@ -261,7 +262,7 @@ def worst(spec=SPEC, holes=None):
     k = key(spec)
     tag = '-'.join('%s%d' % (p, holes[p]) for p in sorted(holes))
     tag = tag and tag + '-l%d' % AVAIL_LOSS   # (the hole's draws depend on it: the cache too)
-    cache = OUT / ('worst-%s-%s%s.json' % (k, _parts_tag(), '-' + tag if tag else ''))
+    cache = OUT / ('worst%d-%s-%s%s.json' % (MODEL, k, _parts_tag(), '-' + tag if tag else ''))
     if cache.exists():
         return json.loads(cache.read_text())
     out = dict(key=k, battles=[])

@@ -112,25 +112,27 @@ def seed_file(cache):
 
 # The story battles the player travels to (their deployment step is `from_map`): from the world map
 # the walk moves the hand onto each place, enters it, and the cycle of KEYS goes on from there.
-GARILAND, MANDALIA, IGROS, SWEEGY, DORTER, FOVOHAM, ZEKLAUS = 7, 25, 3, 27, 10, 26, 29          # the save's location: the map's place + 1
+GARILAND, MANDALIA, IGROS, SWEEGY, DORTER, FOVOHAM, ZEKLAUS, FORT = 7, 25, 3, 27, 10, 26, 29, 18          # the save's location: the map's place + 1
 HAND = {(GARILAND, MANDALIA): (('LEFT', 24), ('UP', 6)), (MANDALIA, IGROS): (('UP', 26), ('LEFT', 12)),
         (IGROS, SWEEGY): (('RIGHT', 58), ('DOWN', 20)), (MANDALIA, SWEEGY): (('RIGHT', 50), ('UP', 2)),
         (SWEEGY, DORTER): (('RIGHT', 20), ('DOWN', 13)), (DORTER, ZEKLAUS): (('RIGHT', 3), ('UP', 19)),
-        (ZEKLAUS, IGROS): (('LEFT', 84), ('UP', 19)), (IGROS, FOVOHAM): (('UP', 29), ('RIGHT', 36)),   # (up first: Lenalia Plateau catches the hand)
+        (ZEKLAUS, IGROS): (('LEFT', 84), ('UP', 19)), (IGROS, FORT): (('RIGHT', 12), ('DOWN', 46)),
+        (FORT, FOVOHAM): (('RIGHT', 28), ('UP', 62)),
         # stopped on the way by a random battle
-        (SWEEGY, IGROS): (('UP', 32), ('LEFT', 54)), (MANDALIA, FOVOHAM): (('UP', 50), ('RIGHT', 28))}
+        (SWEEGY, IGROS): (('UP', 32), ('LEFT', 54)), (MANDALIA, FORT): (('RIGHT', 4), ('DOWN', 22)), (MANDALIA, FOVOHAM): (('UP', 50), ('RIGHT', 28))}
 # band: where the party stands when it may leave and the story flag set by then, then its trips: the
 # place, the flag its scenes set (on leaving or on arriving; 0: the battle waits there)
 TRAVEL = {10: (GARILAND, 2, ((MANDALIA, 8), (MANDALIA, 0))),       # (Ramza's father's scene keeps it at Gariland)
           12: (MANDALIA, 16, ((IGROS, 64), (SWEEGY, 0))),
           14: (SWEEGY, 128, ((DORTER, 0),)),
           17: (DORTER, 512, ((ZEKLAUS, 0),)),
-          16: (ZEKLAUS, 8192, ((IGROS, 16384), (FOVOHAM, 0)))}        # (8192: Wiegraf's scene after the cellar has played; 16384: Larg's at Igros)
+          18: (ZEKLAUS, 8192, ((IGROS, 16384), (FORT, 0))),        # (8192: Wiegraf's scene after the cellar has played; 16384: Larg's at Igros)
+          16: (FORT, 65536, ((FOVOHAM, 0),))}                          # (Miluda's scene after the fort has played)
 
 
 def flags(save):
-    """A save's first 16 story flags."""
-    return save[4] | save[5] << 8
+    """A save's first 24 story flags."""
+    return save[4] | save[5] << 8 | save[6] << 16
 
 
 def travel(emu, band):

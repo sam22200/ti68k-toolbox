@@ -16,8 +16,9 @@ static u8 objective_load(u8 encounter)
             if(!(mask&bit))continue;
             if((GO_TARGET(e)&bit)?unit_defs[i].team!=TEAM_ENEMY:unit_defs[i].team==TEAM_ENEMY)return 0;
             if(!st.unit[i].hp||DC_OBJ(st.unit[i].dc)||st.unit[i].dc==DC_GONE)return 0;
+            if((GO_TARGET(e)&bit)&&unit_defs[i].gfx!=UG_WIEGRAF)continue;   // named here (unit_name)
             actual=unit_name(i);expected=e+RD16(e,GO_TARGET(e)&bit?6:7);
-            do{u8 c=(u8)*actual++;if(c>='a'&&c<='z')c-=32;if(c!=*expected)return 0;}while(*expected++);
+            do if((u8)*actual++!=*expected)return 0;while(*expected++);
         }
         W->goal=e;return 1;
     }
