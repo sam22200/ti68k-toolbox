@@ -31,7 +31,7 @@ int main(int argc,char **argv)
     assert(argc==2);output=argv[1];sw_init(0);
     assert(bank&&shop&&bar_art&&bar_text&&save.n);before=save;
     malformed();
-    assert(sizeof(Save)==4024);assert(rumor_count()==3);
+    assert(sizeof(Save)==4684);assert(rumor_count()==3);
     assert(!strcmp(rumor_string(0,6),"The Death Corps"));
     // Source town masks: native locations retain the source's0..42 identities.
     for(i=0;i<LOC_N;i++){wm.at=i;assert(rumor_count()==(i==2||i==6||i==9?3:0));}

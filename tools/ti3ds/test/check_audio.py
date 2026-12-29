@@ -216,6 +216,18 @@ def story():
         if tunes[-6:-2] == ['music 7', 'music 43'] * 2:           # won by hand before Delita's first turn: its lines come after
             del tunes[-6:-4]
         check('its tunes', tunes[-len(want):], want)
+        if band == 17:                                              # Igros again, on arriving: Larg's scene (event 02D), then the map
+            emu.frames(400); listen(); del tunes[:]
+            for key, n in ti3ds_ram.HAND[ti3ds_ram.ZEKLAUS, ti3ds_ram.IGROS]:
+                emu.post(f'/hold?key={key}&down=1'); emu.frames(n); emu.post(f'/hold?key={key}&down=0'); emu.frames(4)
+            emu.frames(60); emu.keys('ENTER', gap=30)
+            for i in range(400):
+                emu.keys('ENTER', gap=80) if tunes else emu.frames(80)
+                listen()
+                if len(tunes) > 1 and tunes[-1] == 'music 27':
+                    break
+            check("Larg's scene at Igros, then the map", tunes, ['music 70', 'music 27'])
+            ti3ds_ram.TRAVEL[16] = (ti3ds_ram.IGROS, 16384, ((ti3ds_ram.FOVOHAM, 0),))
         if place != 'Dorter':
             continue
         check("Wiegraf's scene: the grip, the shove, the sword", [e for e in noises[:hut] if e in ('sfx 82', 'sfx 59', 'sfx 24', 'sfx 35', 'sfx 27', 'sfx 101', 'sfx 61')],
