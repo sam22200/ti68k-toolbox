@@ -110,6 +110,59 @@ def walking(rec):
     return rec
 
 
+HIDDEN, CLEAR = .15, .8             # the share of a body the scenery leaves in view
+
+
+def in_view(planes, x, y, depth, body):
+    """The share of a body's cells (its white outline left out) no scenery stands before, as the
+    player tests it (beats.inc: two depth layers, each with its mask); x, y: its feet in the planes."""
+    import units
+    rows, cols = planes.shape[1], planes.shape[2] * 8
+    cy, cx = np.nonzero(body)
+    cy, cx = cy + y - units.FOOT, cx + x - units.W // 2
+    ok = (cy >= 0) & (cy < rows) & (cx >= 0) & (cx < cols)
+    cy, cx = cy[ok], cx[ok]
+    behind = np.zeros(len(cy), bool)
+    for k in (2, 4):
+        behind |= (planes[k, cy, cx >> 3] > depth) & (planes[k + 1, cy, cx >> 3] & 0x80 >> (cx & 7) > 0)
+    return 1 - behind.sum() / max(1, body.sum())
+
+
+def waiting(beats, planes, frame):
+    """Who waits in another room is not drawn (the user, 2026-12-28, on 02C's Larg: « ça casse l'effet de
+    surprise »). The TI cuts the far walls lower than the PS1 and draws a hidden body's white outline, so
+    he was seen before he came in. Left out: whoever the scenery hides (under HIDDEN in view); before he first comes into
+    the clear, all that precedes the last time he is hidden; after the last time he is in the clear, all that
+    follows the first time he is hidden. The beats in which he comes out or goes hide his outline too (bit 0 of
+    the depth byte). beats: each one's actors [slot and group, face, x, y, pose], x and y in the planes;
+    frame(pose): its 208-byte record and whether it is mirrored. Returns the beats' actors."""
+    import units
+    runs, last = [], {}
+    for n, actors in enumerate(beats):
+        for a in actors:
+            slot = a[0] >> 4
+            rec, flip = frame(a[4])
+            body = np.unpackbits(np.frombuffer(rec, np.uint8)).reshape(4, units.H, units.W)[3] > 0
+            seen = in_view(planes, a[2], a[3], a[1] >> 2, body[:, ::-1] if flip else body)
+            if slot not in last or last[slot][-1][0] != n - 1:
+                last[slot] = []
+                runs.append((slot, last[slot]))
+            last[slot].append((n, seen))
+    gone, whole = set(), set()
+    for slot, run in runs:
+        hidden = [n for n, v in run if v < HIDDEN]
+        if not hidden:
+            continue
+        clear = [n for n, v in run if v >= CLEAR]
+        first, end = (clear[0], clear[-1]) if clear else (run[-1][0] + 1, -1)
+        lo = max([n for n in hidden if n < first], default=-1)
+        hi = min([n for n in hidden if n > end], default=len(beats))
+        gone |= {(n, slot) for n, v in run if n <= lo or n >= hi or v < HIDDEN}
+        whole |= {(n, slot) for n, v in run if v < 1}
+    return [[[a[0], a[1] | ((n, a[0] >> 4) in whole and a[0] & 15 == 12), *a[2:]] for a in actors if (n, a[0] >> 4) not in gone]
+            for n, actors in enumerate(beats)]
+
+
 def wide_strip(sheet, pose, flip, half):
     """A monster's left (0) or right (1) 16 x 26 strip, its feet at (32, 44) of the 64 x 64 picture."""
     import spritestudio
@@ -271,6 +324,12 @@ def compiled(sid, event, lines, bank, pool=None, part=None):
     chunks, number = pool.pick(new) if new else ([], {})
     keys = [(0x8000 if flip else 0) | (k if k < old else scene_pack.OWN | number[new[k - old]]) for k, flip in table]
 
+    held = bank_frames('ffca') + bank_frames('ffcb') + new
+    cells = np.frombuffer(planes, np.uint8).reshape(-1, w['h'], w['w'] // 8)
+    def frame(q):
+        k, flip = table[pose[q & ~WALK] if part else q & ~WALK]
+        return held[k], flip
+    beats = [[*b[:4], a, b[5]] for b, a in zip(beats, waiting([b[4] for b in beats], cells, frame))]
     blob = []
     for hold, top, x, vstep, actors, line in beats:
         speaker, text = lines[line[0]] if line else ('', '')

@@ -183,6 +183,7 @@ NUDGE = 24                 # px: a shorter move is never made
 SHOT_MIN = 2.              # s between two moves at least
 MOVE = .02                 # and 8 px of it cost this
 FLIP = .15                 # a box changes side to hide this much less of the actors
+ENTER = 6                       # an entrance out of frame, per second (02C: Larg came in headless)
 
 
 def outside(acts, wx, wy):
@@ -243,6 +244,7 @@ def shots(groups, wins, near=None):
             # is open: twice the weight (02c: Larg scrolled out for a free box)
             c += 2 * out_of([a for a in seen if not movers or a[0] >> 4 in movers])
             c += .5 * out_of([a for a in seen if movers and a[0] >> 4 not in movers])
+            c += ENTER * out_of([a for a in seen if a[0] >> 4 in b.get('enters', ())])
             if b.get('cam'):
                 c += (CARD if talk and not b.get('speaker') else CAM) * (abs(wx - b['cam'][0] + 80) + abs(wy - b['cam'][1] + 50)) / 8
             if b.get('focus') and not talk:
@@ -742,6 +744,13 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         k += 1
         while k < len(times) and times[k] < nxt - 1e-6:
             k += 1
+    # who waits behind the scenery is not on stage: no outline of him, and no window made to hold him
+    drawn = scene_stage.waiting([[(g, f, x + fx, y + fy, q) for g, f, x, y, q in b['actors']] for b in beats], p['planes'],
+                                lambda q: ((old + new)[table[q] & 0x7FFF], bool(table[q] & 0x8000)))
+    for b, acts in zip(beats, drawn):
+        b['actors'] = tuple((g, f, x - fx, y - fy, q) for g, f, x, y, q in acts)
+        here = {a[0] >> 4 for a in acts}
+        b['ends'] = tuple(tuple(a for a in e if a[0] >> 4 in here) for e in b['ends']) if b.get('ends') else b.get('ends')
     # the window per beat (its pan byte: 8 px steps across, 3 low bits of 8 rows down) and
     # the picture that holds them all, the actors in its coordinates
     # the PS1 camera at each beat (its end for a hold, a page's middle), in the frame's
@@ -764,6 +773,12 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                                       (80, 50) if b['text'] and not b['speaker'] else None)
                           for a in b['actors'])
         b['focus'] = action(b)
+    # who comes in after the start, until they first stand still: their entrance is the action
+    here, coming = {a[0] >> 4 for a in beats[0]['actors']}, set()
+    for b in beats:
+        now = {a[0] >> 4 for a in b['actors']}
+        coming = {k for k in coming if k in b['movers']} | now - here
+        b['enters'], here = set(coming), now
     # a still hold keeps the action of the nearest beat that has movers within 3 s (01c: the
     # trio stands at the top, then comes down: the window waits on them, not on the still pair)
     moving = [b for b in beats if b.get('movers')]

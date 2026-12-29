@@ -142,7 +142,7 @@ campaign-monster-formation-check:
 
 .PHONY: scene-staging-test
 scene-staging-test:                     # MS_FACE from the scene records (tools/scene_staging.py), <1 s
-	$(PY) -m unittest discover -s ../tools -p test_scene_staging.py
+	$(PY) -m unittest discover -s ../tools -p 'test_scene_*.py'
 test: scene-staging-test
 
 # THE OPENING'S OWN CHECKS (../opening `make check`; the user, 2026-12-20: "ajoute-le"): its
