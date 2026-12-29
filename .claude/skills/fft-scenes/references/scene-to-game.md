@@ -112,11 +112,12 @@ sits in **one place, `scenepilot.CUT[scene]`**; nothing is patched in the record
    `front`. Then check it **in every phase: the gesture, the lines, the wait after**. The sword on the floor came over
    Wiegraf only while someone spoke: the line's still picture put all the wide bodies at one depth
    (`scenepilot_ti.line_state`, now each at its own). A fault that shows in one phase alone is in what builds that phase.
-3. **Someone behind a pillar or a wall** is hidden whole, white outline included (`hide`); before, his outline stood on
-   the pillar. One the PS1 fades out on the spot walks on until the scenery hides him (`walk_on`, a direction and seconds).
+3. **Someone behind a pillar, a wall or a tree** is hidden whole, white outline included (`hide`, by sheet; a group of glued
+   bodies when all its people are named); before, his outline stood on the pillar. One the PS1 fades out on the spot walks on until the scenery hides him (`walk_on`, a direction and seconds).
 4. **Swords**: tip and guard measured on the PS1 picture, tip first. Two pixels read as a club; one, with the last
    2.5 pixels as a black point (`scenegroups.POINT`), reads as a sword. Same for the one left on the floor.
 5. **The flash** falls on the frame the blade goes in, not on the shout or the recoil (`flash`, seconds on the PS1's film).
+   It lasts 4 frames only in a beat that long: on a one-frame beat it is one frame (035), move it to the next held picture.
 6. **Lying bodies** go lower than a 26-row cell: `lift_of` raises them, else they stand or lose their sword.
 7. **Film it, then look at every frame around a change of pose**, not a contact sheet: a stray strip lasted one frame
    (the strips changed one frame before their place did), a body was missing for one frame (one picture decoded a frame).
@@ -125,6 +126,15 @@ sits in **one place, `scenepilot.CUT[scene]`**; nothing is patched in the record
    checking on the film. Indoors: black around, a light grey line at the picture's edge.
 9. Show it as a GIF beside the PS1 **at the real pace** (each frame's own duration): a GIF with merged frames drifted
    and made good timing look wrong.
+
+## Glued bodies and blows (035, approved 2026-12-29)
+
+- `scenepilot_ti.py S --all-groups` draws every group for the review film; the plain command draws those approved in
+  `manifest/scene_poses.json` (`groups`), and `record` never drops one of them as a passing picture.
+- A weapon the PS1 draws beside its body (Zalbag's sword) becomes the thin pointed blade by itself (`scenegroups.wielded`).
+- Two pictures the eye takes for one: `CUT[S]['same'] = {id: id kept}`. The rain a trial film must show: `CUT[S]['rain']`.
+- **`check_audio.py --story` skips a scene whose tune it does not wait for**: a scene with a tune is played whole there, else its
+  missing music goes unseen (035's tune 76).
 
 ## Traps
 

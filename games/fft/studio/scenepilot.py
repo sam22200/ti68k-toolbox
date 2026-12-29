@@ -559,7 +559,14 @@ def box(ln):
 
 # What the user chose for a scene's picture, over its record. 02A (2026-12-28, « A »): edges alone, no ringed
 # object; the slab in the middle of the room (5.3) is not on the PS1's film.
-CUT = {'02c': dict(outline=dict(edges=1, objects={}, tone='light')),                             # the user, 2026-12-28: « prend le C2 tel quel »
+CUT = {'035': dict(outline=dict(tone='light', objects={'c2.5': 'remove', 'c3.2': 'remove'},          # (they hid Alma, and the thief's fall)
+                               mix=dict(                                         # the user, 2026-12-29: « base C1 avec le
+           tone='contrast', objects=['c5.2', 'c6.5'],                                           # gate de B1 et arbres B1 »
+           areas=[[[155, 143], [155, 124], [158, 116], [164, 110], [172, 107], [180, 113], [180, 133], [167, 139]]])),
+           hide=(8, 9, 48, 100, 101, 114, 134, 1003), rain=0,                                   # behind the cypresses; the event's storm
+           flash=(16.45,),                                                                       # Zalbag's sword kills the thief
+           same={'104b7b0690': 'a64f41a4d7', '67230a7d79': 'a0ba561585', '2875cb8f3a': '3d401f2e88'}),   # glued pictures next to equal
+       '02c': dict(outline=dict(edges=1, objects={}, tone='light')),                             # the user, 2026-12-28: « prend le C2 tel quel »
        '02a': dict(trim=dict(remove=['5.3']), outline=dict(edges=1, own=True, objects={}, tone='relief'),   # the user, 2026-12-28: « go e2 »
                    # Wiegraf into the passage behind the pillar, hidden by it (the PS1 fades him there); Delita comes from behind it
                    hide=(32, 4), walk_on={32: (-26, 0, .34)},
@@ -612,7 +619,7 @@ class Stage:
             cut = dict(cut, **OPENING.get(sid, {}).get('trim', {}), **CUT.get(sid, {}).get('trim', {}))
             self.trim, self.frame = cut, dict(scenecrop.frame_on(sid, cut, self.rot), **OPENING.get(sid, {}).get('frame', {}))
         self.nx, self.nz, _ = scenecrop._geometry(self.s['map'])
-        self.outline = sc.value(sid, 'outline') or CUT.get(sid, {}).get('outline')     # the objects ringed or taken out (035's cypress)
+        self.outline = {**(sc.value(sid, 'outline') or {}), **CUT.get(sid, {}).get('outline', {})} or None     # the objects ringed or taken out (035's cypress)
         p = sc.scene_picture(sid, self.rot, trim=self.trim, outline=self.outline)
         self.grey, (self.oy, self.rows), self.diag = p['grey'], p['canvas'], p['diag']
         self.K = extract.K

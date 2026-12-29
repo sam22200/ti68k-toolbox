@@ -35,7 +35,7 @@ ships the event ships it too: `TIER_FLAG` in `tools/shop_assets.py`, `rumor_even
 | 02C | scene | Office of Igros Castle | 7 | arriving at Igros Castle | bar: rumours | in the game: on arriving at Igros after the cellar |
 | 02E | battle | Thieves Fort | 8 | arriving at Thieves Fort |  | in the game |
 | 033 | scene | Thieves Fort | 8 | follows 02E at once |  | in the game |
-| 035 | scene | Beoulve residence | 8 | follows 033 at once |  |  |
+| 035 | scene | Beoulve residence | 8 | follows 033 at once |  | in the game |
 | 037 | scene | Beoulve Residence Room | 9 | arriving at Igros Castle |  |  |
 | 039 | scene | Beoulve residence | 9 | follows 037 at once | bar: rumours |  |
 | 03B | scene | Mandalia Plains | 10 | arriving at Mandalia Plains |  |  |

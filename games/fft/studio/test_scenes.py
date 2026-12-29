@@ -694,7 +694,7 @@ assert 'carte de scène' in str(trial.trial(23, run=False)), 'no battle to try t
 # and its main objects ringed. The furniture finder misses what touches a wall or the ground's mesh (the
 # mill's chests): an empty list means « look at the picture and name them », never « there are none ».
 OWED = set()                                       # shipped before this check: only ever shrinks
-PLAIN = {'025'}                                    # the user's own choice, 2026-12-28: « 025 - go e1 », no line at all
+PLAIN = {'025', '035'}                             # the user's own choice: « 025 - go e1 » (2026-12-28), « base C1 » 035 (2026-12-29), no line at all
 EDGES_ONLY = {'044', '04c', '02a', '02c', '001', '007'}   # the user, 2026-12-28: the edges alone (« A » the mill, « C2 tel quel » 02C, « e2 » the others)
 PAINTED = {'01c'}                                  # its own painter's edges (tools/igros_scene.py)
 

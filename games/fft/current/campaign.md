@@ -53,7 +53,8 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   opens the Thieves' Fort, by Mandalia: `fftdep(1800)`, one squad of four, `fftbat(1800)` (band 18, prefix `8`, map 091 as
   route `q`, events 02F and 030: Miluda, three priests and three thieves, won when she falls, story flag 16;
   always its own effects, the storm and rare rings, 9c + 66b) and at once the
-  scene on that same battlefield (`fftscn(27)`, event 034, story flag 17), which opens Fovoham Plains. Arriving at Fovoham plays the mill before the battle (`fftscn(23)`, event 044, no flag), then
+  scene on that same battlefield (`fftscn(27)`, event 034, story flag 17), which opens Fovoham Plains, then the Beoulve
+  residence the same night (`fftscn(28)`, event 036, story flag 18, map 023, its own picture: 11.7 KB with its poses). Arriving at Fovoham plays the mill before the battle (`fftscn(23)`, event 044, no flag), then
   `fftdep(1600)` and `fftbat(1600)` (band 16, prefix `6`, map 103 as route `u`, event 046: Wiegraf, a knight, two monks,
   a chocobo; three cues one after the other; won when Wiegraf is down to 25 % of his HP; story flag 11) and at once the
   mill after it (`fftscn(24)`, event 04C, story flag 12, the chapter's `completion_flag` until the thread grows). Both

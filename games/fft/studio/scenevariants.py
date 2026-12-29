@@ -32,7 +32,7 @@ def setting(sid):
             return s['view'], s['trim'], s['outline'], s['window']
     cut = scenepilot.CUT.get(sid, {})
     return (sc.value(sid, 'view'), sc.value(sid, 'trim') or cut.get('trim'),
-            sc.value(sid, 'outline') or cut.get('outline'), sc.frame_value(sid))
+            {**(sc.value(sid, 'outline') or {}), **cut.get('outline', {})} or None, sc.frame_value(sid))
 
 
 def sheet(sid, out, zoom=3):

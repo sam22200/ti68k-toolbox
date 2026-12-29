@@ -41,6 +41,8 @@ GREYS = (25, 55, 82)
 # An outline decision's `tone`: other thresholds, and how far each pixel is pushed from its surroundings (relief: the
 # lit side of a thing whitens, its shaded side blackens). None: GREYS, the recipe's. `fft-scenes variants` shows them all.
 TONES = {'contrast': ((36, 55, 70), 0), 'light': ((13, 36, 66), 0), 'dark': ((40, 72, 92), 0), 'relief': (GREYS, 1)}
+# Its `mix`: a second tone for the objects named (`objects`, their keys) and inside `areas` (polygons, canvas pixels), what
+# the furniture finder has no name for: 035's gate. Only on the recipe's own greys, not under `edges`.
 LAYERS = 2
 RECORDS = Path(__file__).resolve().parent.parent / 'manifest' / 'scenes'
 
@@ -627,6 +629,16 @@ def rug(p, corners, light=False):
 RUG_PANE = 12             # a pane of light under this many pixels is a speck
 
 
+def mixed(mix, shape, found):
+    """Where an outline decision's `mix` puts its second tone: its objects and its areas."""
+    from PIL import Image, ImageDraw
+    im = Image.new('1', shape[::-1])
+    for area in mix.get('areas', ()):
+        ImageDraw.Draw(im).polygon([tuple(p) for p in area], fill=1)
+    ks = [k for k, o in enumerate(found[1]) if o['key'] in mix.get('objects', ())] if found else []
+    return np.array(im) | (np.isin(found[0], ks) if ks else False)
+
+
 def picture(lum, diag, cidx, pal, canvas, found=None, outlined=None):
     """The whole canvas: grey levels (0 white .. 3 black), the source colours unlit (the PS1
     reference the Studio shows), and the six planes; outlined (an outline decision) draws the
@@ -635,8 +647,11 @@ def picture(lum, diag, cidx, pal, canvas, found=None, outlined=None):
     H = lum.shape[0] // K
     small = lum.reshape(H, K, 320, K).mean((1, 3))
     bg = (lum == extract.BG).reshape(H, K, 320, K).mean((1, 3)) > .5
-    small, q = toned(small, ~bg, (outlined or {}).get('tone'))
-    g = np.where(small > q[2], 0, np.where(small > q[1], 1, np.where(small > q[0], 2, 3))).astype(np.uint8)
+    greys = lambda s, q: np.where(s > q[2], 0, np.where(s > q[1], 1, np.where(s > q[0], 2, 3))).astype(np.uint8)
+    mix = (outlined or {}).get('mix')
+    g = greys(*toned(small, ~bg, (outlined or {}).get('tone')))
+    if mix:
+        g = np.where(mixed(mix, g.shape, found), greys(*toned(small, ~bg, mix['tone'])), g)
     g[bg] = 0
     if outlined and found:
         g = outline(g, found[0], found[1], outlined)
