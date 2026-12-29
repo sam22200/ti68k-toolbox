@@ -26,7 +26,8 @@ this is the order of work, the weights to announce and the traps.
 8. **The speakers' portraits**: `common_portraits.py` `EVENT_FACES` for a face no bank holds (Teta).
 9. **The sound**: `tools/ti3ds/test/check_audio.py --story INSTALLED.t3s`, its expected tunes extended. Skill `fft-sound`.
 10. **The real game** on ti3ds-pc, from the scene before to the map after, then the shop if it changed.
-11. **Cycles** of the scene's frames under `ti-cycles` (418k at most), `packages`, `scene-test`, `scene-pack-test`, `pose-doubles-test` and the scene's
+11. **Cycles** of the scene's frames under `ti-cycles` (418k at most), on the PACKAGED set (`--arg SET`, `ffsa` and `ffsr`): `scenepilot_ti
+   measure` times the trial, without the walk's cycle (02C: 408,638 there, 416,540 packaged; 01C 440k and 02A 470k are over), `packages`, `scene-test`, `scene-pack-test`, `pose-doubles-test` and the scene's
     audio; then the card. No guard, fluidity or golden-refresh by hand: a record-only change takes the gate's fast lane, which
     runs what a scene reaches (`campaign/MERGE_GATE.md`).
 
