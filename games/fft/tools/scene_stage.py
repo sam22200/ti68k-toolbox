@@ -157,7 +157,8 @@ def waiting(beats, planes, frame):
     surprise »). The TI cuts the far walls lower than the PS1 and draws a hidden body's white outline, so
     he was seen before he came in. Left out: whoever the scenery hides (under HIDDEN in view); before he first comes into
     the clear, all that precedes the last time he is hidden; after the last time he is in the clear, all that
-    follows the first time he is hidden. The beats in which he comes out or goes hide his outline too (bit 0 of
+    follows the first time he is hidden. Whoever walks on behind a tree between two beats in the clear stays, his white
+    outline with him (the user, 2026-12-29, 039's cypress: « on le voit plus, ça fait une coupure »). The beats in which he comes out or goes hide his outline too (bit 0 of
     the depth byte). beats: each one's actors [slot and group, face, x, y, pose], x and y in the planes;
     frame(pose): its 208-byte record and whether it is mirrored. Returns the beats' actors."""
     import units
@@ -171,13 +172,26 @@ def waiting(beats, planes, frame):
             if slot not in last or last[slot][-1][0] != n - 1:
                 last[slot] = []
                 runs.append((slot, last[slot]))
-            last[slot].append((n, seen))
+            last[slot].append((n, seen, None if a[1] & 1 else a[2:4]))      # None: his record hides him whole
     gone, whole = set(), set()
     for slot, run in runs:
+        clear = [n for n, v, _ in run if v >= CLEAR]
+        # hidden while he walks from one place in the clear to another: passing
+        at = {n: (v, p) for n, v, p in run}
+        passing = set()
+        for n, v, p in run:
+            a, b = n - 1, n + 1
+            while a in at and at[a][0] < HIDDEN and at[a][1] != at[a + 1][1]:
+                a -= 1
+            while b in at and at[b][0] < HIDDEN and at[b][1] != at[b - 1][1]:
+                b += 1
+            if v < HIDDEN and p and a in at and b in at and min(at[a][0], at[b][0]) >= HIDDEN \
+                    and at[a][1] != at[a + 1][1] and at[b][1] != at[b - 1][1] and clear and clear[0] < n < clear[-1]:
+                passing.add(n)
+        run = [(n, 1 if n in passing else v) for n, v, _ in run]
         hidden = [n for n, v in run if v < HIDDEN]
         if not hidden:
             continue
-        clear = [n for n, v in run if v >= CLEAR]
         first, end = (clear[0], clear[-1]) if clear else (run[-1][0] + 1, -1)
         lo = max([n for n in hidden if n < first], default=-1)
         hi = min([n for n in hidden if n > end], default=len(beats))

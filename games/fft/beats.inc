@@ -102,6 +102,19 @@ static void opening_layout(void)
     ZE(23);
 }
 
+#ifdef BEATS_PICTURE
+// A glide's share of the way for this frame, `left` frames before its end: the frames that move are
+// spread over the whole beat (0.8 px a frame: every truncated share was 0 at first, and a walker
+// stood still 4 frames at the start of each beat). Never there before the last frame: he walks until then.
+static s16 glide_step(s16 d,u16 left)
+{
+    static const u8 spread[8]={4,0,6,2,5,1,7,3};
+    u16 a=d<0?-d:d,s=((a<<3)+spread[st.tick&7]*left)/(left<<3);
+    if(s>=a)s=a?a-1:0;
+    return d<0?-(s16)s:(s16)s;
+}
+#endif
+
 static void opening_positions(void)
 {
     const u8 *b=opening_beat(),*a=b+4;u8 i,enter=0;
@@ -137,7 +150,11 @@ static void opening_positions(void)
             // without a hold (a line) places at once
             s16 left=(s16)b[2]-(s16)st.open_clock+1;
             if(left<=1){W->feet[slot].x=x;W->feet[slot].y=y;}
+#ifdef BEATS_PICTURE
+            else{W->feet[slot].x+=glide_step(x-W->feet[slot].x,left);W->feet[slot].y+=glide_step(y-W->feet[slot].y,left);}
+#else
             else{W->feet[slot].x+=(x-W->feet[slot].x)/left;W->feet[slot].y+=(y-W->feet[slot].y)/left;}
+#endif
             continue;
         }
         if(W->feet[slot].x!=x)W->feet[slot].x+=x>W->feet[slot].x?1:-1;

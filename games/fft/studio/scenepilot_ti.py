@@ -410,9 +410,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         known.setdefault(r, k)
     new, logical, table = [], {}, []
 
-    def key_of(sheet, pid, flip):
-        if (sheet, pid, flip) in logical:
-            return logical[(sheet, pid, flip)]
+    def picture_of(sheet, pid, flip):
         s, err = ss.ti_frame(sheet, pid)
         if s is None:                      # no frame for this body: its idle pose (st.missing)
             st.missing[(sheet, pid)] = err
@@ -427,8 +425,12 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             known[rec] = len(old) + len(new)
             new.append(rec)
             k = known[rec] | (0x8000 if flip else 0)
-        logical[(sheet, pid, flip)] = len(table)
-        table.append(k)
+        return k
+
+    def key_of(sheet, pid, flip):
+        if (sheet, pid, flip) not in logical:
+            logical[(sheet, pid, flip)] = len(table)
+            table.append(picture_of(sheet, pid, flip))
         return logical[(sheet, pid, flip)]
 
     def usable(cid):
@@ -802,6 +804,8 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     # coordinates
     blank = np.flatnonzero(p['planes'].reshape(p['planes'].shape[0], p['planes'].shape[1], -1).any(axis=(0, 2)))
     top = (int(blank[0]) if len(blank) else 0) - fy
+    if isinstance(p['around'], np.ndarray):    # a sky of greys goes on over the canvas: all of it stored
+        top = -9999
     down = PAN_Y
     while True:
         ox, oy, pw, ph = frame_windows(beats, down)
@@ -822,7 +826,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         for b in beats:
             b['win'] = (b['win'][0] + dive.get('dx', 0), b['win'][1])
         x, y = beats[0]['win']
-        assert not sky and (x, y) == (ox, oy), 'the opening starts on the lowest left window'
+        assert not sky and y == oy, 'the opening comes down on the highest window'
         oy -= dive['rows']
         ph += dive['rows']
         sky = max(0, min(SKY_MAX, (top - oy) // 8 * 8, ph - 100))
@@ -882,10 +886,6 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     splits = far_pairs(st, beats, slot, ox, oy + sky)
     planes = spic.window(p['planes'], fx + ox, fy + oy + sky, pw, ph - sky, p['around']).tobytes()
     stride = pw // 8 | (ph - sky - 100) // 8 << 8 | (sky // 8 & 7) << 13 | (sky // 8 >> 3) << 6
-    # the beats' bank (opening_assets.dialogue's layout), one STORY step
-    blob = []
-    for b in beats:
-        blob.append(scene_stage.beat(b['event'], b['hold'], b['pan'] & ~7, b['vstep'], b['actors'], b['speaker'], b['text']))
     stage = dict(scene=sid, view=st.rot, trim=st.trim, outline=st.outline,
                  window=dict(x=fx + ox, y=fy + oy + sky, w=pw, h=ph - sky, sky=sky),
                  poses=[p for _, p in sorted([(k, [int(p[0]), ss.idle_pose(p[0]) if p[:2] in st.missing else p[1], bool(p[2])])
@@ -896,6 +896,14 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     rain = sp.CUT.get(st.sid, {}).get('rain')               # the first beat under the rain
     stage.update({} if rain is None else {'rain': rain})
     (out / 'stage.json').write_text(json.dumps(stage))
+    # the beats' bank (opening_assets.dialogue's layout), one STORY step: its walkers on the battle's walk, as the package's
+    walk = scene_stage.walking(stage)
+    assert len(table) == len(stage['poses'])
+    table += [picture_of(*p) for p in walk['poses'][len(table):]]
+    blob = []
+    for b, (hold, _, _, _, actors, _) in zip(beats, walk['beats']):
+        b['hold'] = hold
+        blob.append(scene_stage.beat(b['event'], hold, b['pan'] & ~7, b['vstep'], actors, b['speaker'], b['text']))
     parts = dict(rain=rain, planes=planes, stride=stride, cols=pw // 8, rows=ph - sky, pan=beats[0]['pan'],
                  block=scenes.beat_block(blob), table=table, old=len(old), new=new)
     (out / 'parts.pickle').write_bytes(pickle.dumps(parts))
@@ -1073,8 +1081,8 @@ def record(sid, log=print):
                 a[4] = r['poses'].index(a[4])
         r['beats'] += end[1]
     w = r['window']                                 # the blank rows on top are sky, never stored: a battle's bank
-    blank = sc.scene_picture(sp.part(sid)[0], r['view'], trim=r['trim'], outline=r['outline'])['blank']     # starts at its
-    up = max(0, int(np.nonzero(~blank[:, w['x']:w['x'] + w['w']].all(1))[0][0]) - w['y'])      # first drawn row (the end of 003 rises 120 rows)
+    p = sc.scene_picture(sp.part(sid)[0], r['view'], trim=r['trim'], outline=r['outline'])                 # starts at its
+    up = 0 if isinstance(p['around'], np.ndarray) else max(0, int(np.nonzero(~p['blank'][:, w['x']:w['x'] + w['w']].all(1))[0][0]) - w['y'])      # first drawn row (the end of 003 rises 120 rows)
     if up:                                          # (the camera goes down in 8-row steps: moved by 4 rows at most)
         w.update(y=w['y'] + up, h=w['h'] - (up + 4) // 8 * 8, sky=w['sky'] + (up + 4) // 8 * 8)
     for b in r['beats']:
@@ -1308,6 +1316,10 @@ def compare(sid='00d', st=None, bud=None, log=print):
     beat_at = {}
     for m in re.finditer(r'tilog: act (\d+) (\d+) (\d+) (-?\d+) (-?\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (-?\d+)', log_):
         f, beat, slot, x, y, face, lg, walk, drawn, pan, vpan = map(int, m.groups())
+        step_ = lg & scene_stage.WALK              # a walk: any of its five pictures, the beat's pose among them
+        if step_:
+            lg = next(a['pose'] for a in info['trace'][beat]['actors'] if a['slot'] == slot)
+            drawn = info['table'][lg]
         ti.setdefault(f, {})[slot] = dict(x=x, y=y, face=face, logical=lg, walk=walk, drawn=drawn, pan=pan,
                                           vpan=vpan)
         beat_at.setdefault(beat, f)

@@ -20,6 +20,8 @@ make -C games/fft/campaign scene-staging-test scene-test scene-pack-test pose-do
 2. **A name hidden for a whole scene, or in its middle**, is to be looked at on the PS1's film: is he out of sight there too?
 3. **Whoever comes in is whole, head in frame** (Larg came in headless): no « comes in out of frame » line, else say why.
 4. **Half behind a table, a chair, a pillar**: stays drawn. The rule only takes who has under 15 % in view.
+   **Walking on behind a tree or a pillar** between two places in the clear: stays too, as a white silhouette (039's Algus behind
+   the first cypress; the user, 2026-12-29: « ça fait une coupure là »).
 5. **The exit**: gone behind the scenery, or with the fade. Nobody vanishes in the open.
 
 ## The picture

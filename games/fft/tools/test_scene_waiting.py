@@ -30,6 +30,11 @@ class Waiting(unittest.TestCase):
     def test_half_behind_a_table_all_along(self):
         self.assertEqual(self.shown([64, 64, 64]), [0, 0, 0])
 
+    def test_passes_behind(self):               # walking on: his outline all along; stopping there: gone
+        self.planes[2, :, 8:], self.planes[3, :, :4] = 0, 0           # a trunk, columns 32 to 63
+        self.assertEqual(self.shown([10, 47, 100]), [0, 0, 0])
+        self.assertEqual(self.shown([10, 47, 47, 100]), [0, None, None, 0])
+
     def test_in_front(self):
         self.assertEqual(self.shown([30, 100], 50), [0, 0])
 

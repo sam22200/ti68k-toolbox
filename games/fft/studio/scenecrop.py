@@ -224,7 +224,7 @@ def preview(sid, trim, frame, outline=None, sel=None):
     K = extract.K
     r = sc._renders[(m, rot, json.dumps(trim, sort_keys=True), None)]
     cidx, pal = r[2], r[3]
-    labels, objs = p['found']
+    labels, objs = p['found'][:2]
     x0, y0 = x + w // 2 - 100, y - 10                   # 200 x 120 TI pixels, the frame inside
     big = np.full((120 * K, 200 * K, 3), 255, np.uint8)
     ya, yb, xa, xb = max(0, y0 * K), min(cidx.shape[0], (y0 + 120) * K), max(0, x0 * K), min(cidx.shape[1], (x0 + 200) * K)

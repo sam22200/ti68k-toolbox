@@ -206,7 +206,7 @@ def object_proposals(st, bud):
     A main object hiding an actor is a point for the user (basse): it is often the scene's
     furniture (00d's bed)."""
     p = sc.scene_picture(st.sid, st.rot, trim=st.trim, outline=st.outline)
-    labels, objs = p['found']
+    labels, objs = p['found'][:2]
     decided = (st.outline or {}).get('objects', {})       # ringed or taken out: nothing to propose
     K = st.K
     hides = {}
@@ -229,7 +229,7 @@ def object_proposals(st, bud):
                     h = hides.setdefault(k, {})
                     h[who] = max(h.get(who, 0), round(share, 2))
     base = sc.scene_picture(st.sid, st.rot, trim=dict(view=st.rot))       # the uncut view, same objects found
-    bl, bo = base['found']
+    bl, bo = base['found'][:2]
     full = {o['key']: int((bl == k).sum()) for k, o in enumerate(bo)}
     out = []
     for k, o in enumerate(objs):

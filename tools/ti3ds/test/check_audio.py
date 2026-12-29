@@ -222,12 +222,12 @@ def story():
         if band == 18:
             check("the residence: the riders, the four steps, Zalbag's sword, the fall, Dycedarg's", [e for e in noises[hut:] if e in ('sfx 40', 'sfx 65', 'sfx 24', 'sfx 68', 'sfx 83')],
                   ['sfx 40', 'sfx 65', 'sfx 65', 'sfx 65', 'sfx 65', 'sfx 24', 'sfx 68', 'sfx 83'])
-        # Igros again, on arriving: Larg's scene (event 02D) after the cellar, Dycedarg's room (event 038) after the
-        # fort, then the map
-        igros = {17: ("Larg's scene", 18, 16384, ti3ds_ram.FORT),
-                 18: ("Dycedarg's room", 16, 262144, ti3ds_ram.FOVOHAM)}.get(band)
+        # Igros again, on arriving: Larg's scene (event 02D) after the cellar, Dycedarg's room (event 038) then the residence at
+        # dusk (event 03A, tune 68) after the fort, then the map
+        igros = {17: ("Larg's scene", 18, 16384, ti3ds_ram.FORT, ['music 70']),
+                 18: ("Dycedarg's room and the dusk", 16, 524288, ti3ds_ram.FOVOHAM, ['music 70', 'music 68'])}.get(band)
         if igros:
-            scene, after, flag, place_after = igros
+            scene, after, flag, place_after, heard_ = igros
             for _ in range(8):                                      # a random battle met on the way is won, the way taken again
                 emu.frames(400); listen(); del tunes[:]
                 for key, n in ti3ds_ram.HAND[ti3ds_story.variable(emu, 'ffsave')[ti3ds_story.LOC], ti3ds_ram.IGROS]:
@@ -248,7 +248,7 @@ def story():
                         break
                 if 'music 42' not in tunes:
                     break
-            check(f'{scene} at Igros, then the map', tunes, ['music 70', 'music 27'])
+            check(f'{scene} at Igros, then the map', tunes, heard_ + ['music 27'])
             ti3ds_ram.TRAVEL[after] = (ti3ds_ram.IGROS, flag, ((place_after, 0),))
         if place != 'Dorter':
             continue

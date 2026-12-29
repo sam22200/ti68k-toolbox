@@ -17,6 +17,7 @@ taste of ours. A picture that breaks a **mandatory** line is not shown as finish
 | **Secondary objects outlined** (chair, crate, stool) | scenes | proposed scene by scene; the user decides |
 | **The outer edge follows one rule on battle maps and scenes** (below): solid line, black foot, nothing beside water | every view of every map **and every story scene** | **mandatory** (2026-12-27) |
 | **Black around an indoor scene**, with a light grey line round the room; white around an outdoor scene and any map also fought on (below) | story scenes | **mandatory** (2026-12-28) |
+| **A graded sky** (sunset, evening) instead of the white (below) | outdoor story scenes | proposed scene by scene; the user decides (2026-12-29) |
 | Windows, doors, carpets, wall panels | scenes | proposed only when it helps |
 | **White outline around every character** | everywhere | **mandatory** |
 | **The camera turns and scrolls** on a scene played on a ripped battle map, as the original's does (below) | story scenes on battle maps | **mandatory** (2026-12-28) |
@@ -58,6 +59,21 @@ taste of ours. A picture that breaks a **mandatory** line is not shown as finish
   included, since black needs none, and **one light grey line round what it draws** (picked over none, dark grey and white).
   A battle map stays white, in battle and in its scenes: tried black on Gariland, « ça fait pas beau ». **Ask again for a
   battle fought indoors.** Black behind people shows what white hid: film the scene and look at every body.
+- **A graded sky, proposed on outdoor scenes** (the user, 2026-12-29, on 039: « franchement c'est vraiment stylé, pour
+  certaines scènes extérieures on pourrait le proposer »). Propose it when the PS1 shows a sky (sunset, evening, dawn),
+  above all when the camera goes up or comes down; show it beside the white one. What they chose:
+  - the fine 8 x 8 weave, over the plain dots and the bands;
+  - **hardly any black, much dark grey**, then short fringes of light grey and white: black is « bizarre » by day. A night
+    scene may take more, asked first;
+  - fixed to the scenery, not to the screen: dark over the roofs, **white at ground level**, so that the people talk in
+    front of white and light grey. A dark roof against the dark half gets a white line (automatic).
+  How: the scene's `outline`, `sky=[[row, grey], ...]` from the top down (`scene_picture.sky`; 039's in `scenepilot.CUT`).
+  Painted offline, no cycle: 333 bytes on 039, and 12 KB more of RAM while it plays, for the rows above the scenery.
+  - **On a battle map's scene too** (the user, the same day: « reprendre cette idée de soleil couchant », Mandalia's evening
+    with Ramza and Delita), when no battle comes right before or after it and a loading screen separates them: a map must not
+    change its sky from the scene to its fight. **Not built yet.** Its picture is the battle's own bank and is never
+    stored twice, so the sky has to be painted by the scene player over the blank, once, while loading; to settle then: the
+    blank told from the white ground, and the low-poly turn between two views. The battle itself keeps its white.
 - **A wall cut for the view leaves no slab in the air**: 00D shipped with the top of a cut wall floating, white on white,
   over two people by the bed; seen only once the surroundings were black (`extract.trimmed`, `caps`, 2026-12-28).
 - A scene with a painter of its own (`tools/igros_scene.py`) takes its outer edge from the look kit too
@@ -166,3 +182,4 @@ chapel (001) and the Academy (007) take the edges alone (`EDGES_ONLY`; « e2 »:
 (025) takes « e1 », no line at all (`PLAIN`), its own carpet instead of the drawn one. The Beoulve residence (035,
 2026-12-29) is `PLAIN` too: light tone, its gate and trees contrasted.
 Dycedarg's room (037, the same day, « E3 ») takes edges, objects and tone `relief`: the whole sheet, bed ringed in white.
+The residence's terrace at dusk (039, the same day, « E2 ») takes the edges alone, tone `relief`; its flat ground in B1's greys (`mix`'s `ground`), its graded sky.

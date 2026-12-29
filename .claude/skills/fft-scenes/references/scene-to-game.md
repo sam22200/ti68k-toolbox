@@ -147,6 +147,16 @@ sits in **one place, `scenepilot.CUT[scene]`**; nothing is patched in the record
 - **Read an event pose on the PS1 enlarged before naming it**: the "eyes shut" one was him raising his head, his eye lost by
   the conversion. A lost eye goes back by `fft-sprites pixels PERSON POSE y,x,g`.
 
+## People who leave a terrace (039, approved 2026-12-29)
+
+- **A walker the PS1 lets out where the TI's picture ends** walks on another way: `CUT[S]['walk_on']`, a fourth value is the
+  second from which the PS1's way is dropped.
+- **The trial film walks as the package does** (`scene_stage.walking` in both): it did not, and the user saw Delita slide
+  in a film whose package walked. A walk under a pixel a frame moves in evenly spread frames (`beats.inc`, `glide_step`).
+- **A gesture the PS1 makes in one pixel** is unseen here: `CUT[S]['play']` plays it larger and more times (Ramza's cough,
+  head up and down twice).
+- A graded sky (`outline`'s `sky`): skill `fft-visual-design`. Its rows over the scenery are stored, not filled.
+
 ## Traps
 
 - **A second scene at a place already visited** (02C at Igros after 01A): its `STORY` entry counts only once its own flag shows it
