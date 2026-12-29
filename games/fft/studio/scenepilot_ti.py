@@ -818,6 +818,9 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     # picture, then the window down to it over the second beat's hold
     dive = sp.OPENING.get(st.sid) if st.part == st.sid else None
     if dive:
+        ox += dive.get('dx', 0)
+        for b in beats:
+            b['win'] = (b['win'][0] + dive.get('dx', 0), b['win'][1])
         x, y = beats[0]['win']
         assert not sky and (x, y) == (ox, oy), 'the opening starts on the lowest left window'
         oy -= dive['rows']
@@ -835,8 +838,8 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         # a row a tick at most, and half as long again as the PS1's at most: no long empty sky
         most = int((gone - go) * TI_HZ * 1.5) // 8 * 8
         rows = max(-most, min(most, rows))
-        if dive:
-            rows = -dive['rows']               # 001: back up the picture the descent stored
+        if dive and rows < 0:
+            rows = -dive['rows']               # 001: back up the picture the descent stored (037 goes down, as its PS1's)
         elif sp.CUT.get(st.sid, {}).get('climb'):      # until the map is out of sight (the user, 2026-12-28), further than the PS1's
             rows = -((beats[-1]['win'][1] + 100 - top + 7) // 8 * 8)
         while rows < 0 and (oy - (beats[-1]['win'][1] + rows) + ph > ROWS_MAX + SKY_MAX

@@ -566,6 +566,10 @@ CUT = {'035': dict(outline=dict(tone='light', objects={'c2.5': 'remove', 'c3.2':
            hide=(8, 9, 48, 100, 101, 114, 134, 1003), rain=0,                                   # behind the cypresses; the event's storm
            flash=(16.45,),                                                                       # Zalbag's sword kills the thief
            same={'104b7b0690': 'a64f41a4d7', '67230a7d79': 'a0ba561585', '2875cb8f3a': '3d401f2e88'}),   # glued pictures next to equal
+       # the user, 2026-12-29: « E3 »
+       '037': dict(outline=dict(edges=1, tone='relief', objects={**dict.fromkeys(('3.4', '3.7', '6.1', '6.2', '6.3', 'm2.8', 'm5.8'), 'white'), 't3.3': 'light'}),
+                   keep={(9, 'E25:211')},                 # Dycedarg, his eyes shut
+                   rooted=(4, 48)),                       # the PS1 nudges them by a few pixels, without a step
        '02c': dict(outline=dict(edges=1, objects={}, tone='light')),                             # the user, 2026-12-28: « prend le C2 tel quel »
        '02a': dict(trim=dict(remove=['5.3']), outline=dict(edges=1, own=True, objects={}, tone='relief'),   # the user, 2026-12-28: « go e2 »
                    # Wiegraf into the passage behind the pillar, hidden by it (the PS1 fades him there); Delita comes from behind it
@@ -600,7 +604,10 @@ OPENING = {'001': dict(rows=80, ticks=3, still=16, ps1=(440, 690), trim=dict(hma
            # out of sight at the end (user 2026-12-28: « démarrer au-dessus de la map »)
            '044': dict(rows=184, ticks=1, still=8, ps1=(0, 60), trim=dict(hmax=40)),
            # (on 044's frame, 5 rows lower than its own: one picture for both)
-           '04c': dict(rows=184, ticks=1, still=8, ps1=(0, 60), trim=dict(hmax=40), frame=dict(y=86))}
+           '04c': dict(rows=184, ticks=1, still=8, ps1=(0, 60), trim=dict(hmax=40), frame=dict(y=86)),
+           # Dycedarg's room, whole as the PS1 shows it, from the black above it down to the bed
+           # (dx: 8 pixels right of the PS1's centre, or its right wall is cut)
+           '037': dict(rows=168, dx=8, ticks=1, still=8, ps1=(0, 48), trim=dict(walls=[2, 0], hmax=40, lids=True))}
 
 
 class Stage:
@@ -652,6 +659,10 @@ class Stage:
         seqs = {i['id']: i['seq'] for i in ss.sheets()}
         self.tr = {cid: seen_from(self.rot, v, seqs[self.who[cid]['sheet']]) if self.who[cid]['sheet'] in seqs else v
                    for cid, v in self.tr.items()}
+        for cid, v in self.tr.items():
+            if self.who[cid]['sheet'] in CUT.get(sid, {}).get('rooted', ()):
+                for a in v:
+                    a.update({k: v[0][k] for k in ('x', 'z')})
         self.lines = [dict(ln, t=clk(ln['f'] / T60)) for ln in self.track['lines'] if ev is None or ln['event'] == ev]
         self.lines = [ln for ln in self.lines if ln['t'] is not None or not shot_of(self.part)]
         for v in self.tr.values():              # one who fades out on the PS1 walks on until hidden: (dx, dz, seconds)
