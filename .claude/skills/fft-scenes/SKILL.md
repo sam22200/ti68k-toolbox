@@ -208,6 +208,6 @@ would visit in turn, take `"split": true` in `encounters.json`; the camera never
 
 ## State (2026-12-28)
 
-In the game, from their stage records: 001, 00D, 018, 01A, 01C (its water moving), 021 (its rain), 025, 02A, 044, 04C. The other scenes of chapter I
+In the game, from their stage records: 001, 00D, 018, 01A, 01C (its water moving), 021 (its rain), 025, 02A, 02C, 044, 04C. The other scenes of chapter I
 play as films and were reviewed; they enter one by one, with the user.
 **A scene on a map that is fought on carries no picture**: the player reads the battle's own view (018, 021).

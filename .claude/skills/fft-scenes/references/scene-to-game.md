@@ -127,6 +127,10 @@ sits in **one place, `scenepilot.CUT[scene]`**; nothing is patched in the record
 
 ## Traps
 
+- **A second scene at a place already visited** (02C at Igros after 01A): its `STORY` entry counts only once its own flag shows it
+  (`worldmap.c` `story`). Without that the party could not leave Igros after 01A: `map-test` walks both ways, keep it so.
+- **The headless walk's hand** (`ti3ds_ram.HAND`): a place on the way catches it (Lenalia, before Fovoham). Go round it, and give the
+  way from each field where a random battle can stop the party.
 - **`fftscn_pc` does not follow the `.inc` files**: `make -B`, or the film shows yesterday's code.
 - **A film of ti3ds can show the two greys swapped for 0.3 s**: TiEmu's guess of the light and dark planes over a
   window of 16 copies (`gscales.c`), not the game. Judge greys on `scene_film.py`'s film.

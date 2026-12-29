@@ -32,7 +32,7 @@ ships the event ships it too: `TIER_FLAG` in `tools/shop_assets.py`, `rumor_even
 | 025 | scene | Broke down shed - Wooden building | 5 | follows 021 at once |  | in the game |
 | 027 | battle | Cellar of Sand Mouse | 6 | arriving at Zeklaus Desert |  | in the game: on arriving at Zeklaus Desert |
 | 02A | scene | Broke down shed - Stone building | 6 | follows 027 at once | shops: tier 3 | in the game |
-| 02C | scene | Office of Igros Castle | 7 | arriving at Igros Castle | bar: rumours |  |
+| 02C | scene | Office of Igros Castle | 7 | arriving at Igros Castle | bar: rumours | in the game: on arriving at Igros after the cellar |
 | 02E | battle | Thieves Fort | 8 | arriving at Thieves Fort |  |  |
 | 033 | scene | Thieves Fort | 8 | follows 02E at once |  |  |
 | 035 | scene | Beoulve residence | 8 | follows 033 at once |  |  |
