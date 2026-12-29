@@ -247,15 +247,17 @@ enum { SC_SHOP = 3, SC_BAR = 9, SC_MET = 12, MET_SOUND = 16, MAP_NOTE_SAVED = 4 
 static int map(void)
 {
     static const uint8_t tune[12] = { T_MAP, T_MAP, T_SHOP, T_SHOP, T_SHOP, T_OFFICE, T_OFFICE, T_OFFICE, T_FUR, T_BAR, T_BAR, T_BAR };
-    static int calm;
+    static int calm, came;
     int sc = N(Map__screen), result = (int)au_rd16(s + L_Map__result), was = old[L_Map__result] << 8 | old[L_Map__result + 1];
     calm = sc == O(Map__screen) ? calm + 1 : 0;      /* its fade draws with the screen that is left (worldmap.c) */
-    if (sc == SC_MET) { au_play(0, 60); key = TIKEY_VOID; return calm == MET_SOUND ? S_LEAVE : 0; }
+    if (sc == SC_MET) { came = 0; au_play(0, 60); key = TIKEY_VOID; return calm == MET_SOUND ? S_LEAVE : 0; }
     if (!result && sc < 12 && calm >= 6) au_play(sc == SC_SHOP && N(Map__fur) ? T_FUR : tune[sc], 16);
     if (money && old_money != au_rd32(money)) { jot("gils : %u -> %u", (unsigned)old_money, (unsigned)au_rd32(money)); return S_GIL; }
+    if (O(Map__moving) && !N(Map__moving)) came = 1;   /* the arrival waits: the game saves before it says a battle is met */
+    if (result) came = 0;
     if (result != was) return result >= 100 ? S_LEAVE : S_CONFIRM;
     if (au_won && !result && calm >= 6) { au_won = 0; return S_PATH; }   /* wldcore_menu_step_map_path_level: a way opens, after a won battle */
-    if (O(Map__moving) && !N(Map__moving)) return S_ARRIVE;
+    if (came && ++came > 8) { came = 0; return S_ARRIVE; }
     if (UP(Map__note)) return N(Map__note) == MAP_NOTE_SAVED ? S_DONE : S_REFUSED;
     if (UP(Map__help) || UP(Map__detail) || UP(Map__who)) return S_HELP;
     if (N(Map__moving)) return O(Map__moving) ? 0 : answer();
