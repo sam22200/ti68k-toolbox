@@ -193,25 +193,26 @@ def story():
     # tune 57), both played whole ([ENTER] alone once their text is there). The Windmill Shed: its scene
     # on arriving at Fovoham Plains and the one after its victory (event 044, tune 63; event 04C, tune 68).
     # The Cellar of Sand Mouse: Wiegraf's scene after its victory (event 02A, tune 54). The Thieves' Fort:
-    # Miluda's after its own (event 033) has sounds and no tune, as in the original
+    # Miluda's after its own (event 033) has sounds and no tune, as in the original, then the Beoulve
+    # residence's (event 035, tune 76), both played whole
     for place, band, want in (('Sweegy Woods', 12, ['music 42', 'music 2', 'music 43', 'music 27']),
                               ('Dorter', 14, ['music 42', 'music 59', 'music 7', 'music 43', 'music 57', 'music 27']),
                               ('the Cellar of Sand Mouse', 17, ['music 42', 'music 8', 'music 43', 'music 54', 'music 27']),
-                              ("the Thieves' Fort", 18, ['music 42', 'music 10', 'music 43', 'music 27']),
+                              ("the Thieves' Fort", 18, ['music 42', 'music 10', 'music 43', 'music 76', 'music 27']),
                               ('the Windmill Shed', 16, ['music 63', 'music 42', 'music 11', 'music 43', 'music 68', 'music 27'])):
         for _ in range(4):
             emu.keys('SHIFT', gap=200)
         emu.frames(400); listen(); del tunes[:], noises[:]
         check(f'the way to {place}', [str(ti3ds_ram.travel(emu, band))], ['True'])
-        won, hut = False, 0
+        won, hut, over = False, 0, False
         for i in range(1, 400):
             emu.state = None
             if emu.find_state() is None:
-                won = False
+                over |= won and band == 18; won = False
             elif not won and emu.read('open_stage') == 0 and emu.read('banner') and not emu.read('end'):
                 emu.frames(120); poke('end', 1); won = True
-            emu.keys(ti3ds_story.KEYS[i % 4] if tunes[-1:] not in (['music 59'], ['music 57'], ['music 63'], ['music 68'], ['music 54']) else 'ENTER', gap=30); listen()
-            if tunes[-1:] == ['music 57'] and not hut:
+            emu.keys(ti3ds_story.KEYS[i % 4] if not over and tunes[-1:] not in (['music 59'], ['music 57'], ['music 63'], ['music 68'], ['music 54']) else 'ENTER', gap=30); listen()
+            if tunes[-1:] in (['music 57'], ['music 76']) and not hut:
                 hut = len(noises)
             if tunes[-1:] == ['music 27']:
                 break
@@ -230,6 +231,9 @@ def story():
                     break
             check("Larg's scene at Igros, then the map", tunes, ['music 70', 'music 27'])
             ti3ds_ram.TRAVEL[18] = (ti3ds_ram.IGROS, 16384, ((ti3ds_ram.FORT, 0),))
+        if band == 18:
+            check("the residence: the riders, the four steps, Zalbag's sword, the fall, Dycedarg's", [e for e in noises[hut:] if e in ('sfx 40', 'sfx 65', 'sfx 24', 'sfx 68', 'sfx 83')],
+                  ['sfx 40', 'sfx 65', 'sfx 65', 'sfx 65', 'sfx 65', 'sfx 24', 'sfx 68', 'sfx 83'])
         if place != 'Dorter':
             continue
         check("Wiegraf's scene: the grip, the shove, the sword", [e for e in noises[:hut] if e in ('sfx 82', 'sfx 59', 'sfx 24', 'sfx 35', 'sfx 27', 'sfx 101', 'sfx 61')],
