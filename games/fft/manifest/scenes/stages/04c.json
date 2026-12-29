@@ -1,5 +1,6 @@
 {
 "scene":"04c",
+"run":[4],
 "view":1,
 "trim":{"view":1,"walls":[1,1],"hmax":40,"caps":true},
 "outline":{"edges":1,"objects":{}},

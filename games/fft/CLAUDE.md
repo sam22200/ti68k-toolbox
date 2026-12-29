@@ -60,6 +60,7 @@ first heading is its entry here, so make it say what the file is for.
 - [fft-monsters](../../.claude/skills/fft-monsters/SKILL.md) -- FFT monsters: sizes, cost, and how to keep them fast
 - [fft-scenes](../../.claude/skills/fft-scenes/SKILL.md) -- FFT story scenes
   - [column-storage.md](../../.claude/skills/fft-scenes/references/column-storage.md) -- Pictures stored by columns (scenes and battle views, 2026-12-23)
+  - [film-checks.md](../../.claude/skills/fft-scenes/references/film-checks.md) -- Checks on a scene's film, before showing it to the user
   - [scene-to-game.md](../../.claude/skills/fft-scenes/references/scene-to-game.md) -- One scene, from the approved film to the game
   - [story-triggers.md](../../.claude/skills/fft-scenes/references/story-triggers.md) -- When every scene and story battle starts, chapters I to IV
 - [fft-sound](../../.claude/skills/fft-sound/SKILL.md) -- FFT sound: every new screen gets its music

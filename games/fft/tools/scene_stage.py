@@ -30,6 +30,7 @@ A scene on a map that is fought on has a record a shot, one per view of the orig
 ffs0 (Orbonne's chapel, tools/scenes.py) is made here, with ffsq, the poses the common banks
 (ffca, ffcb) do not hold."""
 import json
+import math
 import re
 import struct
 import sys
@@ -86,28 +87,104 @@ def shots(sid):
 
 
 WALK = 0x8000                       # a beat's pose word: the first of a walk's five pictures (scene.c)
+STROLL = 0x4000                     # with WALK: the slow walk, its cycle twice as long
+POSE = 0x3FFF                       # the pose itself
+PACE, RUNS = 1.1, .9                # px a tick: the most a walker does, the least a runner does
 
 
 def walking(rec):
     """The record with its walkers on the battle's own walk (user 2026-12-28: the Academy's knight
     slid away): a beat that moves an actor who wears a picture of the walk (9-13 from the front,
-    14-18 from behind) names the five pictures' first one, and the player plays the cycle."""
+    14-18 from behind) names the five pictures' first one, and the player plays the cycle.
+    People walk slowly in the scenes (the user, 2026-12-29: 02C's Larg « semble marcher super excité »):
+    the original's TYPE1.SEQ 0x1C takes 56 ticks at 60 Hz a cycle, the walk on the idle (6, 7) 64, where
+    the battle's 0x18 takes 28. So the slow cycle, and a beat too short for the way is held longer; only
+    the sheets the record names in 'run' (who wears 0x18-0x1B in the PS1 trace) run when they go fast."""
     rec = json.loads(json.dumps(rec))
-    five, at = {}, {}
+    five, at, walks, on, run = {}, {}, [], {}, rec.get('run', [])
     for b in rec['beats'][:rec['turn']['from'] if 'turn' in rec else None]:
-        now = {a[0] >> 4: (a[2], a[3]) for a in b[4]}
+        now = {a[0] >> 4: (a[2], a[3], rec['poses'][a[4]][0]) for a in b[4]}
+        hold = b[0]
+        was, on = on, {}
         for a in b[4]:
             sheet, pose, flip, *body = rec['poses'][a[4]]
-            x, y = at.get(a[0] >> 4, now[a[0] >> 4])
-            if b[0] < 2 or body or not str(pose).isdigit() or not 9 <= int(pose) <= 18 or abs(a[2] - x) + abs(a[3] - y) < 3:
+            x, y, who = at.get(a[0] >> 4, now[a[0] >> 4])
+            if hold < 2 or who != sheet or body or not str(pose).isdigit() or not 9 <= int(pose) <= 18 or abs(a[2] - x) + abs(a[3] - y) < 3:
                 continue
             key = sheet, int(pose) < 14, flip
             if key not in five:
                 five[key] = len(rec['poses'])
                 rec['poses'] += [[sheet, str(p + (9 if key[1] else 14)), flip] for p in range(5)]
             a[4] = WALK | five[key]
+            far = max(abs(a[2] - x), abs(a[3] - y))
+            if sheet not in run:
+                a[4] |= STROLL
+                b[0] = max(b[0], math.ceil(far / PACE))
+                continue
+            on[a[0] >> 4] = walk = was.get(a[0] >> 4) or [0, 0, []]
+            walks += [walk] if not walk[2] else []
+            walk[0] += hold
+            walk[1] += far
+            walk[2].append(a)
         at = now
+    for ticks, far, actors in walks:
+        if far < RUNS * ticks:
+            for a in actors:
+                a[4] |= STROLL
     return rec
+
+
+HIDDEN, CLEAR = .15, .8             # the share of a body the scenery leaves in view
+
+
+def in_view(planes, x, y, depth, body):
+    """The share of a body's cells (its white outline left out) no scenery stands before, as the
+    player tests it (beats.inc: two depth layers, each with its mask); x, y: its feet in the planes."""
+    import units
+    rows, cols = planes.shape[1], planes.shape[2] * 8
+    cy, cx = np.nonzero(body)
+    cy, cx = cy + y - units.FOOT, cx + x - units.W // 2
+    ok = (cy >= 0) & (cy < rows) & (cx >= 0) & (cx < cols)
+    cy, cx = cy[ok], cx[ok]
+    behind = np.zeros(len(cy), bool)
+    for k in (2, 4):
+        behind |= (planes[k, cy, cx >> 3] > depth) & (planes[k + 1, cy, cx >> 3] & 0x80 >> (cx & 7) > 0)
+    return 1 - behind.sum() / max(1, body.sum())
+
+
+def waiting(beats, planes, frame):
+    """Who waits in another room is not drawn (the user, 2026-12-28, on 02C's Larg: « ça casse l'effet de
+    surprise »). The TI cuts the far walls lower than the PS1 and draws a hidden body's white outline, so
+    he was seen before he came in. Left out: whoever the scenery hides (under HIDDEN in view); before he first comes into
+    the clear, all that precedes the last time he is hidden; after the last time he is in the clear, all that
+    follows the first time he is hidden. The beats in which he comes out or goes hide his outline too (bit 0 of
+    the depth byte). beats: each one's actors [slot and group, face, x, y, pose], x and y in the planes;
+    frame(pose): its 208-byte record and whether it is mirrored. Returns the beats' actors."""
+    import units
+    runs, last = [], {}
+    for n, actors in enumerate(beats):
+        for a in actors:
+            slot = a[0] >> 4
+            rec, flip = frame(a[4])
+            body = np.unpackbits(np.frombuffer(rec, np.uint8)).reshape(4, units.H, units.W)[3] > 0
+            seen = in_view(planes, a[2], a[3], a[1] >> 2, body[:, ::-1] if flip else body)
+            if slot not in last or last[slot][-1][0] != n - 1:
+                last[slot] = []
+                runs.append((slot, last[slot]))
+            last[slot].append((n, seen))
+    gone, whole = set(), set()
+    for slot, run in runs:
+        hidden = [n for n, v in run if v < HIDDEN]
+        if not hidden:
+            continue
+        clear = [n for n, v in run if v >= CLEAR]
+        first, end = (clear[0], clear[-1]) if clear else (run[-1][0] + 1, -1)
+        lo = max([n for n in hidden if n < first], default=-1)
+        hi = min([n for n in hidden if n > end], default=len(beats))
+        gone |= {(n, slot) for n, v in run if n <= lo or n >= hi or v < HIDDEN}
+        whole |= {(n, slot) for n, v in run if v < 1}
+    return [[[a[0], a[1] | ((n, a[0] >> 4) in whole and a[0] & 15 == 12), *a[2:]] for a in actors if (n, a[0] >> 4) not in gone]
+            for n, actors in enumerate(beats)]
 
 
 def wide_strip(sheet, pose, flip, half):
@@ -249,7 +326,7 @@ def compiled(sid, event, lines, bank, pool=None, part=None):
     if part:
         beats = beats[part]
         pose = {k: n for n, k in enumerate(sorted({k for b in beats for a in b[4]
-                                                 for k in (range(a[4] & ~WALK, (a[4] & ~WALK) + 5) if a[4] & WALK else [a[4]])}))}
+                                                 for k in (range(a[4] & POSE, (a[4] & POSE) + 5) if a[4] & WALK else [a[4]])}))}
         table = [table[k] for k in pose]
         kept = sorted({k for k, _ in table if k >= old})
         table = [(k if k < old else old + kept.index(k), flip) for k, flip in table]
@@ -271,12 +348,18 @@ def compiled(sid, event, lines, bank, pool=None, part=None):
     chunks, number = pool.pick(new) if new else ([], {})
     keys = [(0x8000 if flip else 0) | (k if k < old else scene_pack.OWN | number[new[k - old]]) for k, flip in table]
 
+    held = bank_frames('ffca') + bank_frames('ffcb') + new
+    cells = np.frombuffer(planes, np.uint8).reshape(-1, w['h'], w['w'] // 8)
+    def frame(q):
+        k, flip = table[pose[q & POSE] if part else q & POSE]
+        return held[k], flip
+    beats = [[*b[:4], a, b[5]] for b, a in zip(beats, waiting([b[4] for b in beats], cells, frame))]
     blob = []
     for hold, top, x, vstep, actors, line in beats:
         speaker, text = lines[line[0]] if line else ('', '')
         shown = rec.get('speakers', {})
         speaker = shown.get(str(line[0]), shown.get(speaker, speaker)) if line else ''
-        actors = [a[:4] + [a[4] & WALK | pose[a[4] & ~WALK]] for a in actors] if part else actors
+        actors = [a[:4] + [a[4] & ~POSE | pose[a[4] & POSE]] for a in actors] if part else actors
         blob.append(beat(event & 0x3F | top << 7 & 0x80 | (top & 2) << 5, hold, x, vstep, actors, ascii_text(speaker),
                          ascii_text(text)[line[1]:line[2]] if line else ''))
     script = scene_pack.script(scenes.beat_block(blob), keys, bank if new else '', chunks, len(planes))

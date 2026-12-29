@@ -559,7 +559,8 @@ def box(ln):
 
 # What the user chose for a scene's picture, over its record. 02A (2026-12-28, « A »): edges alone, no ringed
 # object; the slab in the middle of the room (5.3) is not on the PS1's film.
-CUT = {'02a': dict(trim=dict(remove=['5.3']), outline=dict(edges=1, own=True, objects={}, tone='relief'),   # the user, 2026-12-28: « go e2 »
+CUT = {'02c': dict(outline=dict(edges=1, objects={}, tone='light')),                             # the user, 2026-12-28: « prend le C2 tel quel »
+       '02a': dict(trim=dict(remove=['5.3']), outline=dict(edges=1, own=True, objects={}, tone='relief'),   # the user, 2026-12-28: « go e2 »
                    # Wiegraf into the passage behind the pillar, hidden by it (the PS1 fades him there); Delita comes from behind it
                    hide=(32, 4), walk_on={32: (-26, 0, .34)},
                    # Gustav raises his sword, leaps, charges, is run through and falls; Wiegraf's own poses, his sword

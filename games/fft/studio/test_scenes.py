@@ -695,7 +695,7 @@ assert 'carte de scène' in str(trial.trial(23, run=False)), 'no battle to try t
 # mill's chests): an empty list means « look at the picture and name them », never « there are none ».
 OWED = set()                                       # shipped before this check: only ever shrinks
 PLAIN = {'025'}                                    # the user's own choice, 2026-12-28: « 025 - go e1 », no line at all
-EDGES_ONLY = {'044', '04c', '02a', '001', '007'}   # the user, 2026-12-28: the edges alone (« A » the mill, « e2 » the others)
+EDGES_ONLY = {'044', '04c', '02a', '02c', '001', '007'}   # the user, 2026-12-28: the edges alone (« A » the mill, « C2 tel quel » 02C, « e2 » the others)
 PAINTED = {'01c'}                                  # its own painter's edges (tools/igros_scene.py)
 
 
@@ -709,8 +709,8 @@ def unruled(sid, rec):
 
 assert unruled('02a', dict(outline=None)) == 'edges'
 assert unruled('02a', dict(outline=dict(edges=1, objects={}))) is None
-assert unruled('02c', dict(outline=dict(edges=1, objects={}))) == 'main objects'
-assert unruled('02c', dict(outline=dict(edges=1, objects={'1.1': 'black'}))) is None
+assert unruled('01a', dict(outline=dict(edges=1, objects={}))) == 'main objects'
+assert unruled('01a', dict(outline=dict(edges=1, objects={'1.1': 'black'}))) is None
 stages_ = {f.stem: json.loads(f.read_text()) for f in (Path(sc.__file__).parent.parent / 'manifest/scenes/stages').glob('*.json')}
 lacks_ = {k: unruled(k, r) for k, r in stages_.items() if unruled(k, r)}
 assert not {k: v for k, v in lacks_.items() if k not in OWED}, 'visual design rules not followed: %s' % lacks_

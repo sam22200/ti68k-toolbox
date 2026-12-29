@@ -1,5 +1,6 @@
 {
 "scene":"02a",
+"run":[32],
 "view":1,
 "trim":{"view":1,"walls":[1,1],"hmax":8,"caps":true,"remove":["5.3"]},
 "outline":{"edges":1,"own":true,"objects":{},"tone":"relief"},

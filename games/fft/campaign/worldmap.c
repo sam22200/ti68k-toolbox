@@ -179,13 +179,17 @@ static void rumor_open(void);
 
 // the story list's entry of location i (RT_NULL: none): location, flag + 1 that shows it,
 // battle door (u16, 0 none), flag + 1 its victory sets
-// A place where the story waits more than once: its first entry not over yet, else its last.
+// A place where the story waits more than once: its first entry not over yet, else its last; a later
+// one counts only once its own flag shows it (Igros after its first scene: the party leaves freely).
 static u8 story_over(const u8 *s) { return (u8)(s[4] && flag((u8)(s[4] - 1))); }
 static const u8 *story(u8 i)
 {
     const u8 *s = part(4) + 1, *last = RT_NULL;
     u8 n = part(4)[0];
-    for (; n; n--, s += 6) if (s[0] == i) { last = s; if (!story_over(s)) break; }
+    for (; n; n--, s += 6) if (s[0] == i) {
+        if (last && !flag((u8)(s[1] - 1))) break;
+        last = s; if (!story_over(s)) break;
+    }
     return last;
 }
 // the door of the story waiting at the party's place (pack_story.h FP_FROM_MAP), 0: none

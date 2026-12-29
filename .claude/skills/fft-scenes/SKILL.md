@@ -63,6 +63,9 @@ A picture is the last check, never the source.
   After a narration card, the camera goes at once to where the PS1's comes to rest.
 - **The scene keeps its opening move**: a PS1 camera that comes down on the stage before the first
   line does so on the TI too, at the PS1's length (001: 8 s). The fixed shots start after it.
+- **Who waits in another room stays unseen until they come in** (« ça casse l'effet de surprise », 02C's Larg): automatic,
+  `scene_stage.waiting` leaves out whoever the scenery hides, before the entrance and after the exit, at the packing (the
+  shipped records too) and in the pilot. The window goes to an entrance (`ENTER`): nobody comes in headless.
 - **People carried, hugged or riding are one picture**, one outline around the whole.
 - **A blow is one picture**: bearer, blade and trail.
 - **Swords show, and a mortal blow flashes** (the user, 2026-12-28: « dans les scènes cinématiques rends bien
@@ -89,7 +92,11 @@ A picture is the last check, never the source.
   frame economy above never takes a step out. Before showing: is it the same gesture as the PS1's in this scene,
   and does it look good on the film? If not, say so and propose the scene's own pictures.
 - **Nobody jumps or appears on a line**: a beat with a line places at once, so whoever walks to his place gets a
-  walking beat before it (1.2 px a tick), and enters by the edge the PS1 uses.
+  walking beat before it (0.8 px a tick, 1.1 at most), and enters by the edge the PS1 uses.
+- **People walk slowly in the scenes** (the user, 2026-12-29, on 02C's Larg: « il semble marcher super excité », « dans
+  les scènes les gens se déplacent lentement en général »): a cycle of steps takes ~1 s there, against 0.5 s in battle.
+  `scene_stage.walking` gives the slow cycle to everybody and holds a rushed beat longer; only the sheets of the record's
+  `run` list run (animations 0x18-0x1B in the PS1's trace: `scenepilot_ti.record` fills it in).
 - **Loading may be slow** (0.8 s at most today), and brief peaks near 400k cycles are accepted.
   Battles keep their budget.
 - Effects stay frozen until chapter I is done; the forced rain and snow are still missing in the
@@ -183,6 +190,7 @@ would visit in turn, take `"split": true` in `encounters.json`; the camera never
 
 ## Checks
 
+- **Before showing any film: the list in [references/film-checks.md](references/film-checks.md)** (hidden people, entrances, angle, gestures, ends).
 - `make -C games/fft/campaign scene-test scene-pack-test`; the player's films: PC = 68000 checksums.
 - `scenepilot.checks`: in the frame, not hidden, not under the box; tile, facing and pose as the PS1.
 - A storage change: the films stay the same **pixel for pixel**, before and after.
@@ -204,6 +212,6 @@ would visit in turn, take `"split": true` in `encounters.json`; the camera never
 
 ## State (2026-12-28)
 
-In the game, from their stage records: 001, 00D, 018, 01A, 01C (its water moving), 021 (its rain), 025, 02A, 044, 04C. The other scenes of chapter I
+In the game, from their stage records: 001, 00D, 018, 01A, 01C (its water moving), 021 (its rain), 025, 02A, 02C, 044, 04C. The other scenes of chapter I
 play as films and were reviewed; they enter one by one, with the user.
 **A scene on a map that is fought on carries no picture**: the player reads the battle's own view (018, 021).
