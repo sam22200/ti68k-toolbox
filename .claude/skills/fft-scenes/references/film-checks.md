@@ -1,0 +1,44 @@
+# Checks on a scene's film, before showing it to the user
+
+Each line is a fault the user saw, or one found just before showing. Go through all of them on every scene, new or re-recorded.
+
+## The commands
+
+```sh
+PY=tools/pyenv/bin/python
+$PY games/fft/studio/scenepilot_ti.py S          # reads out who is hidden and not drawn, and who comes in out of frame
+$PY games/fft/tools/scene_hidden.py [S...]       # the same for the package's scenes, from their records (all of them: ~20 s)
+$PY games/fft/tools/scene_hidden.py S --png F --beats 38,39    # those beats before and after the rule
+$PY games/fft/tools/scene_film.py SET S OUT_DIR  # a packaged scene through the real player, beside the PS1
+make -C games/fft/campaign scene-staging-test scene-test scene-pack-test pose-doubles-test
+```
+
+## People who come in or go out
+
+1. **Nobody waiting in another room shows before the entrance**, not even a white outline (02C's Larg; Ramza inside the
+   monastery in 003; 007's knight). `scene_stage.waiting` does it for every scene. Look at the picture one second before each entrance.
+2. **A name hidden for a whole scene, or in its middle**, is to be looked at on the PS1's film: is he out of sight there too?
+3. **Whoever comes in is whole, head in frame** (Larg came in headless): no « comes in out of frame » line, else say why.
+4. **Half behind a table, a chair, a pillar**: stays drawn. The rule only takes who has under 15 % in view.
+5. **The exit**: gone behind the scenery, or with the fade. Nobody vanishes in the open.
+
+## The picture
+
+6. **The angle is the PS1's own** (`scenepilot.view_kept(S)`), checked on its film **before** the sheet of fifteen looks. Another
+   scene of the same map can have another angle (01A view 2, 02C view 1).
+7. The look is the one the user picked, nothing added to it.
+8. The same map from the same view elsewhere: one stored picture (`fft-scenes owned S`).
+
+## The movements
+
+9. Whoever moves walks with the battle's cycle; nobody slides.
+10. Every blow, fall and gesture of the PS1's film is there: list them first. One that falls inside a line's pages gets lost.
+11. Swords visible, thin, pointed; the short flash on the mortal blow.
+12. Around each change of pose, every frame: no stray strip, no body missing for a frame.
+
+## The camera and the ends
+
+13. No move around a dialogue; a vertical move goes further than the PS1's.
+14. The first and the last ten frames: a full fade, no text left over, nobody popping in.
+
+Tell the user which of these were looked at on the real player and which on a picture redrawn on the PC.

@@ -186,6 +186,7 @@ would visit in turn, take `"split": true` in `encounters.json`; the camera never
 
 ## Checks
 
+- **Before showing any film: the list in [references/film-checks.md](references/film-checks.md)** (hidden people, entrances, angle, gestures, ends).
 - `make -C games/fft/campaign scene-test scene-pack-test`; the player's films: PC = 68000 checksums.
 - `scenepilot.checks`: in the frame, not hidden, not under the box; tile, facing and pose as the PS1.
 - A storage change: the films stay the same **pixel for pixel**, before and after.
