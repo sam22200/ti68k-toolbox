@@ -63,6 +63,9 @@ A picture is the last check, never the source.
   After a narration card, the camera goes at once to where the PS1's comes to rest.
 - **The scene keeps its opening move**: a PS1 camera that comes down on the stage before the first
   line does so on the TI too, at the PS1's length (001: 8 s). The fixed shots start after it.
+- **Who waits in another room stays unseen until they come in** (« ça casse l'effet de surprise », 02C's Larg): automatic,
+  `scene_stage.waiting` leaves out whoever the scenery hides, before the entrance and after the exit, at the packing (the
+  shipped records too) and in the pilot. The window goes to an entrance (`ENTER`): nobody comes in headless.
 - **People carried, hugged or riding are one picture**, one outline around the whole.
 - **A blow is one picture**: bearer, blade and trail.
 - **Swords show, and a mortal blow flashes** (the user, 2026-12-28: « dans les scènes cinématiques rends bien
