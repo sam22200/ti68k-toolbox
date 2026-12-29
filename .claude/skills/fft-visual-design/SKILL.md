@@ -165,3 +165,4 @@ The user's choices on the variants, 2026-12-28, kept in `test_scenes.py`: the mi
 chapel (001) and the Academy (007) take the edges alone (`EDGES_ONLY`; « e2 »: tone `relief` for the last three); the hut
 (025) takes « e1 », no line at all (`PLAIN`), its own carpet instead of the drawn one. The Beoulve residence (035,
 2026-12-29) is `PLAIN` too: light tone, its gate and trees contrasted.
+Dycedarg's room (037, the same day, « E3 ») takes edges, objects and tone `relief`: the whole sheet, bed ringed in white.

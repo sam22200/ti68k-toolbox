@@ -479,7 +479,8 @@ def trimmed(polys, nx, nz, trim, rot=None):
     mid-air (the user: Lesalia's wall tops, Lionel's black bars, Bethla's floor slabs), and so does
     what lies within one unit of `hmax`, a wall's top with no floor under it on its tile (00D: a
     black slab in front of Ramza by his father's bed, 2026-12-28); the floor stays. With "tops", those rows lose only what stands wholly above that height (the chapel's
-    cornice, its walls whole up to the vault). None (every combat map): nothing.
+    cornice, its walls whole up to the vault). With "lids", the flat tops painted with one single texel go: the black
+    lids of a room's walls, unseen on the PS1's black, which an indoor scene would ring in grey (037). None (every combat map): nothing.
 
     A scene map in the map Studio has a cut per view and scene, {views: {rot: [trim or None]}}:
     view rot loses what all its scenes cut; without rot nothing goes (mapstudio.geometry keeps
@@ -501,6 +502,9 @@ def trimmed(polys, nx, nz, trim, rot=None):
         v = q[0]
         x, z, h = v[:, 0].mean() / 28, v[:, 2].mean() / 28, -v[:, 1] / 12
         if hmax is not None and h.max() > hmax:
+            out.add(i)
+            continue
+        if trim.get('lids') and h.min() > 1 and h.max() == h.min() and q[1] and len(set(map(tuple, q[1]))) == 1:
             out.add(i)
             continue
         if wu or ww:

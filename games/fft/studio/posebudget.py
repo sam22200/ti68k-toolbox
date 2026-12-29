@@ -100,7 +100,8 @@ def snapshots(sid):
 def actors(sid):
     """cast id (snapshots) -> sheet, Sprite Studio person key, EVTCHR bank per animation
     (banks; bank: any of them): an event extra on a borrowed body (Balbanes on Alma's sheet)
-    is the Sprite Studio's virtual sheet."""
+    is the Sprite Studio's virtual sheet, a known person on one (037's Dycedarg in bed, on
+    Alma's) is that person's own."""
     uses = [u for u in ss._scene_uses() if u['scenario'].lower() == sid]
     extra, banks = {}, {}
     for u in uses:
@@ -109,6 +110,7 @@ def actors(sid):
         if u['bank'] is not None:              # 035's Alma: 5xx from bank 14, 6xx from bank 15
             banks.setdefault(u['sheet'], {})[u['anim']] = u['bank']
     virt = {s['evt']: s['id'] for s in ss.sheets() if s.get('evt')}
+    virt.update({ev: ss.person(k)['canonical'] for k, evs in ss.EVENT_POSES.items() for ev in evs})
     anims, sheet_of = {}, {}
     for snap in snapshots(sid):
         for u in snap['units']:

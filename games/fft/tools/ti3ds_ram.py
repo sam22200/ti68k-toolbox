@@ -117,7 +117,7 @@ HAND = {(GARILAND, MANDALIA): (('LEFT', 24), ('UP', 6)), (MANDALIA, IGROS): (('U
         (IGROS, SWEEGY): (('RIGHT', 58), ('DOWN', 20)), (MANDALIA, SWEEGY): (('RIGHT', 50), ('UP', 2)),
         (SWEEGY, DORTER): (('RIGHT', 20), ('DOWN', 13)), (DORTER, ZEKLAUS): (('RIGHT', 3), ('UP', 19)),
         (ZEKLAUS, IGROS): (('LEFT', 84), ('UP', 19)), (IGROS, FORT): (('RIGHT', 12), ('DOWN', 46)),
-        (FORT, FOVOHAM): (('RIGHT', 28), ('UP', 62)),
+        (FORT, IGROS): (('LEFT', 12), ('UP', 46)), (IGROS, FOVOHAM): (('UP', 29), ('RIGHT', 36)),   # (up first: Lenalia Plateau catches the hand)
         # stopped on the way by a random battle
         (SWEEGY, IGROS): (('UP', 32), ('LEFT', 54)), (MANDALIA, FORT): (('RIGHT', 4), ('DOWN', 22)), (MANDALIA, FOVOHAM): (('UP', 50), ('RIGHT', 28))}
 # band: where the party stands when it may leave and the story flag set by then, then its trips: the
@@ -127,7 +127,7 @@ TRAVEL = {10: (GARILAND, 2, ((MANDALIA, 8), (MANDALIA, 0))),       # (Ramza's fa
           14: (SWEEGY, 128, ((DORTER, 0),)),
           17: (DORTER, 512, ((ZEKLAUS, 0),)),
           18: (ZEKLAUS, 8192, ((IGROS, 16384), (FORT, 0))),        # (8192: Wiegraf's scene after the cellar has played; 16384: Larg's at Igros)
-          16: (FORT, 131072, ((FOVOHAM, 0),))}                         # (the Beoulve residence's scene after the fort's has played)
+          16: (FORT, 131072, ((IGROS, 262144), (FOVOHAM, 0)))}         # (131072: the Beoulve residence's scene after the fort's; 262144: Dycedarg's room)
 
 
 def flags(save):
