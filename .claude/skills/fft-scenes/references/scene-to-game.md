@@ -136,6 +136,17 @@ sits in **one place, `scenepilot.CUT[scene]`**; nothing is patched in the record
 - **`check_audio.py --story` skips a scene whose tune it does not wait for**: a scene with a tune is played whole there, else its
   missing music goes unseen (035's tune 76).
 
+## A small room, a body in bed (037, approved 2026-12-29)
+
+- **The room's black lids** (flat one-texel tops of the walls) are unseen on the PS1's black and come out ringed here:
+  `OPENING[S]['trim']['lids']`. Its walls cut at the side: `OPENING[S]['dx']` shifts the window, in pixels.
+- The camera leaves the way the PS1's does: down here, so the fall before the exit is not climbed again.
+- **Event poses worn by another body's sheet** (`posebudget.EVENT_POSES`: Dycedarg in bed under Alma's): drawn with the person's own look.
+- Two poses of one body that differ by a pixel make it slide: `CUT[S]['rooted']` holds those sheets where they first stand.
+  A pose the budget replaces by a standing one although it shows: `CUT[S]['keep']`.
+- **Read an event pose on the PS1 enlarged before naming it**: the "eyes shut" one was him raising his head, his eye lost by
+  the conversion. A lost eye goes back by `fft-sprites pixels PERSON POSE y,x,g`.
+
 ## Traps
 
 - **A second scene at a place already visited** (02C at Igros after 01A): its `STORY` entry counts only once its own flag shows it
