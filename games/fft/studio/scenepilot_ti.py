@@ -27,6 +27,7 @@ from pathlib import Path
 import numpy as np
 
 import scenestudio as sc
+from lookposes import SEEN
 import spritestudio as ss
 import scenepilot as sp
 
@@ -480,7 +481,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     # glued bodies (scenegroups.py): one picture instead of its people, in strips of their own
     # slots: free ones first (nobody there within a second), then the people's
     import scenegroups as sg
-    allowed = bud.get('groups', ())                # the pictures the user has approved, or 'all'
+    allowed = bud.get('groups') or json.loads(SEEN.read_text())['groups']           # the pictures the user has approved, or 'all'
     glued, left_out = [], []
     owner_at = lambda k, t0, t1: any(slot[c] <= k <= slot[c] + (c in halves) and                     # noqa: E731
                                      any(t0 - 1 <= u <= t1 + 1 for u in seen_at[c]) for c in cast)
@@ -543,6 +544,8 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
 
     owner = {}                                     # t -> {slot: who stands in it}: a slot that changes
                                                    # hands is placed at once, never glided
+    hide = sp.CUT.get(st.sid, {}).get('hide', ())           # hidden whole by what stands in front (beats.inc)
+
     def state(t, only=None, at=None):
         """The actors at t, back to front (the player draws them in the beat's order: Stage.near).
         only: one episode's strips, in the picture it shows at `at`."""
@@ -560,12 +563,11 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             near = max(st.near(a) for a in here.values() if a)
             for n, (k, (dx, dy, rec)) in enumerate(zip(ep['slots'], ep['cut'][i])):
                 who_[k] = (ep['cids'], dx, dy)
-                acts.append((near, (k << 4 | GFX0, min(63, max(0, dep)) << 2, int(round(sx)) - fx + dx,
+                acts.append((near, (k << 4 | GFX0, min(63, max(0, dep)) << 2 | all(st.who[c]['sheet'] in hide for c in ep['cids']), int(round(sx)) - fx + dx,
                                     int(round(sy)) - fy + dy, group_key(rec, ep.get('bodies', {}).get(i), n))))
         if only is not None:
             return tuple(a for _, a in acts)
         gone = {c for ep in now for c in ep['cids']}
-        hide = sp.CUT.get(st.sid, {}).get('hide', ())       # hidden whole by what stands in front (beats.inc)
         for cid in cast:
             if cid in gone:
                 continue
@@ -582,7 +584,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             if cid in halves:
                 for h in (0, 1):
                     who_[slot[cid] + h] = cid
-                    acts.append((near, ((slot[cid] + h) << 4 | gfx[cid], min(63, max(0, dep)) << 2,
+                    acts.append((near, ((slot[cid] + h) << 4 | gfx[cid], min(63, max(0, dep)) << 2 | (st.who[cid]['sheet'] in hide),
                                         int(round(sx)) - fx - 8 + 16 * h, int(round(sy)) - fy,
                                         strip_of(st.who[cid]['sheet'], shown, flip, h))))
                 continue
@@ -883,12 +885,15 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         blob.append(scene_stage.beat(b['event'], b['hold'], b['pan'] & ~7, b['vstep'], b['actors'], b['speaker'], b['text']))
     stage = dict(scene=sid, view=st.rot, trim=st.trim, outline=st.outline,
                  window=dict(x=fx + ox, y=fy + oy + sky, w=pw, h=ph - sky, sky=sky),
-                 poses=[p for _, p in sorted([(k, [int(p[0]), p[1], bool(p[2])]) for p, k in logical.items()] +
+                 poses=[p for _, p in sorted([(k, [int(p[0]), ss.idle_pose(p[0]) if p[:2] in st.missing else p[1], bool(p[2])])
+                                             for p, k in logical.items()] +
                                              [(k, ['half', p[3], int(p[0]), p[1], bool(p[2])]) for p, k in strips.items()] + list(group_pose.items()))],
                  beats=[[b['hold'], b['event'] >> 7 | (b['event'] & FLASH) >> 5, b['pan'] & ~7, b['vstep'], [list(map(int, a)) for a in b['actors']],
                          [b['line'], *b['page']] if b['text'] else None] for b in beats])
+    rain = sp.CUT.get(st.sid, {}).get('rain')               # the first beat under the rain
+    stage.update({} if rain is None else {'rain': rain})
     (out / 'stage.json').write_text(json.dumps(stage))
-    parts = dict(planes=planes, stride=stride, cols=pw // 8, rows=ph - sky, pan=beats[0]['pan'],
+    parts = dict(rain=rain, planes=planes, stride=stride, cols=pw // 8, rows=ph - sky, pan=beats[0]['pan'],
                  block=scenes.beat_block(blob), table=table, old=len(old), new=new)
     (out / 'parts.pickle').write_bytes(pickle.dumps(parts))
     pool = scene_pack.PoseBank({sid: new})
@@ -957,7 +962,9 @@ def thin(r):
         for k, (pose, first, end, ticks) in enumerate(seq):
             passing = 0 < k < len(seq) - 1 and ticks <= BETWEEN and seq[k + 1][1] == end
             held[pose] = held.get(pose, False) or not passing
-    gone = [p for p in held if not held[p] and not step(poses[p])]
+    gone = [p for p in held if not held[p] and not step(poses[p]) and poses[p][0] != 'together']       # (approved one by one)
+    whole = lambda q: [q[0], *q[2:]] if q[0] == 'half' else q                          # noqa: E731    a wide body's two strips go together
+    gone = [p for p in gone if all(o in gone for o in held if whole(poses[o]) == whole(poses[p]))]
     for slot, seq in runs.items():
         for k in range(len(seq) - 2, -1, -1):
             if seq[k][0] in gone:
@@ -1089,7 +1096,8 @@ def packed(parts, pool):
     keys = [key(k) for k in parts['table']]
     picture = scene_pack.picture(parts['planes'], parts['cols'], parts['rows'])
     script = scene_pack.script(parts['block'], keys, BANK, chunks, len(parts['planes']))
-    return scenes.scene_set('', [(scenes.PLAY, parts['pan'], [picture, parts['stride'], script])]), keys, picture
+    rain = [] if parts.get('rain') is None else [(scenes.RAIN, 0, [parts['rain']])]
+    return scenes.scene_set('', rain + [(scenes.PLAY, parts['pan'], [picture, parts['stride'], script])]), keys, picture
 
 
 def pooled(sids):

@@ -184,6 +184,8 @@ def order(bodies):
     """Back to front, as the PS1 walks its ordering table: the farthest first (at one depth the
     later record first), a rider between its mount's body and the mount's first three parts.
     [(body, whether only its first three parts are drawn again)]."""
+    if any('part' in b for b in bodies):           # a stage record's, in its own order (together)
+        return [(b, b['part']) for b in bodies]
     seq = []
     riders = {}
     for b in bodies:
@@ -203,7 +205,7 @@ def picture(bodies, lead, seam=False):
     """The bodies on one SIZE canvas (greys 0-3, -1 empty), the lead's feet at (SIZE // 2, FOOT):
     each converted by the shipped converter with its own palette and look, one white ring around
     them all. seam: a light line on the body behind along the one before it (two dark bodies)."""
-    at = next(b['at'] for b in bodies if b['cid'] == lead)
+    at = (0, 0) if lead is None else next(b['at'] for b in bodies if b['cid'] == lead)
     out = np.full((SIZE, SIZE), -1)
     with canvas() as units:
         for b, part in order(bodies):
@@ -251,12 +253,12 @@ def picture(bodies, lead, seam=False):
 
 
 def together(bodies):
-    """The picture of a stage record's ["together", ...] pose: [sheet, pose, mirrored, x, y, blade?]
-    back to front, x, y from the first one's feet in source pixels."""
-    g = picture([dict(cid=k, body=tuple(b[:3]), at=b[3:5], ot=-k, slot=0, mount=0, mate=None, arms=[])
-                 for k, b in enumerate(bodies)], 0)
+    """The picture of a stage record's ["together", ...] pose: [sheet, pose, mirrored, x, y, blade?, head?]
+    back to front, x, y from the feet of the one they hold to in source pixels; head: a mount's neck and head again,
+    over its rider."""
+    g = picture([dict(cid=k, body=tuple(b[:3]), at=b[3:5], part=len(b) > 6 and b[6], arms=[]) for k, b in enumerate(bodies)], None)
     for b in bodies:
-        if len(b) > 5:
+        if len(b) > 5 and b[5]:
             g = bright(g, *b[5])
     return g
 
@@ -279,9 +281,28 @@ def bright(g, x0, y0, x1, y1):
     return out
 
 
+def wielded(b):
+    """A blow as a stage record's body: its weapon a thin pointed blade (bright) along the PS1's, no trail (the
+    user, 2026-12-28: swords thin, one pixel wide)."""
+    scale = ss.look_norm(ss.sheet_look(b['body'][0]))['scale']
+    row = [*b['body'], 0, 0]
+    for a in b['arms']:
+        if a['page'] == 9:
+            ys, xs = np.nonzero(blade(a, b['body'][2], scale) == 0)
+            if len(xs) < 2:
+                continue
+            p = np.stack([xs - SIZE // 2, ys - FOOT], 1).astype(float)
+            mid = p.mean(0)
+            along = (p - mid) @ np.linalg.svd(p - mid, full_matrices=False)[2][0]
+            ends = [p[along.argmin()], p[along.argmax()]]
+            ends.sort(key=lambda e: -np.hypot(e[0], e[1] + 12))       # the point is far from his chest
+            row = row[:5] + [[int(v) for e in ends for v in e]]
+    return row
+
+
 def blows(st, shots, times, found):
     """The moments one person alone wields a weapon the PS1 draws beside its body (035: Zalbag's
-    sword and its trail): episodes of one, five pictures at most (the wind-up and the pose it
+    sword): episodes of one, five pictures at most (the wind-up and the pose it
     holds longest, the trail's first and last, the pose after), each held BLOW at least on the
     time of the animation's end."""
     out = []
@@ -297,11 +318,12 @@ def blows(st, shots, times, found):
         for ts in runs:
             after = [t for t in times if t > ts[-1] and cid in shots[t]]
             stop = next((t for t in after if shots[t][cid]['anim'] != shots[ts[0]][cid]['anim']), after[-1] if after else ts[-1])
-            seq, pics = [], {}
+            seq, pics, rows = [], {}, {}
             for t, u in zip(ts, ts[1:] + [after[0] if after else ts[-1]]):
-                g = picture([shots[t][cid]], cid)
+                row = wielded(shots[t][cid])
+                g = together([row])
                 i = pic_id(g)
-                pics[i] = g
+                pics[i], rows[i] = g, [row]
                 trail = any(a['page'] == 8 for a in shots[t][cid]['arms'])
                 if seq and seq[-1][0] == i:
                     seq[-1][2] += u - t
@@ -319,7 +341,7 @@ def blows(st, shots, times, found):
                 t += max(BLOW, seq[k][2])
             kept = [i for _, i in at]
             out.append(dict(cids=(cid,), lead=cid, t0=ts[0], t1=min(t, stop), shots=at, pics=pics, sub={},
-                            kept=list(dict.fromkeys(kept)), gesture=False))
+                            kept=list(dict.fromkeys(kept)), gesture=False, bodies=rows))
     return out
 
 
@@ -482,8 +504,9 @@ def episodes(st):
                 g = picture(bs, lead)
                 same = pic_id(g)
                 pics[same] = g
-                if not any(b['arms'] or b['mount'] for b in bs):       # as a stage record's "together"
-                    rows[same] = [[*b['body'], *map(int, np.subtract(b['at'], at))] for b, _ in order(bs)]
+                if not any(b['arms'] for b in bs):         # as a stage record's "together", its first body the origin
+                    seq_ = order(bs)
+                    rows[same] = [[*b['body'], *map(int, np.subtract(b['at'], at))] + [None, True] * part for b, part in seq_]
                 keys.setdefault(frames, []).append((off, same))
             seq.append(same)
         waits = [b - a for a, b in zip(ts, ts[1:] + [t1])]
@@ -499,7 +522,13 @@ def episodes(st):
         out.append(dict(cids=ep['cids'], lead=lead, t0=ts[0], t1=t1, shots=list(zip(ts, seq)), pics=pics, sub=sub,
                         kept=kept, gesture=any(shots[t][c]['gesture'] for t in ts for c in ep['cids']), bodies=rows))
     out += blows(st, shots, times, out)
-    return out + lying(st, shots, times, out)
+    out += lying(st, shots, times, out)
+    import scenepilot
+    same = scenepilot.CUT.get(st.sid, {}).get('same', {})            # a picture drawn as another, chosen by eye
+    for ep in out:
+        ep['sub'] = {**{i: same.get(j, j) for i, j in ep['sub'].items()}, **{i: j for i, j in same.items() if i in ep['pics']}}
+        ep['kept'] = [i for i in ep['kept'] if i not in same]
+    return out
 
 
 def shown(ep, t):
