@@ -92,7 +92,11 @@ A picture is the last check, never the source.
   frame economy above never takes a step out. Before showing: is it the same gesture as the PS1's in this scene,
   and does it look good on the film? If not, say so and propose the scene's own pictures.
 - **Nobody jumps or appears on a line**: a beat with a line places at once, so whoever walks to his place gets a
-  walking beat before it (1.2 px a tick), and enters by the edge the PS1 uses.
+  walking beat before it (0.8 px a tick, 1.1 at most), and enters by the edge the PS1 uses.
+- **People walk slowly in the scenes** (the user, 2026-12-29, on 02C's Larg: « il semble marcher super excité », « dans
+  les scènes les gens se déplacent lentement en général »): a cycle of steps takes ~1 s there, against 0.5 s in battle.
+  `scene_stage.walking` gives the slow cycle to everybody and holds a rushed beat longer; only the sheets of the record's
+  `run` list run (animations 0x18-0x1B in the PS1's trace: `scenepilot_ti.record` fills it in).
 - **Loading may be slow** (0.8 s at most today), and brief peaks near 400k cycles are accepted.
   Battles keep their budget.
 - Effects stay frozen until chapter I is done; the forced rain and snow are still missing in the

@@ -31,7 +31,8 @@ make -C games/fft/campaign scene-staging-test scene-test scene-pack-test pose-do
 
 ## The movements
 
-9. Whoever moves walks with the battle's cycle; nobody slides.
+9. Whoever moves walks with the battle's cycle; nobody slides. The pace is the PS1's: a slow walk (~1 s a cycle) unless he
+   runs there (the record's `run`).
 10. Every blow, fall and gesture of the PS1's film is there: list them first. One that falls inside a line's pages gets lost.
 11. Swords visible, thin, pointed; the short flash on the mortal blow.
 12. Around each change of pose, every frame: no stray strip, no body missing for a frame.
