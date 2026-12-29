@@ -138,13 +138,19 @@ int main(void)
     point_at(17); assert(sw_step(K_ENTER) && wm.moving);
     for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
     assert(!wm.moving && wm.at == 17 && save.loc == 18 && wm.result == 1800 && !enc_door);
-    // Fovoham Plains, by Gariland and Lenalia Plateau: shown after the fort, its scene on arriving
-    assert(!shown(25) && shown(29)); fresh.flags[1] = 243; use_save(&fresh); assert(!shown(25)); fresh.flags[2] = 1; fresh.loc = 7; use_save(&fresh);
+    // Igros once more, after the fort and the residence: Dycedarg's room on arriving, Fovoham Plains not yet
+    fresh.flags[1] = 243; fresh.flags[2] = 3; fresh.loc = 25; use_save(&fresh);
+    sw_init(0); assert(sw_step(0) && wm.at == 24 && shown(2) && shown(17) && !shown(25));
+    point_at(2); assert(sw_step(K_ENTER) && wm.moving);
+    for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
+    assert(!wm.moving && wm.at == 2 && save.loc == 3 && wm.result == 25529 && !enc_door);
+    // Fovoham Plains, by Gariland and Lenalia Plateau: shown after that scene, its own on arriving
+    assert(!shown(25) && shown(29)); fresh.flags[2] = 7; fresh.loc = 7; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 6 && shown(25) && shown(29));
     point_at(25); assert(sw_step(K_ENTER) && wm.moving);
     for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
     assert(!wm.moving && wm.at == 25 && save.loc == 26 && wm.result == 25523 && !enc_door);
-    fresh.flags[0] = (u8)(fresh.flags[0] & ~192); fresh.flags[1] = 0;
+    fresh.flags[0] = (u8)(fresh.flags[0] & ~192); fresh.flags[1] = 0; fresh.flags[2] = 0;
     fresh.loc = 25; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 24);
     assert(sw_step(0)); assert(sw_step(K_D));assert(wm.menu);

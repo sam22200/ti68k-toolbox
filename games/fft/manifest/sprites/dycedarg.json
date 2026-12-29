@@ -2,7 +2,7 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "dycedarg",
  "disc": "7af579c7bcfd46f2",
- "converter": "257bb1d344c15336",
+ "converter": "49c8697f2bd0b98b",
  "poses": {
   "E15:217": {
    "verdict": {
@@ -13,6 +13,37 @@
     "note": "scène 035, 0.2 s à l'écran ; geste unique de dycedarg pendant sa réplique (035, réplique 14)",
     "substitute": null,
     "confidence": "haute"
+   }
+  },
+  "E25:211": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": -1,
+      "contrast": 2
+     },
+     "px": [
+      [
+       6,
+       7,
+       3
+      ],
+      [
+       7,
+       7,
+       3
+      ],
+      [
+       7,
+       6,
+       0
+      ]
+     ]
+    },
+    "state": "proposed",
+    "by": "claude",
+    "at": "2026-12-29T06:17:49-06:00",
+    "note": "037 : l'oeil perdu a la conversion, il releve la tete et les regarde"
    }
   }
  },
@@ -101,6 +132,50 @@
        "note": "scène 035, 0.2 s à l'écran ; geste unique de dycedarg pendant sa réplique (035, réplique 14)",
        "substitute": null,
        "confidence": "haute"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-29T06:17:49-06:00",
+   "what": "pixels E25:211",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "E25:211"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": -1,
+         "contrast": 2
+        },
+        "px": [
+         [
+          6,
+          7,
+          3
+         ],
+         [
+          7,
+          7,
+          3
+         ],
+         [
+          7,
+          6,
+          0
+         ]
+        ]
+       },
+       "state": "proposed",
+       "by": "claude",
+       "at": "2026-12-29T06:17:49-06:00",
+       "note": "037 : l'oeil perdu a la conversion, il releve la tete et les regarde"
       }
      }
     }
