@@ -67,7 +67,8 @@ taste of ours. A picture that breaks a **mandatory** line is not shown as finish
   décide »), before any film, pose or packing: 1 without lines, 2 the edges, 3 the edges with the main and secondary objects
   ringed. Each in five tones, since it costs nothing (« tu peux faire plus de variantes »): normal, contrasted, lighter,
   darker, lights pushed. One command, 5 s; **the whole step stays under 5 minutes** (the user):
-  `fft-scenes variants S sheet.png`. The pick (« B2 ») is the scene's `outline`: `edges`, `objects`, `tone`. The mandatory
+  `fft-scenes variants S sheet.png`. The pick (« B2 ») is the scene's `outline`: `edges`, `objects`, `tone`, and `mix`, a second
+  tone for named objects and areas (035: « base C1 avec le gate de B1 »). The mandatory
   lines above say what to recommend, never a reason to skip the sheet. Objects the finder misses are named by hand first.
 - **Every character whose look the user has not chosen is shown as fifteen looks, and the user picks, one character at a
   time** (the user, 2026-12-28: « fais des planches de 15 propositions et je te les choisis un par un »), before any pose
@@ -162,4 +163,5 @@ and chairs ringed in black, the cloth dark grey (approved the same day). The oth
 chapter I scenes do not: they are owed, with the user, as each scene is refined.
 The user's choices on the variants, 2026-12-28, kept in `test_scenes.py`: the mill (044, 04C), the cellar (02A), the
 chapel (001) and the Academy (007) take the edges alone (`EDGES_ONLY`; « e2 »: tone `relief` for the last three); the hut
-(025) takes « e1 », no line at all (`PLAIN`), its own carpet instead of the drawn one.
+(025) takes « e1 », no line at all (`PLAIN`), its own carpet instead of the drawn one. The Beoulve residence (035,
+2026-12-29) is `PLAIN` too: light tone, its gate and trees contrasted.
