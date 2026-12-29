@@ -1027,8 +1027,9 @@ void game_render(void)
             if ((a[0] & 15) == 12 && !(st.open_seen & (1U << slot))) continue;
             // wholly past the line: nothing fetched
             if (half) { s16 x = W->feet[slot].x - st.open_pan; if (half == 1 ? x - 8 >= 88 : x + 8 <= 72) continue; }
-            pose = RD16(a + 6, 0);              // bit 15: a walk's five pictures from there, its middle one at rest
-            if (pose & 0x8000) pose = (u16)((pose & 0x7FFF) + (W->feet_k[slot] ? walk_seq[st.tick & 15] : 2));
+            pose = RD16(a + 6, 0);              // bit 15: a walk's five pictures from there, its middle one at rest;
+                                                // bit 14: the slow walk
+            if (pose & 0x8000) pose = (u16)((pose & 0x3FFF) + (W->feet_k[slot] ? walk_seq[(pose & 0x4000 ? st.tick >> 1 : st.tick) & 15] : 2));
             opening_actor(a[0] & 15, slot, W->feet[slot].x, W->feet[slot].y, a[1], pose);
 #if !defined(__m68k__) && defined(TILOG_H)
             // the scene pilot's trace of the real player (studio/scenepilot_ti.py), PC only

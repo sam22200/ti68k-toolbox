@@ -1045,8 +1045,12 @@ def record(sid, log=print):
     r = json.loads((folder(sid) / 'stage.json').read_text())
     dropped = thin(r)
     path = scene_stage.STAGES / (sid + '.json')
+    cast = sc.WORK / sp.part(sid)[0] / 'ps1/cast.json'
+    if cast.exists():                               # who runs on the PS1 (TYPE1.SEQ 0x18-0x1B); the others walk slowly
+        run = sorted({u['sheet'] for x in json.loads(cast.read_text()) for u in x['units'] if u['anim'] in range(24, 28)})
+        r.update({'run': run} if run else {})
     if path.exists():                               # written by hand, kept
-        r.update({k: v for k, v in scene_stage.record(sid).items() if k in ('rain', 'speakers')})
+        r.update({k: v for k, v in scene_stage.record(sid).items() if k in ('rain', 'speakers', 'run')})
     end = turning(sid)
     if end:
         r['turn'] = dict({'from': len(r['beats'])}, **end[0])

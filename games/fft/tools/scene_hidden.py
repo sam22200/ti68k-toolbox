@@ -32,7 +32,7 @@ def load(sid):
     planes = scene_picture.window(p['planes'], w['x'], w['y'], w['w'], w['h'], p['around'])
 
     def frame(q):
-        k, flip = table[q & ~g.WALK]
+        k, flip = table[q & g.POSE]
         return held[k], flip
     acts = [b[4] for b in rec['beats']]
     return rec, planes, frame, acts, g.waiting(acts, planes, frame)
@@ -83,7 +83,7 @@ def main():
         for n, (x, y) in enumerate(zip(before, after)):
             for a in x:
                 if a[0] >> 4 not in {b[0] >> 4 for b in y}:
-                    out.setdefault(a[0] >> 4, ([], rec['poses'][a[4] & ~g.WALK]))[0].append(n)
+                    out.setdefault(a[0] >> 4, ([], rec['poses'][a[4] & g.POSE]))[0].append(n)
         print(sid, '%d beats:' % len(before), '; '.join('slot %d (%s) beats %d-%d, %d of them' % (
             k, p[0], v[0], v[-1], len(v)) for k, (v, p) in out.items()) or 'nobody')
 
