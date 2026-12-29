@@ -747,6 +747,10 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     # who waits behind the scenery is not on stage: no outline of him, and no window made to hold him
     drawn = scene_stage.waiting([[(g, f, x + fx, y + fy, q) for g, f, x, y, q in b['actors']] for b in beats], p['planes'],
                                 lambda q: ((old + new)[table[q] & 0x7FFF], bool(table[q] & 0x8000)))
+    for cid in cast:
+        off = [b['t'] for b, acts in zip(beats, drawn) if slot[cid] in {a[0] >> 4 for a in b['actors']} - {a[0] >> 4 for a in acts}]
+        if off:
+            log('%s: %s hidden by the scenery, not drawn, %.1f-%.1f s (%d beats)' % (sid, st.who[cid]['key'], off[0], off[-1], len(off)))
     for b, acts in zip(beats, drawn):
         b['actors'] = tuple((g, f, x - fx, y - fy, q) for g, f, x, y, q in acts)
         here = {a[0] >> 4 for a in acts}
@@ -803,6 +807,11 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         if pw // 8 * 6 * (ph - sky) <= PICTURE_MAX or ph <= 100:
             break
         down = ph - 108                        # too big a block: a window's step less to go down
+    for b in beats:                            # an entrance out of frame: to look at
+        x, y = b['win']
+        for a in b['actors']:
+            if a[0] >> 4 in b['enters'] and not (x <= a[2] - 4 and a[2] + 4 <= x + 160 and y <= a[3] - 18 and a[3] <= y + 100):
+                log('%s: slot %d comes in out of frame at %.1f s' % (sid, a[0] >> 4, b['t']))
     # the opening's descent (scenepilot.OPENING): the first stage held at the top of the
     # picture, then the window down to it over the second beat's hold
     dive = sp.OPENING.get(st.sid) if st.part == st.sid else None
