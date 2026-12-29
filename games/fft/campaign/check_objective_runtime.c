@@ -110,8 +110,10 @@ static void trials(void)
         if(((u8*)&before)[size]!=((u8*)&after)[size])printf("repeat byte%u: %u -> %u\n",size,((u8*)&after)[size],((u8*)&before)[size]);
 #endif
     CHECK(memcmp(&before,&after,sizeof before)==0,1);
-    // Mismatched authored identities reject entry; no random-name substitution.
-    reset();st.unit[1].name^=1;
+    // A target in a recruit's body goes by the name the objective gives, whatever its own.
+    reset();st.unit[1].name^=1;{const char *n=unit_name(1);CHECK(n[0]=='K'&&n[4]=='e'&&!n[5],1);}
+    // Mismatched authored identities of the protected unit reject entry; no random-name substitution.
+    st.unit[0].gfx=UG_ALGUS;
 #ifdef FFT_MODULES
     CHECK(mod_call(MOD_RESOURCES,15,1),0);
 #else

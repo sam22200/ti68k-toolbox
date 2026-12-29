@@ -7833,6 +7833,8 @@ const char *unit_name(u8 i)
 #ifdef FFT_CHAPTER
     if (u->gfx == UG_ALGUS) return "Algus";
     if (u->gfx == UG_WIEGRAF) return "Wiegraf";
+    // the objective's target in a recruit's body (Miluda) goes by the name the objective gives
+    if (W->goal && RD16(W->goal, 1) == (u16)1 << i) return (const char *)W->goal + RD16(W->goal, 6);
 #endif
     {
 #ifdef FFT_CHAPTER

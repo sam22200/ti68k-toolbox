@@ -67,15 +67,15 @@ def build(entries):
             item = entry.get(key)
             if item is None:
                 pair.append((0, '')); continue
-            slot, name = item['slot'], item['name'].upper()
+            slot, name = item['slot'], item['name']
             if type(slot) is not int or not 0 <= slot < 13 or not 1 <= len(name) <= 31 or any(not 32 <= ord(c) <= 126 for c in name):
                 raise ValueError('Invalid objective identity')
             pair.append((1 << slot, name))
         (target, tn), (protect, pn) = pair
         if not target | protect or target & protect:
             raise ValueError('Empty/overlapping objectives')
-        texts = ([f'DEFEAT {tn}!', f'PROTECT {pn}!' if protect else ''] if target else
-                 [f'PROTECT {pn}!', 'DEFEAT ALL FOES!'])
+        texts = ([f'DEFEAT {tn.upper()}!', f'PROTECT {pn.upper()}!' if protect else ''] if target else
+                 [f'PROTECT {pn.upper()}!', 'DEFEAT ALL FOES!'])
         percent = (entry.get('target') or {}).get('hp', 0)
         if type(percent) is not int or not 0 <= percent <= 99:
             raise ValueError('Invalid objective HP percent')
