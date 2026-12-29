@@ -72,6 +72,10 @@
     {
       "band": 17,
       "prefix": "7"
+    },
+    {
+      "band": 18,
+      "prefix": "8"
     }
   ],
   "persistent_guests": [
@@ -122,6 +126,16 @@
     },
     {
       "route": "7",
+      "slot": 1,
+      "id": 7
+    },
+    {
+      "route": "8",
+      "slot": 0,
+      "id": 4
+    },
+    {
+      "route": "8",
       "slot": 1,
       "id": 7
     }
@@ -270,6 +284,22 @@
       "from_map": true
     },
     {
+      "program": "deploy",
+      "argument": 1800,
+      "skip_flag": 16,
+      "from_map": true
+    },
+    {
+      "program": "battle",
+      "argument": 1800,
+      "skip_flag": 16
+    },
+    {
+      "program": "scene",
+      "argument": 27,
+      "skip_flag": 17
+    },
+    {
       "program": "scene",
       "argument": 23,
       "skip_flag": 11,
@@ -415,6 +445,13 @@
     "ff7a",
     "ff7i",
     "ff7d",
+    "ff8v0",
+    "ff8v1",
+    "ff8v2",
+    "ff8v3",
+    "ff8a",
+    "ff8i",
+    "ff8d",
     "ffgo",
     "ffsv"
   ],

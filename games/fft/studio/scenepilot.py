@@ -572,7 +572,17 @@ CUT = {'02c': dict(outline=dict(edges=1, objects={}, tone='light')),            
                        (100, 'E12', 229, (230,)), (32, 'E13', 217, (218,)), (32, 'E13', 221, (220,)), (32, 'E13', 223, (222,)),
                        (32, 'E13', 226, (225,)), (32, 'E13', 228, (227, 229)), (32, 'E13', 234, (233, 235))) for n in ns},
                    front=(100,),                   # as deep as Wiegraf, before him on the PS1's film
-                   flash=(13.17,))}                # s: the PS1's screen lights up as the sword goes in
+                   flash=(13.17,)),                # s: the PS1's screen lights up as the sword goes in
+       # Miluda rises in two pictures, turns and walks off, spent; Delita holds his arm out over his line, then shakes his
+       # head; Algus throws his arm and turns his back. The pictures between them are left out
+       '033': dict(climb=True,
+                   keep={(101, 'E22:%d' % n) for n in (226, 229, 231)} |
+                        {(4, 'E22:%d' % n) for n in (213, 214, 238, 239, 241)} | {(7, 'E22:%d' % n) for n in (220, 222, 237, 244)},
+                   sub={(sheet, 'E22:%d' % n): 'E22:%d' % to for sheet, to, ns in (
+                       (101, 226, (223, 224, 225, 227)), (101, 229, (228,)), (101, 231, (230,)),
+                       (4, 213, (210, 211)), (4, 241, (212,)), (4, 214, (215,)), (4, 239, (218, 219, 240)), (4, 238, (217,)),
+                       (7, 244, (236,)), (7, 222, (221,))) for n in ns} |
+                       {(101, 'E22:%d' % n): '11' for n in (232, 233, 234, 235)})}       # the battle's own walk: 0 byte
 
 # A scene the PS1 opens with its camera coming down from the vault, zoomed and turning (001:
 # film pictures 440-690, 8 s): the TI has no zoom, so its picture is taller, walls whole up to

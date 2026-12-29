@@ -161,22 +161,20 @@
    "built": true
   },
   "fx_water": {
-   "value": [],
+   "value": [
+    "9c"
+   ],
    "state": "approved",
    "author": "user",
-   "at": "2026-12-20T15:13:15-06:00",
-   "note": "3DS : page Effets",
+   "at": "2026-12-29T03:02:07-06:00",
+   "note": "B, Orage + ronds rares : l'orage gardé, choisi sur le film 259 (2026-12-29)",
    "previous": {
-    "value": [
-     "29b"
-    ],
+    "value": [],
     "state": "approved",
     "author": "user",
-    "at": "2026-12-20T15:12:51-06:00",
+    "at": "2026-12-20T15:13:15-06:00",
     "note": "3DS : page Effets"
-   },
-   "applied": false,
-   "built": true
+   }
   },
   "fx_weather": {
    "value": [
@@ -1098,6 +1096,25 @@
     "author": "user",
     "at": "2026-12-20T15:13:15-06:00",
     "note": "3DS : page Effets"
+   }
+  },
+  {
+   "key": "fx_water",
+   "before": {
+    "value": [],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-20T15:13:15-06:00",
+    "note": "3DS : page Effets"
+   },
+   "after": {
+    "value": [
+     "9c"
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-29T03:02:07-06:00",
+    "note": "B, Orage + ronds rares : l'orage gardé, choisi sur le film 259 (2026-12-29)"
    }
   }
  ],

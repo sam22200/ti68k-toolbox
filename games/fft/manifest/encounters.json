@@ -95,6 +95,27 @@
     {"when": "before", "event": 40, "messages": [6], "look": 8},
     {"when": "after", "event": 41, "messages": [7], "look": 8}
    ]
+  },
+  {
+   "name": "Thieves Fort",
+   "door": 1800,
+   "route": "8",
+   "map_route": "q",
+   "entd": 395,
+   "squad": 262,
+   "location": 18,
+   "won": 16,
+   "own_effects": true,
+   "never": [201],
+   "watch": 2,
+   "view": 0,
+   "script": [
+    {"when": "before", "event": 47, "messages": [0, 1, 2, 3, 4], "look": 2},
+    {"when": "before", "event": 47, "messages": [5], "view": 2, "look": 1},
+    {"when": "during", "event": 48, "messages": [6, 7, 8, 9, 10, 11, 12], "turn": 2, "hp": 75, "who": {"Algus": 1, "Miluda": 2}, "split": true, "look": 2},
+    {"when": "during", "event": 49, "messages": [13], "turn": 0, "next": true, "look": 0},
+    {"when": "after", "event": 50, "messages": [14], "look": 8}
+   ]
   }
  ],
  "fields": [

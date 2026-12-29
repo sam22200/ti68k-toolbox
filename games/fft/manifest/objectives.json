@@ -1,4 +1,5 @@
 [
  {"route": "y", "protect": {"slot": 1, "name": "Algus"}},
- {"route": "6", "target": {"slot": 1, "name": "Wiegraf", "hp": 25}}
+ {"route": "6", "target": {"slot": 1, "name": "Wiegraf", "hp": 25}},
+ {"route": "8", "target": {"slot": 2, "name": "Miluda"}}
 ]

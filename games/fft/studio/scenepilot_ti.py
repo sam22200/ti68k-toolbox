@@ -835,6 +835,8 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         rows = max(-most, min(most, rows))
         if dive:
             rows = -dive['rows']               # 001: back up the picture the descent stored
+        elif sp.CUT.get(st.sid, {}).get('climb'):      # until the map is out of sight (the user, 2026-12-28), further than the PS1's
+            rows = -((beats[-1]['win'][1] + 100 - top + 7) // 8 * 8)
         while rows < 0 and (oy - (beats[-1]['win'][1] + rows) + ph > ROWS_MAX + SKY_MAX
                             or beats[-1]['win'][1] + rows < oy and top - beats[-1]['win'][1] - rows > SKY_MAX):
             rows += 8
