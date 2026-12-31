@@ -627,11 +627,12 @@ for key, v in (('trim', dict(view=2, walls=1, hmax=8)), ('outline', dict(objects
         pass
 import ledger  # noqa: E402
 assert ledger.predict_scene('059')['trim'] is None, 'no cut proposed either'
+catalog.PROGRESS = Path(os.environ['FFT_STUDIO_SANDBOX']) / 'progress-test.json'
+catalog.PROGRESS.write_text(json.dumps(dict(maps={'49': dict(state='todo')})))      # it ships since 2026-12-31
 own_ = sc.scene_picture('059')
 assert own_['rip'] is None and 'pas encore' in sc.map_text('059')
 gate_ = sc.gates('059')['view']['missing']
 assert 'carte 49 (Studio cartes : todo)' in gate_ and 'trim' not in gate_, gate_
-catalog.PROGRESS = Path(os.environ['FFT_STUDIO_SANDBOX']) / 'progress-test.json'
 catalog.PROGRESS.write_text(json.dumps(dict(maps={'49': dict(state='ripped')})))
 fake_ = np.random.default_rng(1).integers(0, 4, (ms.geometry(49)['sc_h'], 320)).astype(np.uint8)
 build.canvas_picture = lambda m, rot: fake_
