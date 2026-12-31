@@ -116,6 +116,7 @@ first heading is its entry here, so make it say what the file is for.
 - [CAMPAIGN_PACK_REPORT.md](campaign/CAMPAIGN_PACK_REPORT.md) -- FFT campaign: measured storage and accepted pack plan
 - [CHAINS.md](campaign/CHAINS.md) -- Consecutive battles and intermediate Save checkpoints
 - [CHAPTER1_EVENT_POSES_FX.md](campaign/CHAPTER1_EVENT_POSES_FX.md) -- Chapter I: event poses and missing combat effects (census, 2026-12-11)
+- [CHAPTER_WEIGHTS.md](campaign/CHAPTER_WEIGHTS.md) -- What Chapters I to IV weigh, and the room for random fields and effects (2026-12-31)
 - [CHARGE.md](campaign/CHARGE.md) -- Archer Charge family and bounded action lists
 - [CHOICE_MENU.md](campaign/CHOICE_MENU.md) -- Shared choice menus
 - [COMBAT_FX.md](campaign/COMBAT_FX.md) -- Combat effects: what the spec costs, measured

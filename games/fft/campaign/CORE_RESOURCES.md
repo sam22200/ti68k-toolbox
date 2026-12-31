@@ -10,7 +10,8 @@ and Delita included (CAMPAIGN_PACK_REPORT.md, Decisions); their measured45808
 body bytes /47232 are free budget, not an allowance. No installed bank changes.
 
 Accepted pack/scene policy (user2026-11-24): retain eight main packs (I whole,
-II split after Goug, III after Orbonne, IV after Bethla and after Igros).
+II split after Goug, III after Orbonne, IV after Bethla and after Igros; since
+2026-12-31 five: I, II, III whole, IV cut once after Limberry, CHAPTER_WEIGHTS.md).
 Use one orientation per scripted scene by default; extra directions are rare
 source-driven exceptions. Do not equate one direction with one crop per room:
 retain needed camera travel and reuse physical backdrops across scenes. The

@@ -24,12 +24,10 @@ PROGRESS = ms.RECORDS / 'progress.json'                # FFT_STUDIO_SANDBOX move
 THUMBS = ms.FFT / 'x/studio/thumbs'
 CENSUS = ms.FFT / 'campaign/census'
 
-# The eight TI packs by story progress (campaign_pack_report.py, BUDGET_LEDGER.md): the first
-# progress value of each pack.
-PACKS = (('I', 0), ('II-A', 14), ('II-B', 25), ('III-A', 30), ('III-B', 35), ('IV-A', 41),
-         ('IV-B', 47), ('IV-C', 52))
-PACK_ENDS = {'I': 'Zeakden', 'II-A': 'Goug', 'II-B': 'Lionel', 'III-A': 'Orbonne',
-             'III-B': 'Riovanes', 'IV-A': 'Bethla', 'IV-B': 'Igros', 'IV-C': 'la fin'}
+# The five TI packs by story progress (BUDGET_LEDGER.md): the first progress value of each pack.
+# One a chapter, but Chapter IV, cut once on the world map after Limberry (the user, 2026-12-31): leaving Limberry plays 1AC.
+PACKS = (('I', 0), ('II', 14), ('III', 30), ('IV-A', 41), ('IV-B', 50))
+PACK_ENDS = {'I': 'Zeakden', 'II': 'Lionel', 'III': 'Riovanes', 'IV-A': 'Limberry', 'IV-B': 'la fin'}
 STATES = ('todo', 'wip', 'rejected', 'ripped', 'approved', 'shipped')
 STATE_FR = dict(todo='à faire', wip='en cours', rejected='à revoir', ripped='rippée', approved='validée',
                 shipped='livrée')     # rejected: the console's / web's "À revoir" (user 2026-12-10)
@@ -201,7 +199,7 @@ def build():
                      else 'scene' if e['scenes'] else 'optional' if e['optional'] or (c and c['optional'])
                      else 'other')
         if e['kind'] == 'optional' and e['pack'] is None:
-            e['pack'] = 'IV-C' if e['chapter'] == 4 else None
+            e['pack'] = PACKS[-1][0] if e['chapter'] == 4 else None
         if c:
             e.update(depth=c['depth'], rows=c['rows'], fits=c['fits'], spare=ms.DEPTH_MAX - c['depth'],
                      with_underside=c.get('with_underside'), optional_group=c['optional'])
