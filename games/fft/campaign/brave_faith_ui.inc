@@ -76,8 +76,47 @@ static void bf_box(const char *name,const u8 *face,const char *s,s16 dy)
 }
 static const u8 *bf_face(u8 i){return identity_portrait(pgfx,pgfx[UI_PORTRAITS+GFX_PORTRAIT(st.unit[i].gfx)]);}
 #include "recruit_ui.inc"
+// The battle's last picture (the user, 2026-12-31). The source's scripts, once the spoils are read: the dark screen
+// off, 60 to 110 frames of the field, then black in 60 frames (the camera climbs with it at Fort Zeakden). Here after
+// every victory: the field in its own greys, everyone still (st.tick stays), the view climbs off the map, black.
+#define LAST_PAGE 200                    // st.reward_page
+#define LAST_HOLD 40                     // st.open_clock: the frames on the field, then the speed, then the fade
+#define LAST_FADE 200
+// copy_view takes 99 rows above the scene at the very most (one more ran over the plane's end and broke the heap):
+// from there bf_notice_draw slides the drawn picture down by st.open_reveal rows.
+#define LAST_TOP (RT_H-1)
+static u8 last_step(void)
+{
+    u16 more=1;s16 v;
+#ifdef FFT_BAND_LZSA1
+    if(RD16(views[st.rot],2))more+=VIEW_HEAD;    // what the view's window cuts above the scene is drawn too
+#endif
+    if(st.open_clock>=LAST_FADE) {
+        if(++st.open_clock<LAST_FADE+12)return 1;
+        st.reward_page=3;bf_send_away();return 0;
+    }
+    if(st.open_clock>14&&input_pressed(K_A|K_ENTER|K_ESC|K_B)){st.camy=-LAST_TOP;st.open_reveal=more;}
+    else if(st.open_clock<LAST_HOLD){st.open_clock++;return 1;}
+    if(st.open_reveal>=more){st.open_clock=LAST_FADE;return 1;}
+    if(st.open_clock<LAST_HOLD+64)st.open_clock++;                // 1/16 px a frame: up to 4 px
+    v=(s16)(st.open_clock-LAST_HOLD+st.reward_scroll);st.reward_scroll=(u8)(v&15);
+    st.camy-=v>>4;
+    if(st.camy<-LAST_TOP){st.open_reveal+=(u16)(-LAST_TOP-st.camy);st.camy=-LAST_TOP;}
+    return 1;
+}
+static void last_slide(u8 *p)
+{
+    u16 n=(st.open_reveal<RT_H?st.open_reveal:RT_H)*RT_PBYTES;
+    memmove(p+n,p,RT_H*RT_PBYTES-n);memset(p,0,n);
+}
 static void bf_notice_draw(void)
 {
+    if(st.reward_page==LAST_PAGE) {
+        u8 k=st.open_clock>LAST_FADE?(u8)((u8)(st.open_clock-LAST_FADE+3)>>2):0;
+        if(st.open_reveal){last_slide(rt_light);last_slide(rt_dark);}
+        while(k--)qshade();              // a grey darker each time
+        return;
+    }
     u8 k=(u8)(st.reward_page-3),i=bf_next(&k);
     if(i==255)recruit_page((u8)(st.reward_page-3-bf_pages()));   // the notices are all read
     else bf_box(unit_name(i&31),bf_face(i&31),bf_text(i&31,(u8)(i>>5)),0);
@@ -86,11 +125,13 @@ static void bf_notice_draw(void)
 // The results' keys (fft.c update, M_END), cold code kept out of the resident: the spoils'
 // three pages (result_ui.inc: [ESC] skips them, [UP]/[DOWN] scroll the items), then a notice
 // a page, which [ESC] does not skip, a unit leaving says so, then a question a recruit
-// (recruit_ui.inc). 0 once the last is read: the
-// leavers are then marked gone (bf_send_away), and the save takes them out.
+// (recruit_ui.inc), then the
+// battle's last picture (last_step). 0 once it is black: the leavers are then marked gone
+// (bf_send_away), and the save takes them out.
 static u8 result_keys(void)
 {
     u8 n=bf_pages();
+    if(st.reward_page==LAST_PAGE)return last_step();
     if(st.reward_page<3) {
         if(input_pressed(K_ESC)){st.reward_page=3;st.reward_scroll=0;}
         else {
@@ -104,10 +145,10 @@ static u8 result_keys(void)
         }
     } else if((u8)(st.reward_page-3)>=n) {
         if(recruit_keys((u8)(st.reward_page-3-n)))return 1;
-        bf_send_away();
-        return 0;
+        goto last;
     } else if(input_pressed(K_A|K_ENTER))st.reward_page++;
     if((u8)(st.reward_page-3)<n||recruit_next((u8)(st.reward_page-3-n))!=255)return 1;
-    bf_send_away();
-    return 0;
+last:
+    st.reward_page=LAST_PAGE;st.open_clock=st.reward_scroll=0;st.open_reveal=0;
+    return 1;
 }

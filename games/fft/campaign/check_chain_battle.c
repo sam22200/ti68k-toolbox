@@ -43,6 +43,7 @@ int main(int argc,char **argv)
         W->hud_ok=1;rt_prev=rt_keys;
         rt_keys=st.mode==M_END&&!(frames&7)?(losing?K_ESC:K_ENTER):0;
         running=game_update();
+        CHECK(st.camy>=-(RT_H-1));             // copy_view writes past the plane above that
         if(st.mode==M_ACT&&old!=M_ACT){actions++;if(st.unit[st.atk].team==TEAM_GUEST)guest_actions++;}
         if(st.mode==M_ACT&&st.unit[st.act].team==TEAM_GUEST)CHECK(st.ai!=AI_OFF);
         rt_frame++;frames++;

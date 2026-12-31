@@ -52,3 +52,17 @@ tools/pyenv/bin/python games/fft/tools/story_encounter.py --zones       # every 
 | `tools/ti3ds/test/check_audio.py` (repository root) | its tunes |
 
 Then: `make -C games/fft/campaign packages`, the guard and `fluidity-check` (skill `ti-commit`), `check_audio.py --story`.
+
+## The end of every battle
+
+The source, after the last page of the spoils: the dark screen goes, the field stays 60 to 110 frames in its own
+colours, the picture fades to black (at Fort Zeakden the camera climbs meanwhile). The user, 2026-12-31: **after every
+victory** the field comes back, everyone still, for 1 to 2 seconds, then the view climbs into the sky.
+
+- One page for all battles, nothing to wire: `last_step` in `campaign/brave_faith_ui.inc` (40 frames, the climb, black
+  in greys; a key goes straight to black).
+- `copy_view` takes 99 rows above the scene, never more: one more wrote past the plane, broke the heap, and the next
+  program hung in `HeapCompress` on a black screen. `check_chain_battle.c` holds that bound; when a program ends on a
+  new camera position, play **into the next program** before calling it done.
+- A battle without spoils (Orbonne, event 006) goes straight to its scene; there the climb is the scene's own last shot
+  (320 frames), already in the game.
