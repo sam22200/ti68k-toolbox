@@ -1190,7 +1190,7 @@
   },
   "games/fft/campaign/data/modules.json": {
    "bytes": 3367,
-   "sha256": "2e8df65f40eddbf887898a2086d9a1ede87c643ed9d7196e46f976b540ebf2aa"
+   "sha256": "c1b020b72fd07332b5325eda108a66ca5feb311fd71e2e1c8d2fc00fc63a1be1"
   },
   "games/fft/campaign/data/now_loading.h": {
    "bytes": 489,
