@@ -1,6 +1,6 @@
 ---
 name: fft-story-battle
-description: Add a Final Fantasy Tactics story battle to games/fft, or check one - read its deployment zones (one or TWO) from the disc, its fighters, its final positions, its gear, its victory condition, then wire it into the package, the world map and the checks. Use for EVERY story battle added or changed, whenever a deployment screen is involved, and when the user asks how many placement zones a battle has.
+description: Add a Final Fantasy Tactics story battle to games/fft, or check one - read its deployment zones (one or TWO) from the disc, its fighters, its final positions, its gear, its victory condition, whether it opens with the camera coming down from the sky, then wire it into the package, the world map and the checks. Use for EVERY story battle added or changed, whenever a deployment screen is involved, and when the user asks how many placement zones a battle has.
 ---
 
 # FFT story battle: from the disc to the chapter
@@ -52,6 +52,31 @@ tools/pyenv/bin/python games/fft/tools/story_encounter.py --zones       # every 
 | `tools/ti3ds/test/check_audio.py` (repository root) | its tunes |
 
 Then: `make -C games/fft/campaign packages`, the guard and `fluidity-check` (skill `ti-commit`), `check_audio.py --story`.
+
+## The start: down from the sky, where the original does it
+
+Many battles open on the sky, the camera coming down to the field before the first line (the user, 2026-12-31:
+applied wherever the original does it, and only there).
+
+```sh
+tools/pyenv/bin/python games/fft/tools/sky_openings.py          # every battle: its opening event, SKY or not, rows and frames
+tools/pyenv/bin/python games/fft/tools/sky_openings.py 47 4F    # some events
+```
+
+- **Read from the disc, never set by hand**: the camera moves (op 0x19) of the opening event before its first message.
+  A battle is a stub event (the deployment) then its opening, the next event. 120 rows down or more, half the PS1's
+  screen, is a sky opening: 20 of the 71 battles, and Orbonne's event 004. No close call in Chapter I: the others
+  come down 52 rows at most.
+- **Chapter I**: Orbonne 004, Gariland 00A, Sweegy 01F, the Windmill 047, and Fort Zeakden's scene 04F, before the battle. Not
+  Mandalia 010, Dorter 022, the cellar 028, the Thieves' Fort 02F, Lenalia 03E.
+- **A new battle needs nothing**: `story_encounter.py` and `chapter_desc.py` ask the tool and set `MS_SKY` on the first
+  sequence. The engine (`map_fall`, `mapcold.inc`) starts in the white above the whole map, whatever height the PS1's
+  camera started from, falls 5 rows a frame, slows to 1, then says the first line. A key lands at once.
+- **A scene that opens so** (04F) is the scene player's: `OPENING[S]` in `studio/scenepilot.py` (skill `fft-scenes`).
+- Sums of consecutive moves count, not the first camera alone: 04F cuts to the sky in the middle of its script.
+- Checked by `test_scene_sky.py` (the disc's list) and `check_flow.py` (`sky_opening`: white at first, never back up, no
+  line before it lands, a key lands on the same row). Look at a new one on film: a view that stores rows above its window
+  (`VIEW_HEAD`) starts that much higher.
 
 ## The end of every battle
 
