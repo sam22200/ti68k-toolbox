@@ -826,7 +826,7 @@ def server_tree_update(a):
     made = git('ls-files', '-o', '-i', '--exclude-standard', '--', 'games/fft', cwd=TREE).splitlines()
     for f in (Path(x) for x in made):
         d = str(f.parent.relative_to('games/fft'))
-        if not (f.suffix in ('.bin', '.h', '.inc') and d in ('.', 'campaign/data', 'opening/data')
+        if not (f.suffix in ('.bin', '.89y', '.h', '.inc') and d in ('.', 'campaign/data', 'opening/data')
                 or d.startswith('campaign/x/build-packages')):
             continue
         src, dst = TREE / f, SERVER_TREE / f
