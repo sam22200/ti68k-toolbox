@@ -71,11 +71,17 @@ tools/pyenv/bin/python games/fft/tools/sky_openings.py 47 4F    # some events
   Mandalia 010, Dorter 022, the cellar 028, the Thieves' Fort 02F, Lenalia 03E.
 - **A new battle needs nothing**: `story_encounter.py` and `chapter_desc.py` ask the tool and set `MS_SKY` on the first
   sequence. The engine (`map_fall`, `mapcold.inc`) starts in the white above the whole map, whatever height the PS1's
-  camera started from, falls 5 rows a frame, slows to 1, then says the first line. A key lands at once.
+  camera started from. A key lands at once.
+- **One move, never two** (the user, 2026-12-31: "fast, slow, then super fast to the story" was refused): the first
+  line's framing is computed before the fall, which ends on it: 5 rows a frame, slowing over the last twenty only. When
+  that line is split, the screen opens 20 rows higher and its halves go on to their places at the same pace.
+- **A roof the canvas cuts** (Orbonne's tower, 104 rows above its view): `tools/sky_art.py MAP ROT OUT` takes it whole as
+  one full sprite, 1.4 KB in the descriptor (`SKY_ART`), drawn during the fall alone. `band_views.with_head` (5 KB, 64 rows
+  at most: Dorter, the Windmill) is for a view the player's own camera climbs in.
 - **A scene that opens so** (04F) is the scene player's: `OPENING[S]` in `studio/scenepilot.py` (skill `fft-scenes`).
 - Sums of consecutive moves count, not the first camera alone: 04F cuts to the sky in the middle of its script.
 - Checked by `test_scene_sky.py` (the disc's list) and `check_flow.py` (`sky_opening`: white at first, never back up, no
-  line before it lands, a key lands on the same row). Look at a new one on film: a view that stores rows above its window
+  line before it lands, nothing moves after it, a key lands on the same row). Look at a new one on film: a view that stores rows above its window
   (`VIEW_HEAD`) starts that much higher.
 
 ## The end of every battle
