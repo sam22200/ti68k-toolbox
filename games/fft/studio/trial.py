@@ -33,6 +33,7 @@ per-map data).
 
 The result is the record's `trial`; a pass moves a map still 'todo'/'wip' to 'ripped'."""
 import json
+import os
 import re
 import shutil
 import struct
@@ -137,9 +138,11 @@ def engine_glints(data, keep=(0, 1, 2, 3), prefix=PREFIX):
     # Work (CONTOUR_BYTES) and exits 1 without a word (2026-12-14)
     deps = [CAMPAIGN / 'water_dump.c', CAMPAIGN.parent / 'fft.c', CAMPAIGN.parent / 'contour.h']
     if not exe.exists() or exe.stat().st_mtime < max(d.stat().st_mtime for d in deps):
+        built = exe.with_name('water_dump.%d' % os.getpid())
         subprocess.run(
-            ['cc', '-std=gnu99', '-O1', '-w', '-o', exe, CAMPAIGN / 'water_dump.c',
+            ['cc', '-std=gnu99', '-O1', '-w', '-o', built, CAMPAIGN / 'water_dump.c',
              ms.ROOT / 'runtime/core/rt_core.c', ms.ROOT / 'runtime/platform-sw/rt_sw.c'], check=True)
+        os.replace(built, exe)     # atomic: the gate's map trials build and run it at once
     with tempfile.TemporaryDirectory(prefix='glints-') as tmp:
         tmp = Path(tmp)
         for f in (CAMPAIGN / 'data').iterdir():
