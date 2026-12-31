@@ -64,6 +64,21 @@ original's layout). Shown when the recipient is another unit, has a reaction and
 - `make reaction-tag-test` (in `test`): Orbonne and Gariland, Attack aimed at an enemy
   given Counter, Counter Tackle, Hamedo; none, under Stop, in the area box. On state.
 
+**The reaction that fires is named too** (2026-12-31, user's choice A of three mockups),
+for either side: the same tag, at the same place, without the box. FFT announces it before
+it plays (`battle_state_announce_next_charged_action`); here it stays up the first
+`REACT_T` ticks (one second) of the reaction's action.
+
+- Named: every reaction that plays an action, Hamedo and Reflect included. Silent, as in
+  FFT (`g_main_reaction_behavior_flags`, bit 0x10): Weapon Guard, Finger Guard, Abandon,
+  Catch, Blade Grasp, Arrow Guard, MP Switch.
+- Hidden with the plates while an effect plays, so Auto Potion's name shows half a second.
+- NUMBERS op 7 (`reaction_name`) builds it once per launch: every launch clears
+  `W->fc_key`, `draw_hud` asks when it is not `FC_REACT`. Resident +26 bytes.
+- Movement abilities are never named: FFT's target panel shows the reaction only, and what
+  a move brings (Move-Find Item, Move-HP Up...) already has its own window (`M_PICK`).
+- `reaction-tag-test` strikes from both sides with eight reactions and three silent ones.
+
 ## Native ownership and capacity
 
 ABI75/ModCtx348 intentionally supersedes the ABI74 preparation arrangement:
