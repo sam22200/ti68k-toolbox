@@ -76,6 +76,14 @@
     {
       "band": 18,
       "prefix": "8"
+    },
+    {
+      "band": 19,
+      "prefix": "v"
+    },
+    {
+      "band": 20,
+      "prefix": "9"
     }
   ],
   "persistent_guests": [
@@ -138,6 +146,11 @@
       "route": "8",
       "slot": 1,
       "id": 7
+    },
+    {
+      "route": "9",
+      "slot": 0,
+      "id": 4
     }
   ],
   "rumor_events": [
@@ -326,6 +339,17 @@
       "from_map": true
     },
     {
+      "program": "deploy",
+      "argument": 2000,
+      "skip_flag": 22,
+      "from_map": true
+    },
+    {
+      "program": "battle",
+      "argument": 2000,
+      "skip_flag": 22
+    },
+    {
       "program": "scene",
       "argument": 23,
       "skip_flag": 11,
@@ -478,7 +502,21 @@
     "ff8a",
     "ff8i",
     "ff8d",
+    "ff9v0",
+    "ff9v1",
+    "ff9v2",
+    "ff9v3",
+    "ff9a",
+    "ff9i",
+    "ff9d",
     "ffgo",
+    "ffvv0",
+    "ffvv1",
+    "ffvv2",
+    "ffvv3",
+    "ffva",
+    "ffvi",
+    "ffvd",
     "ffsv"
   ],
   "service_events": []

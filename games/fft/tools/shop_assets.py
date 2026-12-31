@@ -62,9 +62,9 @@ SOLD = 0xfe                          # world_shop_build_item_list walks ids belo
 TIERS = 16
 # The story flag (packages/chapter-*.json, from 1) that stands for each value of variable 0x6f: 0
 # from the start, 255 not in this build. Tier 1 is set by event 0x00C, before the world map ever
-# opens; tier 2 by 0x01D, Igros's citadel (flag 7); 0x02B and 0x043 (tiers 3, 4) are not in the
-# game yet: whoever adds the scene adds its flag here.
-TIER_FLAG = {1: 0, 2: 7}
+# opens; tier 2 by 0x01D, Igros's citadel (flag 7), tier 3 by 0x02B, the room under the cellar (flag 14), tier 4
+# by 0x043, the end of Lenalia Plateau's battle (flag 22). Whoever adds the next scene adds its flag here.
+TIER_FLAG = {1: 0, 2: 7, 3: 14, 4: 22}
 # The two generator rows the Soldier Office hires from, and what a recruit costs.
 OFFICE_ROWS = (0, 1)                 # battle.py gen(): 0 male, 1 female
 OFFICE_PRICE = (1500, 1400)

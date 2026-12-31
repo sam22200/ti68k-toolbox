@@ -44,12 +44,13 @@ MANIFEST = HERE / 'manifest/encounters.json'
 VIEWS = ('v0', 'v1', 'v2', 'v3', 'a', 'i')     # the map's banks, as its shipped route holds them
 # mapbeats.inc MS_*, and the conditions in a sequence's rot byte
 MS_AFTER, MS_FADE, MS_FACE, MS_CHOICE, MS_CUE, MS_LOOK = 1, 2, 16, 32, 64, 128
+MS_FALLS = 64                    # (in the fourth byte, with the view: map_cue.inc)
 ANSWER = {None: 0, 0: 1 << 2, 1: 2 << 2}
 WATCHED = {None: 0, 'up': 1 << 4, 'down': 2 << 4}
 FIRST_STAGE = 16                                # st.open_stage of the first sequence
 NAMED = {4: 'DELITA', 7: 'ALGUS', 0x20: 'WIEGRAF'}      # ENTD id: his body (units.CHARS, units.EXTRAS)
 GENERIC = {0x4A: 'SQUIRE_%s', 0x4B: 'CHEMIST_%s', 0x4C: 'KNIGHT_%s', 0x4D: 'ARCHER_%s',
-           0x4E: 'MONK_%s', 0x4F: 'PRIEST_%s', 0x50: 'WIZARD_%s', 0x53: 'THIEF_%s'}
+           0x4E: 'MONK_%s', 0x4F: 'PRIEST_%s', 0x50: 'WIZARD_%s', 0x51: 'TIME_%s', 0x53: 'THIEF_%s'}
 TYPE_MONSTER = 3
 FIELD_SLOTS = 6                                 # unit_setup.inc: the tiles of a random formation
 WLD_BASE, RANDOM_PTR = 0x80067000, 0x80096a40   # WLDCORE.BIN, its random battles' table
@@ -120,7 +121,7 @@ def script(e):
         cue = (s.get('turn', e['watch']) if s['when'] == 'during' else 0) | (16 if s.get('next') else 0) | s.get('hp', 100) // 25 << 5
         assert s.get('hp', 25) in (25, 50, 75) and (s['when'] == 'during' or not {'turn', 'next', 'hp'} & set(s))
         out += struct.pack('>6BH', FIRST_STAGE + i, FIRST_STAGE + i, flags,
-                           (0 if s['when'] == 'during' else s.get('view', e['view'])) | ANSWER[s.get('answer')] | WATCHED[s.get('watched')], cue, s['look'],
+                           (0 if s['when'] == 'during' else s.get('view', e['view'])) | (MS_FALLS if s.get('falls') else 0) | ANSWER[s.get('answer')] | WATCHED[s.get('watched')], cue, s['look'],
                            sum(1 << k for k in s.get('who', {}).values()))
     return out
 
@@ -143,7 +144,9 @@ def candidates(d, rec, level, never=()):
         v = rec[18 + k]
         items = [] if v == battle.NONE else [v]
         if v == battle.RANDOM:
-            items = [i for i in d.candidates(rec[10], level, cat) if i not in never]
+            items = d.candidates(rec[10], level, cat)
+            if len(items) > 2:
+                items = [i for i in items if i not in never]
             if len(items) > 2:
                 raise ValueError(f'{len(items)} candidates for one slot: the draw holds two')
         out += bytes((items + [255, 255])[:2])
