@@ -60,6 +60,7 @@ first heading is its entry here, so make it say what the file is for.
   - [water-and-falls.md](../../.claude/skills/fft-map-extraction/references/water-and-falls.md) -- Water, still or falling: detecting it on a map and the approved looks
   - [weather.md](../../.claude/skills/fft-map-extraction/references/weather.md) -- Weather and ambient effects: what is already coded, and where
 - [fft-monsters](../../.claude/skills/fft-monsters/SKILL.md) -- FFT monsters: sizes, cost, and how to keep them fast
+- [fft-recruits](../../.claude/skills/fft-recruits/SKILL.md) -- FFT recruits: who joins, when, and whether the game asks
 - [fft-scenes](../../.claude/skills/fft-scenes/SKILL.md) -- FFT story scenes
   - [column-storage.md](../../.claude/skills/fft-scenes/references/column-storage.md) -- Pictures stored by columns (scenes and battle views, 2026-12-23)
   - [film-checks.md](../../.claude/skills/fft-scenes/references/film-checks.md) -- Checks on a scene's film, before showing it to the user
