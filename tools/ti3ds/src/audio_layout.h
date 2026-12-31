@@ -118,7 +118,7 @@
 #define L_State__weather 2129
 #define L_Tile 12
 #define L_Tile__water 11
-#define L_Title 15
+#define L_Title 17
 #define L_Title__action 2
 #define L_Title__answer 3
 #define L_Title__help 8

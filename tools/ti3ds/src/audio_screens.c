@@ -219,9 +219,11 @@ static int moved(const uint16_t *f, int n)
 }
 #define MOVED(...) moved((const uint16_t[]){ __VA_ARGS__ }, (int)(sizeof((const uint16_t[]){ __VA_ARGS__ }) / 2))
 
+enum { SC_OVER = 3, T_OVER = 50 };                   /* title.c TITLE_OVER; audio.c T_DEFEAT */
 static int title(void)
 {
-    if (!N(Title__result)) au_play(N(Title__screen) ? T_SAVE : T_TITLE, N(Title__screen) ? 60 : 30);
+    int over = N(Title__screen) == SC_OVER;          /* a lost battle's: its tune goes on until the title */
+    if (!N(Title__result)) au_play(over ? T_OVER : N(Title__screen) ? T_SAVE : T_TITLE, over ? 90 : N(Title__screen) ? 60 : 30);
     else if (N(Title__action) != 2) au_play(0, 24);
     if (UP(Title__result)) return N(Title__action) ? S_DONE : S_CONFIRM;
     if (UP(Title__notice)) return S_ERROR;
@@ -398,7 +400,7 @@ static void journal_screen(void)                     /* the program, then its ow
     if (sc != screen && still >= 6) {
         if (prog == P_MAP && sc < 13) jot("écran : %s", place[sc]);
         else if (prog == P_MANAGE && sc < 13) jot("écran : %s", sheet[sc]);
-        else if (prog == P_TITLE) jot("écran : %s", sc ? "sauvegardes" : "titre");
+        else if (prog == P_TITLE) jot("écran : %s", sc == SC_OVER ? "défaite" : sc ? "sauvegardes" : "titre");
         screen = sc;
     }
 }
