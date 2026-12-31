@@ -272,6 +272,9 @@ static u16 vplane;                      // bytes of one plane of the unpacked ra
 #define FC_ROWS 9                       // the prediction: a white box, black frame, small font
 #define FC_TAG 16                       // the target's reaction tag: bytes 16..25 of the same rows
                                         // (forecast_panel.inc), the box keeping bytes 4..15
+#define FC_REACT 16                     // W->fc_key: the reaction that fires (an aim's low four bits
+                                        // are its target + 1, never 0)
+#define REACT_T 30                      // its name stays up the first second of its action
 #define PANEL_GAUGE_W 40                // MP + gap + 999/999 in the existing small font
 #define TARGET_STATS_X (61 - PANEL_GAUGE_W - 2) // rounded gauge ends against the target portrait
 #define WIN_ROWS 47                     // bottom-right menu / preview: tab plus six lines
@@ -1317,6 +1320,7 @@ u16 mod_entry(u8 op,u8 a)
     (void)a;
     if(op==5)return forecast_text(st.formula.actor,st.formula.target,st.formula.ability,M.forecast_out);
     if(op==6){make_forecast(st.formula.actor,st.formula.target,st.formula.ability);return 0;}
+    if(op==7)reaction_name();
     return 0;
 }
 #endif
@@ -8333,10 +8337,21 @@ static void draw_hud(void)
         draw_panel(i);
         if (team != TEAM_PLAYER) draw_tag(i, team == TEAM_GUEST);
     }
-    if (forecast && W->fc_key == forecast_key && W->pan_ok[0] && W->pan_fk[0][0] == pk[0])
+#ifdef FFT_CHAPTER
+    // a reaction fires (running: only inside M_ACT)
+    if (st.primary.running && !hidden && st.act_t < REACT_T) {
+        if (W->fc_key != FC_REACT)
+#ifdef FFT_MODULES
+            mod_call(MOD_NUMBERS, 7, 0);
+#else
+            reaction_name();
+#endif
         draw_forecast();
-    if (forecast && W->fc_key == forecast_key && W->pan_ok[0] && W->pan_ok[1]
-        && W->pan_fk[0][0] == pk[0] && W->pan_fk[1][0] == pk[1]) {
+    }
+#endif
+    if (forecast && W->fc_key == forecast_key && W->pan_ok[0] && W->pan_fk[0][0] == pk[0]) {
+        draw_forecast();
+        if (W->pan_ok[1] && W->pan_fk[1][0] == pk[1]) {
         #if defined(__m68k__) && defined(FFT_REACH_CONTOUR)
 #define forecast_arrow CONTOUR_REF_forecast_arrow
 #else
@@ -8347,8 +8362,9 @@ static const u8 forecast_arrow[11] = { 0, 0x60, 0x30, 0x18, 0x0C, 0x06, 0x0C, 0x
 #else
 static const u8 forecast_mask[11] = { 0x0F, 0x07, 0x03, 0x81, 0xC0, 0xE0, 0xC0, 0x81, 0x03, 0x07, 0x0F };
 #endif
-        RtSprite sp = { 8, 11, forecast_arrow, forecast_arrow, forecast_mask };
-        draw_sprite(76, PANEL_Y + 9, &sp);
+            RtSprite sp = { 8, 11, forecast_arrow, forecast_arrow, forecast_mask };
+            draw_sprite(76, PANEL_Y + 9, &sp);
+        }
     }
     if (!hidden && !pre && k[0] && W->win_k[0] == k[0] && W->win_k[1] == k[1] && W->win_k[2] == k[2] && W->win_n == W->win_m) {
         u8 y = k[0] == M_ACT ? PANEL_Y - W->win_h : RT_H - W->win_h;

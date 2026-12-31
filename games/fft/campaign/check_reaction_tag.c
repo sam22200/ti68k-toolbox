@@ -9,6 +9,9 @@
 //  - the same enemy without a reaction shows none;
 //  - nor does one that cannot react now (Stop: reaction_live is false);
 //  - the area UI's box never carries one (forecast_panel_text clears it).
+// THE REACTION THAT FIRES IS NAMED (user 2026-12-31, choice A; FFT announces it before it
+// plays): the same tag, for either side, the first REACT_T ticks of the reaction's action and
+// never outside it; a passive guard (Weapon Guard, MP Switch...) names nothing, as in FFT.
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -94,10 +97,57 @@ static void battle(u16 door, const char *map)
     check(map, "the area box carries no tag", tag_shown(), 0);
 }
 
+// `a` strikes `t`, whose Brave is 100: is the reaction named while it plays, and only then?
+static void fires(u8 enemy_strikes, u16 id, u8 named)
+{
+    u8 a, t, c, i, k, wrong = 0, late = 0, want[sizeof W->forecast];
+    u16 ran = 0, shown = 0;
+    const char *name = ABIL_NAME(id);
+    sw_init(261);
+    for (a = 0; a < NUNIT; a++) if ((st.unit[a].team == TEAM_ENEMY) == enemy_strikes && st.unit[a].hp) break;
+    for (t = 0; t < NUNIT; t++) if ((st.unit[t].team == TEAM_ENEMY) != enemy_strikes && st.unit[t].hp) break;
+    if (a >= NUNIT || t >= NUNIT) { printf("FAIL %s: no pair\n", name); failures++; return; }
+    for (c = 0; c + 1 < MAP_N; c++)             // two free level cells side by side
+        if (TILE_Z[c] == TILE_Z[c + 1] && !unit_at_cell(c) && !unit_at_cell(c + 1) && map_tiles[c].walk
+            && map_tiles[c + 1].walk && map_tiles[c].stand == map_tiles[c + 1].stand) break;
+    unit_place(&st.unit[a], c); unit_place(&st.unit[t], (u8)(c + 1));
+    st.unit[a].hp = st.unit[a].max_hp = 400; st.unit[t].max_hp = 400;
+    st.unit[t].hp = reaction_critical(id) ? 60 : 400;
+    st.unit[t].brave = 100; st.reaction[a] = 0; st.reaction[t] = id;
+    for (i = 0; i < 16; i++) st.bag[i] = 9;
+    st.act = a; rt_seed = 5;
+    attack(a, t);
+    for (i = 0; i < 250 && st.mode == M_ACT; i++) {
+        u8 run;
+        step(0);
+        run = st.mode == M_ACT && st.primary.running && !fx_washing();
+        k = W->fc_key == FC_REACT && tag_shown() && tag_pixels();
+        if (run && st.act_t < REACT_T) {
+            ran++; shown += k;
+            if (shown == 1 && k) {              // the same picture as this name's own tag
+                memcpy(want, W->forecast, sizeof want);
+                memset(W->forecast, 0, sizeof W->forecast); reaction_tag(id);
+                wrong += memcmp(want, W->forecast, sizeof want) != 0;
+            }
+        } else if (st.mode == M_ACT && !st.primary.running) late += k;
+    }
+    check(name, enemy_strikes ? "fires for us" : "fires for the enemy", ran != 0, named);
+    check(name, "named on every frame of its first second", shown, ran);
+    check(name, "by its own name", wrong, 0);
+    check(name, "not over the blow it answers", late, 0);
+}
+
 int main(void)
 {
+    static const u16 fire[] = { REACTION_COUNTER, REACTION_TACKLE, REACTION_CAUTION, REACTION_PA_SAVE,
+                                REACTION_HP_RESTORE, REACTION_SPLIT, REACTION_HAMEDO };
+    static const u16 quiet[] = { REACTION_WEAPON_GUARD, REACTION_MP_SWITCH, REACTION_BLADE_GRASP };
+    u8 k;
     battle(101, "orbonne");
     battle(261, "gariland");
+    for (k = 0; k < 2 * sizeof fire / sizeof *fire; k++) fires(k & 1, fire[k >> 1], 1);
+    fires(1, REACTION_POTION, 1);               // (the enemy has no stock: reaction_potion)
+    for (k = 0; k < sizeof quiet / sizeof *quiet; k++) fires(1, quiet[k], 0);
     printf("reaction-tag: %u checks, %u failures\n", checks, failures);
     return failures != 0 || !checks;
 }
