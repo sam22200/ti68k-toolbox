@@ -16,9 +16,8 @@ the previous one: **1,256,718 bytes of content per pack**.
 | III-A | 373,083 | 0 | 373,083 | 883,635 | 0 | 883,635 | 415,609 | 841,109 | estimate, maps and bodies measured |
 | III-B | 508,453 | 0 | 508,453 | 748,265 | 0 | 748,265 | 579,255 | 677,463 | estimate, maps and bodies measured |
 | III (whole) | 733,565 | 0 | 733,565 | 523,153 | 0 | 523,153 | 838,569 | 418,149 | comparison |
-| IV-A | 550,637 | 0 | 550,637 | 706,081 | 0 | 706,081 | 627,675 | 629,043 | estimate, maps and bodies measured |
-| IV-B | 510,546 | 0 | 510,546 | 746,172 | 0 | 746,172 | 583,450 | 673,268 | estimate, maps and bodies measured |
-| IV-C | 604,047 | 0 | 604,047 | 652,671 | 0 | 652,671 | 680,183 | 576,535 | estimate, maps and bodies measured |
+| IV-A | 837,544 | 0 | 837,544 | 419,174 | 0 | 419,174 | 954,101 | 302,617 | estimate, maps and bodies measured |
+| IV-B | 688,609 | 0 | 688,609 | 568,109 | 0 | 568,109 | 783,822 | 472,896 | estimate, maps and bodies measured |
 | IV (whole) | 1,402,514 | 0 | 1,402,514 | -145,796 | 0 | -145,796 | 1,598,207 | -341,489 | comparison: does not fit |
 
 "Counted" is the measured value where there is one, else the estimate.
@@ -227,70 +226,48 @@ Not a pack: the whole chapter in one, each shared thing counted once.
 | 84 events: flow | 17,640 | 31,920 | - | rate flow_per_event |
 | headers, small variables | 2,500 | 5,000 | - | rate sundries |
 
-## Chapter IV-A: Chapter IV pack, ends after Bethla
+## Chapter IV-A: Chapter IV pack, ends after Limberry
 
-Boundaries accepted 2026-11-24; random fields: those accepted then. Proposed fields and their price: CHAPTER_WEIGHTS.md.
+Boundary of 2026-12-31 (user), on the world map after Limberry, before leaving it starts the Zeltennia scene; random fields: those accepted 2026-11-24. Proposed fields: CHAPTER_WEIGHTS.md.
 
 | Line | Estimate | High | Measured | Source |
 |---|---:|---:|---:|---|
-| 8 story battle maps: 36, 44, 64, 66, 67, 82, 86, 88 | 218,529 | 218,529 | - | map_views, measured |
+| 13 story battle maps: 36, 44, 64, 66, 67, 82, 86, 88, 89, 90, 19, 16, 17 | 370,934 | 370,934 | - | map_views, measured |
 | 2 more random fields: 79, 81 | 57,956 | 57,956 | - | map_views, measured |
-| their interfaces | 16,520 | 19,000 | - | rate map_interface |
-| 8 story battles | 52,000 | 68,000 | - | rate battle |
-| 5 random fields x 4 formations | 43,000 | 47,500 | - | rate field |
-| played characters: RAMUZA3, ORU, GARU, MARA, KANBA, H79 | 31,739 | 34,913 | - | rate human_ratio |
-| other named fighters: DILY2, ZARUMOU, H80, H81 | 17,077 | 18,785 | - | rate human_ratio |
-| demons: none | 0 | 0 | - | rate demon_ratio |
-| 8 scenes in their own room | 47,200 | 72,000 | - | rate room_scene |
-| 1 scenes on a battle map | 1,300 | 2,500 | - | rate map_scene |
-| scene poses, 20,300 forecast | 17,255 | 23,345 | - | rate pose_ratio |
-| new portraits | 2,784 | 8,700 | - | rate portrait |
-| world map, rumours, goods | 32,067 | 32,067 | - | rate flow_fixed |
-| 51 events: flow | 10,710 | 19,380 | - | rate flow_per_event |
-| headers, small variables | 2,500 | 5,000 | - | rate sundries |
-
-## Chapter IV-B: Chapter IV pack, ends after Igros
-
-Boundaries accepted 2026-11-24; random fields: those accepted then. Proposed fields and their price: CHAPTER_WEIGHTS.md.
-
-| Line | Estimate | High | Measured | Source |
-|---|---:|---:|---:|---|
-| 6 story battle maps: 10, 16, 17, 19, 89, 90 | 182,666 | 182,666 | - | map_views, measured |
-| 2 more random fields: 82, 86 | 45,262 | 45,262 | - | map_views, measured |
-| their interfaces | 13,216 | 15,200 | - | rate map_interface |
-| 6 story battles | 39,000 | 51,000 | - | rate battle |
-| 4 random fields x 4 formations | 34,400 | 38,000 | - | rate field |
+| their interfaces | 24,780 | 28,500 | - | rate map_interface |
+| 13 story battles | 84,500 | 110,500 | - | rate battle |
+| 7 random fields x 4 formations | 60,200 | 66,500 | - | rate field |
 | played characters: RAMUZA3, ORU, GARU, MARA, KANBA, H79, H80 | 36,886 | 40,575 | - | rate human_ratio |
-| other named fighters: ZARU, DAISU, ERU, H83, ARUFU | 20,810 | 22,891 | - | rate human_ratio |
-| demons: ZARUE, ADORA, BIBUROS, DEMON | 44,273 | 54,335 | - | rate demon_ratio |
-| 6 scenes in their own room | 35,400 | 54,000 | - | rate room_scene |
-| 1 scenes on a battle map | 1,300 | 2,500 | - | rate map_scene |
-| scene poses, 12,638 forecast | 10,742 | 14,534 | - | rate pose_ratio |
+| other named fighters: DILY2, ZARUMOU, ERU, H81, H83, ARUFU | 24,976 | 27,474 | - | rate human_ratio |
+| demons: ZARUE, BIBUROS, DEMON | 31,847 | 39,085 | - | rate demon_ratio |
+| 11 scenes in their own room | 64,900 | 99,000 | - | rate room_scene |
+| 2 scenes on a battle map | 2,600 | 5,000 | - | rate map_scene |
+| scene poses, 27,522 forecast | 23,394 | 31,650 | - | rate pose_ratio |
 | new portraits | 2,784 | 8,700 | - | rate portrait |
 | world map, rumours, goods | 32,067 | 32,067 | - | rate flow_fixed |
-| 44 events: flow | 9,240 | 16,720 | - | rate flow_per_event |
+| 82 events: flow | 17,220 | 31,160 | - | rate flow_per_event |
 | headers, small variables | 2,500 | 5,000 | - | rate sundries |
 
-## Chapter IV-C: Chapter IV pack, through the ending
+## Chapter IV-B: Chapter IV pack, Igros through the ending
 
-Boundaries accepted 2026-11-24; random fields: those accepted then. Proposed fields and their price: CHAPTER_WEIGHTS.md.
+Boundary of 2026-12-31 (user), on the world map after Limberry, before leaving it starts the Zeltennia scene; random fields: those accepted 2026-11-24. Proposed fields: CHAPTER_WEIGHTS.md.
 
 | Line | Estimate | High | Measured | Source |
 |---|---:|---:|---:|---|
-| 8 story battle maps: 3, 50, 52, 54, 55, 60, 61, 69 | 280,440 | 280,440 | - | map_views, measured |
+| 9 story battle maps: 10, 3, 50, 52, 54, 55, 60, 61, 69 | 310,701 | 310,701 | - | map_views, measured |
 | 1 more random fields: 82 | 24,272 | 24,272 | - | map_views, measured |
-| their interfaces | 14,868 | 17,100 | - | rate map_interface |
-| 9 story battles | 58,500 | 76,500 | - | rate battle |
+| their interfaces | 16,520 | 19,000 | - | rate map_interface |
+| 10 story battles | 65,000 | 85,000 | - | rate battle |
 | 1 random fields x 4 formations | 8,600 | 9,500 | - | rate field |
 | played characters: RAMUZA3, ORU, GARU, MARA, KANBA, H79, H80 | 36,886 | 40,575 | - | rate human_ratio |
-| other named fighters: GYUMU, VORU, H75, H77, H81, AJORA, ZARU2 | 27,309 | 30,040 | - | rate human_ratio |
-| demons: HASYU, ARUTE, KANZEN, DEMON | 71,606 | 87,880 | - | rate demon_ratio |
-| 4 scenes in their own room | 23,600 | 36,000 | - | rate room_scene |
+| other named fighters: ZARU, DAISU, GYUMU, VORU, H75, H77, H81, AJORA, ZARU2 | 36,000 | 39,600 | - | rate human_ratio |
+| demons: HASYU, ARUTE, ADORA, KANZEN, DEMON | 84,031 | 103,129 | - | rate demon_ratio |
+| 7 scenes in their own room | 41,300 | 63,000 | - | rate room_scene |
 | 0 scenes on a battle map | 0 | 0 | - | rate map_scene |
-| scene poses, 13,382 forecast | 11,375 | 15,389 | - | rate pose_ratio |
+| scene poses, 18,798 forecast | 15,978 | 21,618 | - | rate pose_ratio |
 | new portraits | 2,784 | 8,700 | - | rate portrait |
 | world map, rumours, goods | 32,067 | 32,067 | - | rate flow_fixed |
-| 44 events: flow | 9,240 | 16,720 | - | rate flow_per_event |
+| 57 events: flow | 11,970 | 21,660 | - | rate flow_per_event |
 | headers, small variables | 2,500 | 5,000 | - | rate sundries |
 
 ## Chapter IV (whole): Chapter IV in one pack
@@ -299,7 +276,7 @@ Not a pack: the whole chapter in one, each shared thing counted once.
 
 | Line | Estimate | High | Measured | Source |
 |---|---:|---:|---:|---|
-| 22 story battle maps: 36, 44, 64, 66, 67, 82, 86, 88, 10, 16, 17, 19, 89, 90, 3, 50, 52, 54, 55, 60, 61, 69 | 681,635 | 681,635 | - | map_views, measured |
+| 22 story battle maps: 36, 44, 64, 66, 67, 82, 86, 88, 89, 90, 19, 16, 17, 10, 3, 50, 52, 54, 55, 60, 61, 69 | 681,635 | 681,635 | - | map_views, measured |
 | 2 more random fields: 79, 81 | 57,956 | 57,956 | - | map_views, measured |
 | their interfaces | 39,648 | 45,600 | - | rate map_interface |
 | 23 story battles | 149,500 | 195,500 | - | rate battle |
