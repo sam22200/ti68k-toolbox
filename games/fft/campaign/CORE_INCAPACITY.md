@@ -59,6 +59,9 @@ All source inputs, masks, function/disc hashes and decompilation revision are in
   Compact node255 remains valid when count256; counts remain16-bit.
 - Ordinary elimination reads source KO membership in addition to native HP and
   presence. Petrify never sets HP0, starts a death counter or removes the actor.
+- A KO'd guest runs no counter (`status_dead_turn`): the original gives an immortal unit counter
+  0xFF and draws status bubble 0, two stars that trade places every 16 frames. Same here, in the
+  counter's place (`draw_unit_markers`, `tools/status_glyphs.py` `ko_frame`, 2026-12-30).
 - `unit_petrified` rejects ordinary hit forecasts, potential Attack damage and
   AI usefulness. Original scalar formula08 validity already rejects that target.
 - Physical/item/ordinary-skill preparation retains existing resource/RNG work;
