@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Common 2D actor and blade banks of the chapter packages (run by both chapter generators).
 
-ffca, ffcb (then ffcc..ffcf when needed, actors.h ACTOR_BANKS): every distinct 208-byte
-actor frame of every chapter, stored once as its own
+ffca, ffcb, ffcc (CORE_BANKS, in the core group): the frames every chapter draws, the bodies of
+the 20 generic jobs (units.JOBS) and the battle's objects. ffcd (then ffce, ffcf when needed,
+actors.h ACTOR_BANKS), in the chapter's group: its own people's, numbered after the core's, so a
+chapter's tables hold only for the core they were built with (chapter_packages.py reuse_core
+compares the banks). Every distinct 208-byte actor frame is stored once as its own
 LZSA1 stream (twice ZX0's decoding speed for 14 % more bytes; the banks before were ZX0,
 told apart by LZSA1_MARK in opening/data/units.h); a frame that is another one mirrored is not stored (bit 15 of a mapping entry:
 fft.c actor_frame() flips it after decoding). Frames are numbered across the two
@@ -31,7 +34,8 @@ import extract  # noqa: E402
 import units  # noqa: E402
 
 FB = 208
-BANKS = ('ffca', 'ffcb', 'ffcc', 'ffcd', 'ffce', 'ffcf')   # actors.h ACTOR_BANKS; two at least
+BANKS = ('ffca', 'ffcb', 'ffcc', 'ffcd', 'ffce', 'ffcf')   # actors.h ACTOR_BANKS
+CORE_BANKS = 3                          # of them, the core's (campaign/packages/core.json)
 BODY = len(units.CHARS) * units.BODY_N * FB   # fftw: 6 actors' armed, still and gesture frames, then the blades
 MARK = '// Actor frames live in ffca (tools/common_actors.py).'
 BODY_BUDGET = 5600                      # bytes a body added to the campaign may take (check_bodies)
@@ -85,19 +89,18 @@ def read_common(folder):
     return out
 
 
-def split(streams):
-    """Consecutive frames into BANKS variables, each within one archive variable."""
-    banks = [[]]; first = len(REV)         # REV ahead of ffca's streams
+def split(streams, first=0):
+    """Consecutive frames into BANKS variables, each within one archive variable; `first`: the
+    bytes ahead of the first one's streams (ffca's REV)."""
+    banks = [[]]
     for s in streams:
         size = 2 + first * (len(banks) == 1) + sum(2 + len(x) for x in banks[-1]) + 2 + len(s)
         if size > 65000:
             banks.append([])
         banks[-1].append(s)
-    assert len(banks) <= len(BANKS), ('more actor variables needed', len(banks))
-    banks += [[] for _ in range(2 - len(banks))]          # ffca and ffcb always exist
     out = []
     for frames in banks:
-        table = bytearray(struct.pack('>H', len(frames))); data = bytearray(b'' if out else REV)
+        table = bytearray(struct.pack('>H', len(frames))); data = bytearray(REV if first and not out else b'')
         for s in frames:
             table += struct.pack('>H', len(data)); data += s
         out.append(bytes(table + data))
@@ -156,11 +159,22 @@ def main():
         flipped = mirror(raw)
         if flipped in canonical: return canonical[flipped] | 0x8000
         canonical[raw] = len(records); records.append(raw); return canonical[raw]
+    cast = [n for n, _, _ in units.CHARS + units.EXTRAS]
+    jobs = {cast.index(units.job_body(k, s)) for k in range(len(units.JOBS)) for s in 'MF'}
+    for i, f in enumerate(gariland):        # the core's first: the jobs' bodies, then the objects
+        body = i // 44 if i < len(cast) * 44 else (i - armed) // units.BODY_N if i >= armed else None
+        if body is None or body in jobs:
+            store(f)
+    core_n = len(records)
     omap = [store(f) for f in orbonne]; gmap = [store(f) for f in gariland]
     assert len(records) < 0x8000
     check_bodies(gmap, armed, records)
     streams = [extract.lzsa1pack(r) for r in records]
-    common = split(streams)
+    core = split(streams[:core_n], len(REV))
+    assert len(core) <= CORE_BANKS, ('more core actor banks needed', len(core))
+    core += [struct.pack('>H', 0)] * (CORE_BANKS - len(core))
+    common = core + split(streams[core_n:])
+    assert len(common) <= len(BANKS), ('more actor variables needed', len(common))
     blades = (HERE / 'fftw.bin').read_bytes()[BODY:]
     wh = (HERE / 'weapons.h').read_text()
     for name in ('WEAPON_INDEX', 'WEAPON_ZOFF', 'WEAPON_OFF'):
@@ -182,6 +196,7 @@ def main():
         '// Generated locally by tools/common_actors.py; never committed.\n'
         '#define ACTOR_OBJECTS %d\n#define ACTOR_ARMED %d\n%s\n' % ((len(units.CHARS) + len(units.EXTRAS)) * 44, armed, MARK))
     shared = len({k & 0x7FFF for k in omap} & {k & 0x7FFF for k in gmap})
+    print('core: %d frames, chapter: %d' % (core_n, len(records) - core_n))
     print('%s: %d frames (%d used by both chapters), %s bytes; Orbonne %d / Gariland %d logical'
           % ('+'.join(BANKS[:len(common)]), len(records), shared, '+'.join(str(len(c)) for c in common), len(omap), len(gmap)))
 

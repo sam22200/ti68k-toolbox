@@ -199,7 +199,7 @@ static void cweapon(u8 side, u8 who)
     u8 phase = armed_pose(who), dir, k;
     if (phase < 2 || !r->rows) return;
     dir = unit_direction((u8)(4-((pview_yaw()+8)>>4)) & 3, who);
-    k = (st.unit[who].gfx >= UG_CHEMIST_M ? 24 : 0)
+    k = (GFX_CHEMIST(st.unit[who].gfx) ? 24 : 0)
         +(items[st.unit[who].eq[EQ_WEAPON]].knife ? 0 : 12)+(dir >> 1)*6+(dir & 1)*3+phase-2;
     g = wgfx+WEAPON_OFF+(u32)k*WEAPON_FB;
     h = (WEAPON_SH*r->h)/UNIT_SH; w = r->w*2;

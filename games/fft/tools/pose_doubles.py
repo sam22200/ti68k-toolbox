@@ -5,7 +5,7 @@ d'optimisation de sprites en doublon quand on ajoute des poses").
     pose_doubles.py [--png OUT.png]     exit 1 when a picture is to replace or stored and never drawn
 
 Exact copies and mirrors cost nothing already (scene_stage.poses, scene_pack.PoseBank). This one compares
-every picture the scenes store with the battle's (ffca, ffcb) and with one another, both ways round. A double
+every picture the scenes store with the battle's (ffca..ffcd) and with one another, both ways round. A double
 is THE SAME GESTURE (the user, 2026-12-27): at most LIMIT cells apart on the 16 x 26 frame, and the PS1's own
 two frames alike from the head to the hips (GESTURE). A head that turns or an arm that rises is another
 gesture, however few cells it moves here: it stays. Name the kept pose in the stage record, the battle's
@@ -37,7 +37,7 @@ def name(p):
 
 def stored():
     """({record: [(scene, its pose entry)]} of the pictures the scenes store, the never drawn ones, the battle's)."""
-    where, idle, old = {}, [], scene_stage.bank_frames('ffca') + scene_stage.bank_frames('ffcb')
+    where, idle, old = {}, [], scene_stage.battle_frames()
     for sid in ['001', '007'] + [s for c in scenes.CHAPTER for s in scene_stage.shots(c[0])]:
         new, table, n = scene_stage.poses(sid)
         rec = scene_stage.record(sid)

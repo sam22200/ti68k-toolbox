@@ -39,7 +39,7 @@ def chain_fixture(source, guests=False):
                 routes=[dict(band=2, prefix='g'), dict(band=3, prefix='h')],
                 steps=[dict(program='battle', argument=216, skip_flag=8, save_prompt=True),
                        dict(program='battle', argument=316, skip_flag=9)])
-    spec['variables'] = ['ffca', 'ffcb', 'ffflow', 'ffgo'] + [f'ff{p}{s}' for p in ('g', 'h') for s in ('v0', 'v1', 'v2', 'v3', 'a', 'i', 'd')]
+    spec['variables'] = ['ffca', 'ffcb', 'ffcc', 'ffcd', 'ffflow', 'ffgo'] + [f'ff{p}{s}' for p in ('g', 'h') for s in ('v0', 'v1', 'v2', 'v3', 'a', 'i', 'd')]
     source = dict(source)
     for prefix, won in [('g', 8), ('h', 9)]:
         for suffix in ('v0', 'v1', 'v2', 'v3', 'a', 'i', 'd'):

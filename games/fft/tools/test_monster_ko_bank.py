@@ -43,7 +43,7 @@ class KoBank(unittest.TestCase):
         core = json.loads((here/'core.json').read_text())
         chapter = json.loads((here/'chapter-01.json').read_text())
         source = synthetic(core, chapter)
-        for name in ('ffca', 'ffcb'):
+        for name in ('ffca', 'ffcb', 'ffcc', 'ffcd'):
             v = source[name]
             source[name] = packages.Variable(name, v.kind, v.attr, b'\0\0'+v.raw[2:]+b'\0dat\0\xf8')
         raw, _ = bank.pack({94: [self.pose()]*2})

@@ -219,7 +219,7 @@ def main():
         lambda s: s['steps'][0].update(argument=8),
         lambda s: s['steps'][2].update(argument=300),
         lambda s: s['variables'].remove('ffgd'),
-        lambda s: s['variables'].remove('ffca'),
+        lambda s: s['variables'].remove('ffcd'),
         lambda s: s['variables'].remove('ffost'),
         lambda s: s['variables'].remove('ffwm'),
     ):

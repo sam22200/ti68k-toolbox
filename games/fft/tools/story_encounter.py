@@ -49,8 +49,6 @@ ANSWER = {None: 0, 0: 1 << 2, 1: 2 << 2}
 WATCHED = {None: 0, 'up': 1 << 4, 'down': 2 << 4}
 FIRST_STAGE = 16                                # st.open_stage of the first sequence
 NAMED = {4: 'DELITA', 7: 'ALGUS', 0x20: 'WIEGRAF'}      # ENTD id: his body (units.CHARS, units.EXTRAS)
-GENERIC = {0x4A: 'SQUIRE_%s', 0x4B: 'CHEMIST_%s', 0x4C: 'KNIGHT_%s', 0x4D: 'ARCHER_%s',
-           0x4E: 'MONK_%s', 0x4F: 'PRIEST_%s', 0x50: 'WIZARD_%s', 0x51: 'TIME_%s', 0x53: 'THIEF_%s'}
 TYPE_MONSTER = 3
 FIELD_SLOTS = 6                                 # unit_setup.inc: the tiles of a random formation
 WLD_BASE, RANDOM_PTR = 0x80067000, 0x80096a40   # WLDCORE.BIN, its random battles' table
@@ -130,7 +128,7 @@ def body_of(rec, names):
     """UnitDef.gfx of an ENTD record: 255 a monster (its job's bank)."""
     if rec[10] >= 94:
         return 255
-    name = NAMED.get(rec[0]) or GENERIC[rec[10]] % ('M' if rec[1] & 0x80 else 'F')
+    name = NAMED.get(rec[0]) or units.job_body(rec[10] - 0x4A, 'M' if rec[1] & 0x80 else 'F')
     return names.index(name)
 
 

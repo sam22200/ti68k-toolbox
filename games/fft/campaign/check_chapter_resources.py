@@ -89,7 +89,7 @@ def main():
             check(raw==res.resolve(result,n));check(res.contour_tail(res.resolve(result,n))[1] is None)
             if tail is not None:check(tail==res.contour_tail(result['ffcu'].raw)[1])
         check(source['ff'+prefix+'a'].raw==res.resolve(result,'ff'+prefix+'a'))
-    for n in ('ffca','ffcb','ffcp','ffcw','ffcj','ffwm','ffflow'):
+    for n in ('ffca','ffcb','ffcc','ffcd','ffcp','ffcw','ffcj','ffwm','ffflow'):
         check(source[n]==result[n])
     for n in ('ffs0','ffs1','ffs2'):
         check(res.scene_parts(source,n,True)==res.scene_parts(result,n,True))

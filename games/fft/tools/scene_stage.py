@@ -28,7 +28,7 @@ A scene on a map that is fought on has a record a shot, one per view of the orig
 '003@6.0', '003@6.1'... (event 6 of scene 003, studio/scenepilot.py views).
 
 ffs0 (Orbonne's chapel, tools/scenes.py) is made here, with ffsq, the poses the common banks
-(ffca, ffcb) do not hold."""
+(ffca..ffcd) do not hold."""
 import json
 import math
 import re
@@ -58,6 +58,11 @@ def bank_frames(name):
     offs = list(struct.unpack_from('>%dH' % n, raw, 2)) + [len(raw) - 2 - 2 * n]
     base = 2 + 2 * n
     return [extract.unlzsa1(raw[base + offs[k]:base + offs[k + 1]])[:208] for k in range(n)]
+
+
+def battle_frames():
+    """The battle's frames, numbered across its banks (tools/common_actors.py)."""
+    return [f for v in ('ffca', 'ffcb', 'ffcc', 'ffcd') for f in bank_frames(v)]
 
 
 def beat(event, hold, pan, vstep, actors, speaker='', text=''):
@@ -216,7 +221,7 @@ def poses(sid):
     sys.path[:0] = [str(HERE / 'studio'), str(HERE / 'tools')]
     import spritestudio
     import units
-    old = bank_frames('ffca') + bank_frames('ffcb')
+    old = battle_frames()
     known, new, table = {}, [], []
     for k, r in enumerate(old):
         known.setdefault(r, k)
@@ -383,7 +388,7 @@ def compiled(sid, event, lines, bank, pool=None, part=None):
     chunks, number = pool.pick(new) if new else ([], {})
     keys = [(0x8000 if flip else 0) | (k if k < old else scene_pack.OWN | number[new[k - old]]) for k, flip in table]
 
-    held = bank_frames('ffca') + bank_frames('ffcb') + new
+    held = battle_frames() + new
     cells = np.frombuffer(planes, np.uint8).reshape(-1, w['h'], w['w'] // 8)
     def frame(q):
         k, flip = table[pose[q & POSE] if part else q & POSE]

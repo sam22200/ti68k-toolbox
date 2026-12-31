@@ -39,15 +39,41 @@ CHARS = [('RAMZA', 'RAMUZA', 'TYPE1'), ('DELITA', 'DILY', 'TYPE1'), ('SQUIRE_M',
 EXTRAS = [('ALGUS', 'ARU', 'TYPE1'), ('THIEF_M', 'THIEF_M', 'TYPE1'), ('KNIGHT_M', 'KNIGHT_M', 'TYPE1'),
           ('ARCHER_M', 'YUMI_M', 'TYPE1'), ('WIZARD_M', 'KURO_M', 'TYPE2'), ('WIEGRAF', 'WIGU', 'TYPE1'),
           ('KNIGHT_F', 'KNIGHT_W', 'TYPE1'), ('MONK_F', 'MONK_W', 'TYPE1'), ('MONK_M', 'MONK_M', 'TYPE1'),
-          ('PRIEST_F', 'SIRO_W', 'TYPE2'), ('TIME_F', 'TOKI_W', 'TYPE2')]
+          ('PRIEST_F', 'SIRO_W', 'TYPE2'), ('TIME_F', 'TOKI_W', 'TYPE2'),
+          # the other jobs (the user, 2026-12-31: every job in the core); the family is the original's (its sheet table)
+          ('THIEF_F', 'THIEF_W', 'TYPE1'), ('ARCHER_F', 'YUMI_W', 'TYPE1'), ('WIZARD_F', 'KURO_W', 'TYPE2'),
+          ('PRIEST_M', 'SIRO_M', 'TYPE2'), ('TIME_M', 'TOKI_M', 'TYPE2'),
+          ('SUMMONER_M', 'SYOU_M', 'TYPE2'), ('SUMMONER_F', 'SYOU_W', 'TYPE2'),
+          ('MEDIATOR_M', 'WAJU_M', 'TYPE2'), ('MEDIATOR_F', 'WAJU_W', 'TYPE2'),
+          ('ORACLE_M', 'ONMYO_M', 'TYPE2'), ('ORACLE_F', 'ONMYO_W', 'TYPE2'),
+          ('GEOMANCER_M', 'FUSUI_M', 'TYPE2'), ('GEOMANCER_F', 'FUSUI_W', 'TYPE2'),
+          ('LANCER_M', 'RYU_M', 'TYPE1'), ('LANCER_F', 'RYU_W', 'TYPE1'),
+          ('SAMURAI_M', 'SAMU_M', 'TYPE1'), ('SAMURAI_F', 'SAMU_W', 'TYPE1'),
+          ('NINJA_M', 'NINJA_M', 'TYPE1'), ('NINJA_F', 'NINJA_W', 'TYPE1'),
+          ('CALCULATOR_M', 'SAN_M', 'TYPE2'), ('CALCULATOR_F', 'SAN_W', 'TYPE2'),
+          ('BARD_M', 'GIN_M', 'TYPE2'), ('DANCER_F', 'ODORI_W', 'TYPE2'),
+          ('MIME_M', 'MONO_M', 'TYPE2'), ('MIME_F', 'MONO_W', 'TYPE2')]
+# The generic jobs in FFT's order (ids 0x4A..0x5D): their bodies <JOB>_M and <JOB>_F, which the core
+# holds for every chapter (common_actors.py). A Bard is a man, a Dancer a woman.
+JOBS = ('SQUIRE CHEMIST KNIGHT ARCHER MONK PRIEST WIZARD TIME SUMMONER THIEF MEDIATOR ORACLE GEOMANCER LANCER '
+        'SAMURAI NINJA CALCULATOR BARD DANCER MIME').split()
+
+
+def job_body(k, sex):
+    """The body's name of the k-th generic job, sex 'M' or 'F' (a job of one sex: that one)."""
+    names = [n for n, _, _ in CHARS + EXTRAS]
+    return next(n for n in (JOBS[k] + '_' + s for s in (sex, 'M', 'F')) if n in names)
+
+
 # Their palette of the sheet when it is not the first: Orbonne's enemies' (opening_assets.py), whose
 # pictures are already in the banks (the user, 2026-12-27, rather than Dorter's own green, 3)
 PALETTE = {'KNIGHT_M': 2, 'ARCHER_M': 2}
 # TYPE1 and TYPE2 alike: the idle 9-13 front, 14-18 back; then each pose front, back (TYPE1.SEQ:
 # hit 19 / 20 (animations 66-69), the swing's wind-up 27 / 29 and its blow 31 / 33 (52-57),
-# kneeling 21 / 22 (HP low), lying KO 23 / 24 (the end of 102-105), the throw 28 / 30 after the
-# same wind-up (58-59: Throw Stone, seen on the original run headless))
-FRAMES = list(range(9, 19)) + [19, 20, 27, 29, 31, 33, 21, 22, 23, 24, 28, 30]
+# kneeling 21 / 22 (HP low), lying KO 23 / 24 (the end of 102-105), the throw after the same
+# wind-up (58-59: Throw Stone, seen on the original run headless): its own 28 / 30 are the blow's
+# raised arms over again, so the blow's pictures (the user, 2026-12-31: doubles))
+FRAMES = list(range(9, 19)) + [19, 20, 27, 29, 31, 33, 21, 22, 23, 24, 31, 33]
 # The armed poses (fftw.bin, the opening's actors): per body family, front then back, the
 # level strike's first frame (the wind-up the TI shows) and the body frame on screen when
 # each of the three blade frames starts, body SEQ 130/131 and weapon SEQ 2/3 both run from
@@ -69,12 +95,18 @@ STILL = (25, 26)
 # A sheet stands in for those it does not rip (GESTURE_SHEETS) with pictures it already has: no new
 # record. The Wizard sways from the front alone, as the original's charge does (0x2b).
 GESTURES = (35, 36, 121, 19, 37, 38, 170, 20)
-# An armed picture another one of the sheet stands for: 8 pixels apart, the body under BODY_BUDGET
-ARMED_AS = {'KURO_M': {79: 84}}
+# The blow's middle picture is one the body has already, the blade moves on its own (the user,
+# 2026-12-31: doubles). TYPE1: the unarmed blow's raised arm (31 / 33, the level-up cheer's); TYPE2, the
+# mages: the blow's last one, 2 to 23 pixels apart.
+ARMED_AS = {'TYPE1': {87: 31, 136: 33}, 'TYPE2': {79: 84, 144: 147}}
 GESTURE_SHEETS = {'RAMUZA': GESTURES, 'RAMUZA2': GESTURES,   # Ramza at the Academy, at Orbonne
-                  'YUMI_M': (121, 170), 'KURO_M': (35, 36, 37)}
-STAND_IN = {'TYPE1': (27, 27, 87, 21, 29, 29, 136, 22),
-            'TYPE2': (27, 27, 79, 21, 29, 29, 144, 22)}
+                  # the jobs' own, for what each one's command plays (skill fft-unit-gestures, « Who gets what »):
+                  # a bow or a gun aims, a caster sways, a thief half crouches; the others stand in
+                  **{s + g: k for k, sheets in (((35, 36, 37), 'MINA MONK SIRO KURO TOKI SYOU ONMYO FUSUI SAMU SAN GIN'),
+                                                ((121, 170), 'YUMI'), ((35, 36, 37, 121, 170), 'ITEM WAJU'), ((19, 20), 'THIEF'))
+                     for s in sheets.split() for g in ('_M', '_W')}}
+STAND_IN = {'TYPE1': (27, 27, 89, 21, 29, 29, 138, 22),
+            'TYPE2': (27, 27, 84, 21, 29, 29, 147, 22)}
 FACING_N = 4 + len(STILL) // 2 + len(GESTURES) // 2   # per facing: 4 armed, DEFEND, 4 gestures
 BODY_N = 4 * FACING_N            # front, back, then both mirrored
 
@@ -82,13 +114,12 @@ BODY_N = 4 * FACING_N            # front, back, then both mirrored
 def gesture_frames(name, typ):
     """The 8 SHP frames of sheet BATTLE/<name>.SPR's gestures, in GESTURES order."""
     own = GESTURE_SHEETS.get(name, ())
-    same = ARMED_AS.get(name, {})
-    return tuple(k if k in own else k - 1 if k in (36, 38) and k - 1 in own else same.get(s, s)
+    return tuple(k if k in own else k - 1 if k in (36, 38) and k - 1 in own else s
                  for k, s in zip(GESTURES, STAND_IN[typ]))
 
 
 def armed_frames(name, typ):
-    return [ARMED_AS.get(name, {}).get(k, k) for k in ARMED[typ]]
+    return [ARMED_AS[typ].get(k, k) for k in ARMED[typ]]
 
 
 def recolour(name, spr):
@@ -819,6 +850,11 @@ def main():
             '// at column 8, row UNIT_FOOT.\n')
     f.write('enum { %s, UNIT_GFX_N };\n' % ', '.join('UG_' + c for c, _, _ in CHARS))
     f.write(''.join('#define UG_%s %d\n' % (c, len(CHARS) + i) for i, (c, _, _) in enumerate(EXTRAS)))
+    names = [n for n, _, _ in CHARS + EXTRAS]
+    jobs = [names.index(job_body(k, s)) for k in range(len(JOBS)) for s in 'MF']
+    f.write('// A generic human\'s body, by job (0x4A..) then man, woman; the bodies of named people\n'
+            '#define UNIT_JOB_BODIES { %s }\n#define UNIT_NAMED(g) (%s)\n' % (
+                ', '.join(map(str, jobs)), ' || '.join('(g) == %d' % i for i in range(len(names)) if i not in jobs)))
     f.write('enum { P_HIT = 10, P_WIND = 12, P_BLOW = 14, P_KNEEL = 16, P_KO = 18, P_THROW = 20 };\n')
     f.write('#define UNIT_FRAMES %d\n#define UNIT_SH %d\n#define UNIT_FOOT %d\n' % (len(FRAMES), H, FOOT))
     f.write('#define UNIT_FB (8 * UNIT_SH)          // bytes per frame\n')

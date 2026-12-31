@@ -284,8 +284,11 @@ def build(chapter):
     if chapter == 'campaign':
         import units
         gfx += ['UG_' + n for n, _, _ in units.EXTRAS]
+    # the blade's family (weapon_x, WEP1 / WEP2) follows the body's: a mage swings as a chemist does
+    second = ({'UG_' + n for n, _, t in units.CHARS + units.EXTRAS if t == 'TYPE2'} if chapter == 'campaign'
+              else {g for g in gfx if 'CHEMIST' in g})
     portrait = [g if g <= 1 else g - 1 for g in range(len(gfx))] if chapter == 'opening' else None
-    for f, rows in (('GFX_PORTRAIT', portrait), ('GFX_CHEMIST', [int('CHEMIST' in g) for g in gfx])):
+    for f, rows in (('GFX_PORTRAIT', portrait), ('GFX_CHEMIST', [int(g in second) for g in gfx])):
         fields[f] = 0
         if rows:                               # (opening: its portrait table has no Delita)
             if len(body) & 1:

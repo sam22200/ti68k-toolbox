@@ -172,7 +172,7 @@ def package(path):
             category = 'code_and_embedded_constants'
         elif re.fullmatch(r'ff[go]v[0-3]', label):
             category = 'battle_views_and_occlusion'
-        elif label in ('ffca', 'ffcb', 'ffga', 'ffoa'):
+        elif label in ('ffca', 'ffcb', 'ffcc', 'ffcd', 'ffga', 'ffoa'):
             category = 'actors_and_pose_indices'
         elif label in ('ffflow', 'ffs0', 'ffsq', 'ffs1', 'ffs2'):
             category = 'scenes_flow_and_shared_font'
