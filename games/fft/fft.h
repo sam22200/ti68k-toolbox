@@ -363,6 +363,7 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #define FLY_FRAMES 18                  // a DIRECT step: Fly and Teleport cross any
                                        // distance in one, so it arcs and takes longer
 #define WATER_ROWS (UNIT_FOOT - HU)    // depth 1: crop at the projected surface, clear edge above it
+#define KO_LIFT 4                       // units.LIFT: the rows a lying human is raised in its frame (ko_low)
 #define PATH_MAX 16
 #define AI_GLIDE 3                     // AI turns: frames per tile of the cursor gliding to the
 #define AI_SHOW 16                     // tile it moves to, then its move range shown; the preview

@@ -4904,26 +4904,31 @@ u8 unit_in_water(u8 i)
     return map_tiles[UNIT_CELL(u)].water;
 }
 
+static u8 ko_low(const Unit *un, u8 i);
+// a tile centre at its standing height, in the scene
+static void __attribute__((noinline)) feet_at(u8 rot, u8 x, u8 z, u8 cell, Feet *f)
+{
+    s16 u, v;
+    view_of(rot, x, z, &u, &v);
+    f->x = scene_x(rot, u, v);
+    f->y = scene_y(u, v) + HH - map_tiles[cell].stand * (HU / 2);
+    f->depth = (u8)(u + v);
+}
 // a unit's feet: scene position of its tile centre at its standing height, interpolated
 // while walking (with a hop on a climb, a drop or a jump); depth: the diagonal it is drawn
 // after (both tiles' while walking)
 static Feet unit_feet(u8 rot, u8 i)
 {
     Feet f;
-    s16 u, v;
     const Unit *un = &st.unit[i];
-    view_of(rot, un->x, un->z, &u, &v);
-    f.x = scene_x(rot, u, v);
-    f.y = scene_y(u, v) + HH - map_tiles[UNIT_CELL(un)].stand * (HU / 2);
-    f.depth = (u8)(u + v);
+    feet_at(rot, un->x, un->z, UNIT_CELL(un), &f);
+    f.y += ko_low(un, i);
     if (st.mode == M_WALK && st.sel == i && st.path_i + 1 < st.path_n) {
         u8 a=st.path_i,b=(u8)(a+1);
-        s16 u2, v2, x2, y2, t = st.walk_t, hop = 0, q;
-        s16 sa=map_tiles[PATH_CELL(a)].stand,sb=map_tiles[PATH_CELL(b)].stand;
-        view_of(rot,PATH_X(a),PATH_Z(a),&u,&v);
-        view_of(rot,PATH_X(b),PATH_Z(b),&u2,&v2);
-        f.x = scene_x(rot, u, v); f.y = scene_y(u, v) + HH - sa * (HU / 2);
-        x2 = scene_x(rot, u2, v2); y2 = scene_y(u2, v2) + HH - sb * (HU / 2);
+        s16 t = st.walk_t, hop = 0, q;
+        Feet g;
+        feet_at(rot, PATH_X(a), PATH_Z(a), PATH_CELL(a), &f);
+        feet_at(rot, PATH_X(b), PATH_Z(b), PATH_CELL(b), &g);
         {
             u8 sf = step_frames(st.path_i);
             if (sf == FLY_FRAMES) {
@@ -4935,15 +4940,16 @@ static Feet unit_feet(u8 rot, u8 i)
                 q = walk_q[t];
             }
         }
-        f.x += ((x2 - f.x) * q) >> 6;
-        f.y += (((y2 - f.y) * q) >> 6) - hop;
-        f.depth = (u8)(u + v > u2 + v2 ? u + v : u2 + v2);
+        f.x += ((g.x - f.x) * q) >> 6;
+        f.y += (((g.y - f.y) * q) >> 6) - hop;
+        if (g.depth > f.depth) f.depth = g.depth;
     }
     return f;
 }
 static u16 unit_feet_key(u8 i,u8 rot)
 {
-    return (u16)(UNIT_CELL(&st.unit[i])|(u16)rot<<8|0x8000);
+    const Unit *un=&st.unit[i];
+    return (u16)(UNIT_CELL(un)|(u16)(rot|ko_low(un,i))<<8|0x8000);
 }
 
 // Cover mask of a unit: the pixels in front of it (the view's depth: diagonals greater than
@@ -5138,6 +5144,14 @@ static u8 morph_first(void)
     u16 m = st.morph_mask;
     while (m && !(m & 1)) { m >>= 1; i++; }
     return i;
+}
+
+// Rows a lying human is drawn below its tile's anchor: its frames sit units.LIFT rows up to fit
+// their 26, and that much off the tile (the user, 2026-12-30). None for a monster's own body,
+// in water (it floats), nor once it turns into its object (morph_frame reads it lower).
+static u8 __attribute__((noinline)) ko_low(const Unit *un, u8 i)
+{
+    return un->hp || DC_OBJ(un->dc) || un->gfx == 255 || unit_pose(i) != P_KO || unit_in_water(i) ? 0 : KO_LIFT;
 }
 
 #ifdef FFT_CHEER
@@ -5637,7 +5651,7 @@ static const u8 *morph_frame(const u8 *old, const u8 *obj)
     u8 *out = (u8 *)W->morph_g;
     for (plane = 0; plane < 4; plane++, old += 2 * UNIT_SH, obj += 2 * UNIT_SH, out += 2 * UNIT_SH)
         for (r = 0; r < UNIT_SH; r++) {
-            u16 a = RD16(old, r), b = RD16(obj, r);
+            u16 b = RD16(obj, r), a = r < KO_LIFT ? b : RD16(old - 2 * KO_LIFT, r);   // (ko_low)
             WR16(out, r, a ^ ((a ^ b) & morph_bits(r)));
         }
     out = (u8 *)W->morph_g;
