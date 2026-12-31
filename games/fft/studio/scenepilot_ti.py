@@ -813,6 +813,12 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         if pw // 8 * 6 * (ph - sky) <= PICTURE_MAX or ph <= 100:
             break
         down = ph - 108                        # too big a block: a window's step less to go down
+    up = sp.CUT.get(st.sid, {}).get('above', 0)     # rows more of sky over one fixed shot, its boxes up there
+    if up:
+        assert len({b['win'] for b in beats}) == 1, 'above: the camera moves'
+        oy -= up
+        for b in beats:
+            b.update(win=(b['win'][0], b['win'][1] - up), event=b['event'] | 0x80 if b['text'] else b['event'])
     for b in beats:                            # an entrance out of frame: to look at
         x, y = b['win']
         for a in b['actors']:

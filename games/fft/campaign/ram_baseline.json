@@ -48,17 +48,17 @@
    "incomplete": 0
   },
   "4 (band 12)": {
-   "start_free": 6890,
-   "start_block": 6878,
-   "play_free": 6890,
-   "play_block": 6878,
+   "start_free": 6876,
+   "start_block": 6864,
+   "play_free": 780,
+   "play_block": 768,
    "end": "",
-   "catalogue": "c590ed9fbab3",
+   "catalogue": "3549c7b48f14",
    "effects": [
     "2"
    ],
    "need": 6096,
-   "hole": 6878,
+   "hole": 6864,
    "incomplete": 0
   }
  }

@@ -241,14 +241,14 @@ def story():
             check("the residence: the riders, the four steps, Zalbag's sword, the fall, Dycedarg's", [e for e in noises[hut:] if e in ('sfx 40', 'sfx 65', 'sfx 24', 'sfx 68', 'sfx 83')],
                   ['sfx 40', 'sfx 65', 'sfx 65', 'sfx 65', 'sfx 65', 'sfx 24', 'sfx 68', 'sfx 83'])
         # Igros again, on arriving: Larg's scene (event 02D) after the cellar, Dycedarg's room (event 038) then the residence at
-        # dusk (event 03A, tune 68) after the fort, then the map
-        igros = {17: ("Larg's scene", 18, 16384, ti3ds_ram.FORT, ['music 70']),
-                 18: ("Dycedarg's room and the dusk", 16, 524288, ti3ds_ram.FOVOHAM, ['music 70', 'music 68'])}.get(band)
-        if igros:
-            scene, after, flag, place_after, heard_ = igros
+        # dusk (event 03A, tune 68) after the fort, then the map; Mandalia Plains after them: the reed flute (event 03C, tune 61)
+        for scene, spot, flag, heard_ in {17: [("Larg's scene at Igros", ti3ds_ram.IGROS, 16384, ['music 70'])],
+                                          18: [("Dycedarg's room and the dusk at Igros", ti3ds_ram.IGROS, 524288, ['music 70', 'music 68']),
+                                               ('the reed flute at Mandalia', ti3ds_ram.MANDALIA, 1048576, ['music 61'])]}.get(band, ()):
+            after, place_after = {17: (18, ti3ds_ram.FORT), 18: (16, ti3ds_ram.FOVOHAM)}[band]
             for _ in range(8):                                      # a random battle met on the way is won, the way taken again
                 emu.frames(400); listen(); del tunes[:]
-                for key, n in ti3ds_ram.HAND[ti3ds_story.variable(emu, 'ffsave')[ti3ds_story.LOC], ti3ds_ram.IGROS]:
+                for key, n in ti3ds_ram.HAND[ti3ds_story.variable(emu, 'ffsave')[ti3ds_story.LOC], spot]:
                     emu.post(f'/hold?key={key}&down=1'); emu.frames(n); emu.post(f'/hold?key={key}&down=0'); emu.frames(4)
                 emu.frames(60); emu.keys('ENTER', gap=30); won = False
                 for i in range(400):
@@ -266,8 +266,8 @@ def story():
                         break
                 if 'music 42' not in tunes:
                     break
-            check(f'{scene} at Igros, then the map', tunes, heard_ + ['music 27'])
-            ti3ds_ram.TRAVEL[after] = (ti3ds_ram.IGROS, flag, ((place_after, 0),))
+            check(f'{scene}, then the map', tunes, heard_ + ['music 27'])
+            ti3ds_ram.TRAVEL[after] = (spot, flag, ((place_after, 0),))
         if place != 'Dorter':
             continue
         check("Wiegraf's scene: the grip, the shove, the sword", [e for e in noises[:hut] if e in ('sfx 82', 'sfx 59', 'sfx 24', 'sfx 35', 'sfx 27', 'sfx 101', 'sfx 61')],

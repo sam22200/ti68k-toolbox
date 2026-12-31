@@ -2,13 +2,15 @@
 // `stride` bytes a row, light, dark, then the two depths and their masks (tools/scene_picture.py).
 // A story scene on a map that is also fought on reads the battle's own bank (user 2026-12-27: no
 // second copy in the archive). Once a scene, in the dark: C, no asm. Needs lib/unpack68k.h.
+// row: may be negative, the rows over the view left blank (a painted sky's).
 // all: the view's rows (core_view_banded_rows). Returns 0 for a wide view, a window outside it, or no RAM.
 static u8 view_window(const u8 *v, u16 all, u16 row, u16 col, u8 *out, u16 stride, u16 rows)
 {
     const u8 *index, *t, *runs, *planes;
     u16 plane = (u16)(stride * rows), bands, y, b, c, vplane = 0;
     u8 *raw, k;
-    if (!all || v[1] != 'C' || row + rows > all || col + stride > 40) return 0;
+    s16 top = (s16)row;
+    if (!all || v[1] != 'C' || top + (s16)rows > (s16)all || (s16)rows <= -top || col + stride > 40) return 0;
     raw = malloc((u32)all * 80);                       // the depth's streams (pack_depth's own bound), then the bands
     if (!raw) return 0;
     memset(out, 0, (u32)plane * 6);
@@ -38,14 +40,14 @@ static u8 view_window(const u8 *v, u16 all, u16 row, u16 col, u8 *out, u16 strid
         }
     }
     index = v + 12; bands = (u16)((all + 31) >> 5);
-    for (b = (u16)(row >> 5); b << 5 < row + rows; b++) {
-        u16 n = (u16)(all - (b << 5)), y0 = b << 5 < row ? (u16)(row - (b << 5)) : 0, y1;
+    for (b = top < 0 ? 0 : (u16)(row >> 5); (s16)(b << 5) < top + (s16)rows; b++) {
+        u16 n = (u16)(all - (b << 5)), y0 = (s16)(b << 5) < top ? (u16)(top - (s16)(b << 5)) : 0, y1;
         if (n > 32) n = 32;
-        y1 = (b << 5) + n > row + rows ? (u16)(row + rows - (b << 5)) : n;
+        y1 = (s16)((b << 5) + n) > top + (s16)rows ? (u16)(top + (s16)rows - (s16)(b << 5)) : n;
         lzsa1_asm(index + 2 * (bands + 1) + RD16(index, b), raw);
         for (c = 0; c < stride; c++) {
             const u8 *s = raw + (u16)((col + c) * 2 * n) + y0;
-            u8 *o = out + (u16)(((b << 5) + y0 - row) * stride) + c;
+            u8 *o = out + (u16)((u16)((b << 5) + y0 - row) * stride) + c;
             for (y = y0; y < y1; y++, s++, o += stride) { *o = *s; o[plane] = s[n]; }
         }
     }

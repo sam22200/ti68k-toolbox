@@ -28,7 +28,7 @@ then the chapel (PLAY) from its stage record, tools/scene_stage.py. Layout, big-
     RAIN   a = the first beat of the next step, a PLAY, on which it rains (rain.inc, the battle's).
     VIEW   arg = a view, a = the letter of a battle's route, b = the first row, c = the first byte
            column: the next PLAY's picture is that window of the battle's own bank (view_window.inc);
-           its a is not read. Never a second copy of a battle's map in the archive.
+           its a is the sky painted where that view is blank (scene_stage.painted), 0: none. Never a second copy of a battle's map in the archive.
            arg bit 2: packed as the PLAY after it, whose picture and poses it shares; then the
            OVERLAYs with arg bit 2 stay over that picture, its people drawn in (their a, b: unused).
     TURN   arg = the first beat of the next PLAY (on a VIEW) that shows its map turning, one picture a beat, drawn live
@@ -187,7 +187,7 @@ def card():
 # for all: AMS keeps a folder's entries by tens, 140 bytes a battle would lose (2026-12-26).
 CHAPTER = [('00d', 14, 4), ('018', 25, 5), ('01a', 27, 6), ('01c', 29, 7), ('021', 34, 0), ('025', 38, 10), ('003@6', 6, 0),
            ('044', 69, 0), ('04c', 77, 12), ('02a', 43, 14), ('02c', 45, 15), ('033', 52, 17),
-           ('035', 54, 18), ('037', 56, 19), ('039', 58, 20)]
+           ('035', 54, 18), ('037', 56, 19), ('039', 58, 20), ('03b', 60, 21)]
 
 
 def chapter():
