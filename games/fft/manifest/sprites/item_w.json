@@ -2,7 +2,7 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "item_w",
  "disc": "7af579c7bcfd46f2",
- "converter": "881601f139343401",
+ "converter": "f2adea073e174cc6",
  "poses": {
   "21": {}
  },
@@ -13,10 +13,10 @@
    "light": -2,
    "contrast": -1
   },
-  "state": "proposed",
-  "by": "claude",
-  "at": "2026-12-28T15:04:11-06:00",
-  "note": "choix de l'utilisateur sur la planche des deux chimistes, 2026-12-28 : « A pour les chimistes »"
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-31T09:51:27-06:00",
+  "note": "choix de l'utilisateur sur la planche des deux chimistes, 2026-12-28 : « A pour les chimistes » ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
  },
  "undo": [
   {
@@ -82,6 +82,37 @@
       }
      },
      "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2026-12-31T09:51:27-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {
+       "light": -2,
+       "contrast": -1
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-28T15:04:11-06:00",
+      "note": "choix de l'utilisateur sur la planche des deux chimistes, 2026-12-28 : « A pour les chimistes »"
+     },
+     "after": {
+      "value": {
+       "light": -2,
+       "contrast": -1
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-31T09:51:27-06:00",
+      "note": "choix de l'utilisateur sur la planche des deux chimistes, 2026-12-28 : « A pour les chimistes » ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
+     }
     }
    ]
   }

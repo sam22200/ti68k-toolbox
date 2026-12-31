@@ -7,7 +7,7 @@
 // the job's innate reaction is active besides (every monster job: Counter).
 // Checked on the state battle_units leaves, on Gariland's own descriptor (every ENTD unit
 // 0x1FE), then with the fixed reactions of Chapter I's four encounters that carry one put in
-// a unit's record, a monster job, and the save path.
+// a unit's record, a monster job, and the save path. Then a saved soldier's body (job_bodies.inc).
 #ifdef FFT_PROBE                        // the Gariland battle compiled once (../tools/probe_build.py)
 #include FFT_PROBE
 #else
@@ -102,6 +102,23 @@ int main(void)
     CHECK(st.reaction[enemy], REACTION_TACKLE);
     save_new_unit(&out, &st.unit[enemy], enemy, 0);
     CHECK(out.reaction[0] << 8 | out.reaction[1], REACTION_TACKLE);
+
+    // 7. a saved soldier wears his job's body, whatever an older save kept (a Squire's 2..5); no
+    //    two jobs share one; saved again he keeps none, and Ramza keeps his own whatever his job
+    { static const u8 old[] = {2, 3, 4, 5, 255}, body[CAREER_N][2] = UNIT_JOB_BODIES; u8 seen[64] = {0}, f;
+      for (j = 0; j < CAREER_N; j++) for (f = 0; f < 2; f++) {
+          s.job = (u8)(0x4A + j); s.type = f;
+          for (k = 0; k < sizeof old; k++) {
+              s.gfx = old[k]; saved_unit_load(enemy, &s, 0); job_bodies();
+              CHECK(st.unit[enemy].gfx, body[j][f]);
+          }
+          if (!f || body[j][1] != body[j][0]) CHECK(seen[body[j][f]]++, 0);   // (Bard, Dancer: one body)
+          save_new_unit(&out, &st.unit[enemy], enemy, 0);
+          CHECK(out.gfx, 255);
+      }
+      s.gfx = 0; saved_unit_load(enemy, &s, 0); job_bodies(); CHECK(st.unit[enemy].gfx, 0);
+      s.gfx = 255; s.job = 0x61; s.type = 3; saved_unit_load(enemy, &s, 0); job_bodies();
+      CHECK(st.unit[enemy].gfx, 255); }                             // a monster: none
     battle_save.view = battle_save.victory = RT_NULL;
 
     printf("encounter-reactions failures %u checks %u\n", failures, checks);

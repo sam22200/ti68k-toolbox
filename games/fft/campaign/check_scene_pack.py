@@ -46,7 +46,7 @@ lost[script_at + 10:script_at + 14] = b'ffzz'
 for name, raw in (('ffs3', good), ('ffs4', bad), ('ffs5', lost), ('ffsq', bank.pack())):
     (out / (name + '.bin')).write_bytes(raw)
 (out / 'expect.raw').write_bytes(want)
-for v in ('ffca', 'ffcb', 'ffcu', 'ffcp', 'ffflow', 'ffov0'):
+for v in ('ffca', 'ffcb', 'ffcc', 'ffcd', 'ffcu', 'ffcp', 'ffflow', 'ffov0'):
     link = out / (v + '.bin')
     link.unlink(missing_ok=True)
     link.symlink_to(next(d / (v + '.bin') for d in (HERE / 'data', HERE.parent / 'opening/data') if (d / (v + '.bin')).exists()))

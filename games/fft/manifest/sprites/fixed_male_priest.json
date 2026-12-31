@@ -2,7 +2,7 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "fixed_male_priest",
  "disc": "7af579c7bcfd46f2",
- "converter": "50ef576850c9c2a3",
+ "converter": "f2adea073e174cc6",
  "poses": {},
  "costumes": {},
  "notes": [],
@@ -10,10 +10,10 @@
   "value": {
    "contrast": 2
   },
-  "state": "proposed",
-  "by": "claude",
-  "at": "2026-12-28T16:54:15-06:00",
-  "note": "choix de l'utilisateur, 2026-12-28 : « ok priest go 9 » (après comparaison de 13, 9 et 14 sur toutes les poses)"
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-31T09:51:26-06:00",
+  "note": "choix de l'utilisateur, 2026-12-28 : « ok priest go 9 » (après comparaison de 13, 9 et 14 sur toutes les poses) ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
  },
  "undo": [
   {
@@ -64,6 +64,35 @@
       "by": "claude",
       "at": "2026-12-28T16:54:15-06:00",
       "note": "choix de l'utilisateur, 2026-12-28 : « ok priest go 9 » (après comparaison de 13, 9 et 14 sur toutes les poses)"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-31T09:51:26-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {
+       "contrast": 2
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-28T16:54:15-06:00",
+      "note": "choix de l'utilisateur, 2026-12-28 : « ok priest go 9 » (après comparaison de 13, 9 et 14 sur toutes les poses)"
+     },
+     "after": {
+      "value": {
+       "contrast": 2
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-31T09:51:26-06:00",
+      "note": "choix de l'utilisateur, 2026-12-28 : « ok priest go 9 » (après comparaison de 13, 9 et 14 sur toutes les poses) ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
      }
     }
    ]

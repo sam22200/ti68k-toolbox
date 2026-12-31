@@ -113,12 +113,17 @@ second command, the weapons held. Costs with the shared pictures, estimated 2026
 | Algus (Heal, crossbow) | K4, J2 | 1.0 KB |
 | Balk (gun) | J2 | 0.3 KB |
 | Wiegraf, Izlude (sword skills only) | none | 0 |
-| The generic job bodies, **their own job only** (proposed) | below | **20 KB** for the 38 bodies |
+| The generic job bodies, **their own job only** (shipped 2026-12-31, in the core) | below | in the 38 bodies' 177 KB |
 | The generic job bodies, every gesture | all 8 | 51 KB |
 
 Generic bodies by job: K4 for Squire, Chemist, Monk, Priest, Wizard, Time Mage, Summoner,
 Mediator, Oracle, Geomancer, Samurai, Calculator and Bard; J2 for Archer, Chemist and Mediator
 (gun); L1 for Thief; nothing for Knight, Lancer, Ninja, Dancer (without the Dance) and Mime.
+**A raised arm is C8's, everywhere** (the user, 2026-12-25: "pour C on peut tout regrouper sur C8 (qu'on
+a déjà en vrai)", repeated 2026-12-31): the throw's 28 / 30 and the armed blow's middle picture 87 / 136
+show 31 / 33, the cheer's (`units.ARMED_AS`, `units.FRAMES`); in the blow it is on
+screen for one tick. A body without J2 aims with the blow's last picture, never arms up (`STAND_IN`). A mage's (TYPE2) middle picture is its
+blow's last one. Before ripping a body, check its pictures against this table AND against one another.
 A generic with a second command outside its job (a Knight who steals) then falls back on
 pictures every body has: a spell on C8's arms up, a bow on F1, a theft on the kneel.
 **Shipped in Chapter I** (Dorter, 2026-12-27): KNIGHT_M (none, 5,169 bytes of LZSA1), ARCHER_M (J2, 5,367),

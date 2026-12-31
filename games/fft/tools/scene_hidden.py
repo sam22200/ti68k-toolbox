@@ -27,7 +27,7 @@ def load(sid):
     """The record, its picture's planes, frame(pose), its beats' actors before and after the rule."""
     rec, w = g.walking(g.record(sid)), g.record(sid)['window']
     new, table, _ = g.poses(sid)
-    held = g.bank_frames('ffca') + g.bank_frames('ffcb') + new
+    held = g.battle_frames() + new
     p = scenestudio.scene_picture(g.whole(sid), rec['view'], trim=rec['trim'], outline=rec['outline'])
     planes = scene_picture.window(p['planes'], w['x'], w['y'], w['w'], w['h'], p['around'])
 

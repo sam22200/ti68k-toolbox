@@ -198,7 +198,7 @@ def native_boot(out):
          ROOT/'lib/unpack68k.s', ROOT/'tools/extgraph/lib/tilemap.a'], HERE,
         out/'native-build.log')
     files = {name: HERE/'data'/(name+'.89y') for name in
-             'ffgv0 ffgv1 ffgv2 ffgv3 ffga ffcp ffcu ffcw ffca ffcb ffcj ffflow ffmg'.split()}
+             'ffgv0 ffgv1 ffgv2 ffgv3 ffga ffcp ffcu ffcw ffca ffcb ffcc ffcd ffcj ffflow ffmg'.split()}
     for name in ('ffgd', 'ffgi'):
         (data/(name+'.bin')).write_bytes((out/'ordinary'/(name+'.bin')).read_bytes())
     for name in ('ffbm', 'ffbn', 'ffbo', 'ffgd', 'ffgi'):

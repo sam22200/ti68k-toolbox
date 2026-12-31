@@ -402,7 +402,7 @@ int main(void)
         save_campaign();
         for(i=0;i<NUNIT;i++)if(st.unit[i].team==TEAM_PLAYER){Unit *u=&st.unit[i];
             u->job=u->level=u->brave=u->set=u->learned=u->defend=0;memset(u->raw,0,sizeof u->raw);memset(u->eq,0,sizeof u->eq);}
-        party_load();assert(st.party_in);
+        party_load();assert(st.party_in);job_bodies();   // (a generic's body follows his job)
         for(i=0;i<NUNIT;i++){
             const Unit *a=&before[i],*b=&st.unit[i];
             if(a->team!=TEAM_PLAYER)continue;

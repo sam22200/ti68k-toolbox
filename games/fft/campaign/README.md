@@ -1578,13 +1578,13 @@ Data the two chapters share is stored once in the campaign group:
   and `ffgi`. Both banks drop them; `fft.c` reads them through `cgfx` (`UI_SHARED`), and
   every later `igfx` offset (tables, Orbonne's name directory) is shifted.
   `campaign/data/interface.h` is the stripped copy of the root header.
-- **Actors, `ffca`/`ffcb`** (`tools/common_actors.py`): every distinct 208-byte actor
-  frame of both chapters (characters, armed bodies, crystals, chests) is one ZX0 stream,
-  numbered across the two variables (64,893 + 19,550 bytes, 597 frames, 71 used by both
-  chapters). A frame that mirrors another is stored once: bit 15 of a chapter's logical
+- **Actors, `ffca`..`ffcd`** (`tools/common_actors.py`): every distinct 208-byte actor
+  frame (characters, armed bodies, crystals, chests) is one LZSA1 stream, numbered across the
+  variables: the 38 job bodies in the core's `ffca`..`ffcc` (1,118 frames), then the chapter's
+  own in `ffcd` (247). A frame that mirrors another is stored once: bit 15 of a chapter's logical
   frame entry (`opening/data/ffoa.bin`, `campaign/data/ffga.bin`) flips it after decoding
   (ExtGraph `SpriteX8_MIRROR_H_R` on the TI). Blades alone are `ffcw` (3,024 bytes).
-  Orbonne's actors and Gariland's raw `fftu`/`fftw` (125.6 KB) become 89.7 KB.
+  An armed blow's raised arm is the level-up cheer's picture (`units.ARMED_AS`): the blade moves on its own.
 - **Decoded frames:** one LRU cache of 32 frames (`AC_N`, 6.8 KB, its own block) shared by
   every actor, at most one ordinary decode a frame; each decode is charged to the frame
   budget. It went 48 -> 42 -> 13 for want of RAM ([CORE_PACKAGES.md](CORE_PACKAGES.md),

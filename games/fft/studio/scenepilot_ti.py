@@ -8,7 +8,7 @@ written under x/studio/scenes/S/ti-real/, never into a package, and nothing here
   changes with no line open; one dialogue beat per line, its actors as at the line's middle.
   Every beat carries one event (opening_find, advance: a beat of another event ends the step).
   Its script carries the pose table (logical -> frame key, bit 15 mirrored).
-- ffsq: the frames the chapter's banks (ffca, ffcb) do not hold: this scene's alone here, the
+- ffsq: the frames the chapter's banks (ffca..ffcd) do not hold: this scene's alone here, the
   whole chapter's in one bank once `pooled` has built it (each pose once).
 - ffcp: the core's portraits with the speakers' added from their sheets (common_portraits),
   for this trial only.
@@ -36,7 +36,7 @@ sys.path.insert(0, str(FFT / 'tools'))
 import scene_pack  # noqa: E402
 import scene_stage  # noqa: E402
 import scenes  # noqa: E402
-from scene_stage import ascii_text, bank_frames  # noqa: E402
+from scene_stage import ascii_text, battle_frames  # noqa: E402
 
 TI_HZ = 32
 EVENT = 14
@@ -403,8 +403,8 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     fx, fy = st.frame['x'] // 8 * 8, st.frame['y']
     p = sc.scene_picture(st.sid, st.rot, trim=st.trim, outline=st.outline)
 
-    # the poses: logical index per (sheet, shown pose, mirrored); frames reused from ffca/ffcb
-    old = bank_frames('ffca') + bank_frames('ffcb')
+    # the poses: logical index per (sheet, shown pose, mirrored); frames reused from ffca..ffcd
+    old = battle_frames()
     known = {}
     for k, r in enumerate(old):
         known.setdefault(r, k)
@@ -1262,7 +1262,7 @@ def measure(sid='00d', log=print):
                     str(root / 'runtime/core/rt_core.c'), str(root / 'lib/unpack68k.s'),
                     str(root / 'tools/extgraph/lib/tilemap.a')], cwd=tc, check=True, capture_output=True)
     files = []
-    for v in ('ffca', 'ffcb', BANK, 'ffcp', 'ffcu', 'ffflow', 'ffov0', SET):
+    for v in ('ffca', 'ffcb', 'ffcc', 'ffcd', BANK, 'ffcp', 'ffcu', 'ffflow', 'ffov0', SET):
         src = out / 'data' / (v + '.bin')
         if not src.exists():
             continue

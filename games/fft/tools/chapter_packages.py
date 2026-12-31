@@ -17,6 +17,7 @@ HERE = Path(__file__).resolve().parents[1]
 NAME = re.compile(r'[a-z][a-z0-9]{0,7}\Z')
 RESERVED = {'ffcore', 'ffpack', 'ffslot', 'ffcfg', 'ffsave', 'ffsave1', 'ffsave2', 'ffsave3'}
 PROGRAMS = {'scene': 1, 'battle': 2, 'deploy': 3}
+ACTOR_BANKS = ('ffca', 'ffcb', 'ffcc', 'ffcd', 'ffce', 'ffcf')    # the core's, then the chapter's (common_actors.py)
 HEADER, CORE_HEADER = 48, 24
 
 
@@ -255,7 +256,7 @@ def chapter_package(source, spec, core_spec, key):
             raise ValueError('Monster Dead art requires an FKO1-capable core')
         monster_ko_bank.validate(resources.resolve(source,'ffko'))
         total=sum(struct.unpack_from('>H',resources.resolve(source,n))[0]
-                  for n in ('ffca','ffcb','ffcc','ffcd','ffce','ffcf') if n in spec['variables'])
+                  for n in ACTOR_BANKS if n in core_spec['variables'] or n in spec['variables'])
         if total>=32768-256:
             raise ValueError('Actor frames collide with reserved monster KO cache keys')
     for v in variables:
@@ -267,11 +268,10 @@ def chapter_package(source, spec, core_spec, key):
         raise ValueError('Chapter duplicates shared core variables')
     if any(v.kind != 0x1c or v.name.endswith('core') for v in variables):
         raise ValueError('Chapters contain data only')
-    if not {'ffca', 'ffcb'} <= set(spec['variables']):
-        raise ValueError('Chapter needs both actor-frame banks')
-    actor = [n for n in ('ffcc', 'ffcd', 'ffce', 'ffcf') if n in spec['variables']]
-    if actor != ['ffcc', 'ffcd', 'ffce', 'ffcf'][:len(actor)]:
-        raise ValueError('Actor-frame banks must follow ffca, ffcb without a gap (actors.h)')
+    common = [n for n in ACTOR_BANKS if n in core_spec['variables']]
+    actor = [n for n in ACTOR_BANKS if n in spec['variables']]
+    if not actor or common + actor != list(ACTOR_BANKS[:len(common)+len(actor)]):
+        raise ValueError("The chapter's actor-frame banks must follow the core's without a gap (actors.h)")
     if spec.get('world_map') and 'ffwm' not in spec['variables']:
         raise ValueError('World-map continuation requires ffwm')
     pack_id = number(spec['id'], 0, 65534, 'id')
@@ -371,6 +371,17 @@ def details(variables, filename):
     return dict(file=filename, bytes=len(data), sha256=digest(data),
                 stored_variable_bytes=sum(len(v.payload)+2 for v in variables),
                 variables=[dict(name=v.name, type=v.kind, attr=v.attr, bytes=len(v.payload), sha256=digest(v.payload)) for v in variables])
+
+
+def same_actors(core_path, directories):
+    """A chapter's tables number their frames after the core's banks: those they were built
+    with (beside them in `directories`) must be the installed core's."""
+    installed = read_group(core_path)
+    for name in ACTOR_BANKS:
+        if name in installed:
+            for path in (d/(name+'.89y') for d in directories):
+                if path.exists() and read_group(path)[name] != installed[name]:
+                    raise ValueError(f"{name}: the installed core's actor frames are not those this chapter was built with")
 
 
 def reuse_core(source, core_path, spec):
@@ -524,6 +535,7 @@ def main():
         core_spec = json.loads(args.core.read_text())
         source = read_group(args.input) if args.input else chapter_files(args.data_dir, specs)
         if args.reuse_core:
+            same_actors(args.reuse_core, args.data_dir)
             source = reuse_core(source, args.reuse_core, core_spec)
         report, core, packs = build(source, core_spec, specs,
                                     args.out, args.budget, args.reserve)

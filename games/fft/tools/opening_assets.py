@@ -368,7 +368,7 @@ def main():
         key=len(records);canonical[raw]=key;records.append(raw);return key
     for gfx,(_,file,typ) in enumerate(CHARS):
         spr=read('BATTLE/%s.SPR'%file)
-        if gfx in (5,6,7):spr=spr[64:96]+spr[32:] # Original enemy palette 2, replace palette zero.
+        if gfx in (5,6):spr=spr[64:96]+spr[32:] # Original enemy palette 2, replace palette zero (the chemist's: the campaign's body, 5 KB).
         frames=[]
         for k in units.FRAMES:
             frame=(k if k<19 else 9) if gfx==1 else k if gfx<9 else (9 if k%2 else 10)+(5 if k>=14 else 0)
@@ -377,8 +377,8 @@ def main():
     base=len(mapping)
     for gfx,(_,file,typ) in enumerate(CHARS):
         spr=read('BATTLE/%s.SPR'%file)
-        if gfx in (5,6,7):spr=spr[64:96]+spr[32:]
-        poses=[packed_frame(units.sprite(units.page(spr,shp_raw[typ],k),shapes[typ][k],look=units.approved_look(file,k))) for k in units.ARMED[typ]] if gfx<9 and gfx!=1 else [full[gfx*44]]*8
+        if gfx in (5,6):spr=spr[64:96]+spr[32:]
+        poses=[packed_frame(units.sprite(units.page(spr,shp_raw[typ],k),shapes[typ][k],look=units.approved_look(file,k))) for k in units.armed_frames(file,typ)] if gfx<9 and gfx!=1 else [full[gfx*44]]*8
         # Held still: DEFEND (units.STILL); one-off actors hold their middle idle frame.
         still=[packed_frame(units.sprite(units.page(spr,shp_raw[typ],k),shapes[typ][k],units.LIFT.get(k,0),units.approved_look(file,k))) for k in units.STILL] if gfx<9 and gfx!=1 else [full[gfx*44+2],full[gfx*44+7]]*(len(units.STILL)//2)
         # The gestures: a one-off actor has none of its own.
@@ -480,7 +480,7 @@ if __name__=='__main__':
     # The archive sizes once every bank above exists, over the shipped set (opening/Makefile
     # BANKS) in a fixed order: a directory listing taken in main() depended on what an
     # earlier build had left in data/ (two empty clones disagreed, 2026-12-04).
-    SHIPPED=('ffov0','ffov1','ffov2','ffov3','ffoa','ffoi','ffost','ffod','ffs0','ffsq','ffcp','ffcu','ffcw','ffca','ffcb','ffcj')
+    SHIPPED=('ffov0','ffov1','ffov2','ffov3','ffoa','ffoi','ffost','ffod','ffs0','ffsq','ffcp','ffcu','ffcw','ffca','ffcb','ffcc','ffcd','ffcj')
     report=json.loads((OUT/'storage.json').read_text())
     report['archive']={n+'.bin':(OUT/(n+'.bin')).stat().st_size for n in SHIPPED}
     (OUT/'storage.json').write_text(json.dumps(report,indent=2)+'\n')

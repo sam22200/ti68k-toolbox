@@ -16,7 +16,7 @@ DISC := $(ROOT)/roms/ps1/Final Fantasy Tactics (USA)/Final Fantasy Tactics (USA)
 # of them is a PICTURE, so none of them may ever ship as a drawn primitive).
 FX_BANKS := ffe002 ffe017 ffe031 ffe032 ffe163 ffe164 ffe165 ffe166 ffe172 ffe173 \
 	ffe168 ffe169 ffe170 ffe171 ffe260
-BANKS := ffs1 ffs2 ffsa ffsr ffs9 ffflow fftitle ffbm ffbn ffbo ffbp ffbq ffmg ffwm ffcj ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb
+BANKS := ffs1 ffs2 ffsa ffsr ffs9 ffflow fftitle ffbm ffbn ffbo ffbp ffbq ffmg ffwm ffcj ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb ffcc ffcd
 # The battle core is five module banks (four before 2026-12-20), built by one rule.
 # Eighty-two checks asked for three of them: a change to the core rebuilt ffbm/ffbn/ffbo
 # and left ffbp from the run before, and the check then ran against a mixed set -- a TI
@@ -968,12 +968,20 @@ data/ffac.bin data/academy.h &: ../tools/campaign_assets.py $(SPRITE_LOOKS) ../f
 	$(PY) ../tools/campaign_assets.py "$(DISC)" --academy-only
 ../opening/data/ffoa.bin:
 	$(MAKE) -C ../opening assets
-# The shared actor and blade banks: tools/common_actors.py writes ffca/ffcb/ffcw into both
+# The shared actor and blade banks: tools/common_actors.py writes ffca..ffcd and ffcw into both
 # data folders, run by either chapter's generator. `packed` converted these before the
 # opening's banks, whose assets rerun when their Python changes and rewrote the .bin behind
 # them (ship-gate 2026-12-19: "ffca: conflicting data directories", battles that never
 # started). The opening's assets come first; its own make says whether they are stale.
-data/ffca.89y data/ffcb.89y data/ffcw.89y: ../opening/data/assets.stamp
+# Their own recipe: the pattern rule below is looked up before that stamp has written a bank new
+# to this tree, finds no .bin, and the target passed as made (ffcc, 2026-12-31).
+ACTOR_89Y := $(patsubst %,data/%.89y,ffca ffcb ffcc ffcd ffcw)
+$(ACTOR_89Y): data/%.89y: ../opening/data/assets.stamp
+	$(BIN_TO_89Y)
+define BIN_TO_89Y
+cd data && ../../../../tools/gcc4ti-bin/bin/ttbin2oth -89 dat $*.bin $*
+python3 -c "from pathlib import Path; p=Path('$@'); b=bytearray(p.read_bytes()); b[0x49]=3; p.write_bytes(b)"
+endef
 ../opening/data/assets.stamp: FORCE
 	$(MAKE) -C ../opening data/assets.stamp
 .PHONY: FORCE
@@ -991,8 +999,7 @@ FORCE:
 ../fftu.bin ../fftw.bin: FORCE
 	$(MAKE) -C .. $(notdir $@)
 data/%.89y: data/%.bin
-	cd data && ../../../../tools/gcc4ti-bin/bin/ttbin2oth -89 dat $*.bin $*
-	python3 -c "from pathlib import Path; p=Path('$@'); b=bytearray(p.read_bytes()); b[0x49]=3; p.write_bytes(b)"
+	$(BIN_TO_89Y)
 fftscn_pc: scene.c pc_entry.c $(RT_CORE) $(RT_SW)
 	$(CC) $(PC_CFLAGS) $(SDL_CFLAGS) -o $@ scene.c $(RT_CORE) $(RT_SW) pc_entry.c $(SDL_LIBS)
 pc: fftintro_pc fftgar_pc fftbatflow_pc fftdep_pc fftmap_pc fftmng_pc ffttitle_pc

@@ -25,7 +25,7 @@
 #endif
 #endif
 #ifdef FFT_BATTLE
-#define FFT_ACTOR_BANK                // chapter packages: actor frames from the common ffca/ffcb
+#define FFT_ACTOR_BANK                // chapter packages: actor frames from the common ffca..
 #define FFT_TURN_LOWPOLY_NATIVE       // same native160x100 geometry as the reviewed camera build
 #endif
 #ifdef FFT_BATTLE

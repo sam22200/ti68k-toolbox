@@ -132,6 +132,16 @@ def test_armed_frames():
         assert tuple(got) == units.ARMED[typ], (typ, got)
 
 
+def test_shared_gestures():
+    # The user's table (skill fft-unit-gestures, 2026-12-25 and 31) on every body: a raised arm is the
+    # level-up cheer's picture (31 / 33), the throw's (28 / 30) and the armed blow's (87 / 136, a
+    # mage's 79 / 144) included; 31 pictures at most (34 for Ramza, who has every gesture).
+    for name, sheet, typ in units.CHARS + units.EXTRAS:
+        own = {*units.FRAMES, *units.STILL, *units.armed_frames(sheet, typ), *units.gesture_frames(sheet, typ)}
+        assert not own & {28, 30, 87, 136, 79, 144}, (name, own)
+        assert len(own) <= (34 if name == 'RAMZA' else 31), (name, len(own))
+
+
 def test_still_frames():
     # Defending (DEFEND, 0x17) holds the source's own frames
     # (battle_unit_set_animation_based_on_status.c): units.STILL is what every human family's

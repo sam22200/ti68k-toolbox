@@ -1,4 +1,4 @@
-// The common actor bank (ffca/ffcb, tools/common_actors.py) and its frame cache, shared by the
+// The common actor bank (ffca.., tools/common_actors.py) and its frame cache, shared by the
 // battle engine (fft.c) and the scene player (campaign/scene.c). The includer defines
 // ACTOR_SLOTS (actors drawn at once, + 2), ACTOR_UNITS (slots that may wait a frame for a new
 // pose), ACTOR_KEY(logical) (its frame key: bank frame, bit 15 mirrored), and a W pointer
@@ -7,8 +7,8 @@
     u8 actor_budget, actor_misses, actor_mirror; \
     u16 actor_key[ACTOR_SLOTS], ac_now;  /* each slot's pose; frames drawn so far */ \
     u8 actor_ent[ACTOR_SLOTS];           /* its acache entry */
-// The chapter's actor frames (tools/common_actors.py): ffca, ffcb (both required), then ffcc..
-// while present, each at most one archive variable; frames are numbered across them in order.
+// The actor frames (tools/common_actors.py): ffca..ffcc in the core, the jobs' bodies, then ffcd..
+// in the chapter while present, each at most one archive variable; frames are numbered across them in order.
 #define ACTOR_BANKS 6                   // ffca..ffcf: ~390 KB of frames
 static const u8 *abank[ACTOR_BANKS + 1];   // then NULL: the frame lookup stops there
 // The banks found in the archive into b (the missing ones and the one after: NULL); 1: ffca and

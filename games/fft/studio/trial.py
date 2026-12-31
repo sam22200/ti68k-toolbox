@@ -341,7 +341,7 @@ def spec(m, keep=(0, 1, 2, 3)):
                 complete=False, requires_flag=0, completion_flag=1, previous=65535, next=65535,
                 world_map=False, routes=[dict(band=1, prefix=PREFIX)],
                 steps=[dict(program='battle', argument=100)],
-                variables=['ffca', 'ffcb'] + ['ff%s%s' % (PREFIX, s) for s in ['v%d' % r for r in keep] + ['a', 'i', 'd']]
+                variables=['ffcd'] + ['ff%s%s' % (PREFIX, s) for s in ['v%d' % r for r in keep] + ['a', 'i', 'd']]
                 + ['ffsv'], service_events=[])
 
 

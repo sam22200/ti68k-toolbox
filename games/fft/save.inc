@@ -162,9 +162,10 @@ static void save_new_unit(SaveUnit *s,Unit *u,u8 i,u8 slot)
     s->job = u->job;
     c = (u8)(s->job - 0x4A);           // its career row (another job: the Squire's)
     if (c >= CAREER_N) c = 0;
-    s->gfx = u->gfx; s->type = unit_monster(u)?3:(u8)(i == U_RAMZA && u->team == TEAM_PLAYER ? 2 : u->female); s->name = u->name;
+    s->gfx = UNIT_NAMED(u->gfx)?u->gfx:255;   // (a generic's follows his job: job_bodies)
+    s->type = unit_monster(u)?3:(u8)(i == U_RAMZA && u->team == TEAM_PLAYER ? 2 : u->female); s->name = u->name;
     s->level = u->level; s->exp = u->exp; save_permanent_stats(s,u,i,slot);
-    if(slot<PARTY_MAX)save_generic_set(&save,slot,s->type<2&&((s->gfx>=2&&s->gfx<=5)||s->gfx==255)&&s->job>=74&&s->job<=93);
+    if(slot<PARTY_MAX)save_generic_set(&save,slot,s->type<2&&s->gfx==255&&s->job>=74&&s->job<=93);
     s->zodiac = u->zodiac;
     be16(s->reaction,st.reaction[i]);
     if(st.movement[i])be16(s->movement,(u16)(485+st.movement[i]));
@@ -290,7 +291,7 @@ static void saved_unit_load(u8 i,const SaveUnit *s,u8 slot)
 {
     Unit *u=&st.unit[i];u8 c,k;u->slot=slot;
     u->job = s->job; u->female = s->type == 1; u->name = s->name;
-    u->gfx = s->gfx != 0xFF ? s->gfx : unit_monster(u)?255:u->female ? UG_SQUIRE_F : UG_SQUIRE_M;
+    u->gfx = UNIT_NAMED(s->gfx)?s->gfx:255;    // (a generic's: job_bodies, whatever an older save kept)
     u->level = u->lv0 = s->level; u->exp = s->exp; u->brave = s->brave; u->faith = s->faith;
     W->permanent_base[i][0]=u->brave;W->permanent_base[i][1]=u->faith;
     u->zodiac = s->zodiac;
