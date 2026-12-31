@@ -33,6 +33,7 @@ int main(int argc, char **argv)
             }
         }
     }
+    remove("water.bin"); remove("seen.bin");   // a map's trial runs in a directory of links to Gariland's own files
     f = fopen("water.bin", "wb");
     if (!f || fwrite(out, 1, at, f) != at) return 2;
     fclose(f);
