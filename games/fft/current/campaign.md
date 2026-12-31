@@ -106,8 +106,8 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   `ffsave1..3`, `ffslot`, `ffcfg`. Supervisor verification of the whole install costs
   26.3M datasheet cycles (~2.2 s) at entry only.
 - Resource ownership and pooling across every arena/scene/intro of a chapter:
-  [CORE_RESOURCES.md](../campaign/CORE_RESOURCES.md). Pack plan: **eight main packs**
-  (I whole; II after Goug; III after Orbonne; IV after Bethla and after Igros), optional
+  [CORE_RESOURCES.md](../campaign/CORE_RESOURCES.md). Pack plan: **five main packs**
+  (I, II and III whole; IV cut after Limberry; the user, 2026-12-31), optional
   quest and Deep Dungeon packs apart; one canonical body per person (costumes dropped);
   native30 is the pose profile; complete sprites in combat; one orientation per scripted
   scene by default ([CAMPAIGN_PACK_REPORT.md](../campaign/CAMPAIGN_PACK_REPORT.md)).
@@ -119,9 +119,10 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
 | Archivable Flash, empty Titanium (`EM_survey`) | 2,555,826 | measured 2026-11-24, `experiments/archfree/` (TI's 2.7 MB is `allExceptBaseCode` 2,686,976, not archivable) |
 | Reserve kept | 131,072 | |
 | Archive header per archived variable | 23 | measured 22.39/22.34 |
-| Core, last `make packages` (key 8e4f2ac26d52) | 914,786 | [BUDGET_LEDGER.md](../campaign/BUDGET_LEDGER.md) |
-| Content room per pack | 1,509,968 | ledger |
-| Pack I counted / margin / earmarked effects / free | 1,223,730 / 286,238 / 180,000 / 106,238 | ledger, 2026-12-23, maps by columns (half measured) |
+| Core, last `make packages` (key 23ac858fb7df) | 1,168,036 | [BUDGET_LEDGER.md](../campaign/BUDGET_LEDGER.md) |
+| Content room per pack | 1,256,718 | ledger |
+| Pack I counted / margin / earmarked effects / free | 729,134 / 527,584 / 168,000 / 359,584 | ledger, 2026-12-31, measured package + Fort Zeakden |
+| Chapters whole: II / III / IV | 744,908 / 733,565 / 1,402,514 | ledger, 2026-12-31; IV alone needs its cut, [CHAPTER_WEIGHTS.md](../campaign/CHAPTER_WEIGHTS.md) (recruits, random fields, effects per pack) |
 | Battle image `fftbat` before packing | 64,640 | 2026-12-15, [RESIDENT_BUDGET.md](../campaign/RESIDENT_BUDGET.md) |
 | TTPack input ceiling (patched pucrunch) | 65,535 | was 64,936; `tools/gcc4ti-patches/` |
 | Program size ld-tigcc accepts (its `-v` size) | 65,517 | 0xFFEA + size word + tag: tighter than TTPack; 2026-12-15 |
@@ -132,12 +133,9 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
 | 16 KiB free target | not met; recovery deferred by the user | target, not a hard gate |
 
 The ledger is generated (`tools/budget_ledger.py` from `campaign/budget_ledger.json`; edit
-the JSON). Its unit rates and the Chapter I measured lines come from
-[PACK1_INVENTORY.md](../campaign/PACK1_INVENTORY.md) (12 four-view maps incl. Zeklaus and
-Fovoham Plains 072, 9 one-direction rooms). Scene-only poses (EVTCHR and beyond native30) are
-counted in every pack as LZSA1 per frame, the user's choice of 2026-12-21: 11.8 to 77.2 KB a pack.
-Grouping them into ZX0 streams per scene (chunks of at most 32 poses, 6.6 KB of RAM) would
-save about 55 % and is kept in reserve for pack I. Other installed software comes off the same
+the JSON). Since 2026-12-31 its rates and Chapter I's lines come from the built package, its maps
+and named bodies are measured one by one, and the job bodies and ordinary monsters are the core's,
+no longer a pack's. Scene poses are counted as they ship, in ZX0 (`ffsr`). Other installed software comes off the same
 Flash ceiling: run `experiments/archfree/` on the target calculator before fixing a boundary.
 
 Where the RAM goes and what was tried: RESIDENT_BUDGET.md (resident map, `MOD_SCENARIO` 15,

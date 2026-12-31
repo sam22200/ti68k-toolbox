@@ -138,8 +138,8 @@ resources (`FX_BANKS`, `packages/core.json`, index `ffex`), not chapter data.
 - **Plan V3** (EFFECT_PLAN.md, user 2026-12-14): the 16 shipped are tier 0; then 30
   nominal (monster techniques first: 151 of Chapter I's 156 random-battle units are
   monsters), 20 secondary, 20 optional. No Geomancer, no summons, no Draw Out. Ledger
-  earmark 180,000 bytes for the nominal tier; Chapter I margin 198,882, free 18,882
-  (`BUDGET_LEDGER.md`, core 902,105). When an effect ships: move its row to tier 0, record
+  earmark 168,000 bytes for the 28 nominal left; Chapter I margin 527,584, free 359,584
+  (`BUDGET_LEDGER.md`, 2026-12-31; effects per pack: `CHAPTER_WEIGHTS.md`). When an effect ships: move its row to tier 0, record
   its bytes, update the earmark in `budget_ledger.json`.
 - **Adding one**: `effect-to-ti.md` §11m "Adding the fifty-first effect" (catalogue kind,
   `effect_anim.py --ti-roles`, `effect_review.py` sheet + `swordart_gif.py` reel, human

@@ -1,125 +1,116 @@
 {
- "schema": "FFT_BUDGET_LEDGER_1",
+ "schema": "FFT_BUDGET_LEDGER_2",
  "ceiling": 2555826,
  "ceiling_source": "experiments/archfree, PACK1_INVENTORY.md section 1",
  "reserve": 131072,
- "calibration": 1.12,
  "rates": {
-  "battle_map": 27262,
-  "map_data": 8140,
-  "formation": 1806,
-  "room": 5219,
-  "effect": 6000,
-  "frame": 161,
-  "pose": 322,
-  "portrait": 348,
-  "header": 23,
-  "sprite_sheet": 6563,
-  "text_ratio": 0.545,
-  "flow_per_event": 463,
-  "pending_per_event": 2689,
-  "lzsa1_over_zx0": 1.137
+  "map_interface": [1652, 1900],
+  "battle": [6500, 8500],
+  "field": [8600, 9500],
+  "room_scene": [5900, 9000],
+  "map_scene": [1300, 2500],
+  "pose_ratio": [0.85, 1.15],
+  "human_ratio": [1.0, 1.1],
+  "demon_ratio": [1.1, 1.35],
+  "portrait": [348, 348],
+  "flow_fixed": [32067, 32067],
+  "flow_per_event": [210, 380],
+  "sundries": [2500, 5000],
+  "effect": [6000, 7000],
+  "header": 23
  },
  "rate_sources": {
-  "battle_map": "four RC views (LZSA1 bands + depth, by columns): 327,146 / 12 Chapter I maps, PACK1 section 9",
-  "map_data": "geometry and descriptors: 97,680 / 12, PACK1 section 9",
-  "formation": "upper bound, one ffgi per random formation, PACK1 section 9; 4 formations a field door (Chapter I: 20 over 5 doors, census)",
-  "room": "narrative room, one direction, 320 px, ZX0: 46,968 / 9, PACK1 section 4",
-  "effect": "a shipped magic effect: 5-7 KB (user, 2026-12-11), midpoint; the recorded program alone is ~1.2 KB (COMBAT_FX.md). Plan: 30 nominal + 20 secondary + 20 optional, EFFECT_PLAN.md",
-  "frame": "one 208-byte actor frame as LZSA1 (mean 158.6 over 597 in ffca+ffcb, 2026-12-04) + its u16 offset",
-  "pose": "one pose of one character: two drawn facings (the others are mirrored), 2 x frame",
-  "portrait": "one 32x29 light/dark/mask portrait record, common_portraits.py",
-  "header": "archive header per variable, measured",
-  "sprite_sheet": "Chapter I actor frames 288,773 / its 44 sprite sheets (census)",
-  "text_ratio": "Chapter I event text 18,547 stored / 34,019 referenced bytes (census): 4 KiB ZX0 chunks",
-  "flow_per_event": "Chapter I scripts, flow, world map, rumors, save 41,681 / 90 events",
-  "pending_per_event": "Chapter I not-yet-measured upper bound 242,000 / 90 events",
-  "lzsa1_over_zx0": "Chapter I cast 288,773 LZSA1 / 253,813 ZX0, measured 2026-12-04"
+  "map_interface": "Chapter I package: 18,173 / 11 maps",
+  "battle": "a story battle's descriptor (terrain, teams, cues): 5,100..8,500 in the Chapter I package",
+  "field": "a random field's descriptor, 4 formations: Chapter I's two are 7,152 (3 formations) and 8,518 (2)",
+  "room_scene": "a story scene with its own picture (picture, script, text): mean of the Chapter I ones in ffsa, 1,612..9,096",
+  "map_scene": "a story scene drawn on a battle map's own bank: 740..2,316 in ffsa",
+  "pose_ratio": "shipped scene poses / their ZX0-per-scene forecast: 26,698 / 38,363 = 0.70 with scene 059 missing; planned higher",
+  "human_ratio": "on the measured body (tools/common_actors.py frames, LZSA1)",
+  "demon_ratio": "on the measured FMB1 body; their own gestures are not chosen yet",
+  "portrait": "one 32x29 light/dark/mask record, common_portraits.py",
+  "flow_fixed": "what a package holds whatever its length (world map, rumours, goods, small records), Chapter I's",
+  "flow_per_event": "Chapter I flow 18,915 / 90 events",
+  "sundries": "headers and small variables",
+  "effect": "a combat effect: 5-7 KB (user, 2026-12-11), EFFECT_PLAN.md",
+  "header": "archive header per variable, measured"
  },
  "chapters": [
   {
    "id": "I",
-   "title": "The Meager, one pack (half measured)",
-   "status": "maps measured; scenes, flow, encounters partly estimated",
-   "note": "Lines from PACK1_INVENTORY.md section 9 (2026-12-04). The actor line is the full stable cast as LZSA1, so part of later chapters' cast is already paid here (about 33 KB in the ZX0 count).",
+   "title": "The Meager, one pack",
+   "status": "in the package, Fort Zeakden left",
+   "note": "Measured on the package of main 05340c2a (683,483 stored bytes, 2026-12-31). Fort Zeakden and scene 059 are estimated with the rates. The random routes are partly trial battles (8 of 19).",
    "lines": [
     {
-     "name": "12 battle maps, four RC views",
-     "estimate": 424789,
-     "measured": 327146,
-     "source": "estimate: by rows, RA, 2026-12-04; measured by columns, RC, 2026-12-23, PACK1 section 9"
+     "name": "11 battle maps, 42 views",
+     "estimate": 333792,
+     "high": 333792,
+     "measured": 333792,
+     "source": "package dissected, 2026-12-31, campaign/CHAPTER_WEIGHTS.md"
     },
     {
-     "name": "per-map data, 12 maps",
-     "estimate": 97680,
-     "measured": 97680,
-     "source": "PACK1 section 7"
+     "name": "19 routes: terrain, teams, formations",
+     "estimate": 125868,
+     "high": 125868,
+     "measured": 125868,
+     "source": "package dissected, 2026-12-31, campaign/CHAPTER_WEIGHTS.md"
     },
     {
-     "name": "random formations, 33",
-     "estimate": 59598,
+     "name": "map interfaces and tables",
+     "estimate": 26759,
+     "high": 26759,
+     "measured": 26759,
+     "source": "package dissected, 2026-12-31, campaign/CHAPTER_WEIGHTS.md"
+    },
+    {
+     "name": "its own people, ffcd",
+     "estimate": 38843,
+     "high": 38843,
+     "measured": 38843,
+     "source": "package dissected, 2026-12-31, campaign/CHAPTER_WEIGHTS.md"
+    },
+    {
+     "name": "scenes: ffsa, ffs0, ffs1, ffs9",
+     "estimate": 82153,
+     "high": 82153,
+     "measured": 82153,
+     "source": "package dissected, 2026-12-31, campaign/CHAPTER_WEIGHTS.md"
+    },
+    {
+     "name": "scene poses: ffsr, ffsq",
+     "estimate": 26698,
+     "high": 26698,
+     "measured": 26698,
+     "source": "package dissected, 2026-12-31, campaign/CHAPTER_WEIGHTS.md"
+    },
+    {
+     "name": "flow, world map, rumours, goods",
+     "estimate": 45482,
+     "high": 45482,
+     "measured": 45482,
+     "source": "package dissected, 2026-12-31, campaign/CHAPTER_WEIGHTS.md"
+    },
+    {
+     "name": "small variables",
+     "estimate": 3888,
+     "high": 3888,
+     "measured": 3888,
+     "source": "package dissected, 2026-12-31, campaign/CHAPTER_WEIGHTS.md"
+    },
+    {
+     "name": "Fort Zeakden: views, interface, battle",
+     "estimate": 33751,
+     "high": 35999,
      "measured": null,
-     "source": "upper bound, one ffgi each"
+     "source": "views measured, rates battle and map_interface"
     },
     {
-     "name": "actor frames, full cast, LZSA1",
-     "estimate": 288773,
+     "name": "scene 059 and its poses",
+     "estimate": 11900,
+     "high": 20665,
      "measured": null,
-     "source": "253,813 ZX0 x measured 1.137"
-    },
-    {
-     "name": "held still pose DEFEND, 36 human sheets (STAND dropped: Stop and Petrify hold the idle frame)",
-     "estimate": 16488,
-     "measured": null,
-     "source": "2026-12-20: STAND + DEFEND cost the chapter 1 package +11,172 B for 14 bodies; dropping STAND gave back 4,764 B (ffca + ffcb -4,628, ffga -48, ffoa -88): 6,408 B, 458 B a body x 36 TYPE1/TYPE2 sheets"
-    },
-    {
-     "name": "level-up cheer (SEQ 0x1c): no new frame (idle, P_WIND, P_BLOW), its drawing in MOD_BODY",
-     "estimate": 708,
-     "measured": 708,
-     "source": "2026-12-20: MOD_BODY 6,202 -> 6,910 B in the core's module bank (op 251: lift, ground shadow, asm flood); the resident -22 B (game_init's resets dropped in the packed fftbat)"
-    },
-    {
-     "name": "event poses: 474 scene-only EVTCHR poses (601 frames in the census, before mirrors and repeats were pooled)",
-     "estimate": 96761,
-     "measured": 77171,
-     "source": "estimate: 601 x frame (EVTCHR census 2026-12-11, CHAPTER1_EVENT_POSES_FX.md); measured: Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (38,363 B) kept in reserve"
-    },
-    {
-     "name": "event poses: 26 sheet frames beyond native30",
-     "estimate": 4186,
-     "measured": null,
-     "source": "EVTCHR census 2026-12-11, 26 x frame (CHAPTER1_EVENT_POSES_FX.md)"
-    },
-    {
-     "name": "9 narrative rooms, one direction",
-     "estimate": 46968,
-     "measured": 46968,
-     "source": "PACK1 section 4"
-    },
-    {
-     "name": "event text",
-     "estimate": 18547,
-     "measured": 18547,
-     "source": "PACK1 section 1"
-    },
-    {
-     "name": "missing portraits",
-     "estimate": 2784,
-     "measured": 2784,
-     "source": "PACK1 section 7"
-    },
-    {
-     "name": "scripts, flow, world map, rumors, save",
-     "estimate": 41681,
-     "measured": 41681,
-     "source": "today's chapter package"
-    },
-    {
-     "name": "not yet measured: choreography, encounters/objectives/deployment, cold text reader, optional effects, C2 delta",
-     "estimate": 242000,
-     "measured": null,
-     "source": "PACK1 section 1: 134,000..242,000, upper bound kept"
+     "source": "rate room_scene; poses: the forecast not yet spent, 38,363 - 26,698 at most"
     }
    ],
    "earmarks": [
@@ -132,385 +123,240 @@
   },
   {
    "id": "I (control)",
-   "title": "Chapter I by the census method, to check the method",
-   "status": "control: compare with the measured row I",
-   "census": "census/chapter-01.json",
-   "census_rates": [
-    [
-     "battle_maps",
-     "battle_map"
-    ],
-    [
-     "battle_maps",
-     "map_data"
-    ],
-    [
-     "extra_random_maps",
-     "battle_map"
-    ],
-    [
-     "extra_random_maps",
-     "map_data"
-    ],
-    [
-     "formations",
-     "formation"
-    ],
-    [
-     "scene_rooms",
-     "room"
-    ],
-    [
-     "sprite_sheets",
-     "sprite_sheet"
-    ],
-    [
-     "speaker_portraits",
-     "portrait"
-    ],
-    [
-     "text_referenced_bytes",
-     "text_ratio"
-    ],
-    [
-     "events",
-     "flow_per_event"
-    ],
-    [
-     "events",
-     "pending_per_event"
-    ]
-   ],
-   "earmarks": [],
-   "note": "Same census method as II-IV, applied to Chapter I."
+   "title": "Chapter I by the method used for II-IV",
+   "status": "control: compare with row I",
+   "note": "Same rates, applied to Chapter I: what the method is worth.",
+   "pack": {
+    "maps": [22, 32, 34, 49, 56, 74, 77, 85, 91, 103],
+    "extra": [72, 76],
+    "battles": 10,
+    "fields": [74, 77, 85, 72, 76],
+    "room_scenes": 13,
+    "map_scenes": 4,
+    "events": 90,
+    "played": ["RAMUZA", "RAMUZA2"],
+    "people": ["DILY", "DILY2", "ARU", "ZARU", "HIME", "BARUNA", "FURAIA", "KANBA", "WIGU"],
+    "demons": [],
+    "poses_zx0": 38363,
+    "portraits": [0, 0]
+   },
+   "earmarks": []
   },
   {
-   "id": "II-A",
-   "title": "Chapter II pack, ends after Goug",
-   "status": "cold estimate (census + accepted boundaries)",
-   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "id": "II",
+   "title": "Chapter II, one pack",
+   "status": "estimate, maps and bodies measured",
+   "note": "One pack since 2026-12-31 (user), each shared thing counted once; random fields: those accepted 2026-11-24. Proposed fields: CHAPTER_WEIGHTS.md.",
    "pack": {
-    "census": "census/chapter-02.json",
-    "progress": [
-     14,
-     24
-    ],
-    "maps": [
-     31,
-     35,
-     40,
-     78,
-     80,
-     83,
-     84,
-     74,
-     85
-    ],
-    "rooms": [
-     11,
-     12,
-     14,
-     37,
-     38,
-     41,
-     56,
-     93,
-     94
-    ],
-    "field_doors": 5,
-    "formations_per_door": 4,
-    "first": true,
-    "human_native30_zx0": 240023
+    "maps": [31, 35, 40, 78, 80, 83, 84, 12, 13, 63, 87],
+    "extra": [74, 85],
+    "battles": 11,
+    "fields": [78, 80, 83, 84, 87, 74, 85],
+    "room_scenes": 11,
+    "map_scenes": 2,
+    "events": 84,
+    "played": ["RAMUZA2", "GARU", "KANBA"],
+    "people": ["DILY2", "HIME", "BARUNA", "DORA", "RUDO", "VORU"],
+    "demons": ["KYUKU"],
+    "poses_zx0": 19729,
+    "portraits": [8, 8]
    },
-   "earmarks": [],
-   "lines": [
-    {
-     "name": "scene poses: 234 scene-only human poses, LZSA1 per frame",
-     "estimate": 39662,
-     "measured": 39662,
-     "source": "Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (14,634 B with the monsters) kept in reserve"
-    }
-   ]
+   "earmarks": []
   },
   {
-   "id": "II-B",
-   "title": "Chapter II pack, ends after Lionel",
-   "status": "cold estimate (census + accepted boundaries)",
-   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "id": "III",
+   "title": "Chapter III, one pack",
+   "status": "estimate, maps and bodies measured",
+   "note": "One pack since 2026-12-31 (user), each shared thing counted once; random fields: those accepted 2026-11-24. Proposed fields: CHAPTER_WEIGHTS.md.",
    "pack": {
-    "census": "census/chapter-02.json",
-    "progress": [
-     25,
-     29
-    ],
-    "maps": [
-     12,
-     13,
-     63,
-     87,
-     74,
-     85
-    ],
-    "rooms": [
-     14,
-     20,
-     43,
-     94
-    ],
-    "field_doors": 5,
-    "formations_per_door": 4,
-    "first": false,
-    "human_native30_zx0": 235982
+    "maps": [2, 27, 57, 58, 59, 5, 6, 7, 25, 79, 81],
+    "extra": [80, 84],
+    "battles": 11,
+    "fields": [79, 81, 80, 84],
+    "room_scenes": 10,
+    "map_scenes": 5,
+    "events": 84,
+    "played": ["RAMUZA2", "GARU", "MARA", "KANBA", "H79"],
+    "people": ["ZARUMOU", "GYUMU", "ORAN", "ERU", "H76", "H78", "H83", "ARUFU"],
+    "demons": ["VERI", "DEMON"],
+    "poses_zx0": 34260,
+    "portraits": [8, 11]
    },
-   "earmarks": [],
-   "lines": [
-    {
-     "name": "scene poses: 71 scene-only human poses, LZSA1 per frame",
-     "estimate": 11773,
-     "measured": 11773,
-     "source": "Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (5,095 B with the monsters) kept in reserve"
-    },
-    {
-     "name": "scene poses: 1 scene-only Queklain pose, wide body",
-     "estimate": 177,
-     "measured": null,
-     "source": "upper bound: the 16x26 TI frame x 3 for an FMB1 wide body (MONSTER_BODY.md), 2026-12-21"
-    }
-   ]
-  },
-  {
-   "id": "III-A",
-   "title": "Chapter III pack, ends after Orbonne",
-   "status": "cold estimate (census + accepted boundaries)",
-   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
-   "pack": {
-    "census": "census/chapter-03.json",
-    "progress": [
-     30,
-     34
-    ],
-    "maps": [
-     2,
-     27,
-     57,
-     58,
-     59,
-     80,
-     84
-    ],
-    "rooms": [
-     4,
-     56,
-     68
-    ],
-    "field_doors": 5,
-    "formations_per_door": 4,
-    "first": true,
-    "human_native30_zx0": 249800
-   },
-   "earmarks": [],
-   "lines": [
-    {
-     "name": "scene poses: 134 scene-only human poses, LZSA1 per frame",
-     "estimate": 22395,
-     "measured": 22395,
-     "source": "Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (9,506 B with the monsters) kept in reserve"
-    }
-   ]
-  },
-  {
-   "id": "III-B",
-   "title": "Chapter III pack, ends after Riovanes",
-   "status": "cold estimate (census + accepted boundaries)",
-   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
-   "pack": {
-    "census": "census/chapter-03.json",
-    "progress": [
-     35,
-     40
-    ],
-    "maps": [
-     5,
-     6,
-     7,
-     25,
-     79,
-     81,
-     80,
-     84
-    ],
-    "rooms": [
-     8,
-     26,
-     31,
-     45,
-     94
-    ],
-    "field_doors": 5,
-    "formations_per_door": 4,
-    "first": false,
-    "human_native30_zx0": 248257
-   },
-   "earmarks": [],
-   "lines": [
-    {
-     "name": "scene poses: 332 scene-only human poses, LZSA1 per frame",
-     "estimate": 54519,
-     "measured": 54519,
-     "source": "Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (24,754 B with the monsters) kept in reserve"
-    },
-    {
-     "name": "scene poses: 1 scene-only Velius pose, wide body",
-     "estimate": 174,
-     "measured": null,
-     "source": "upper bound: the 16x26 TI frame x 3 for an FMB1 wide body (MONSTER_BODY.md), 2026-12-21"
-    }
-   ]
+   "earmarks": []
   },
   {
    "id": "IV-A",
-   "title": "Chapter IV pack, ends after Bethla",
-   "status": "cold estimate (census + accepted boundaries)",
-   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "title": "Chapter IV pack, ends after Limberry",
+   "status": "estimate, maps and bodies measured",
+   "note": "Boundary of 2026-12-31 (user), on the world map after Limberry, before leaving it starts the Zeltennia scene; random fields: those accepted 2026-11-24. Proposed fields: CHAPTER_WEIGHTS.md.",
    "pack": {
-    "census": "census/chapter-04.json",
-    "progress": [
-     41,
-     46
-    ],
-    "maps": [
-     36,
-     44,
-     64,
-     66,
-     67,
-     82,
-     86,
-     88,
-     79,
-     81
-    ],
-    "rooms": [
-     7,
-     21,
-     65,
-     68,
-     95,
-     115
-    ],
-    "field_doors": 5,
-    "formations_per_door": 4,
-    "first": true,
-    "human_native30_zx0": 250579
+    "maps": [36, 44, 64, 66, 67, 82, 86, 88, 89, 90, 19, 16, 17],
+    "extra": [79, 81],
+    "battles": 13,
+    "fields": [82, 86, 88, 89, 90, 79, 81],
+    "room_scenes": 11,
+    "map_scenes": 2,
+    "events": 82,
+    "played": ["RAMUZA3", "ORU", "GARU", "MARA", "KANBA", "H79", "H80"],
+    "people": ["DILY2", "ZARUMOU", "ERU", "H81", "H83", "ARUFU"],
+    "demons": ["ZARUE", "BIBUROS", "DEMON"],
+    "poses_zx0": 27522,
+    "portraits": [8, 25]
    },
-   "earmarks": [],
-   "lines": [
-    {
-     "name": "scene poses: 279 scene-only human poses, LZSA1 per frame",
-     "estimate": 45637,
-     "measured": 45637,
-     "source": "Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (20,300 B with the monsters) kept in reserve"
-    }
-   ]
+   "earmarks": []
   },
   {
    "id": "IV-B",
-   "title": "Chapter IV pack, ends after Igros",
-   "status": "cold estimate (census + accepted boundaries)",
-   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "title": "Chapter IV pack, Igros through the ending",
+   "status": "estimate, maps and bodies measured",
+   "note": "Boundary of 2026-12-31 (user), on the world map after Limberry, before leaving it starts the Zeltennia scene; random fields: those accepted 2026-11-24. Proposed fields: CHAPTER_WEIGHTS.md.",
    "pack": {
-    "census": "census/chapter-04.json",
-    "progress": [
-     47,
-     51
-    ],
-    "maps": [
-     10,
-     16,
-     17,
-     19,
-     89,
-     90,
-     82,
-     86
-    ],
-    "rooms": [
-     1,
-     18,
-     20,
-     46,
-     47,
-     92
-    ],
-    "field_doors": 5,
-    "formations_per_door": 4,
-    "first": false,
-    "human_native30_zx0": 254037
+    "maps": [10, 3, 50, 52, 54, 55, 60, 61, 69],
+    "extra": [82],
+    "battles": 10,
+    "fields": [82],
+    "room_scenes": 7,
+    "map_scenes": 0,
+    "events": 57,
+    "played": ["RAMUZA3", "ORU", "GARU", "MARA", "KANBA", "H79", "H80"],
+    "people": ["ZARU", "DAISU", "GYUMU", "VORU", "H75", "H77", "H81", "AJORA", "ZARU2"],
+    "demons": ["HASYU", "ARUTE", "ADORA", "KANZEN", "DEMON"],
+    "poses_zx0": 18798,
+    "portraits": [8, 25]
    },
-   "earmarks": [],
-   "lines": [
-    {
-     "name": "scene poses: 164 scene-only human poses, LZSA1 per frame",
-     "estimate": 27333,
-     "measured": 27333,
-     "source": "Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (12,638 B with the monsters) kept in reserve"
-    },
-    {
-     "name": "scene poses: 1 scene-only Lucavi pose, wide body",
-     "estimate": 174,
-     "measured": null,
-     "source": "upper bound: the 16x26 TI frame x 3 for an FMB1 wide body (MONSTER_BODY.md), 2026-12-21"
-    }
-   ]
+   "earmarks": []
   },
   {
-   "id": "IV-C",
-   "title": "Chapter IV pack, through the ending (Doguola dropped, PACK_REPORT refinement)",
-   "status": "cold estimate (census + accepted boundaries)",
-   "note": "Maps and rooms: CAMPAIGN_PACK_REPORT.md 6.2 lists, boundaries accepted 2026-11-24 (history/campaign/HANDOVER.md, eight packs). Random battles on the pack's own field maps plus the listed extra terrains, five field doors at most. Optional quests and the Deep Dungeon are separate packs, not counted.",
+   "id": "IV (whole)",
+   "title": "Chapter IV in one pack",
+   "status": "comparison: does not fit",
+   "note": "Not a pack: the whole chapter in one, each shared thing counted once.",
    "pack": {
-    "census": "census/chapter-04.json",
-    "progress": [
-     52,
-     99
-    ],
-    "maps": [
-     3,
-     50,
-     52,
-     54,
-     55,
-     60,
-     61,
-     69,
-     82
-    ],
-    "rooms": [
-     45,
-     51,
-     53,
-     100
-    ],
-    "field_doors": 5,
-    "formations_per_door": 4,
-    "first": false,
-    "human_native30_zx0": 249914
+    "maps": [36, 44, 64, 66, 67, 82, 86, 88, 89, 90, 19, 16, 17, 10, 3, 50, 52, 54, 55, 60, 61, 69],
+    "extra": [79, 81],
+    "battles": 23,
+    "fields": [82, 86, 88, 89, 90, 79, 81],
+    "room_scenes": 18,
+    "map_scenes": 2,
+    "events": 139,
+    "played": ["RAMUZA3", "ORU", "GARU", "MARA", "KANBA", "H79", "H80"],
+    "people": ["DILY2", "ZARU", "DAISU", "ZARUMOU", "GYUMU", "ERU", "VORU", "H75", "H77", "H81", "H83", "ARUFU", "AJORA", "ZARU2"],
+    "demons": ["ZARUE", "HASYU", "ARUTE", "ADORA", "KANZEN", "BIBUROS", "DEMON"],
+    "poses_zx0": 46320,
+    "portraits": [8, 25]
    },
-   "earmarks": [],
-   "lines": [
-    {
-     "name": "scene poses: 174 scene-only human poses, LZSA1 per frame",
-     "estimate": 29378,
-     "measured": 29378,
-     "source": "Sprite Studio converter before the user's pose verdicts, 2026-12-21: scene-only poses (no battle action, not native30), mirrors pooled, LZSA1 per frame + u16 offset; the user chose LZSA1 everywhere, ZX0 per scene (13,382 B with the monsters) kept in reserve"
-    },
-    {
-     "name": "scene poses: 8 scene-only Lucavi poses, wide body",
-     "estimate": 3468,
-     "measured": null,
-     "source": "upper bound: the 16x26 TI frame x 3 for an FMB1 wide body (MONSTER_BODY.md), 2026-12-21"
-    }
-   ]
+   "earmarks": []
   }
- ]
+ ],
+ "map_views": {
+  "2": 28297,
+  "3": 34097,
+  "5": 25690,
+  "6": 33067,
+  "7": 32708,
+  "10": 30261,
+  "12": 33065,
+  "13": 27756,
+  "16": 36505,
+  "17": 31677,
+  "19": 21273,
+  "22": 34761,
+  "25": 24884,
+  "27": 21747,
+  "31": 25525,
+  "32": 42565,
+  "34": 25595,
+  "35": 27389,
+  "36": 23193,
+  "40": 25889,
+  "44": 21715,
+  "49": 25599,
+  "50": 31578,
+  "52": 35863,
+  "54": 33929,
+  "55": 38660,
+  "56": 31648,
+  "57": 26148,
+  "58": 24562,
+  "59": 33966,
+  "60": 30193,
+  "61": 42557,
+  "63": 31612,
+  "64": 27155,
+  "66": 33304,
+  "67": 33439,
+  "69": 33563,
+  "72": 26275,
+  "74": 34477,
+  "76": 31730,
+  "77": 26757,
+  "78": 32413,
+  "79": 23654,
+  "80": 33856,
+  "81": 34302,
+  "82": 24272,
+  "83": 23314,
+  "84": 31423,
+  "85": 35096,
+  "86": 20990,
+  "87": 36310,
+  "88": 34461,
+  "89": 32842,
+  "90": 30108,
+  "91": 24205,
+  "103": 29873
+ },
+ "map_views_source": "four RC views in archive bytes, through the Studio's builder (studio/build.py bank, look in force else the default C2), 2026-12-31; a map shipped with that look comes out to the byte",
+ "bodies": {
+  "ADORA": [11296, 11296],
+  "AJORA": [1271, 1592],
+  "ARU": [4358, 5329],
+  "ARUFU": [4016, 4928],
+  "ARUTE": [19848, 19848],
+  "BARU": [4194, 5155],
+  "BARUNA": [4553, 5597],
+  "BEIO": [4393, 5423],
+  "BIBUROS": [9296, 9296],
+  "CLOUD": [4579, 5594],
+  "DAISU": [4166, 5130],
+  "DEMON": [9544, 9544],
+  "DILY": [4228, 5166],
+  "DILY2": [4321, 5326],
+  "DORA": [3838, 4838],
+  "ERU": [4133, 5130],
+  "FURAIA": [2960, 3500],
+  "GARU": [4210, 5175],
+  "GYUMU": [4068, 5064],
+  "H75": [4235, 5229],
+  "H76": [4378, 5384],
+  "H77": [4421, 5420],
+  "H78": [4278, 5226],
+  "H79": [3921, 4828],
+  "H80": [4220, 5147],
+  "H81": [4380, 5381],
+  "H83": [3970, 4859],
+  "HASYU": [11408, 11408],
+  "HIME": [4223, 5220],
+  "KANBA": [4455, 5448],
+  "KANZEN": [24296, 24296],
+  "KYUKU": [11408, 11408],
+  "MARA": [4443, 5491],
+  "ORAN": [4388, 5416],
+  "ORU": [4267, 5229],
+  "RAMUZA": [5652, 5652],
+  "RAMUZA2": [5548, 5548],
+  "RAMUZA3": [4529, 5568],
+  "REZE": [4178, 5167],
+  "REZE_D": [9816, 9816],
+  "RUDO": [4285, 5375],
+  "TETSU": [9872, 9872],
+  "VERI": [10816, 10816],
+  "VORU": [4406, 5402],
+  "WIGU": [4352, 5374],
+  "ZARU": [4525, 5569],
+  "ZARU2": [4528, 5571],
+  "ZARUE": [10112, 10112],
+  "ZARUMOU": [4156, 5164]
+ },
+ "bodies_source": "sheet: [with the shared gestures, with all 8 of its own (played characters)], LZSA1 frames + u16 offsets; a demon: its FMB1 body, native frames. 2026-12-31"
 }

@@ -254,7 +254,8 @@ tracked per installed content pack, before and during the work, and every deviat
 
 **The packs are already decided** (2026-11-24, `history/campaign/HANDOVER.md`, `campaign/CAMPAIGN_PACK_REPORT.md`
 section 6): **eight main packs**, I whole, II split after Goug, III after Orbonne, IV after
-Bethla and after Igros (II-A, II-B, III-A, III-B, IV-A, IV-B, IV-C). A pack does **not** carry all of its
+Bethla and after Igros. **Since 2026-12-31 (the user): five packs, I, II and III whole, IV cut once
+after Limberry** (IV-A, IV-B). A pack does **not** carry all of its
 chapter's common content: random battles use the pack's own field maps plus one or two listed
 extra terrains (five field doors at most, as in Chapter I), and optional quests and the Deep
 Dungeon are separate optional packs, outside these rows. Each pack's map and room lists are
@@ -288,6 +289,9 @@ event text pro rata of those events (0.545 of the referenced bytes); the chapter
 portraits on its first pack; human bodies as the pack's **measured** native30 bank (report 4.2:
 generic jobs, stable humans, active named NPCs, one body each) x 1.137; each non-human boss
 form one sprite sheet (6,563) on the pack whose battles first use it.
+
+**Since 2026-12-31** the rates, the calibration and the method above are replaced by measured maps and
+bodies and by what the Chapter I package weighs: `campaign/CHAPTER_WEIGHTS.md`.
 
 **First state (2026-12-04)**
 
@@ -427,7 +431,7 @@ animated PS1 side, smoke/lava/windmill identification.
 see how far the rip has gone). The page opens on it; `studio/catalog.py`:
 - `manifest/maps/catalog.json`, built from the census and the disc (`fft-studio catalog
   --build`, 2 s), one record per map (109):
-  - its TI pack (I to IV-C, by story progress), its chapter and its order in the story;
+  - its TI pack (I to IV-B, by story progress), its chapter and its order in the story;
   - its kind: story, random, both, scene, optional or outside the campaign;
   - its battles, with each ENTD's enemies (bosses by name, then jobs and monsters, counted),
     its weather (ATTACK.OUT byte 3) and its night (byte 4);
@@ -774,7 +778,7 @@ Started 2026-12-19: `studio/SCENE_STUDIO.md` (milestones; M1 = the chapel, done)
 
 ### P6. Chapters II-IV
 
-Each pack (II-A to IV-C): census confirmed, cold estimate frozen in the ledger, maps and scenes through the
+Each pack (II to IV-B): census confirmed, cold estimate frozen in the ledger, maps and scenes through the
 services, the automaton on every scene, the chapter package and handover checked.
 
 ### Track E (parallel). Effects
@@ -796,6 +800,7 @@ approved scene; `tools/budget_ledger.py --check`.
 |---|---|---|
 | now | Client-server architecture (section 5) instead of Tauri/GaneshaDX | yes |
 | decided 2026-11-24 | Pack boundaries: eight main packs, five field doors each, quests and Deep Dungeon optional (section 9) | applied to the ledger |
+| decided 2026-12-31 | Five main packs: II and III whole, Chapter IV in two instead of three, cut after Limberry (`campaign/CHAPTER_WEIGHTS.md`) | applied to the ledger and the catalogue |
 | now | Margin policy: how much of each pack to earmark for effects and poses | Pack I first, the tightest |
 | P1.5 | Extractor distribution | Docker if a native tool cannot be ported byte-identically, else plain Python |
 | P2 | Studio reachable from the LAN (like `ti-view`) or local only | LAN |
