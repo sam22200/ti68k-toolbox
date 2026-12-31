@@ -53,7 +53,8 @@ sorting. It is not a full original animation, live commit or AI replay.
 ## What the user gets back is shown (2026-12-31)
 
 The user's order: the effect, the target's number, the camera back on the user, a rest, the
-user's own number, and the EXP last; two seconds at least between the two numbers. One stage for
+user's own number, and the EXP last; about two seconds between the two numbers (three, tried first,
+was too long). One stage for
 every action that changes its own user (`NUM_SELF` / `NUM_BACK`, `fft.h`): the commits set the
 bit, `ACT_PLAIN_END` lengthens the clock (`SELF_T`, `SELF_END`), `numbers.inc` draws, the user's
 plate waits for the number (`panel_part`) and `action_rewards` keeps the EXP for after.

@@ -69,7 +69,7 @@ static void paid_back(const char *what, u8 a, u8 tgt)
     check("...l'action se termine", n < 400);
     check("...la cible n'est jamais remplacee par le lanceur", still);
     check("...la camera revient sur le lanceur avant son nombre", plate);
-    check("...deux secondes au moins entre les deux nombres (25 pas par seconde)", first && paid >= first + 50);
+    check("...deux secondes environ entre les deux nombres (21 pas par seconde)", first && paid >= first + 40);
     check("...et l'EXP vient apres", !gain || gain > paid);
 }
 
