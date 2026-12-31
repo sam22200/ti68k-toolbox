@@ -196,7 +196,8 @@ Measured allocation rules that stay:
   never the bag), a 2-byte generic-identity bitmap. Every program reads/writes the session
   `ffsave`; the player slots `ffsave1..3` are written only by the title's Save; `ffslot`
   (`FSL1`, slot, 0) remembers the last slot. New Game picks no slot; Continue copies a slot
-  into the session. A lost or quit battle returns to the title. Title rules:
+  into the session. A lost battle climbs into the night, shows
+  the Game Over and who fell, then the title; a quit one goes straight to the title. Title rules:
   [TITLE.md](../campaign/TITLE.md).
 - Writes: `RT_SAVE_ATOMIC` (opt-in for campaign frontends) fills the new handle before
   touching the old; AMS 3.10 archives with both archived and locked flags (0x0208). A native

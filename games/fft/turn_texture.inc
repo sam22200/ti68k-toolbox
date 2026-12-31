@@ -309,7 +309,7 @@ static void tt_turn(void)
     ZE(20); ZB(21);
     for(i=0;i<NUNIT;i++) {
         const Unit *u=&st.unit[i]; PScreen p;
-        if(u->x<MAP_W && u->z<MAP_H) p=tt_project(u->x*28+14,map_tiles[u->z*MAP_W+u->x].stand*6,u->z*28+14);
+        if(u->x<MAP_W && u->z<MAP_H) p=tt_project(u->x*28+14,map_tiles[u->z*MAP_W+u->x].stand*6,u->z*28+14),p.y+=ko_low(u,(u8)i);
         else {p.x=p.y= -1000;p.q=0;}
         feet[i]=p;
         for(j=(u8)i;j && feet[order_u[j-1]].q>p.q;j--) order_u[j]=order_u[j-1];

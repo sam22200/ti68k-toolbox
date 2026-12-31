@@ -35,10 +35,14 @@ def main():
     def run(program,scenario=0):
         return subprocess.run([str(HERE/program),'--scenario',str(scenario)],cwd=data).returncode
     if run('ffttitle_pc',1 if args.new else 0) not in (1,2):return
+    def lost(result):       # over_code.h: OVER_ARG | why, the Game Over screen, then the title
+        return result>=100 and run('ffttitle_pc',0x100|result-100) in (1,2)
     k=resume(data)
     while k<len(STEPS):
-        if run(*STEPS[k])!=23:return
-        k+=1
+        result=run(*STEPS[k])
+        if result==23:k+=1
+        elif lost(result):k=resume(data)
+        else:return
     saved=0
     while True:
         result=run('fftmap_pc',saved);saved=0
@@ -46,7 +50,8 @@ def main():
         if result==1:run('fftmng_pc')
         elif result==2:saved=int(run('ffttitle_pc',3)==3)
         elif result>=100:
-            if run('fftbatflow_pc',result)!=23:return
+            result=run('fftbatflow_pc',result)
+            if result!=23 and not lost(result):return
         else:raise RuntimeError('Unexpected map result '+str(result))
 
 if __name__=='__main__':main()

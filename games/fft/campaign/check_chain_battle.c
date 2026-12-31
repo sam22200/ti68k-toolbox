@@ -49,7 +49,7 @@ int main(int argc,char **argv)
     }
     CHECK(!running&&frames<30000);CHECK(st.end==(losing?END_DEFEAT:END_VICTORY));
     CHECK(save_load(&exit));snapshot(ordinal,"after",&exit);
-    if(losing){CHECK(!memcmp(&entry,&exit,sizeof entry));CHECK(!st.open_handoff&&!st.reward_ready);}
+    if(losing){CHECK(!memcmp(&entry,&exit,sizeof entry));CHECK(st.open_handoff>=OVER_PARTY&&!st.reward_ready);}
     else{
         CHECK(st.open_handoff&&st.reward_ready&&st.reward_page==3);
         CHECK(exit.n==16);CHECK(actions>0&&guest_actions>0);

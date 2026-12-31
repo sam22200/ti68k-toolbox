@@ -60,6 +60,29 @@ PC `play.py` uses the same menu, a fresh process per program and private
 silently delete the private save. These are checkpoint resumes, not in-battle
 save states or PS1 memory-card import support.
 
+## Game Over (2026-12-30)
+
+A lost battle of the campaign ends as on the PS1. The user's order: the view climbs into the sky,
+the letters come one by one, then the portrait and the reason, and a key goes back to the menu.
+
+- **The climb** (`../over.inc`, cold: MOD_RESULTS ops 4 and 5). No banner: 14 frames on the
+  field, then the camera rises above the scenery into a sky that falls into night (sky A, the
+  user's pick), white to black over 124 rows in an 8x8 weave fixed to the scenery. A key skips it.
+- **Why** (`over_code.h`): `fftbat` returns 0 left, 1 won, 2 the whole party down, 3 + n the
+  person lost, n their place among `ffcp`'s speakers. Ramza first, as `battle_outcome` decides,
+  else whoever the battle's objective protects: nothing to add for a new battle, but the person
+  must be a speaker of the chapter's bank (name and portrait), or the party's text shows.
+- **The screen**: `fp_story` calls `ffttitle(OVER_ARG | code)`, `TITLE_OVER`. The disc's own
+  title (`EVENT/GAMEOVER.BIN`), a letter every 8 frames, then the framed portrait and
+  "X has fallen". A key ends the letters, the next one opens the menu (the files when the
+  chapter has no New Game). A battle the player leaves (0) goes to the menu without it.
+- **When the original loses**: Ramza gone (crystal, chest or removed: his KO alone runs the 3-2-1
+  counter), every blue unit out at once, or one of its 12 scripted losses, on the KO itself: Algus
+  (Mandalia, when the player chose to save him), then from Chapter II on the Chocobo (Araguay),
+  Ovelia (Zirekile), Mustadio (Zaland), Agrias (Bariaus Valley), Olan (Goland), Rafa (Yardow, the
+  roof of Riovanes), Cloud, and Reis as a dragon.
+- `make over-test`: every Chapter I battle, four views, the three reasons.
+
 ## Validation and review
 
 - `make title-test`: independent slot writes, navigation, protected overwrites,

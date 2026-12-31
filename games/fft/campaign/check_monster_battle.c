@@ -131,7 +131,7 @@ static void replay(u32 seed)
         save_campaign();CHECK(save_load(&settled));
         CHECK(qlong(settled.money)==funds);
     }else{
-        CHECK(!st.open_handoff);
+        CHECK(st.open_handoff>=OVER_PARTY);   // why, for the Game Over
         CHECK(!memcmp(&initial,&settled,sizeof initial));
     }
     printf("{\"frames\":%lu,\"actions\":%u,\"monster_actions\":%u,\"movements\":%u,"

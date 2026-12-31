@@ -521,6 +521,14 @@ units-drawn-test: probe-ship | fxdata
 	cd x/qa/fxdata && $(RUN_LOCK) ../units-drawn
 test: units-drawn-test
 
+.PHONY: over-test
+# A defeat's climb into the night (../over.inc) on every Chapter I battle and view: black at the
+# end, the right person named, the save untouched. The screen after it: title-test.
+over-test: probe-ship
+	$(call probe_cc,ship,x/qa/over,check_over.c)
+	$(RUN_LOCK) $(PY) check_over.py x/qa/over
+test: over-test
+
 .PHONY: pose-fair-test
 # Every idle unit on screen takes a new pose within about 2 s, cropped and far ones included
 # (bug 89dc10ddad38cf75: actor_animate's odd frames go round the units).
@@ -873,7 +881,7 @@ test: status-frames-test
 test: deploy-test
 test: title-test
 .PHONY: title-test
-title-test: data/fftitle.bin data/ffmg.bin
+title-test: data/fftitle.bin data/ffmg.bin data/ffcp.bin
 	@mkdir -p x/qa
 	$(CC) $(PC_CFLAGS) -o x/qa/title-test test_title.c $(RT_CORE) $(RT_SW)
 	$(RUN_LOCK) ./x/qa/title-test
@@ -988,7 +996,7 @@ data/%.89y: data/%.bin
 fftscn_pc: scene.c pc_entry.c $(RT_CORE) $(RT_SW)
 	$(CC) $(PC_CFLAGS) $(SDL_CFLAGS) -o $@ scene.c $(RT_CORE) $(RT_SW) pc_entry.c $(SDL_LIBS)
 pc: fftintro_pc fftgar_pc fftbatflow_pc fftdep_pc fftmap_pc fftmng_pc ffttitle_pc
-ffttitle_pc: title.c pc_title_entry.c save.h save_slots.h mgtext.inc ../choice_menu.h ../choice_menu.inc data/fftitle.bin data/ffmg.bin
+ffttitle_pc: title.c pc_title_entry.c over_code.h ../portrait32.inc data/ffcp.bin save.h save_slots.h mgtext.inc ../choice_menu.h ../choice_menu.inc data/fftitle.bin data/ffmg.bin
 	$(CC) $(PC_CFLAGS) $(SDL_CFLAGS) -o $@ title.c $(RT_CORE) $(RT_SW) pc_title_entry.c $(SDL_LIBS)
 fftbatflow_pc: flow_battle.c ../fft.c ../fft.h save.h flow.h
 	$(CC) $(PC_CFLAGS) $(SDL_CFLAGS) -o $@ flow_battle.c $(RT_CORE) $(RT_SW) pc_entry.c $(SDL_LIBS)

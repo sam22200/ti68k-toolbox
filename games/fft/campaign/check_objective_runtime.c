@@ -86,7 +86,8 @@ static void trials(void)
     attack(U_RAMZA,1);st.hit=1;st.dmg=999;st.push=st.self=0;
     st.act_t=ACT_HIT;attack_step();st.unit[0].hp=0;finish();
     CHECK(st.end,END_DEFEAT);CHECK(st.reward_ready,0);
-    CHECK(save_load(&before),1);st.banner=0;rt_keys=K_ESC;rt_prev=0;CHECK(game_update(),0);flush();
+    CHECK(save_load(&before),1);st.banner=0;
+    {u8 n=200,on=1;while(n&&on){rt_keys=K_ESC;rt_prev=0;on=game_update();n--;}CHECK(on,0);}flush();   // the climb (over.inc)
     CHECK(save_load(&after),1);CHECK(memcmp(&before,&after,sizeof before),0);
     reset();memset(st.reaction,0,sizeof st.reaction);memset(&W->mime,0,sizeof W->mime);
     attack(U_RAMZA,1);st.hit=1;st.dmg=999;st.push=st.self=0;

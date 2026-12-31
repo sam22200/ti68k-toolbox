@@ -42,6 +42,9 @@ def main():
            ('save-overwrite-default',session,3,10,[(2,'UP'),(4,'ENTER')],0),
            ('save-overwrite-return',session,3,12,[(2,'UP'),(4,'ENTER'),(6,'ENTER')],0),
            ('save-overwrite',session,3,14,[(2,'UP'),(4,'ENTER'),(6,'UP'),(8,'A')],3)]
+    # Game Over (over_code.h): the letters halfway, a whole screen with a portrait, the party's, left
+    cases += [('over-letters',{},0x102,30,[],0),('over-party',{},0x102,110,[],0),('over-algus',{},0x109,110,[],0),
+              ('over-left',{},0x102,10,[(2,'ENTER'),(4,'ENTER')],0)]
     cases += [(f'glove-{i}',populated,0,4+4*i,[],0) for i in range(8)]
     if args.variant=='b':
         cases=[(name,initial,door,frames+(180 if not door else 0),
@@ -67,7 +70,7 @@ def main():
             after={p.stem:p.read_bytes() for p in data.glob('*.sav')}
             command=[ROOT/'tools/bin/ti-cycles','--max',2000,'--arg',door,'--frames',frames,
                      '--keys',script,'--png',out/'ti.png','--save-dir',save_dir]
-            command+=['--file',OUT/'fftitle.89y','--file',HERE/'data/ffmg.89y']
+            command+=['--file',OUT/'fftitle.89y','--file',HERE/'data/ffmg.89y','--file',HERE/'data/ffcp.89y']
             if args.variant=='b':command+=['--file',HERE/'data/ffflow.89y']
             for path in ti_files:command+=['--file',path]
             ti=run([*command,OUT/'titlec.89z']);write_changed(out/'native.log',ti.encode())

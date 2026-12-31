@@ -46,7 +46,7 @@ def build(out):
     out.mkdir(parents=True,exist_ok=True);write_changed(out/'ffflow.bin',bank)
     write_changed(out/'ffserif.bin',font)
     current=(HERE/'campaign/data/fftitle.bin').read_bytes();a,b=struct.unpack_from('>2H',current,4)
-    background=current[b:] if current[:4]==b'FTL1' else current[a:b]
+    background=current[b:struct.unpack_from('>H',current,8)[0]] if current[:4]==b'FTL2' else current[a:b]
     if len(background)&1:background+=b'\0'
     title=bytearray(b'FTB1'+struct.pack('>2H',8,8+len(background))+background)
     title+=extract.zx0pack.pack(title_strip('FINAL FANTASY TACTICS',11)+title_strip('68k',15))

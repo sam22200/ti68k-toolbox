@@ -422,7 +422,8 @@ differs from its file (tigcclib's startup writes into it), so checking it always
 the supervisor deletes that child's RAM copy (`SymDelTwin`): AMS would otherwise keep ~1 KB
 per program run until the supervisor exits, and the battle's ~183 KB of allocations then
 failed ("Missing data or memory") after title → scene. A normal start (`fftstory()`) goes back
-to the title when a step returns 0 (Game Over, quit battle), as in FFT; Continue resumes before
+to the title when a step ends without handing over (a lost battle through its Game Over screen,
+`TITLE.md`; a quit one directly), as in FFT; Continue resumes before
 that step. Direct doors (`fftstory(2)`, `fftstory(99)`) still stop at HOME.
 
 FSV6 (FSV2..5 migration), all three slots, original source IDs, party/inventory/progression and

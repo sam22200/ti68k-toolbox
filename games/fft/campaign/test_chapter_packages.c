@@ -69,13 +69,13 @@ static void progress(FpProgress *s)
 {memcpy(s->flags,saved+4,32);s->flow=saved[3114];}
 static void reset(void)
 {memset(saved+4,0,32);saved[3114]=0;reset_count++;}
-static unsigned char lose_once;
+static unsigned char lose_once,lose_code;  /* the code: why, 0 a battle left (over_code.h) */
 static unsigned short map_door;   /* what the map answers once: the story's waiting place */
 static unsigned short child(unsigned char program,unsigned short arg)
 {
     programs[calls]=program;arguments[calls]=arg;calls++;
     if(calls==stop_at)return 0;
-    if(program==FP_BATTLE&&lose_once){lose_once=0;return 0;}   /* lost: nothing saved */
+    if(program==FP_BATTLE&&lose_once){lose_once=0;return lose_code;}   /* lost: nothing saved */
     if(program==FP_BATTLE&&arg/100==1)saved[4]|=1;
     if(program==FP_BATTLE&&arg/100==2){saved[4]|=2;saved[3114]=4;}
     if(program==FP_BATTLE&&arg==1000)saved[4]|=4;
@@ -123,7 +123,7 @@ static unsigned short map_arg(const unsigned char *flags,unsigned short code)
 static void prepare(unsigned char flags,unsigned char flow)
 {
     memset(saved,0x5a,sizeof saved);memcpy(saved,"FSV4",4);memset(saved+4,0,32);
-    saved[4]=flags;saved[3114]=flow;calls=stop_at=map_returns=reset_count=lose_once=map_door=0;
+    saved[4]=flags;saved[3114]=flow;calls=stop_at=map_returns=reset_count=lose_once=lose_code=map_door=0;
     hidden=short_file=0;
 }
 static void trials(void)
@@ -195,7 +195,11 @@ static void trials(void)
     prepare(1,3);lose_once=1;CHECK(fp_story(read_file,child,progress,reset,0,&notice)==FP_OK);
     CHECK(programs[0]==FP_TITLE&&programs[1]==FP_BATTLE&&arguments[1]==200);
     CHECK(programs[2]==FP_TITLE&&programs[3]==FP_BATTLE&&arguments[3]==200);
-    CHECK(programs[4]==FP_MAP);CHECK(saved[4]==3);
+    CHECK(programs[4]==FP_MAP);CHECK(saved[4]==3);CHECK(arguments[2]==0);
+    /* Lost for a reason: the Game Over first, once; a new title after it knows nothing of it. */
+    prepare(1,3);lose_once=1;lose_code=OVER_WHO+6;CHECK(fp_story(read_file,child,progress,reset,0,&notice)==FP_OK);
+    CHECK(programs[2]==FP_TITLE&&(arguments[2]&~OVER_FILES)==(OVER_ARG|(OVER_WHO+6)));
+    CHECK(programs[3]==FP_BATTLE&&arguments[3]==200&&programs[4]==FP_MAP);CHECK(saved[4]==3);
     /* The chapter goes on from the map (Mandalia, below): nothing is announced. */
     CHECK(arguments[4]==map_arg(saved+4,0));
     /* A step marked save_prompt offers the Save screen once it completes. */
@@ -291,6 +295,11 @@ static void trials(void)
     /* Lost: the title; Continue is back on the map with the battle still to win. */
     prepare(11,4);map_door=1000;lose_once=1;CHECK(fp_story(read_file,child,progress,reset,0,&notice)==FP_OK);
     CHECK(calls==6&&programs[3]==FP_BATTLE&&programs[4]==FP_TITLE&&programs[5]==FP_MAP);CHECK(saved[4]==11);
+    /* A battle of the map alone: left, the map; lost, the Game Over too. */
+    prepare(127,4);map_door=1000;lose_once=1;lose_code=OVER_PARTY;stop_at=5;CHECK(fp_story(read_file,child,progress,reset,0,&notice)==FP_OK);
+    CHECK(programs[2]==FP_BATTLE&&programs[3]==FP_TITLE&&(arguments[3]&~OVER_FILES)==(OVER_ARG|OVER_PARTY));
+    prepare(127,4);map_door=1000;lose_once=1;CHECK(fp_story(read_file,child,progress,reset,0,&notice)==FP_OK);
+    CHECK(programs[2]==FP_BATTLE&&programs[3]==FP_MAP);
     /* Won already: that door is an ordinary battle of the map. */
     prepare(127,4);map_door=1000;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==3&&programs[1]==FP_BATTLE&&programs[2]==FP_MAP);

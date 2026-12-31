@@ -74,6 +74,24 @@ def back(name='menu', wait=20):
     emu.post(f'/state/load?name={name}'); emu.frames(wait); heard()
 
 
+def defeat():
+    """The last battle story() entered, lost: the party down, the climb, the Game Over, the menu."""
+    emu.post('/state/load?name=fight'); emu.state = None; emu.find_state(); emu.frames(20); heard()
+    for i in range(11):
+        if emu.mem(unit(i, 'team'), 1)[0] != 1:
+            emu.post(f"/mem?addr={unit(i, 'hp')}", bytes(2))
+    got = []
+    for _ in range(40):
+        emu.frames(60); got += heard()
+        if any(e['text'] == 'écran : défaite' for e in emu.events()):
+            break
+        emu.keys('SHIFT', gap=4)
+    emu.frames(400); got += heard()
+    check('a lost battle: its tune, through the Game Over', [e for e in got if e.startswith('music')], ['music 50'])
+    emu.keys('ENTER', gap=60); emu.keys('ENTER', gap=60); got = heard()
+    check('then the menu', [e for e in got if e.startswith('music')], ['music 100'])
+
+
 def story():
     """fftstory() played by ti3ds_ram.py's keys, each battle won at once, then the map's screens."""
     import ti3ds_story
@@ -104,7 +122,7 @@ def story():
         if emu.find_state() is None:
             won = False
         elif not won and emu.read('open_stage') == 0 and emu.read('banner') and not emu.read('end'):
-            emu.frames(120); poke('end', 1); won = True
+            emu.frames(120); emu.post('/state/save?name=fight'); poke('end', 1); won = True
         emu.keys(ti3ds_story.KEYS[i % 4], gap=30); listen()
         if tunes[-1:] == ['music 27']:
             break
@@ -259,7 +277,7 @@ def story():
 
 try:
     if a.story:
-        story(); raise SystemExit(bool(fails))
+        story(); defeat(); raise SystemExit(bool(fails))
     emu.find_state(); emu.watch_fft(); emu.frames(20)
     check('Orbonne: its battle tune', heard(), ['music 12'])
     emu.until('act', 'eq', 0, max=8000); emu.until('mode', 'eq', t3.mode('MENU'), max=900); emu.frames(60)

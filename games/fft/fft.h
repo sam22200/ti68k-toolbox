@@ -363,6 +363,7 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #define FLY_FRAMES 18                  // a DIRECT step: Fly and Teleport cross any
                                        // distance in one, so it arcs and takes longer
 #define WATER_ROWS (UNIT_FOOT - HU)    // depth 1: crop at the projected surface, clear edge above it
+#define KO_LIFT 4                       // units.LIFT: the rows a lying human is raised in its frame (ko_low)
 #define PATH_MAX 16
 #define AI_GLIDE 3                     // AI turns: frames per tile of the cursor gliding to the
 #define AI_SHOW 16                     // tile it moves to, then its move range shown; the preview
@@ -444,6 +445,8 @@ enum { M_BROWSE, M_TARGET, M_WALK, M_MENU, M_FACE, M_STATUS, M_AIM, M_ACT, M_ACT
 enum { CT_DUE = 254, CT_WAIT = 255 }; // clock results, never unit indices
 #define PICK_TAUGHT 253   // st.pick: a crystal that also taught its abilities (loot.inc)
 enum { END_NONE, END_VICTORY, END_DEFEAT };
+#include "campaign/over_code.h"            // open_handoff once lost (over.inc)
+#define OVER_ON() (flow_bank&&st.end==END_DEFEAT)
 // an AI unit's turn (st.ai): thinking (a few frames), its move range shown, its target shown,
 // its facing shown; between them the walk and the act run as a player's (M_WALK, M_ACT)
 enum { AI_OFF, AI_THINK, AI_GO, AI_MOVE, AI_AIM, AI_FACE };   // AI_GO: the plan made, shown from
