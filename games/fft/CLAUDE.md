@@ -66,6 +66,7 @@ first heading is its entry here, so make it say what the file is for.
   - [scene-to-game.md](../../.claude/skills/fft-scenes/references/scene-to-game.md) -- One scene, from the approved film to the game
   - [story-triggers.md](../../.claude/skills/fft-scenes/references/story-triggers.md) -- When every scene and story battle starts, chapters I to IV
 - [fft-sound](../../.claude/skills/fft-sound/SKILL.md) -- FFT sound: every new screen gets its music
+- [fft-story-battle](../../.claude/skills/fft-story-battle/SKILL.md) -- FFT story battle: from the disc to the chapter
 - [fft-studio](../../.claude/skills/fft-studio/SKILL.md) -- fft-studio (maps, v1)
   - [3ds-client.md](../../.claude/skills/fft-studio/references/3ds-client.md) -- The 3DS client: sync, keys, pages, the Effets page, pushes, voice and QA in Azahar
   - [catalogue.md](../../.claude/skills/fft-studio/references/catalogue.md) -- The rip catalogue: its three files, the filters, the rip states and the loupe
