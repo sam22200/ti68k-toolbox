@@ -68,10 +68,11 @@ u16 mod_entry(u8 op, u8 a)
 #endif
 #if !MOD_CORE && MOD_PART(MOD_STAGE)
 #include "../mapcold.inc"
+#include "../fx_charge.inc"             // no beat's: the room was here
 u16 mod_entry(u8 op, u8 a)
 {
     (void)a;
-    if (op) map_prompt_draw(); else f2f_due();
+    if (op == 2) charge_draw(); else if (op) map_prompt_draw(); else f2f_due();
     return 0;
 }
 #endif

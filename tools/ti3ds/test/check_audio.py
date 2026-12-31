@@ -286,7 +286,7 @@ try:
     check('a state loaded: no phantom sound, the same tune goes on', heard(), [])
     # (here [Move] also turns the view: the reach reads better from the next one)
     for keys, want in (('DOWN', ['sfx 3']), ('UP', ['sfx 3']), ('ENTER', ['sfx 1', 'sfx 12', 'off 12', 'sfx 13']), ('ESC', ['sfx 2'])):
-        emu.keys(keys, gap=60)
+        emu.keys(keys, gap=150)                  # the view turned by [Move] ends first
         check(f'the turn menu, [{keys}]', heard(), want)
     back()
     emu.keys('ESC', gap=60); heard()
@@ -349,17 +349,15 @@ try:
         check(f'unit {atk} attacks unit {tgt}, {name}', got, [first] + blow + ['tune 45'] * lvup)
     # the same blow as a spell: the sounds of its effect file (the disc's own table), its cast then its strike
     cast = struct.unpack_from('<512h', tables.read_bytes(), 4 + 128 * 4 + 256 + 96)
-    for name, abil in (('Cure', 1), ('Stasis Sword', 0x9B)):
+    # ... after the lights round the caster and their own sound, a spell's or a summon's, nothing for a sword skill
+    for name, abil, light in (('Cure', 1, 31), ('Moogle', 0x3C, 33), ('Stasis Sword', 0x9B, 0)):
         back('blow', 1)
         poke('abil', abil >> 8, abil & 255); poke('hit', 1); poke('act_t', 0); poke('lvup', 0); heard(); emu.frames(300)
-        got = [e for e in heard() if e.startswith(('spell', 'load'))]
-        check(f'{name}: its effect file E{cast[abil]:03d}', got[:3], [f'load {cast[abil]}', f'spell {cast[abil]}', f'spell {cast[abil] | 1 << 12}'])
+        got = [e for e in heard() if e.startswith(('spell', 'load')) or e in ('sfx 31', 'off 31', 'sfx 33', 'off 33')]
+        lights = [f'sfx {light}', f'off {light}'] if light else []
+        check(f'{name}: its lights, its effect file E{cast[abil]:03d}', got[:3 + len(lights)],
+              [f'load {cast[abil]}'] + lights + [f'spell {cast[abil]}', f'spell {cast[abil] | 1 << 12}'])
     back()
-    slot = emu.addr('pending') + 1 * emu.L['Pending']
-    for name, abil, want in (('a spell', 16, 31), ('a summon', 0x3C, 33)):
-        emu.post(f'/mem?addr={slot}', bytes((abil >> 8, abil & 255, 1))); emu.frames(100)
-        check(f'{name} charges', heard(), [f'sfx {want}', f'off {want}'])
-        emu.post(f'/mem?addr={slot + 2}', bytes(1)); emu.frames(2); heard()
     for w, want in ((3, ['env 2 at 96 in 30']), (0, ['env 2 at 0 in 30'])):
         poke('weather', w); emu.frames(2)
         check(f'weather {w}', heard(), want)
