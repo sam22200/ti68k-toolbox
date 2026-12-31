@@ -46,7 +46,7 @@ Read from the decompilation, not guessed. Numbers are the original's sound ids.
 | walking | silent: a flat step, a small rise (a hop), an AI's turn and its walk have no sound of their own in the original |
 | jump, landing | a rise of 8 half units or more at the tiles' edge: 0x27, then 0x29 (0x23 in water); a drop of 7 or more: the landing alone; a small hop into water: the splash |
 | a spell, an item, a skill | (its file asked for as the action begins: `AU_LOAD`) its effect file's sounds: the first when the effect starts (`ACT_HIT` - 1), its strike when the damage lands, an area's next victims one by one |
-| a spell starts to charge | 0x1F, a summon 0x21, for 90 frames |
+| the lights round a caster, before a spell's effect | 0x1F, a summon's 0x21, as long as they play (`Work.charge`, `Work.gest[1]`, `fx_charge.inc`); the command itself, which only starts the wait, is silent |
 | rain (weather 3 or 4) | ambience 2, looped; at 4 a thunderclap (3 or 0xE) one frame in 480. Drizzle and snow are silent |
 | attack | the weapon type's swing, then its hit; critical 0x72; monsters 0x92 |
 | a miss | a weapon or a shield in the way: the weapon type's guard; an accessory, the class's evasion, nothing to steal: 0x30; the hit roll itself lost: nothing. The game says which in `State.push_cell` (`magic_evasion.inc`; a blow that misses pushes nobody) |

@@ -27,6 +27,30 @@ Skill references (not FFT docs, do not duplicate them): `.claude/skills/fft-asse
 (weather/water effects already coded) and `water-and-falls.md` (water and falls masks);
 skill `fft-combat-checks` (proving an effect fires); `fft-studio` `references/effects.md`.
 
+## The casting lights (2026-12-31)
+
+What the original plays round a caster before a spell's or a summon's effect, the same for all of
+them (`battle_effect_spell_charge` / `_summon_charge_secondary_handler.c`): at the **execution**, not
+when the command is given. The user's picks, on films beside the PS1's:
+
+| | spell | summon |
+|---|---|---|
+| look | 1-pixel white streaks with a black shadow, converging on the middle of the body | three white orbs ringed in black, the original's flame in light grey, turning round the caster |
+| length | 50 ticks (1.65 s) | 61 ticks (2.03 s), both measured on the original |
+| sound (3DS app) | 0x1F | 0x21 |
+
+- **No dimming**: the action is held one tick before the blow, where the effects' wash starts.
+- Which ability has one: its charge set on the disc, in the gesture table (`tools/action_anims.py`,
+  `GK_SPELL`, `GK_SUMMON`, `GK_RUIN` for the sword skills that have the spell's). Once an action (an
+  area's next victims do not replay it), none for a reaction, none for a monster yet.
+- Code: `gesture_start.inc` starts it (`W->charge`, `W->gest[1]`), `monster_body_hold` (`fft.c`) holds the action,
+  `fx_charge.inc` draws it from MOD_STAGE's image: MOD_FX has no room under the execution zone.
+  Tables: `fx_charge.h`, computed by `tools/charge_tables.py`.
+- Pace: they keep real time (`rt_catch_up`), so a crowded view, which draws 21 pictures a second when
+  the ability has no effect bank (~490k cycles without the lights, ~60k more with a summon's), still
+  lasts what the original does: 2.0 s for Moogle at Orbonne.
+- Check: `campaign/check_human_gestures.py` (length, light, never past the blow).
+
 ## Combat effects: what ships
 
 The battle program `fftbat` is built with `-DFFT_SURFACE -DFFT_COMBAT_FX -DFFT_FX_KEEP
