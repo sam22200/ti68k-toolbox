@@ -259,13 +259,33 @@ static const u8 *sky_sprite(void)
     const u8 *s = MAP_SCRIPT + 2;
     return SKY_ART(s) ? s + 8 * MAP_SCRIPT[1] : RT_NULL;
 }
-static void sky_bytes(u8 *row, s16 x, const u8 *b, u8 n)       // n bytes at x, cut at the screen's sides
+// n words (n > 0) at pixel x of a row: from the screen's left side; past its right one, the plane's 80 hidden pixels.
+static void sky_words(u8 *row, s16 x, const u8 *w, u8 n)
 {
-    u8 k = (u8)(x & 7);
-    for (x >>= 3; n; n--, x++, b++) {           // (a byte column, signed)
-        if (x >= 0 && x < RT_W / 8) row[x] |= (u8)(*b >> k);
-        if (k && x >= -1 && x < RT_W / 8 - 1) row[x + 1] |= (u8)(*b << (8 - k));
+    s16 c = (s16)(x >> 4);
+    u8 k = (u8)(16 - (x & 15));
+    for (; c < -1; c++, w += 2) if (!--n) return;
+    if (c < 0) {                                // half out: its right part alone
+        if (k < 16) WR16(row, 0, (u16)(RD16(row, 0) | RD16(w, 0) << k));
+        if (!--n) return;
+        c = 0; w += 2;
     }
+    row += 2 * c;
+#ifdef __m68k__
+    {
+        register u8 *d asm("%a1") = row;
+        register const u8 *p asm("%a0") = w;
+        register u16 i asm("%d1") = (u16)(n - 1);
+        register u16 by asm("%d2") = k;
+        asm volatile("1: moveq #0,%%d0\n move.w (%0)+,%%d0\n lsl.l %3,%%d0\n or.l %%d0,(%1)\n addq.l #2,%1\n dbf %2,1b"
+                     : "+a"(p), "+a"(d), "+d"(i) : "d"(by) : "d0", "cc", "memory");
+    }
+#else
+    for (; n; n--, row += 2, w += 2) {
+        u32 v = (u32)RD16(w, 0) << k;
+        WR16(row, 0, (u16)(RD16(row, 0) | v >> 16)); WR16(row, 1, (u16)(RD16(row, 1) | v));
+    }
+#endif
 }
 static void sky_art(void)
 {
@@ -275,13 +295,13 @@ static void sky_art(void)
     if (!p) return;
     rows = p[0]; y = (s16)(W->f2f[1] - st.camy - rows);        // its first row on the screen
     for (p += 2; rows; rows--, y++) {
-        u8 n = (u8)(2 * p[1]);
-        if (y >= 0 && y < RT_H) {
+        u8 n = p[1];
+        if (n && y >= 0 && y < RT_H) {
             u16 at = (u16)((u16)y * RT_PBYTES);
             s16 x = (s16)(16 * p[0] - st.camx);
-            sky_bytes((u8 *)rt_light + at, x, p + 2, n); sky_bytes((u8 *)rt_dark + at, x, p + 2 + n, n);
+            sky_words((u8 *)rt_light + at, x, p + 2, n); sky_words((u8 *)rt_dark + at, x, p + 2 + 2 * n, n);
         }
-        p += 2 + 2 * n;
+        p += 2 + 4 * n;
     }
 }
 // The sequence's first line framed before the fall: straight above it, or between its two halves; over the
