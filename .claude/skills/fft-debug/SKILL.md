@@ -177,6 +177,9 @@ one round what three stills had not: the user saw the rotation bug was gone.
   function's calls per frame (2026-12-15); `make resident-prof` keeps three such profiles
   (walk, AI, scroll) for `tools/resident_report.py` and `tools/placement.py functions`:
   which resident code is never called, and where it could go (`RESIDENT_BUDGET.md`).
+- **An "Address Error" from an inline asm loop that just grew** (2026-12-31, the snow after ~10 s): a `.s` branch over
+  127 bytes, which the assembler wraps without a word. `tools/module.py` `short_branches` refuses it at the build;
+  write `.w` (`ti68k-asm.md` §2).
 - **An "Illegal Instruction" or "Address Error" when a battle ends** (2026-12-26): something wrote over the
   launcher (pstarter), which sits in RAM after the core's dark plane and only runs again at the exit. The cause then:
   the module images (`ffbo`...) were compiled with `rt.h`'s 128 drawn rows while the core keeps planes of 100, so a tall
