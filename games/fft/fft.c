@@ -6692,10 +6692,12 @@ static u8 aim(AbId ab)
 #if defined(FFT_CHAPTER) && !defined(FFT_MODULES)   // (modules: MOD_SCENARIO's scen_party)
 #include "objective_load.inc"
 #include "guest_load.inc"
+#include "job_bodies.inc"
 static u8 objective_bind(void)
 {
     u8 ok=guest_load((u8)(chapter_now-1));
     if(ok&2)guests_restore();
+    job_bodies();
     if(ok)ok=objective_load((u8)(chapter_now-1));
     if(!ok){W=RT_NULL;igfx=RT_NULL;return 0;}
     return 1;
