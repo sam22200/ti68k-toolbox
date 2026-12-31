@@ -1014,11 +1014,11 @@
   },
   "games/fft/campaign/data/ffsurf1.89y": {
    "bytes": 58456,
-   "sha256": "7adccd15aad19a8ab1194c85650fa42b87458f44ae321a50144efb28db7925fe"
+   "sha256": "dfe11e69b2117b9561a1ea6c8e3103b8be4f12c78bb02b8cba0ccb8fc74913ba"
   },
   "games/fft/campaign/data/ffsurf1.bin": {
    "bytes": 58360,
-   "sha256": "6f0f29a5c3e2a9fa16dd4f99fb5d35e94625057dbde2a7cd83d255613153f50b"
+   "sha256": "77bdabadbc7d924d414fbb5b0dd6b3175af4a8bab3da9712ed76681124391f8e"
   },
   "games/fft/campaign/data/ffsurf2.89y": {
    "bytes": 106,
@@ -1190,7 +1190,7 @@
   },
   "games/fft/campaign/data/modules.json": {
    "bytes": 3367,
-   "sha256": "c1b020b72fd07332b5325eda108a66ca5feb311fd71e2e1c8d2fc00fc63a1be1"
+   "sha256": "03f1b424b3dff43653250725fee791a6605d22c07a7c4c71400c3a5b72227367"
   },
   "games/fft/campaign/data/now_loading.h": {
    "bytes": 489,
@@ -1225,8 +1225,8 @@
    "sha256": "848ba03bffd4c7303589906d320b1198aba386dc675b292b53047fbcacf6775e"
   },
   "games/fft/campaign/data/weapons.h": {
-   "bytes": 1487,
-   "sha256": "3c905669b5bc2485ab9a707c24a4e1a0dfdb8670de3c95de602767d5b1a8efc2"
+   "bytes": 1594,
+   "sha256": "f21500bc152322d8df402ddc22a30a55d6603b128f99d15f38e2ff6a8574aeaf"
   },
   "games/fft/contour.h": {
    "bytes": 214,
@@ -1493,8 +1493,8 @@
    "sha256": "65f5e18cc9bcdc4a58c548b5a5fc053b2b6dcb7716abaacb9cdc5b5b73fd7e3d"
   },
   "games/fft/opening/data/weapons.h": {
-   "bytes": 1487,
-   "sha256": "3c905669b5bc2485ab9a707c24a4e1a0dfdb8670de3c95de602767d5b1a8efc2"
+   "bytes": 1594,
+   "sha256": "f21500bc152322d8df402ddc22a30a55d6603b128f99d15f38e2ff6a8574aeaf"
   },
   "games/fft/oracle.h": {
    "bytes": 72796,
@@ -1513,8 +1513,8 @@
    "sha256": "5c66dcac3d2a6ea945ed1133ebdfd07ef9a624cf34f48fea5316e08a598ee500"
   },
   "games/fft/weapons.h": {
-   "bytes": 1496,
-   "sha256": "091e0d21e46ea33934821d5fef132a6fcf9098b827d86b74c81f6e3a6ae4ab42"
+   "bytes": 1603,
+   "sha256": "3bf79bc8974a67c2af7b0d8d6cc5beb412920bd530f7f28570671d293f190fb3"
   }
  },
  "schema": "FFT_GOLDEN_1",
