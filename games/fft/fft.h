@@ -226,6 +226,9 @@ extern u16 sc_bytes, sc_plane;
 #include "ui_common.h"                        // ffcu: the interface both chapters share
 #include "chapter.h"
 #undef ACTOR_ARMED
+// The casting lights before a spell's or a summon's effect (fx_charge.inc): W->gest[1] while
+// W->charge is set, when it is no pose (gest[0] is 0).
+enum { CHARGE_SPELL = 1, CHARGE_SUMMON };
 #define P_GEST 32                               // + a body's block picture (GP_*): a gesture's own pose
 #undef ACTOR_OBJECTS
 #define UNIT_CAPACITY FFT_CORE_UNIT_MAX        // bounded storage; encounter may contain fewer

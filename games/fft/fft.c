@@ -691,6 +691,7 @@ typedef struct {
     // ACT_WIND, the tick the action waits for, its ticks front and back
     u8 body_who,body_t,body_need,body_ticks[2];
     u8 gest[5],gest_wrap,gest_blow;     // a human attacker's gesture on that clock (gesture_start.inc)
+    u8 charge;                          // the casting lights play: ticks between the blow they hold back and the hit
 #else
     u8 ab_j,ab_self,ab_walk;
 #endif
@@ -3532,20 +3533,22 @@ static u8 monster_body_start(u8 i);            // monster_body.inc
 // the gesture stands still under the wash and ends over the result. 1: the action waits.
 static u8 monster_body_hold(void)
 {
+    u8 at;
     if(st.act_t<ACT_WIND-1)return 0;
     if(st.act_t==ACT_WIND-1){
-        W->body_who=W->body_t=W->body_need=W->gest_blow=0;
-        if(unit_monster(&st.unit[st.atk])){memset(W->gest,0,sizeof W->gest);MONSTER_BODY_START(st.atk);}
 #ifdef FFT_MODULES
-        else mod_call(MOD_ACTION,8,0);
+        if(mod_call(MOD_ACTION,8,0))MONSTER_BODY_START(st.atk);
 #else
-        else gesture_start();
+        if(gesture_start())MONSTER_BODY_START(st.atk);
 #endif
         return 0;
     }
-    if(st.act_t==ACT_HIT-1&&W->body_t>=W->body_need)return 0;
+    // the casting lights hold it before the blow instead (fx_charge.inc), once an action: an
+    // area's next victims come back to ACT_WIND without them
+    at=ACT_HIT-1-W->charge;
+    if(st.act_t==at&&W->body_t>=W->body_need){W->charge=0;return 0;}
     if(W->body_t!=255)W->body_t++;
-    return st.act_t==ACT_HIT-1;
+    return st.act_t==at;
 }
 #endif
 static void attack_step(void)
@@ -4750,6 +4753,7 @@ static u8 map_update(void)
     if(st.open_stage==OPEN_BEGIN)opening_battle(0);
     return active;
 }
+#define CHARGE_DRAW() mod_call(MOD_STAGE,2,0)
 static void map_render(void) { if(mod_call(MOD_BEATS,1,0))mod_call(MOD_STAGE,1,0); }   // 1: a menu over it
 static void map_start(u8 after)
 {
@@ -7582,7 +7586,11 @@ u8 game_update(void)
     if(!battle_state){rt_catch_up=0;return !input_pressed(K_ESC);}
 #endif
     if (battle_update()) {
+#ifdef FFT_CHAPTER
+        rt_catch_up = W && (st.mode == M_WALK || W->charge);   // a walk (B17, rt.h) and the casting lights keep real time
+#else
         rt_catch_up = W && st.mode == M_WALK;    // a walk keeps real time (B17, rt.h)
+#endif
         return 1;
     }
     rt_catch_up = 0;
@@ -9019,6 +9027,10 @@ static void fx_keep_save(const Feet *f, const u8 *vis);   // fx_keep.inc, after 
 #ifdef FFT_FX_KEEP
 #include "fx_keep.inc"       // ...and the finished picture kept across its frames
 #endif
+#if MOD_CORE && defined(FFT_CHAPTER) && !defined(FFT_MODULES)
+#include "fx_charge.inc"     // the lights round a caster, before the effect
+#define CHARGE_DRAW() charge_draw()
+#endif
 // THE IMAGE'S DOOR, once all three files are in: it draws, it dims, it keeps,
 // and it reads nothing of the battle that `ModCtx` does not already carry.
 #if !MOD_CORE && MOD_PART(MOD_FX)
@@ -9401,6 +9413,9 @@ void game_render(void)
     {                                      // the picture is finished: it is dimmed unless
         if (fx_apply(f, vis)) W->left -= FX_DARK_K;   // the cut-away made that pointless,
         if (W->fx_sel) fx_play(f, vis);    // the focus kept bright and the primitive drawn.
+#ifdef FFT_CHAPTER
+        else if (W->charge) CHARGE_DRAW();
+#endif
 #if defined(FFT_FX_BAKED) && defined(FFT_FX_KEEP)
         // ...and the victim once more, ON TOP of it. A baked effect is a solid
         // shape that covers the unit it is happening to -- Stasis Sword's pillar

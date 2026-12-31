@@ -31,13 +31,17 @@ static void face(u8 dir)
 static void action(u16 k,u8 dir,u8 shots,u8 before)
 {
     u8 held=0,blade=0,kinds=0,prev=255,pose;u32 now,last=0;u16 changes=0;char name[40];
+    u8 light=cases[k].kind==GK_SUMMON?CHARGE_SUMMON:cases[k].kind==GK_SPELL||cases[k].kind==GK_RUIN?CHARGE_SPELL:0;
+    s16 last_t=light?ACT_BLOW-1:ACT_HIT-1;
     at=(s16)k;tick=0;
     st.unit[me].eq[EQ_WEAPON]=arm(cases[k].reach);st.unit[me].eq[EQ_SHIELD]=255;
     st.mode=M_ACT;st.atk=me;st.tgt=(u8)(me?0:1);st.hit=0;st.abil=cases[k].ability;st.act_t=ACT_WIND-1;st.hand=0;face(dir);
     for(;st.act_t<ACT_HIT+8&&tick<120;tick++){
-        if(monster_body_hold())held++;else st.act_t++;
+        if(monster_body_hold()){held++;if(light)CHECK(st.act_t,ACT_BLOW-1);}else st.act_t++;   // the lights: before the blow
+        if(st.act_t>=ACT_WIND&&st.act_t<ACT_BLOW)CHECK(W->charge?W->gest[1]:0,light);
+        else CHECK(W->charge,0);
         if(!tick){
-            CHECK(W->gest_blow,cases[k].kind==GK_FIST?1:cases[k].kind!=GK_STRIKE?0:cases[k].reach==1?2:1);CHECK(W->body_need,cases[k].need);
+            CHECK(W->gest_blow,cases[k].kind==GK_FIST?1:cases[k].kind!=GK_STRIKE&&cases[k].kind!=GK_RUIN?0:cases[k].reach==1?2:1);CHECK(W->body_need,cases[k].need);
             if(before){W->gest_blow=st.abil==NO_ABIL&&cases[k].reach?1+(cases[k].reach==1):0;memset(W->gest,0,sizeof W->gest);W->body_need=0;}
         }
         draw_rect(0,0,160,100,C_LGRAY);draw_unit_covered(80,72,0,me,RT_NULL);
@@ -52,8 +56,8 @@ static void action(u16 k,u8 dir,u8 shots,u8 before)
     }
     if(before)return;
     CHECK(st.act_t,ACT_HIT+8);
-    CHECK(held,cases[k].need>ACT_HIT-1-ACT_WIND?cases[k].need-(ACT_HIT-1-ACT_WIND):0);
-    CHECK(blade,cases[k].kind==GK_STRIKE&&cases[k].reach==1);
+    CHECK(held,cases[k].need>last_t-ACT_WIND?cases[k].need-(last_t-ACT_WIND):0);
+    CHECK(blade,(cases[k].kind==GK_STRIKE||cases[k].kind==GK_RUIN)&&cases[k].reach==1);
     if(cases[k].kind==GK_CROUCH||cases[k].kind==GK_HALF)CHECK(kinds,1);   // still in the original
     else CHECK(kinds>1,1);
     CHECK(changes>1,1);
