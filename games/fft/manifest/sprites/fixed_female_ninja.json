@@ -2,7 +2,7 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "fixed_female_ninja",
  "disc": "7af579c7bcfd46f2",
- "converter": "8523a61e17e7efd5",
+ "converter": "f2adea073e174cc6",
  "poses": {},
  "costumes": {},
  "notes": [],
@@ -12,10 +12,10 @@
    "contrast": 1,
    "materials": 1
   },
-  "state": "proposed",
-  "by": "claude",
-  "at": "2026-12-28T16:55:40-06:00",
-  "note": "choix de l'utilisateur sur la planche (M, la plus proche du ninja homme), 2026-12-28 : « ninja go m »"
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-31T09:51:24-06:00",
+  "note": "choix de l'utilisateur sur la planche (M, la plus proche du ninja homme), 2026-12-28 : « ninja go m » ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
  },
  "undo": [
   {
@@ -37,6 +37,39 @@
       "by": "claude",
       "at": "2026-12-28T16:55:40-06:00",
       "note": "choix de l'utilisateur sur la planche (M, la plus proche du ninja homme), 2026-12-28 : « ninja go m »"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-31T09:51:24-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {
+       "light": 3,
+       "contrast": 1,
+       "materials": 1
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-28T16:55:40-06:00",
+      "note": "choix de l'utilisateur sur la planche (M, la plus proche du ninja homme), 2026-12-28 : « ninja go m »"
+     },
+     "after": {
+      "value": {
+       "light": 3,
+       "contrast": 1,
+       "materials": 1
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-31T09:51:24-06:00",
+      "note": "choix de l'utilisateur sur la planche (M, la plus proche du ninja homme), 2026-12-28 : « ninja go m » ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
      }
     }
    ]

@@ -2,7 +2,7 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "fixed_female_knight",
  "disc": "7af579c7bcfd46f2",
- "converter": "ea460e42ce7ffe09",
+ "converter": "f2adea073e174cc6",
  "poses": {},
  "costumes": {},
  "notes": [],
@@ -11,10 +11,10 @@
    "light": -1,
    "contrast": 2
   },
-  "state": "proposed",
-  "by": "claude",
-  "at": "2026-12-28T15:00:15-06:00",
-  "note": "choix de l'utilisateur sur la planche femmes face aux hommes (« M », le look le plus proche de la version homme validée), 2026-12-28 : « ok pour toutes les variantes qui matchent le plus »"
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-31T09:51:23-06:00",
+  "note": "choix de l'utilisateur sur la planche femmes face aux hommes (« M », le look le plus proche de la version homme validée), 2026-12-28 : « ok pour toutes les variantes qui matchent le plus » ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
  },
  "undo": [
   {
@@ -66,6 +66,37 @@
       "by": "claude",
       "at": "2026-12-28T15:00:15-06:00",
       "note": "choix de l'utilisateur sur la planche femmes face aux hommes (« M », le look le plus proche de la version homme validée), 2026-12-28 : « ok pour toutes les variantes qui matchent le plus »"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-31T09:51:23-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {
+       "light": -1,
+       "contrast": 2
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-28T15:00:15-06:00",
+      "note": "choix de l'utilisateur sur la planche femmes face aux hommes (« M », le look le plus proche de la version homme validée), 2026-12-28 : « ok pour toutes les variantes qui matchent le plus »"
+     },
+     "after": {
+      "value": {
+       "light": -1,
+       "contrast": 2
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-31T09:51:23-06:00",
+      "note": "choix de l'utilisateur sur la planche femmes face aux hommes (« M », le look le plus proche de la version homme validée), 2026-12-28 : « ok pour toutes les variantes qui matchent le plus » ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
      }
     }
    ]

@@ -2,7 +2,7 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "fixed_female_monk",
  "disc": "7af579c7bcfd46f2",
- "converter": "50ef576850c9c2a3",
+ "converter": "f2adea073e174cc6",
  "poses": {
   "21": {
    "pixels": {
@@ -150,10 +150,10 @@
       ]
      ]
     },
-    "state": "proposed",
-    "by": "claude",
-    "at": "2026-12-28T16:46:05-06:00",
-    "note": "utilisateur 2026-12-28 : « pour la fema le monk prend le F pour cette pose »"
+    "state": "approved",
+    "by": "user",
+    "at": "2026-12-31T09:51:24-06:00",
+    "note": "utilisateur 2026-12-28 : « pour la fema le monk prend le F pour cette pose » ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
    }
   }
  },
@@ -165,10 +165,10 @@
    "contrast": -1,
    "materials": 1
   },
-  "state": "proposed",
-  "by": "claude",
-  "at": "2026-12-28T14:49:35-06:00",
-  "note": "choix de l'utilisateur sur la planche de 15 (n° 8), 2026-12-28 : « female monk 8 » ; pose 21 : yeux à corriger (tête penchée, ils touchent le noir du corps)"
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-31T09:51:24-06:00",
+  "note": "choix de l'utilisateur sur la planche de 15 (n° 8), 2026-12-28 : « female monk 8 » ; pose 21 : yeux à corriger (tête penchée, ils touchent le noir du corps) ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
  },
  "undo": [
   {
@@ -270,7 +270,7 @@
    ]
   },
   {
-   "at": "2026-12-28T16:01:12-06:00",
+   "at": "2026-12-28T17:46:53-06:00",
    "what": "pixels 21",
    "changes": [
     {
@@ -412,12 +412,22 @@
           15,
           10,
           2
+         ],
+         [
+          12,
+          5,
+          3
+         ],
+         [
+          13,
+          5,
+          3
          ]
         ]
        },
        "state": "proposed",
        "by": "claude",
-       "at": "2026-12-28T16:01:12-06:00",
+       "at": "2026-12-28T17:46:53-06:00",
        "note": "utilisateur 2026-12-28 : « pour la fema le monk prend le F pour cette pose »"
       }
      }
@@ -425,7 +435,40 @@
    ]
   },
   {
-   "at": "2026-12-28T16:46:05-06:00",
+   "at": "2026-12-31T09:51:24-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {
+       "light": 3,
+       "contrast": -1,
+       "materials": 1
+      },
+      "state": "proposed",
+      "by": "claude",
+      "at": "2026-12-28T14:49:35-06:00",
+      "note": "choix de l'utilisateur sur la planche de 15 (n° 8), 2026-12-28 : « female monk 8 » ; pose 21 : yeux à corriger (tête penchée, ils touchent le noir du corps)"
+     },
+     "after": {
+      "value": {
+       "light": 3,
+       "contrast": -1,
+       "materials": 1
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-31T09:51:24-06:00",
+      "note": "choix de l'utilisateur sur la planche de 15 (n° 8), 2026-12-28 : « female monk 8 » ; pose 21 : yeux à corriger (tête penchée, ils touchent le noir du corps) ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2026-12-31T09:51:24-06:00",
    "what": "pixels 21",
    "changes": [
     {
@@ -566,12 +609,22 @@
           15,
           10,
           2
+         ],
+         [
+          12,
+          5,
+          3
+         ],
+         [
+          13,
+          5,
+          3
          ]
         ]
        },
        "state": "proposed",
        "by": "claude",
-       "at": "2026-12-28T16:01:12-06:00",
+       "at": "2026-12-28T17:46:53-06:00",
        "note": "utilisateur 2026-12-28 : « pour la fema le monk prend le F pour cette pose »"
       }
      },
@@ -721,10 +774,10 @@
          ]
         ]
        },
-       "state": "proposed",
-       "by": "claude",
-       "at": "2026-12-28T16:46:05-06:00",
-       "note": "utilisateur 2026-12-28 : « pour la fema le monk prend le F pour cette pose »"
+       "state": "approved",
+       "by": "user",
+       "at": "2026-12-31T09:51:24-06:00",
+       "note": "utilisateur 2026-12-28 : « pour la fema le monk prend le F pour cette pose » ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
       }
      }
     }

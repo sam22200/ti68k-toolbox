@@ -8,25 +8,51 @@
  "notes": [],
  "look": {
   "value": {
-   "light": -1,
-   "contrast": 2
-  },
-  "state": "approved",
-  "by": "user",
-  "at": "2026-12-20T18:02:23",
-  "note": "3DS : réglage de base validé"
- },
- "sheets": [
-  "FUSUI_M"
- ],
- "look_claude": {
-  "value": {
    "light": -3,
    "contrast": 2,
    "hair": 1
   },
-  "by": "claude",
-  "at": "2026-12-28T17:14:19-06:00",
-  "note": "utilisateur, 2026-12-28 : « geomancer homme F » (planche 227 ; le 9 était trop clair à côté de la femme)"
- }
+  "state": "approved",
+  "by": "user",
+  "at": "2026-12-31T09:51:25-06:00",
+  "note": "utilisateur, 2026-12-28 : « geomancer homme F » (planche 227 ; le 9 était trop clair à côté de la femme) ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
+ },
+ "sheets": [
+  "FUSUI_M"
+ ],
+ "undo": [
+  {
+   "at": "2026-12-31T09:51:25-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {
+       "light": -1,
+       "contrast": 2
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-20T18:02:23",
+      "note": "3DS : réglage de base validé"
+     },
+     "after": {
+      "value": {
+       "light": -3,
+       "contrast": 2,
+       "hair": 1
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-31T09:51:25-06:00",
+      "note": "utilisateur, 2026-12-28 : « geomancer homme F » (planche 227 ; le 9 était trop clair à côté de la femme) ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
+     }
+    }
+   ]
+  }
+ ],
+ "redo": []
 }
