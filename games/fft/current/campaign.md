@@ -106,8 +106,8 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   `ffsave1..3`, `ffslot`, `ffcfg`. Supervisor verification of the whole install costs
   26.3M datasheet cycles (~2.2 s) at entry only.
 - Resource ownership and pooling across every arena/scene/intro of a chapter:
-  [CORE_RESOURCES.md](../campaign/CORE_RESOURCES.md). Pack plan: **seven main packs**
-  (I whole; II after Goug; III after Orbonne; IV after Limberry, the user, 2026-12-31), optional
+  [CORE_RESOURCES.md](../campaign/CORE_RESOURCES.md). Pack plan: **five main packs**
+  (I, II and III whole; IV cut after Limberry; the user, 2026-12-31), optional
   quest and Deep Dungeon packs apart; one canonical body per person (costumes dropped);
   native30 is the pose profile; complete sprites in combat; one orientation per scripted
   scene by default ([CAMPAIGN_PACK_REPORT.md](../campaign/CAMPAIGN_PACK_REPORT.md)).

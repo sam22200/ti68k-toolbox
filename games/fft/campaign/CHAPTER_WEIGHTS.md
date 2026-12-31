@@ -26,7 +26,8 @@ old claim compared packs, when IV was cut in three.
   1AC (Zeltennia), 1AF follows at once: both open IV-B, so the hand-over must come before leaving.
 - The other cuts are less even: after Bethla leaves the second half about 24 effects, after Igros
   leaves the first about 33 (same counting as below).
-- II and III each fit in **one** pack today (margins 512 and 523 KB); their cuts are no longer needed.
+- II and III each fit in one pack (margins 512 and 523 KB). **Decided by the user, 2026-12-31: one
+  pack each**, so five main packs: I, II, III, IV-A, IV-B.
 
 ## Characters
 
@@ -36,8 +37,8 @@ A played character is paid again in every later pack (all gestures, bytes):
 |---|---:|---|---|---:|
 | Mustadio | 5,175 | II | Beowulf | 5,423 |
 | Agrias | 5,448 | II | Reis, human | 5,171 |
-| Rafa | 4,832 | III-B | Reis, dragon | 9,816 |
-| Malak | 5,491 | III-B | Cloud | 5,594 |
+| Rafa | 4,832 | III | Reis, dragon | 9,816 |
+| Malak | 5,491 | III | Cloud | 5,594 |
 | Orlandu | 5,229 | IV-A | Worker 8 | 9,872 |
 | Meliadoul | 5,147 | IV-A | Byblos (already fought in IV-A) | 9,296 |
 
@@ -70,8 +71,8 @@ has 68 effects left (28 + 20 + 20).
 | Pack | Likely, 6 KB each | Everything high, 7 KB each |
 |---|---:|---:|
 | I | 65 | 54 |
-| II in one | 61 | 39 |
-| III in one | 56 | 33 |
+| II | 61 | 39 |
+| III | 56 | 33 |
 | IV-A, light fields | 66 | 40 |
 | IV-A, all eight fields | 47 | 24 |
 | IV-B | 56 | 34 |
@@ -84,5 +85,4 @@ rules. Dropping one new field gives about 7 effects.
 
 ## For the user to decide
 
-1. II and III in one pack each, or cut in two as accepted (more room, one more install each).
-2. The fields above. 3. The optional characters. 4. How many effects, and whether they sit in the core.
+1. The fields above. 2. The optional characters. 3. How many effects, and whether they sit in the core.

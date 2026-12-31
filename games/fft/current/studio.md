@@ -79,7 +79,7 @@ and the CLI `tools/bin/fft-studio` for Claude. All share `studio/mapstudio.py`, 
   (high / medium / low) and its reason, which batch approval (`batch.py`) collects;
   `boards` draws each map's PS1 | TI views. A view with under 30 % of middle greys on
   its terrain is pale (every view of the approved maps keeps 31 % or more). On the live
-  Studio: `FFT_STUDIO_SANDBOX=DIR packprep.py propose --api http://127.0.0.1:8091 II-A`
+  Studio: `FFT_STUDIO_SANDBOX=DIR packprep.py propose --api http://127.0.0.1:8091 II`
   copies each map's record from the server, computes there and posts the proposals back
   (`POST /api/maps/N/decisions` keeps `confidence`): the server stays the one writer.
 - The TI look as decisions (`studio/look.py`): style, contrast, brightness, per-material
@@ -151,10 +151,10 @@ Sand Mouse (2026-12-17 to 12-19, bands 3-8), each with its committed record.
 | Archive ceiling, empty Titanium | 2,555,826 - 131,072 reserve = 2,424,754 | `BUDGET_LEDGER.md` |
 | Core / content per pack | 1,168,036 / 1,256,718 | `BUDGET_LEDGER.md` (generated 2026-12-31) |
 | Pack I margin | 527,584 (168,000 earmarked for magic effects, 359,584 free) | idem |
-| Other packs' margin (maps and bodies measured) | II-A 728,982, II-B 887,787, III-A 883,635, III-B 748,265, IV-A 419,174, IV-B 568,109 | idem |
+| Other packs' margin (maps and bodies measured) | II 511,810, III 523,153, IV-A 419,174, IV-B 568,109 | idem |
 | 3DS send | 20 MB max (user); console measured 545 KB/s | STUDIO_PLAN P2 item 5 |
 
-Unit rates, every map's and body's measured bytes: `BUDGET_LEDGER.md`; what they mean: `CHAPTER_WEIGHTS.md`. Pack boundaries: seven main packs (2026-11-24; Chapter IV cut once, after Limberry, since 2026-12-31).
+Unit rates, every map's and body's measured bytes: `BUDGET_LEDGER.md`; what they mean: `CHAPTER_WEIGHTS.md`. Pack boundaries: five main packs (2026-12-31: I, II, III whole, IV cut once after Limberry).
 
 ## Measurements still true
 
