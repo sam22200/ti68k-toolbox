@@ -45,13 +45,13 @@ REF = dict(water=2883, ground=15118)    # Lenalia 77 view 2; Zeklaus 76 view 0
 # 55 raised to that measure (2026-12-17: 69k a draw, against 5k). The mirrors back (2026-12-18,
 # check_fx_costs --ids 29 29b 29c): 18.7k, 14.2k a draw, against 1k; 29c a core (2026-12-18:
 # the rows of the 2x2 water only, the canals still) 25.3k, 78.3k panning (every wet row: 46.8k).
-TI_K = {'1': 38, '5': 32, '5b': 34, '11': 38, '32': 34, '15': 31, '15b': 23, '19': 36, '29': 19, '29b': 15, '29c': 25, '9': 55, '9b': 36, '9c': 20, '23': 50, '24d': 36, '24e': 36, '25': 29, '25b': 29, '27': 83, '27b': 45, '33': 80, '36': 84, '37': 69, '44': 20, '48': 58, '49': 48, '52b': 34, '55': 69, '55b': 47, '56': 71, '56e': 10, '58': 36, '33b': 53, '36b': 27, '60': 42, '60b': 27, '62': 23, '62b': 25, '63': 78, '66b': 82, '67': 201, '69': 86, '71': 42, '72': 32, '77': 9, '65': 5, '65b': 5, '68b': 47}
+TI_K = {'1': 38, '5': 32, '5b': 34, '11': 38, '32': 34, '15': 31, '15b': 23, '19': 36, '29': 19, '29b': 15, '29c': 25, '9': 55, '9b': 36, '9c': 20, '23': 50, '24d': 36, '24e': 36, '25': 29, '25b': 29, '27': 83, '27b': 45, '33': 80, '36': 84, '37': 69, '44': 20, '48': 58, '48b': 65, '48c': 62, '49': 48, '52b': 34, '55': 69, '55b': 47, '56': 71, '56e': 10, '58': 36, '33b': 53, '36b': 27, '60': 42, '60b': 27, '62': 23, '62b': 25, '63': 78, '66b': 82, '67': 201, '69': 86, '71': 42, '72': 32, '77': 9, '65': 5, '65b': 5, '68b': 47}
 # What an effect costs a frame while the camera pans (surface.inc surf_pcosts: the same measure
 # over 30 game frames of a LEFT glide from Ramza's menu, the most of two builds', the plane's
 # slide, SURF_SLIDE_K, left out). A tile-cut or lightened draw differs from its still frame both
 # ways (55: 5k still, 56k panning; 47: 82k, 33k). An effect the window could not price whole
 # keeps its TI_K as a floor; one not drawn on Gariland pans at its TI_K.
-PAN_K = {'1': 24, '5': 28, '5b': 29, '11': 24, '32': 29, '15': 31, '15b': 23, '19': 36, '29': 1, '29b': 1, '29c': 4, '9': 55, '9b': 29, '9c': 28, '23': 27, '24d': 38, '24e': 38, '25': 29, '25b': 29, '27': 50, '27b': 27, '33': 29, '36': 30, '37': 43, '44': 21, '48': 35, '49': 49, '52b': 21, '55': 56, '55b': 57, '56': 74, '56e': 36, '58': 36, '33b': 64, '36b': 41, '60': 42, '60b': 21, '62': 25, '62b': 27, '63': 67, '66b': 47, '67': 75, '69': 80, '71': 39, '72': 21, '65': 14, '65b': 6, '68b': 38}
+PAN_K = {'1': 24, '5': 28, '5b': 29, '11': 24, '32': 29, '15': 31, '15b': 23, '19': 36, '29': 1, '29b': 1, '29c': 4, '9': 55, '9b': 29, '9c': 28, '23': 27, '24d': 38, '24e': 38, '25': 29, '25b': 29, '27': 50, '27b': 27, '33': 29, '36': 30, '37': 43, '44': 21, '48': 35, '48b': 68, '48c': 66, '49': 49, '52b': 21, '55': 56, '55b': 57, '56': 74, '56e': 36, '58': 36, '33b': 64, '36b': 41, '60': 42, '60b': 21, '62': 25, '62b': 27, '63': 67, '66b': 47, '67': 75, '69': 80, '71': 39, '72': 21, '65': 14, '65b': 6, '68b': 38}
 
 # (id, family, name, cycles a frame, kind, measured, what it draws, GIF under x/studio-review)
 WATER = [
@@ -110,6 +110,9 @@ WEATHER = [
     # and 47c ("le vent, désactive-le, il est nul") removed
     ('44', 'Lumière et chaleur', 'Mirage au loin', 19871, 'area', False, 'mirage doux sur le fond seul', 'terrain/44-mirage-au-loin.gif'),
     ('48', 'Vent et froid', 'Neige fine', 57329, 'fixed', True, 'quarante-cinq flocons', 'terrain/48-neige-fine.gif'),
+    # user 2026-12-31: "les mieux c'est A et C" of six snows with flakes of several sizes
+    ('48b', 'Vent et froid', 'Neige à gros flocons', 63300, 'fixed', True, 'cinquante flocons de trois tailles, les gros plus vite, sans vent', 'terrain/v11/48b-neige-gros-flocons.gif'),
+    ('48c', 'Vent et froid', 'Neige et vent', 60300, 'fixed', True, 'quarante-six flocons de trois tailles poussés de biais par le vent', 'terrain/v11/48c-neige-et-vent.gif'),
     ('49', 'Vent et froid', 'Givre', 47358, 'fixed', True, 'six croix', 'terrain/49-givre.gif'),
     ('52b', 'Villes', 'Fumée fine et lente', 11037, 'spot', True, 'trois bouffées en damier clair, rien en plein (user 2026-12-11 ; coût par cheminée)', 'terrain/52b-fumee-fine-et-lente.gif'),
     # user 2026-12-11: 52 (big smoke), 53 and 53b (lit windows) removed: "garde que 52b"
@@ -138,7 +141,7 @@ WEATHER = [
 # average; the two gusts (42, 45) left on 2026-12-18
 RARE = {}   # id: (every s at most often, at least often, lasts s)
 ZONES = ('all', 'low', 'high')         # a 'spot' effect takes tiles instead
-WHOLE = ('44', '48', '62', '62b', '63', '77')   # effects that are not placed: the far rows, snow, the sky's
+WHOLE = ('44', '48', '48b', '48c', '62', '62b', '63', '77')   # effects that are not placed: the far rows, snow, the sky's
 ZONE_FIXED = ()                  # placed, yet drawn through its zone's plane (46 left 2026-12-18)
 ZONE_FR = dict(all='tout le sol', low='parties basses', high='hauteurs')
 FIELDS = ('id', 'family', 'name', 'cycles', 'kind', 'measured', 'what', 'gif')
@@ -601,7 +604,7 @@ CAT = {   # id: (env, weather, light, slot)
     '56e': (('marsh', 'still'), ('clear', 'sun'), ('day',), 'point'),
     '58': (('water',), _A, _A, 'point'), '33b': (('warm', 'cold'), ('clear', 'cloud', 'snow', 'fog'), _A, 'point'),
     '36b': (('warm',), _A, _A, 'point'),
-    '44': (('desert',), ('sun',), ('day',), 'sky'), '48': (('cold',), ('snow',), _A, 'sky'),
+    '44': (('desert',), ('sun',), ('day',), 'sky'), '48': (('cold',), ('snow',), _A, 'sky'), '48b': (('cold',), ('snow',), _A, 'sky'), '48c': (('cold',), ('snow',), _A, 'sky'),
     '49': (('cold',), ('snow', 'clear'), _A, 'ground'), '52b': (('town',), _A, _A, 'wall'),
     '60': (('forest', 'marsh', 'ground'), ('clear', 'fog'), ('dark', 'night'), 'ground'),
     '60b': (('forest', 'marsh', 'ground'), ('clear',), ('dark', 'night'), 'ground'),
@@ -637,7 +640,7 @@ def traits(m):
 # sun by night, a current on a pond. Lily pads or a mirror on a river are only marked (a river
 # has calm reaches). A watercourse is the water's rapid or falls animation, or its name.
 SUITS = dict(
-    sky=('19', '27', '27b', '48', '52b', '66b', '77'),
+    sky=('19', '27', '27b', '48', '48b', '48c', '52b', '66b', '77'),
     day=('19',),
     night=(),
     still=('29', '29b'),
