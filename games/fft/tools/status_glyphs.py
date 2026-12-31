@@ -80,13 +80,14 @@ def charge_frame(k):
 
 # The stars over a KO'd guest, who never turns into a crystal: no counter but the original's
 # status bubble 0, FRAME.BIN's two pictures at rows 176 and 188 of the sheet, 16 frames each, a
-# big star and a small one that trade places. The charge star's black on white, which reads.
-KO_SMALL = ('.#.', '###', '.#.')
+# big star and a small one that trade places. Black on white like the charge star, but smaller
+# (the user's pick B, 2026-12-30: the charge star's size was too big over a body).
+KO_BIG, KO_SMALL = ('.#.', '###', '.#.'), ('#',)
 
 
 def ko_frame(k):
     img, a = np.zeros((7, 13), np.uint8), np.zeros((7, 13), bool)
-    for shape, x, y in ([(KO_SMALL, 0, 1), (STAR, 6, 0)] if k else [(STAR, 0, 0), (KO_SMALL, 8, 1)]):
+    for shape, x, y in ([(KO_SMALL, 2, 3), (KO_BIG, 7, 2)] if k else [(KO_BIG, 1, 2), (KO_SMALL, 8, 3)]):
         i, m = render(shape, 'k', 'w')
         h, w = m.shape
         img[y:y + h, x:x + w][m] = i[m]
