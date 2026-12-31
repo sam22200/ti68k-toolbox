@@ -321,6 +321,12 @@
     },
     {
       "program": "scene",
+      "argument": 31,
+      "skip_flag": 21,
+      "from_map": true
+    },
+    {
+      "program": "scene",
       "argument": 23,
       "skip_flag": 11,
       "from_map": true
