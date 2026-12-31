@@ -1474,7 +1474,7 @@ data/ffgd.bin: water_dump.c ../ring_scene.inc   # its glints and Move camera tab
 # (that dump compiles fft.c: the bodies' names, ../units.h, first -- the gate, 2026-12-26, a new one)
 # ... and it copies data/actors.h's numbers, which the opening's assets write (common_actors.py)
 data/ffgd.bin: ../fftu.bin ../fftw.bin ../opening/data/assets.stamp
-data/ffgd.bin: ../tools/chapter_desc.py ../tools/scene_staging.py $(wildcard ../manifest/scenes/*.json) ../tools/surface_data.py ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin $(RT)platform-sw/amsfont.h | x/ffgv0-tail
+data/ffgd.bin: ../tools/chapter_desc.py ../tools/scene_staging.py ../tools/sky_openings.py $(wildcard ../manifest/scenes/*.json) ../tools/surface_data.py ../tools/surface_fx.py ../studio/effects.py ../studio/fxpick.py ../core_limits.h data/battle.h data/interface.h ../map.h data/actors.h data/ffcj.bin data/ffcp.bin $(RT)platform-sw/amsfont.h | x/ffgv0-tail
 	$(PY) ../tools/chapter_desc.py campaign
 
 # the poses' numbers (../units.h) and each ability's gesture (data/weapons.h), generated: a tree kept
@@ -1595,7 +1595,7 @@ $(FLOW_STATE):
 # frozen in the manifest: the extractor reads only the disc. `make flow-fixture`
 # re-freezes them from the emulator's Gariland door (STUDIO_PLAN.md P1).
 FLOW_FIXTURE := ../manifest/flow-roster.json
-$(STORY_BANKS:%=data/%.bin) &: ../tools/story_encounter.py ../manifest/encounters.json ../tools/battle.py ../tools/chapter_desc.py ../tools/units.py ../tools/surface_data.py $(STORY_MAPS)
+$(STORY_BANKS:%=data/%.bin) &: ../tools/story_encounter.py ../manifest/encounters.json ../tools/battle.py ../tools/chapter_desc.py ../tools/sky_openings.py ../tools/units.py ../tools/surface_data.py $(STORY_MAPS)
 	$(PY) ../tools/story_encounter.py "$(DISC)"
 data/ffgo.bin: ../tools/objective_bank.py ../tools/banner.py ../manifest/objectives.json
 	$(PY) ../tools/objective_bank.py ../manifest/objectives.json $@

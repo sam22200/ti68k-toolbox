@@ -26,6 +26,12 @@ static void f2f_glide(void)              // each half glides to its camp (a quar
 #define F2F_BEGIN 0x40
 #define F2F_CUE 0x20                     // a cue's line, one camera: cue_line
 #define F2F_TURN 0x10                    // MS_TURNS: the next unit turns to the one who will talk
+// MS_SKY: a battle's first sequence comes down from the sky before its first line, where the source's
+// camera does (tools/sky_openings.py). st.quit is SKY_FALL until it lands (no skip menu then: a key
+// lands at once); W->f2f_to is where it lands, W->f2f[1] the rows of sky past copy_view's own
+// (sky_slide.inc) and W->f2f[2] its column, until the screen splits.
+#define SKY_FALL 254
+#define SKY_TOP (RT_H - 1)
 // The camera that shows a unit (MS_LOOK) above the dialogue box or under it.
 static void map_look(u8 i, s16 *x, s16 *y)
 {
@@ -43,6 +49,7 @@ static void map_look(u8 i, s16 *x, s16 *y)
 #include "choice_menu.inc"
 #endif
 #include "scene_skip.h"
+#include "sky_slide.inc"
 
 // MS_FACE: the sequence's dialogues face to face (campaign/FACE_TO_FACE.md, a scene's staging
 // decision in the Scene Studio): the screen split, each half the scene at its own camera on
@@ -212,10 +219,117 @@ static u8 map_view(const u8 *s)
     }
     return best;
 }
+// Down from the sky to the first line's own framing, in one move (the user, 2026-12-31: no stop on the field, then
+// a rush to the speaker): five rows a frame, slowing over the last twenty. W->f2f[0]: that line is split -- the
+// screen opens SKY_OPEN rows higher, and its halves go on to their places at the same pace. 1: landed.
+#define SKY_OPEN 20
+static s16 fall_pace(s16 d)              // from a distance, signed
+{
+    s16 v = (s16)((abs(d) >> 2) + 1);
+    if (v > 5) v = 5;
+    return d < 0 ? (s16)-v : d ? v : 0;
+}
+static u8 map_fall(void)
+{
+    s16 *at = W->f2f, *to = W->f2f_to, goal = to[3], v;
+    u8 k, left = 0, now = input_pressed(K_A | K_ENTER | K_ESC | K_B) != 0;
+    st.tick++;
+    if (!(W->f2f_on & 1)) {
+        u8 split = (u8)at[0];
+        if (split && to[1] < goal) goal = to[1];
+        v = (s16)(goal - st.camy + at[1]);
+        if (v) st.camx += (s16)((at[2] - st.camx) * fall_pace(v) / v);      // both arrive together
+        v = fall_pace(v);
+        if (at[1] >= v) at[1] -= v;
+        else { st.camy += (s16)(v - at[1]); at[1] = 0; }
+        if (now || st.camy == goal) { st.camy = goal; st.camx = at[2]; at[1] = 0; }
+        if (!split) return st.camy == goal;
+        if (at[1] || st.camy < 0 || st.camy < goal - SKY_OPEN) return 0;
+        at[0] = at[2] = st.camx; at[1] = at[3] = st.camy; W->f2f_on |= 1;
+    } else for (k = 0; k < 4; k++) at[k] += fall_pace((s16)(to[k] - at[k]));
+    for (k = 0; k < 4; k++) {
+        if (now) at[k] = to[k];
+        left |= at[k] != to[k];
+    }
+    return !left;
+}
+// The scenery above the view's window, over the white (tools/sky_art.py): Orbonne's tower.
+static const u8 *sky_sprite(void)
+{
+    const u8 *s = MAP_SCRIPT + 2;
+    return SKY_ART(s) ? s + 8 * MAP_SCRIPT[1] : RT_NULL;
+}
+// n words (n > 0) at pixel x of a row: from the screen's left side; past its right one, the plane's 80 hidden pixels.
+static void sky_words(u8 *row, s16 x, const u8 *w, u8 n)
+{
+    s16 c = (s16)(x >> 4);
+    u8 k = (u8)(16 - (x & 15));
+    for (; c < -1; c++, w += 2) if (!--n) return;
+    if (c < 0) {                                // half out: its right part alone
+        if (k < 16) WR16(row, 0, (u16)(RD16(row, 0) | RD16(w, 0) << k));
+        if (!--n) return;
+        c = 0; w += 2;
+    }
+    row += 2 * c;
+#ifdef __m68k__
+    {
+        register u8 *d asm("%a1") = row;
+        register const u8 *p asm("%a0") = w;
+        register u16 i asm("%d1") = (u16)(n - 1);
+        register u16 by asm("%d2") = k;
+        asm volatile("1: moveq #0,%%d0\n move.w (%0)+,%%d0\n lsl.l %3,%%d0\n or.l %%d0,(%1)\n addq.l #2,%1\n dbf %2,1b"
+                     : "+a"(p), "+a"(d), "+d"(i) : "d"(by) : "d0", "cc", "memory");
+    }
+#else
+    for (; n; n--, row += 2, w += 2) {
+        u32 v = (u32)RD16(w, 0) << k;
+        WR16(row, 0, (u16)(RD16(row, 0) | v >> 16)); WR16(row, 1, (u16)(RD16(row, 1) | v));
+    }
+#endif
+}
+static void sky_art(void)
+{
+    const u8 *p = sky_sprite();
+    s16 y;
+    u8 rows;
+    if (!p) return;
+    rows = p[0]; y = (s16)(W->f2f[1] - st.camy - rows);        // its first row on the screen
+    for (p += 2; rows; rows--, y++) {
+        u8 n = p[1];
+        if (n && y >= 0 && y < RT_H) {
+            u16 at = (u16)((u16)y * RT_PBYTES);
+            s16 x = (s16)(16 * p[0] - st.camx);
+            sky_words((u8 *)rt_light + at, x, p + 2, n); sky_words((u8 *)rt_dark + at, x, p + 2 + 2 * n, n);
+        }
+        p += 2 + 4 * n;
+    }
+}
+// The sequence's first line framed before the fall: straight above it, or between its two halves; over the
+// tower first when the map has one.
+static void map_rise(const u8 *s, u8 told)
+{
+    s16 *to = W->f2f_to;
+    u8 split = 0;
+    W->f2f_on = 0;
+    if (told) cue_line(0);
+    if (s[2] & MS_FACE) split = f2f_aim();
+    if (!told && !split) { to[2] = st.camx; to[3] = st.camy; }
+    st.camx = W->f2f[2] = split ? (s16)((to[0] + to[2]) >> 1) : to[2]; st.camy = -SKY_TOP;
+    W->f2f[0] = split; W->f2f[1] = 1;
+    if (sky_sprite()) { W->f2f[1] += sky_sprite()[0]; st.camx = (s16)(2 * sky_sprite()[1]); }
+#ifdef FFT_BAND_LZSA1
+    if (RD16(views[st.rot], 2)) W->f2f[1] += VIEW_HEAD;   // what the view's window cuts above the scene
+#endif
+    st.quit = SKY_FALL; W->f2f_on = F2F_DUE | F2F_CUE;   // (asked again each frame: map_step)
+}
 static void f2f_due(void)
 {
     u8 how = W->f2f_on, begin = how & F2F_BEGIN,
         told = BEAT_WHO(opening_story + RD16(opening_story + 2, st.open_beat));
+    if (st.quit == SKY_FALL) {
+        if (map_fall()) { st.quit = 0; W->f2f_on &= 1; W->f2f_beat = st.open_beat; }
+        return;
+    }
     if (how & F2F_TURN) {
         u8 i = (u8)(st.open_clock - TURNS_AT), to = map_seq(st.open_stage)[5];
         if (i != to && st.unit[i].hp) unit_faces(i, to);
@@ -233,6 +347,7 @@ static void f2f_due(void)
                 st.rot = (u8)((st.rot + v) & 3); scene_rot = vbuf_rot = 255;
                 map_look(s[5], &st.camx, &st.camy);
             }
+            if (SKY_SEQ(s)) { map_rise(s, told); return; }   // the view is chosen: up
             if (!(s[2] & MS_FACE)) { W->f2f_on = 0; return; }
         }
     }
@@ -275,7 +390,11 @@ static void map_choice_draw(void)
 
 static void map_prompt_draw(void)               // over the whole frame, the fade included
 {
-    if (st.quit) scene_skip_draw(st.quit, W->frz_n);
+    if (st.quit == SKY_FALL) {
+        if (W->f2f_on & 1) return;
+        if (W->f2f[1]) { sky_slide(rt_light, W->f2f[1]); sky_slide(rt_dark, W->f2f[1]); }
+        sky_art();
+    } else if (st.quit) scene_skip_draw(st.quit, W->frz_n);
     else map_choice_draw();
 }
 #endif

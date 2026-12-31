@@ -37,7 +37,7 @@ def main():
     base=[ROOT/'tools/bin/ti-cycles','--max',10000]
     for name in ('ffbm','ffbn','ffbo','ffbp','ffbq'):base+=['--file',HERE.parent/'campaign/data'/(name+'.89y')]   # the battle program's five modules
     for name in ('ffov0','ffov1','ffov2','ffov3','ffoa','ffoi','ffost','ffod','ffcp','ffcu','ffcw','ffca','ffcb','ffcc','ffcd','ffcj'):base+=['--file',DATA/(name+'.89y')]
-    cases=[('gate',0,60,empty),('story-to-fight',0,700,intro),('player',1,60,empty),('rotations',1,100,rotations),('status',1,90,status),('reach',1,260,reach),('reach-settings',1,200,settings),('reach-contour',1,70,settings),('reach-menu',1,44,settings),('fight-first',2,1200,fast),('fight-complete',2,9500,fast),('ending',3,400,intro)]
+    cases=[('gate',0,110,empty),('story-to-fight',0,700,intro),('player',1,60,empty),('rotations',1,100,rotations),('status',1,90,status),('reach',1,260,reach),('reach-settings',1,200,settings),('reach-contour',1,70,settings),('reach-menu',1,44,settings),('fight-first',2,1200,fast),('fight-complete',2,9500,fast),('ending',3,400,intro)]
     checks=[]
     for name,scenario,frames,keys in cases:
         pc=run([OUT/'oracle',scenario,frames,keys,OUT/(name+'-pc.png')])
@@ -56,6 +56,11 @@ def main():
         check=dict(case=name,scenario=scenario,frames=executed,requested_frames=frames,checksum=checksum,native_state_bytes=state,native_work_bytes=work,
                    ordinary_average_cycles=round(statistics.mean(ordinary)),ordinary_peak_cycles=max(ordinary),battle_peak_cycles=max(battle_costs,default=0),story_peak_cycles=max(story_costs,default=0),load_or_turn_peak_cycles=max(cold,default=0),state_summary=expected)
         checks.append(check);print(json.dumps(check),flush=True)
+    # The fall from the sky before the gate's first line (mapcold.inc map_fall), its tower and its split: the calculator's
+    # screen is the frame before the one being drawn (GrayDBuf), so a moving picture is the PC's one frame earlier.
+    for frames in (20,35,58):
+        pc=run([OUT/'oracle',0,frames-1,empty,'-']);ti=run([*base,'--arg',0,'--frames',frames,'--keys',empty,OUT/'openchk.89z'])
+        a=re.search(r'checksum (\w+)',pc)[1];b=re.search(r'checksum\s+(\w+)',ti)[1];assert a.lower()==b.lower(),('fall',frames,a,b)
     report=dict(measurement='Actual TI binary, MC68000 datasheet cycles, grayscale/interrupt/frame-wait overhead excluded; no PC FPS inference.',checks=checks,
                 native_game_heap_bytes=8*40*192+checks[0]['native_work_bytes'],native_grayscale_heap_bytes=3840+7688,
                 native_checked_binary_bytes=(OUT/'openchk.89z').stat().st_size,archive_bytes=sum((DATA/(n+'.bin')).stat().st_size for n in ('ffov0','ffov1','ffov2','ffov3','ffoa','ffoi','ffost','ffod','ffcp','ffcu','ffcw','ffca','ffcb','ffcc','ffcd')))

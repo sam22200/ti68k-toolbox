@@ -120,6 +120,31 @@ static void quarrel(u8 delita)
     CHECK(k<2000);CHECK(seen==delita&&turned==delita);CHECK(!map_cue(U_RAMZA));
     rt_prev=rt_keys=0;
 }
+// A battle's first sequence, from the sky where the source's camera comes down (MS_SKY, tools/sky_openings.py):
+// all white, then down to the line's own framing in one move, without a line; a key lands at once.
+static void sky_opening(u16 door,u8 falls)
+{
+    u8 pass;s16 land=0;
+    for(pass=0;pass<2;pass++) {
+        u16 k,i,ink=0;s16 last=-RT_H,at[6];u8 on;
+        game_scenario(door);rt_prev=rt_keys=0;map_start(0);game_render();
+        CHECK(SKY_SEQ(map_first(0))==falls&&(st.quit==SKY_FALL)==falls);
+        if(!falls)return;
+        for(i=0;i<RT_H*RT_PBYTES;i++)ink|=((u8 *)rt_light)[i]|((u8 *)rt_dark)[i];
+        CHECK(!ink&&st.camy==-SKY_TOP);
+        for(k=0;k<200&&st.quit==SKY_FALL;k++) {
+            CHECK(st.camy>=last&&W->dialog_key==0xFFFF);last=st.camy;
+            rt_prev=0;rt_keys=pass&&k==9?K_ENTER:0;CHECK(game_update());game_render();
+        }
+        CHECK(pass?k==10:k>25&&k<120);
+        at[0]=st.camx;at[1]=st.camy;memcpy(at+2,W->f2f,8);on=W->f2f_on;   // the first line's framing: no second move
+        for(i=0;i<40;i++){rt_prev=rt_keys=0;CHECK(game_update());game_render();}
+        CHECK(!st.quit&&st.open_stage&&W->dialog_key==st.open_beat&&st.camy>=0);
+        CHECK(on==W->f2f_on&&(on?!memcmp(at+2,W->f2f,8):at[0]==st.camx&&at[1]==st.camy));
+        if(pass)CHECK(land==(W->f2f_on?W->f2f[1]:st.camy));
+        land=W->f2f_on?W->f2f[1]:st.camy;
+    }
+}
 // The Windmill Shed's three cues (events 48, 49, 4A), each after the one before: Delita's turn,
 // Wiegraf's once he has 3/4 of his HP or less, Ramza's; none without its speakers.
 static u8 seen_by(u8 i,u8 rot)                    // MOVE_SEEN: that unit's tile shows in that view
@@ -247,7 +272,7 @@ static void trials(void)
     SHOT("gariland-before-dialogue");
     for(i=0;i<NUNIT;i++)CHECK(!st.unit[i].ct);
 #ifndef __m68k__
-    quarrel(1);quarrel(0);
+    sky_opening(200,1);quarrel(1);quarrel(0);
 #endif
 #ifdef FLOW_GARILAND_EARLY_ONLY
     return;
@@ -302,7 +327,7 @@ static void trials(void)
 #ifndef __m68k__
 int main(int argc,char **argv)
 {
-    out=argc>1?argv[1]:RT_NULL;if(argc>2&&*argv[2]=='w'){sw_init(1600);windmill(0);windmill(1);}
+    out=argc>1?argv[1]:RT_NULL;if(argc>2&&*argv[2]=='w'){sw_init(1600);sky_opening(1600,1);windmill(0);windmill(1);}
     else {sw_init(261);trials();}
     printf("flow %08lX failures %u checks %u\n",(unsigned long)hash,failures,checks);return failures!=0;
 }

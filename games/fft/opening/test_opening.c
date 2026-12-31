@@ -13,6 +13,11 @@ int main(void)
     // The title and chapel are the scene player's (campaign/test_scene.c): the program
     // opens on the gate, which comes up from the loading picture (rt_ti.c), not from a fade.
     sw_init(0);assert(st.open_stage==3&&!st.open_fade);
+    // down from the sky (mapcold.inc map_fall), over the tower its view does not store (sky_art.py: view 2)
+    {u8 art[2];FILE *f=fopen("sky_art.bin","rb");assert(f&&fread(art,2,1,f)==1);fclose(f);
+     assert(st.rot==2&&st.camx==2*art[1]&&art[0]>90);}
+    for(i=0;i<150&&st.quit;i++)assert(sw_step(0));
+    assert(i>20&&!st.quit);
     for(i=0;i<40;i++)assert(sw_step(0));
     assert(st.open_reveal>30);press(K_CATALOG);assert(st.open_white);
     press(K_CATALOG);assert(!st.open_white);
@@ -62,7 +67,7 @@ int main(void)
     for(frames=0;frames<28000&&sw_step(K_A);frames++);
     assert(frames<28000&&st.open_stage==5&&st.open_handoff);
     sw_init(5);assert(!sw_step(0)&&st.open_handoff);   // the chapter loader's test door
-    sw_init(0);for(i=0;i<10;i++)assert(sw_step(0));   // the fade in, then SHIFT skips to the fight
+    sw_init(0);press(K_B);for(i=0;i<10;i++)assert(sw_step(0));   // a key ends the fall, then SHIFT skips to the fight
     press(K_B);for(i=0;i<20;i++)assert(sw_step(0));assert(!st.open_stage);
     printf("Opening: source stats, story flow, palette, movement/undo, drain, complete battle and ending passed (%u battle frames)\n",frames);
     return 0;

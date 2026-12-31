@@ -3,7 +3,7 @@
 // The conditions of a staged battle's sequences (mapbeats.inc, tools/story_encounter.py), read
 // by the beats and by the turn order, which starts the ones played during the battle.
 // MAP_SCRIPT: the watched unit's slot + 1, the count, 8 bytes a sequence; a sequence's fourth
-// byte: rot | answer << 2 (1 the first, 2 the second) | watched << 4 (1 standing, 2 KO) | MS_FALLS | MS_TURNS; a cue's
+// byte: rot | answer << 2 (1 the first, 2 the second) | watched << 4 (1 standing, 2 KO) | MS_FALLS | MS_TURNS (after; before: MS_SKY); a cue's
 // last word: the slots (bits) that must stand too, its speakers (WHO_SLOTS); its top four bits, the cues
 // played before it: the one before (0x8000), then the second, third and fourth back. A cue's fifth byte
 // (MS_LOOK): the slot whose turn it waits for, in its top three bits the most HP the unit the camera
@@ -19,6 +19,9 @@ enum { MS_AFTER = 1, MS_FADE = 2, MS_PLACED = 4, MS_CAMERA = 8, MS_FACE = 16,
 #define CUE_NEW 255                     // st.open_beat: the turn order named the stage, not begun
 #define WHO_SLOTS 0xFFF
 #define MS_DOWN(s) ((s)[3]&32)
+#define MS_SKY 128                      // in that byte, before the battle: down from the sky first (mapcold.inc)
+#define SKY_SEQ(s) ((s)[3] & MS_SKY && !((s)[2] & MS_AFTER))
+#define SKY_ART(s) ((s)[4] == 1)        // ...past what its view stores: tools/sky_art.py's sprite follows the script
 #define MS_TURNS 128                    // in that byte: everyone standing turns to the unit the camera is on
 #define TURNS_AT 24                     // from that step of a line on, a unit a step (the fade in is over)
 #define MS_FALLS 64                     // in that byte: the beaten speaker has the first line on one knee, then lies there

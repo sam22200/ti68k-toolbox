@@ -50,7 +50,7 @@ static void map_stage(u8 stage)
     }
     if (s[2] & MS_AFTER) opening_after();       // (who stands there, before the framing looks at them)
     {   // its view and its framing (f2f_due): from this camera, or on from the previous sequence's split
-        u8 was = W->f2f_on && !(s[2] & MS_FADE);
+        u8 was = s[2] & MS_FADE ? 0 : W->f2f_on & 1;
         if (s[2] & MS_CUE) f2f_want(F2F_DUE | F2F_BEGIN | F2F_CUE);
         else if (s[2] & MS_PLACED) W->f2f_on = 0;
         else f2f_want((u8)(F2F_DUE | F2F_BEGIN | was));
@@ -153,9 +153,9 @@ static u8 map_step(void)
 {
     const u8 *s;
     if(st.open_stage==OPEN_BEGIN)return 1; // resident resumes after this image returns
-    if (!W || !opening_story) return !input_pressed(K_ESC);
+    if (!W || !opening_story) goto esc;
     if (st.open_beat == CUE_NEW) map_stage(st.open_stage);
-    if ((W->f2f_on & (F2F_DUE | F2F_CUE)) == (F2F_DUE | F2F_CUE)) {   // a cue begins: its view and its first line's framing first
+    if (W->f2f_on & F2F_CUE) {   // still due: a cue begins (its view and its first line's framing first), or the sky (map_fall)
 #if MOD_CORE
         f2f_due();                       // (its turn over: asked again)
 #endif
@@ -182,7 +182,7 @@ static u8 map_step(void)
     if (st.open_fade) {
         if (++st.open_fade == 9) { map_stage(st.open_next); st.open_fade = 9; }
         else if (st.open_fade >= 17) st.open_fade = 0;
-        return !input_pressed(K_ESC);
+        goto esc;
     }
     s = map_seq(st.open_stage);
     if (s && s[2] & MS_PLACED) opening_positions();
@@ -201,7 +201,7 @@ static u8 map_step(void)
     if (input_pressed(K_B) && !MAP_ASKS(s)) { map_skip(); return 1; }
     if (opening_beat()[2]) {
         if (st.open_clock >= opening_beat()[2]) map_advance();
-        return !input_pressed(K_ESC);
+        goto esc;
     }
     if (W->dialog_key != st.open_beat) opening_layout();
     if (st.open_reveal < W->dialog_total) {
@@ -216,6 +216,7 @@ static u8 map_step(void)
         if (t[W->dialog_next]) { st.open_offset += W->dialog_next; st.open_reveal = 0; W->dialog_key = 0xFFFF; return 1; }
         map_advance();
     }
+esc:
     return !input_pressed(K_ESC);
 }
 
@@ -241,10 +242,10 @@ static void map_still(u8 i, const Feet *f, u8 pose)
     const Unit *u = &st.unit[i];
     s16 kx = st.camx, ky = st.camy;
     u16 old = W->feet_k[i];
-    u8 dir = unit_direction(st.rot, i), body = unit_monster(u) || DC_OBJ(u->dc), pass;
+    u8 dir = unit_direction(st.rot, i), body = unit_monster(u) || DC_OBJ(u->dc), split = W->f2f_on & 1, pass;
     W->feet_k[i] = 0;
-    for (pass = 0; pass <= W->f2f_on; pass++) {
-        if (W->f2f_on) {
+    for (pass = 0; pass <= split; pass++) {
+        if (split) {
             s16 x;
             st.camx = W->f2f[2 * pass]; st.camy = W->f2f[2 * pass + 1]; opening_clip = pass + 1;
             // wholly past the line: nothing fetched (+190k a frame at the gate); a body no human
@@ -333,7 +334,7 @@ static void map_render(void)
             map_still(i, &f, 0);
         }
         ZE(21);
-        if (st.open_stage && !b[2]) {           // (not over the battle fading in: its last line is said)
+        if (st.open_stage && !b[2] && (s8)st.quit >= 0) {   // (no line yet from the sky, SKY_FALL; none over the battle fading in)
             if (W->dialog_key != st.open_beat) opening_layout();
             ZB(22); opening_dialog_draw(); ZE(22);
         }

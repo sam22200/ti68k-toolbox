@@ -104,16 +104,12 @@ static u8 last_step(void)
     if(st.camy<-LAST_TOP){st.open_reveal+=(u16)(-LAST_TOP-st.camy);st.camy=-LAST_TOP;}
     return 1;
 }
-static void last_slide(u8 *p)
-{
-    u16 n=(st.open_reveal<RT_H?st.open_reveal:RT_H)*RT_PBYTES;
-    memmove(p+n,p,RT_H*RT_PBYTES-n);memset(p,0,n);
-}
+#include "../sky_slide.inc"
 static void bf_notice_draw(void)
 {
     if(st.reward_page==LAST_PAGE) {
         u8 k=st.open_clock>LAST_FADE?(u8)((u8)(st.open_clock-LAST_FADE+3)>>2):0;
-        if(st.open_reveal){last_slide(rt_light);last_slide(rt_dark);}
+        if(st.open_reveal){sky_slide(rt_light,(s16)st.open_reveal);sky_slide(rt_dark,(s16)st.open_reveal);}
         while(k--)qshade();              // a grey darker each time
         return;
     }

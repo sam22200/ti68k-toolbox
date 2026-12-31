@@ -213,6 +213,9 @@ the engine names a battle: `STAGED` (`fft.c`) is the descriptor's PARTY bit 2.
 - **Sequences** (`MAP_SCRIPT`, `map_cue.inc`): 8 bytes each. When: before, after (`MS_AFTER`), or
   during (`MS_CUE`, once each, as the watched unit's turn starts or once it is KO). Conditions:
   the answer given, the watched unit standing or KO. The words are the disc's own events.
+- **Down from the sky** (2026-12-31): `MS_SKY`, bit 7 of the fourth byte of a sequence before the battle, set by the
+  builders where the disc's camera comes down (`tools/sky_openings.py`; skill `fft-story-battle`). After the battle the
+  same bit is `MS_TURNS`.
 - **A cue's own condition** (the Windmill Shed, 2026-12-28; the sequence's fifth byte): `turn`, the slot whose
   turn it waits for (absent: the watched unit's); `after`, the events of the cues it follows
   (one to four back; `next`, the one before it), seven cues at most; `hp`, the `look` unit's
