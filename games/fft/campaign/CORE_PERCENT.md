@@ -50,6 +50,30 @@ formula09/0f/10 instructions and finalizers, including both result packets.
 It supplies native-equivalent RNG getters/percentage rolls and isolates target
 sorting. It is not a full original animation, live commit or AI replay.
 
+## What the user gets back is shown (2026-12-31)
+
+The user's order: the effect, the target's number, the camera back on the user, a rest, the
+user's own number, and the EXP last; two seconds at least between the two numbers. One stage for
+every action that changes its own user (`NUM_SELF` / `NUM_BACK`, `fft.h`): the commits set the
+bit, `ACT_PLAIN_END` lengthens the clock (`SELF_T`, `SELF_END`), `numbers.inc` draws, the user's
+plate waits for the number (`panel_part`) and `action_rewards` keeps the EXP for after.
+
+| Action | Formula | Target | User |
+|---|---|---|---|
+| Night Sword 0x0A5 | 0x30 | HP lost | the same HP |
+| Blood Sword, any weapon of formula 6 | 0x06 | HP lost (an undead gains) | the same HP (an undead burns) |
+| Life Drain 0x030 | 0x10 | 25 % of max HP | the same HP (an undead burns) |
+| Dark Sword 0x0A4 | 0x2F | MP lost | the same MP |
+| Spell Absorb 0x02F | 0x0F | 33 % of max MP | the same MP |
+| Damage Split (reaction) | | half the damage given back | the same HP |
+| Wish 0x098 | 0x3C | HP healed | a fifth of max HP lost |
+
+A cast that drains no longer replays its effect on its caster: before, Dark Sword also struck
+Gafgarion (`batch_commit` ends on the unit drained, `numbers_draw` closes the parade).
+Check: `make fx-parade-test`, both kinds. Not executable yet, so not shown: Blood Suck (0x0C8,
+0x11C, formula 0x47), Aspel and Drain (0x0EB, 0x0EC), the Work skills' recoil (0x42), Energy
+(0x163). Night Sword on an undead does not reverse yet (`skill_extra`), the source does.
+
 ## Shared math and bootstrap budget
 
 MA/support/zodiac and weather/element adjustments are shared pure C helpers,

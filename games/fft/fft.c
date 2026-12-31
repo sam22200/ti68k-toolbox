@@ -8182,31 +8182,34 @@ static void panel_keys(u8 who, u16 *keys)
     keys[4] = u->max_hp; keys[5] = u->max_mp;
 }
 
-// a part of a panel to make (the one shown stays until the new one is whole); any?
-static u8 panel_part(const u8 *pk)
-{
-    u8 i, j;
-    for (i = 0; i < 2; i++) if (pk[i]) {
-        u16 keys[6];
-        u8 diff = 0, shown = W->pan_ok[i];
-        panel_keys(pk[i], keys);
-        for (j = 0; j < 6; j++) { diff |= keys[j] != W->pan_k[i][j]; shown &= keys[j] == W->pan_fk[i][j]; }
-        if (diff) {
-            for (j = 0; j < 6; j++) W->pan_k[i][j] = keys[j];
-            W->pan_n[i] = shown ? 5 : 0;
-            if (!i && !shown) W->fc_key = 0;   // the attacker changed: the prediction again
-        }
-        if (W->pan_n[i] < 5) { ZB(12); make_panel(i, pk[i] - 1); ZE(12); return 1; }
-    }
-    return 0;
-}
-
 // a side's panel shown and up to date?
 static u8 panel_shown(u8 side, u8 who)
 {
     u16 keys[6];
     panel_keys(who, keys);
     return W->pan_ok[side] && !memcmp(keys, W->pan_fk[side], sizeof keys);
+}
+
+// a part of a panel to make (the one shown stays until the new one is whole); any?
+static u8 panel_part(const u8 *pk)
+{
+    u8 i;
+    for (i = 0; i < 2; i++) if (pk[i]) {
+        u16 keys[6];
+        panel_keys(pk[i], keys);
+#ifdef FFT_CHAPTER
+        // What the user drained is not in its bars before its number says so (NUM_SELF).
+        if (!i && W->num_ok & NUM_SELF) continue;
+#endif
+        if (memcmp(keys, W->pan_k[i], sizeof keys)) {
+            u8 shown = panel_shown(i, pk[i]);
+            memcpy(W->pan_k[i], keys, sizeof keys);
+            W->pan_n[i] = shown ? 5 : 0;
+            if (!i && !shown) W->fc_key = 0;   // the attacker changed: the prediction again
+        }
+        if (W->pan_n[i] < 5) { ZB(12); make_panel(i, pk[i] - 1); ZE(12); return 1; }
+    }
+    return 0;
 }
 
 #ifdef FFT_CHAPTER

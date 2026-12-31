@@ -15,6 +15,7 @@ static u8 area_impact_root(void)
 static u8 __attribute__((noinline)) fx_victim(void)
 {
     const CastBatch *c=&W->cast;u16 m=c->mask&~W->area_impact.dead;u8 i=st.tgt;
+    if(W->num_ok&NUM_BACK)return st.atk;
     if(i!=st.atk||!m||c->phase!=CAST_BATCH_READY||c->actor!=i)return i;
     for(i=15;!(m&0x8000);i--)m<<=1;     /* the shown victims' highest bit */
     return i;

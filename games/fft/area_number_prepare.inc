@@ -24,7 +24,7 @@ static u8 area_number_prepare(void)
         }
         s[n]=0;make_number(0,s);q->width[i]=W->num_w[0];
         for(r=0;r<7;r++)q->glyph[i][r]=W->num[0][0][r];
-        q->ready|=(u16)1<<i;W->num_ok&=6;
+        q->ready|=(u16)1<<i;W->num_ok&=6|NUM_SELF;
         return 0;
     }
     if(!q->oil_ready){
@@ -46,7 +46,7 @@ static u8 area_number_prepare(void)
         if(word){
             make_number(0,word);q->oil_width=W->num_w[0];
             for(r=0;r<7;r++)q->oil[r]=W->num[0][0][r];
-            W->num_ok&=6;
+            W->num_ok&=6|NUM_SELF;
         }
         q->oil_ready=1;
     }

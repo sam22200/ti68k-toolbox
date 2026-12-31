@@ -39,7 +39,7 @@ static u8 weapon_commit(void)
     else if(kind==AB_DAMAGE&&!redirected)status_damage(t);
     if((packet&16384)&&!redirected&&actor->hp){
         u8 selfkind=packet&32768?AB_DAMAGE:AB_HEAL;u16 hp=actor->hp;
-        actor->hp=action_hp(selfkind,actor->hp,actor->max_hp,st.dmg);
+        actor->hp=action_hp(selfkind,actor->hp,actor->max_hp,st.dmg);W->num_ok|=NUM_SELF;
         if(hp&&!actor->hp){actor->kos++;status_knockout(a);}
     }
     if(u->hp&&(packet>>8)&63)changed=weapon_status_commit(t,packet);

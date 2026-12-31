@@ -47,6 +47,32 @@ static void stage(u8 a, u8 v0, u8 v1, u8 v2, u16 abil)
     st.action.phase = CTX_IMPACT;
 }
 
+// WHAT AN ACTION GIVES BACK TO ITS OWN USER (NUM_SELF, fft.h; the user, 2026-12-31): the
+// target's number, the camera back on the user, a rest, the user's number -- two seconds at
+// least after the first -- its plate only then, and the EXP last. Never a second blow.
+static void paid_back(const char *what, u8 a, u8 tgt)
+{
+    u16 t, first = 0, paid = 0, gain = 0, n;
+    u8 still = 1, plate = 1, due = 0;
+    for (n = 0; n < 400 && st.mode == M_ACT; n++) {
+        t = st.act_t;
+        if (st.tgt != tgt) still = 0;
+        if (!first && t >= ACT_HIT) first = n + 1;
+        if (t >= ACT_HIT) draw_number();
+        if (W->num_ok & NUM_SELF) due = 1;
+        else if (!paid && due) paid = n + 1;
+        if (!paid && t >= ACT_END && (fx_victim() != a || !(W->num_ok & NUM_BACK))) plate = 0;
+        if (!gain && st.gain) gain = n + 1;
+        attack_step();
+    }
+    printf("%s: nombre %u, rendu %u, EXP %u, fin %u\n", what, first, paid, gain, n);
+    check("...l'action se termine", n < 400);
+    check("...la cible n'est jamais remplacee par le lanceur", still);
+    check("...la camera revient sur le lanceur avant son nombre", plate);
+    check("...deux secondes au moins entre les deux nombres (25 pas par seconde)", first && paid >= first + 50);
+    check("...et l'EXP vient apres", !gain || gain > paid);
+}
+
 int main(void)
 {
     u8 a, v0, v1, v2, i, seen[FFT_CORE_UNIT_MAX], n;
@@ -171,6 +197,26 @@ int main(void)
     if (i < NABIL) { W->cast.ability = i;
         check("...et elle montre le corps (son Miss compris)", area_dead(&W->cast) == 0); }
     for (i = 0; i < NUNIT; i++) check("...le defile n'a touche aucun PV", st.unit[i].hp == hp0[i]);
+
+    // Dark Sword (a cast, its caster's gain in the same batch) then Night Sword (a plain one).
+    for (i = 0; i < NUNIT; i++) if (st.unit[i].max_hp) st.unit[i].hp = st.unit[i].max_hp;
+    stage(a, v1, v1, v1, 0x0a4);
+    W->cast.phase = CAST_BATCH_READY; W->cast.victim[v1].effect = AB_MP_DAMAGE; W->cast.victim[v1].amount = 7;
+    cast_return(&W->cast);
+    check("Dark Sword rend au lanceur", W->cast.mask == (u16)((1u << v1) | (1u << a)));
+    st.tgt = a; st.act_t = ACT_HIT; st.gain = 0; W->num_ok = 0; st.primary.reward = 0;
+    st.action.phase = CTX_ROOT; st.action.root = st.action.actor = a; st.unit[a].mp = 0;
+    batch_commit(&W->cast); fx_parade_arm(); st.act_t++;
+    check("...son nombre est annonce, la victime presentee", W->num_ok & NUM_SELF && st.tgt == v1);
+    paid_back("Dark Sword", a, v1);
+    W->cast.phase = CAST_BATCH_EMPTY;
+    st.unit[a].hp = 1; st.unit[v1].hp = st.unit[v1].max_hp;
+    memset(&st.action, 0, sizeof st.action); st.action.phase = CTX_IDLE; st.primary.reward = 0;
+    act_start(a, v1); st.abil = 0x0a5; st.effect_kind = AB_DAMAGE; st.hit = 1; st.dmg = 9; st.act_t = ACT_HIT - 1; fxb_for = 0xFFFF;
+    st.scenery |= SCENERY_NO_FX;
+    paid_back("Night Sword", a, v1);
+    st.scenery &= (u8)~SCENERY_NO_FX; fxb_for = 0xFFFF;
+    check("...et les PV sont rendus", st.unit[a].hp == 10);
 
     printf("fx-parade failures %u checks %u\n", failures, checks);
     return failures != 0;
