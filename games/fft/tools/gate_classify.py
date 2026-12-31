@@ -56,7 +56,7 @@ CONTENT = {
     # checked from the banks that moved). ship_gate.py adds the scene player's checks (STORY_CHECKS)
     'story': re.compile(r'^games/fft/(manifest/(scenes/stages/[^/]+\.json|scene_poses\.json)|'
                         r'tools/(scenes|scene_pack|scene_stage|scene_picture|scene_film|igros_scene|'
-                        r'common_portraits|story_triggers)\.py)$'),
+                        r'common_portraits|story_triggers|battle_talks)\.py)$'),
     # each run of the speed and RAM checks, one line (campaign/baseline_history.py)
     'history': re.compile(r'^games/fft/campaign/baseline_history\.jsonl$'),
     'sprites': re.compile(r'^games/fft/manifest/sprites/[^/]+\.json$'),

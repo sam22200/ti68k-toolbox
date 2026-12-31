@@ -58,12 +58,14 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   Dycedarg's room (`fftscn(29)`, event 038, story flag 19, map 104 in view 2, its own picture: 5.1 KB), then at once
   the residence's terrace at dusk (`fftscn(30)`, event 03A, story flag 20, map 23 in view 1: 10.3 KB, its graded sky included), which opens the bar's rumours on event 58 and, arriving at
   Mandalia Plains, the reed flute at sunset (`fftscn(31)`, event 03C, story flag 21): the battle's own view 0 read in place, its sky painted
-  while it loads (`scene.c` `paint_sky`), 2.3 KB with its poses. It opens Fovoham Plains. Arriving at Fovoham plays the mill before the battle (`fftscn(23)`, event 044, no flag), then
+  while it loads (`scene.c` `paint_sky`), 2.3 KB with its poses. It opens Lenalia Plateau, by Gariland: `fftdep(2000)`, one
+  squad of five, `fftbat(2000)` (band 20, prefix `9`, map 077 as route `v`, events 03E to 043: Miluda, two knights, two
+  wizards and a time mage; Delita guest; four exchanges during the fight, won when she falls, story flag 22, shops tier 4),
+  which opens Fovoham Plains. Arriving at Fovoham plays the mill before the battle (`fftscn(23)`, event 044, no flag), then
   `fftdep(1600)` and `fftbat(1600)` (band 16, prefix `6`, map 103 as route `u`, event 046: Wiegraf, a knight, two monks,
   a chocobo; three cues one after the other; won when Wiegraf is down to 25 % of his HP; story flag 11) and at once the
   mill after it (`fftscn(24)`, event 04C, story flag 12, the chapter's `completion_flag` until the thread grows). Both
-  scenes show one stored picture. Route `u`'s own 6 v 6 does not ship. The windmill is wired ahead of the original's order:
-  Lenalia's battle and the scenes between are still to do.
+  scenes show one stored picture. Route `u`'s own 6 v 6 does not ship. Left in the chapter: Fort Zeakden (04E, 059).
 - The world map keeps towns (Shop, Soldier Office, Bar, Propositions, Fur Shop), hiring,
   Formation and fields after the story steps. `packages/shipped.json` holds the six maps
   shipped by the Studio's Livrer (bands from 3 up, door = band x 100): Mandalia 085 (300),

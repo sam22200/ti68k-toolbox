@@ -77,7 +77,8 @@ masks too but are never sold: 0x6f stops at 16.
 OBSERVED in `EVENT/TEST.EVT` (`chapter_census.py`): the story writes 0x6f --
 1 at event 0x00C (the end of Gariland), 2 at 0x01D, 3 at 0x02B, 4 at 0x043 in
 Chapter I. The map opens only after 0x00C, so tier 1 is open whenever it runs;
-tier 2 opens with the citadel of Igros (0x01D, story flag 7, 2026-12-26); 3 and 4 wait for their scenes (`TIER_FLAG`).
+tier 2 opens with the citadel of Igros (0x01D, story flag 7, 2026-12-26), 3 with the room
+under the cellar (0x02B, flag 14), 4 with Lenalia Plateau (0x043, flag 22) (`TIER_FLAG`, 2026-12-31).
 
 INTERPRETATION (Final Fantasy Wiki, *Warriors' Guild*): a recruit costs 1,500
 gil, 100 less for a woman. We have not found that price on the disc.

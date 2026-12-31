@@ -161,13 +161,23 @@ It is the face to face above: no plate, no counts.
   Ramza was « un peu débile »): before, during (three cues) and after the battle. Rule: two people who
   answer each other from afar in a battle get the split, never a camera that goes from one to the other.
 
-**Lines whose speakers are told** (`who` in `manifest/encounters.json`, `"split": true` there sets `MS_FACE`,
-on a cue too): the camps are those speakers alone, not everyone on the field. When they stand within
-72x26 px (`F2F_NEAR_W/H`) each half would show them both: nothing is split, one camera between them, which
-no line moves. The rest of the battle is drawn in both halves (`map_still`); a monster is not cut at the
-line, it shows only wholly on its side. A cue gives the speakers' facings back at its end
-(`st.open_next`). Measured on ti3ds-pc over Delita's cue: 19 images/s on average, 17 with the gliding
-camera; 10 at worst in both. `check_flow.py` (`windmill`): no camera moves from the first line to the last.
+**Lines whose speakers are told: the dynamic VS** (`who` in `manifest/encounters.json`, `"split": true` there sets
+`MS_FACE`, on a cue too; the user, 2026-12-31: a split only when the speakers are not on the screen together). Decided at
+each line between two people, the speaker and the one he answers (`f2f_pair`, `mapcold.inc`: across the field before a
+friend, then the last who spoke, then the nearest). Within 136x44 px (`F2F_NEAR_W/H`: both on the screen above a two-row
+box): one still camera between them, raised as far as the sequence's longest box asks (`f2f_room`). Else the split, which
+closes by itself on a later line whose two people are close. The rest of the battle is drawn in both halves
+(`map_still`); a monster is not cut at the line, it shows only wholly on its side. A cue gives the speakers' facings back
+at its end (`st.open_next`). Measured on ti3ds-pc over Delita's cue: 19 images/s on average, 17 with the gliding camera;
+10 at worst in both. `check_flow.py` (`windmill`): no camera moves from the first line to the last. Which dialogues of the
+disc leave their speakers where the fight did, and which of ours still lack this: skill `fft-battle-dialogues`.
+
+**The view first** (`map_view`, `mapcold.inc`; the user, 2026-12-31: never on speakers hidden by a building). Before a
+cue's first line, and as a sequence after the battle (or with `who`) opens, the view is the one whose `MOVE_SEEN` nibbles
+(the Move camera's table, no byte more) show the most of the speakers; the current one on a tie. In a cue the battle's own
+turn plays first (half a turn in one pass), then the lines; the battle goes on in that view. Elsewhere the scene opens on
+it. The table says whether a tile's ground shows: it agrees with the Studio's body measure on 87 to 96 % of tiles and
+views of seven maps, and misses a hidden body on 2.5 %.
 
 **In the scene player**, a stage record's `split` {from, to, left, right} becomes a SPLIT step
 (`tools/scenes.py`) before the picture's. Over those beats the halves leave the scene's window for their
