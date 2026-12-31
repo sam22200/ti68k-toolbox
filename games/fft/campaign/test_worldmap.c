@@ -162,6 +162,12 @@ int main(void)
     point_at(25); assert(sw_step(K_ENTER) && wm.moving);
     for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
     assert(!wm.moving && wm.at == 25 && save.loc == 26 && wm.result == 25523 && !enc_door);
+    // Fort Zeakden, by Fovoham Plains: shown once the Windmill's room (event 04C) is over, its battle on arriving
+    assert(!shown(15)); fresh.flags[1] = 255; fresh.loc = 26; use_save(&fresh);
+    sw_init(0); assert(sw_step(0) && wm.at == 25 && shown(15));
+    point_at(15); assert(sw_step(K_ENTER) && wm.moving);
+    for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
+    assert(!wm.moving && wm.at == 15 && save.loc == 16 && wm.result == 2200 && !enc_door);
     fresh.flags[0] = (u8)(fresh.flags[0] & ~192); fresh.flags[1] = 0; fresh.flags[2] = 0;
     fresh.loc = 25; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 24);

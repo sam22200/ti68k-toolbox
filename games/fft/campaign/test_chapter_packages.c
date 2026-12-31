@@ -85,6 +85,7 @@ static unsigned short child(unsigned char program,unsigned short arg)
     if(program==FP_BATTLE&&arg==1700)saved[5]|=16;
     if(program==FP_BATTLE&&arg==1800)saved[5]|=128;
     if(program==FP_BATTLE&&arg==2000)saved[6]|=32;
+    if(program==FP_BATTLE&&arg==2200)saved[6]|=64;
     if(program==FP_SCENE&&arg==25)saved[5]|=32;
     if(program==FP_SCENE&&arg==26)saved[5]|=64;
     if(program==FP_SCENE&&arg==27)saved[6]|=1;
@@ -133,7 +134,7 @@ static void trials(void)
     p=actual_file("ffcore",&core_n);if(!p||core_n>sizeof core){CHECK(0);return;}memcpy(core,p,core_n);
     p=actual_file("ffpack",&pack_n);if(!p||pack_n>sizeof pack){CHECK(0);return;}memcpy(pack,p,pack_n);
     CHECK(fp_size(core,core_n,1));CHECK(fp_size(pack,pack_n,0));
-    CHECK(fp_letter(pack,0)=='o');CHECK(fp_letter(pack,1)=='g');CHECK(fp_letter(pack,9)=='y');CHECK(fp_letter(pack,10)=='e');CHECK(fp_letter(pack,11)=='4');CHECK(fp_letter(pack,12)=='x');CHECK(fp_letter(pack,13)=='5');CHECK(!fp_letter(pack,14));CHECK(fp_letter(pack,15)=='6');CHECK(fp_letter(pack,16)=='7');CHECK(fp_letter(pack,17)=='8');CHECK(fp_letter(pack,18)=='v');CHECK(fp_letter(pack,19)=='9');CHECK(!fp_letter(pack,20));   /* band 15: the Windmill's map, its battle alone ships */
+    CHECK(fp_letter(pack,0)=='o');CHECK(fp_letter(pack,1)=='g');CHECK(fp_letter(pack,9)=='y');CHECK(fp_letter(pack,10)=='e');CHECK(fp_letter(pack,11)=='4');CHECK(fp_letter(pack,12)=='x');CHECK(fp_letter(pack,13)=='5');CHECK(!fp_letter(pack,14));CHECK(fp_letter(pack,15)=='6');CHECK(fp_letter(pack,16)=='7');CHECK(fp_letter(pack,17)=='8');CHECK(fp_letter(pack,18)=='v');CHECK(fp_letter(pack,19)=='9');CHECK(fp_letter(pack,20)=='1');CHECK(fp_letter(pack,21)=='2');CHECK(!fp_letter(pack,22));   /* band 15: the Windmill's map, its battle alone ships */
     for(i=0;i<48;i++)CHECK(!fp_size(pack,i,0));
     CHECK(fp_size(pack,(unsigned short)(pack_n-6),0));
 #ifdef __m68k__
@@ -173,7 +174,7 @@ static void trials(void)
     for(i=0;i<fp_word(pack+32);i++){
         const unsigned char *s=pack+start+i*FP_STEP_BYTES;
         CHECK(s[1]==((s[0]==FP_SCENE&&fp_word(s+2)==1)?FP_SAVE_PROMPT:
-            ((s[0]==FP_DEPLOY&&(fp_word(s+2)==1000||fp_word(s+2)==1200||fp_word(s+2)==1400||fp_word(s+2)==1700||fp_word(s+2)==1800||fp_word(s+2)==2000))||(s[0]==FP_SCENE&&(fp_word(s+2)==16||fp_word(s+2)==18||fp_word(s+2)==23||fp_word(s+2)==26||fp_word(s+2)==29||fp_word(s+2)==31)))?FP_FROM_MAP:0));
+            ((s[0]==FP_DEPLOY&&(fp_word(s+2)==1000||fp_word(s+2)==1200||fp_word(s+2)==1400||fp_word(s+2)==1700||fp_word(s+2)==1800||fp_word(s+2)==2000||fp_word(s+2)==2200))||(s[0]==FP_SCENE&&(fp_word(s+2)==16||fp_word(s+2)==18||fp_word(s+2)==23||fp_word(s+2)==26||fp_word(s+2)==29||fp_word(s+2)==31)))?FP_FROM_MAP:0));
     }
     for(i=1;i<=10;i++){
         unsigned char before[3202];prepare(0,0);stop_at=i;memcpy(before,saved,sizeof before);
@@ -286,7 +287,11 @@ static void trials(void)
     prepare(255,4);saved[5]=243;saved[6]=63;map_door=FP_SCENE_DOOR+23;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==6&&programs[1]==FP_SCENE&&arguments[1]==23&&programs[2]==FP_DEPLOY&&arguments[2]==1600);
     CHECK(programs[3]==FP_BATTLE&&arguments[3]==1600&&programs[4]==FP_SCENE&&arguments[4]==24);
-    CHECK(programs[5]==FP_MAP&&arguments[5]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[4]==255&&saved[5]==255);
+    CHECK(programs[5]==FP_MAP&&arguments[5]==map_arg(saved+4,0));CHECK(saved[4]==255&&saved[5]==255&&saved[6]==63);
+    /* Fort Zeakden: its deployment, its battle, then the map says the chapter is over. */
+    prepare(255,4);saved[5]=255;saved[6]=63;map_door=2200;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(calls==4&&programs[1]==FP_DEPLOY&&arguments[1]==2200&&programs[2]==FP_BATTLE&&arguments[2]==2200);
+    CHECK(programs[3]==FP_MAP&&arguments[3]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[6]==127);
     /* A save made once Dorter was won, before the hut was in the game: it plays first. */
     prepare(255,4);saved[5]=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==2&&programs[0]==FP_SCENE&&arguments[0]==21&&programs[1]==FP_MAP);CHECK(saved[5]==3);
@@ -314,7 +319,7 @@ static void trials(void)
     prepare(1,3);lose_once=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==1);
     prepare(3,4);map_returns=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);CHECK(programs[1]==FP_MANAGE);
-    prepare(255,4);saved[5]=255;saved[6]=63;map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    prepare(255,4);saved[5]=255;saved[6]=127;map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(programs[1]==FP_TITLE&&arguments[1]==3);
     /* Already complete when it opened, so no announcement -- but the chapter number
        still rides the call, for the marker the map keeps. */

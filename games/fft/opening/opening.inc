@@ -44,7 +44,7 @@ static void opening_after(void)
                 if(!(told>>i&1)){st.scene_hide|=(u16)(1U<<i);continue;}
                 if(!u->hp&&!(q[3]&MS_FALLS))u->hp=1;    // Wiegraf has his word, even struck down at one blow
             }
-            if(u->hp) {
+            if(u->hp&&!(q&&q[3]&MS_TURNS)) {        // (MS_TURNS: they turn once the picture is back)
                 s16 dx=x-u->x,dz=z-u->z;
                 if(abs(dx)>abs(dz))u->face=dx>0?0:1;
                 else if(dz)u->face=dz>0?2:3;

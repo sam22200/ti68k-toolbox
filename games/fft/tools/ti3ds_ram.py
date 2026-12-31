@@ -112,7 +112,7 @@ def seed_file(cache):
 
 # The story battles the player travels to (their deployment step is `from_map`): from the world map
 # the walk moves the hand onto each place, enters it, and the cycle of KEYS goes on from there.
-GARILAND, MANDALIA, IGROS, SWEEGY, DORTER, FOVOHAM, ZEKLAUS, FORT, LENALIA = 7, 25, 3, 27, 10, 26, 29, 18, 30          # the save's location: the map's place + 1
+GARILAND, MANDALIA, IGROS, SWEEGY, DORTER, FOVOHAM, ZEKLAUS, FORT, LENALIA, ZEAKDEN = 7, 25, 3, 27, 10, 26, 29, 18, 30, 16          # the save's location: the map's place + 1
 HAND = {(GARILAND, MANDALIA): (('LEFT', 24), ('UP', 6)), (MANDALIA, IGROS): (('UP', 26), ('LEFT', 12)),
         (IGROS, SWEEGY): (('RIGHT', 58), ('DOWN', 20)), (MANDALIA, SWEEGY): (('RIGHT', 50), ('UP', 2)),
         (SWEEGY, DORTER): (('RIGHT', 20), ('DOWN', 13)), (DORTER, ZEKLAUS): (('RIGHT', 3), ('UP', 19)),
@@ -120,7 +120,7 @@ HAND = {(GARILAND, MANDALIA): (('LEFT', 24), ('UP', 6)), (MANDALIA, IGROS): (('U
         (FORT, IGROS): (('LEFT', 12), ('UP', 46)), (IGROS, FOVOHAM): (('UP', 29), ('RIGHT', 36)),   # (up first: Lenalia Plateau catches the hand)
         # stopped on the way by a random battle
         (SWEEGY, IGROS): (('UP', 32), ('LEFT', 54)), (MANDALIA, FORT): (('RIGHT', 4), ('DOWN', 22)), (MANDALIA, LENALIA): (('UP', 20), ('RIGHT', 36)),
-        (LENALIA, FOVOHAM): (('UP', 24), ('LEFT', 4)),
+        (LENALIA, FOVOHAM): (('UP', 24), ('LEFT', 4)), (FOVOHAM, ZEAKDEN): (('LEFT', 26), ('DOWN', 14)),
         (IGROS, MANDALIA): (('RIGHT', 12), ('DOWN', 26)), (FORT, MANDALIA): (('UP', 22), ('LEFT', 4))}
 # band: where the party stands when it may leave and the story flag set by then, then its trips: the
 # place, the flag its scenes set (on leaving or on arriving; 0: the battle waits there)
@@ -130,7 +130,8 @@ TRAVEL = {10: (GARILAND, 2, ((MANDALIA, 8), (MANDALIA, 0))),       # (Ramza's fa
           17: (DORTER, 512, ((ZEKLAUS, 0),)),
           18: (ZEKLAUS, 8192, ((IGROS, 16384), (FORT, 0))),        # (8192: Wiegraf's scene after the cellar has played; 16384: Larg's at Igros)
           20: (FORT, 131072, ((IGROS, 524288), (MANDALIA, 1048576), (LENALIA, 0))),
-          16: (LENALIA, 2097152, ((FOVOHAM, 0),))}         # (131072: the Beoulve residence's scene after the fort's; 524288: Dycedarg's room, then the residence at dusk; 1048576: the reed flute)
+          16: (LENALIA, 2097152, ((FOVOHAM, 0),)),
+          22: (FOVOHAM, 2048, ((ZEAKDEN, 0),))}         # (131072: the Beoulve residence's scene after the fort's; 524288: Dycedarg's room, then the residence at dusk; 1048576: the reed flute)
 
 
 def flags(save):

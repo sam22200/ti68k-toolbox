@@ -6782,7 +6782,7 @@ void game_scenario(u16 n)
     if(!objective_bind())return;
 #endif
     if(manual){cam_target(&st.camx,&st.camy);map_start(0);return;}
-    st.cue=0xFC;                                  // a test door: no line in the battle's middle
+    st.cue=0xFE;                                  // a test door: no line in the battle's middle
 #endif
 #ifndef FFT_CHAPTER
     st.ai_all = n == 16;                          // the AI plays both sides to the end

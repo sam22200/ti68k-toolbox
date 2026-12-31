@@ -48,7 +48,7 @@ SCHEMA = 'FFT_SHIPPED_1'
 FIRST_BAND = 3                   # 1 Orbonne, 2 Gariland (chapter-01.json)
 # prefixes whose whole ff{p}* namespace is free today (no bank of the core or of a chapter
 # starts with it); 'z' is the trial's, 'c' the actor frames'
-PREFIXES = 'dhjklnquvxy'
+PREFIXES = 'dhjklnquvxy13'
 SUFFIXES = ('v0', 'v1', 'v2', 'v3', 'a', 'i', 'd')
 STEP_TIMEOUT = 1800              # make packages, cold: the core is compiled too
 

@@ -64,8 +64,13 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   which opens Fovoham Plains. Arriving at Fovoham plays the mill before the battle (`fftscn(23)`, event 044, no flag), then
   `fftdep(1600)` and `fftbat(1600)` (band 16, prefix `6`, map 103 as route `u`, event 046: Wiegraf, a knight, two monks,
   a chocobo; three cues one after the other; won when Wiegraf is down to 25 % of his HP; story flag 11) and at once the
-  mill after it (`fftscn(24)`, event 04C, story flag 12, the chapter's `completion_flag` until the thread grows). Both
-  scenes show one stored picture. Route `u`'s own 6 v 6 does not ship. Left in the chapter: Fort Zeakden (04E, 059).
+  mill after it (`fftscn(24)`, event 04C, story flag 12, which opens Fort Zeakden). Both
+  scenes show one stored picture. Route `u`'s own 6 v 6 does not ship. Fort Zeakden: `fftdep(2200)`, two squads each on its
+  side of the fort (read from the disc), `fftbat(2200)` (band 22, prefix `2`, map 049 as route `1`, event 04E: Algus, three
+  knights, three wizards; Delita guest; seven exchanges, two of them after Ramza's answer at Mandalia, which the save keeps:
+  story flag 24; won when Algus falls, story flag 23, the chapter's `completion_flag`). Snow (`fx_weather`). Everyone
+  turns to Algus before his last line, as the disc's scripts do after most battles (`MS_TURNS`). Left in the chapter: the
+  scene before it (04F, Teta) and the last one (059).
 - The world map keeps towns (Shop, Soldier Office, Bar, Propositions, Fur Shop), hiring,
   Formation and fields after the story steps. `packages/shipped.json` holds the six maps
   shipped by the Studio's Livrer (bands from 3 up, door = band x 100): Mandalia 085 (300),

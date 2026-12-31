@@ -6,6 +6,9 @@
 // what it was drawn with (battle_units): its job's JP and abilities, a generic one's Squire JP
 // and abilities when it is another job, the reactions and supports it learned (Equip Change:
 // always), the support it fights with.
+// Mandalia's answer (map_cue.inc st.cue bit 0), story flag 24: Algus was saved first. The Fort's battle
+// has a line for each.
+#define SAVE_ANSWER save.flags[2]
 #include "campaign/save.h"
 // The battle does not keep the save in its RAM: it reads the archived file in place
 // (battle_save.view, a heap copy only when the archive cannot be read) and keeps only what it
@@ -254,6 +257,7 @@ static void save_campaign(void)
     }
     already=w?(u8)(save.flags[(w-1)>>3]>>((w-1)&7)&1):0;
     if (w--) save.flags[w >> 3] |= (u8)(1 << (w & 7));
+    if (st.cue & 1) SAVE_ANSWER |= 128;
     if (CD(LOCATION)) save.loc = (u8)CD(LOCATION);      // the battle's place on the world map
     guests_update();
     if (CD(PARTY) & 1 || st.party_in) save_party();
@@ -359,6 +363,7 @@ static void party_load(void)
         deployed=valid&&has_ramza;
     }
     st.party_in = 1;
+    if (SAVE_ANSWER & 128) st.cue = 1;          // (map_cue.inc: the lines that remember it)
     r = party_next(0, 1); o = party_next(0, 0);
     for (i = 0; i < NUNIT; i++) {
         Unit *u = &st.unit[i];

@@ -26,7 +26,7 @@ Part of the `fft-studio` skill (`../SKILL.md`); moved here verbatim from it on 2
   Résultat page, said when it ends); web Décisions ▸ "Livraison" (`POST /api/maps/N/ship`
   or `unship`, a job, behind `trial.LOCK`); CLI `fft-studio ship|unship N`. A shipped map
   is a ROUTE of its chapter: the next band from 3 (1 Orbonne, 2 Gariland) and the first
-  prefix of `dhjklnquvxy` whose `ff{p}*` namespace is free, kept for good in
+  prefix of `dhjklnquvxy13` whose `ff{p}*` namespace is free, kept for good in
   `campaign/packages/shipped.json`; its banks `ff{p}v0..3 a i d` in `campaign/data` by
   `trial.route` (the trial's code, `record=False`: PROVISIONAL 6 v 6 on Gariland's actors,
   the packer aliases `ff{p}a` to `ffga`); `campaign/shipped.mk` (generated, committed,
