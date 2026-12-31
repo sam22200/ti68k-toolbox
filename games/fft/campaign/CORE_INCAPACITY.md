@@ -62,6 +62,8 @@ All source inputs, masks, function/disc hashes and decompilation revision are in
 - A KO'd guest runs no counter (`status_dead_turn`): the original gives an immortal unit counter
   0xFF and draws status bubble 0, two stars that trade places every 16 frames. Same here, in the
   counter's place (`draw_unit_markers`, `tools/status_glyphs.py` `ko_frame`, 2026-12-30).
+- A KO'd human lies on its tile: its frames are raised 4 rows to fit their 26 (`units.LIFT`),
+  and `ko_low` lowers the feet by as much, counter and stars included (2026-12-30).
 - `unit_petrified` rejects ordinary hit forecasts, potential Attack damage and
   AI usefulness. Original scalar formula08 validity already rejects that target.
 - Physical/item/ordinary-skill preparation retains existing resource/RNG work;
