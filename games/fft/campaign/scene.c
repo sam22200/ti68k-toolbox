@@ -277,11 +277,31 @@ static u8 play_picture(const u8 *s)
     return 1;
 }
 // The picture of a map that is also fought on: the battle's own view, not a copy (VIEW step)
-static u8 battle_picture(const u8 *s)
+// A sky (tools/scene_stage.py painted: u16 rows from the top, two planes by columns, ZX0) where the
+// picture draws nothing: white, and no depth
+static u8 paint_sky(const u8 *s)
+{
+    u16 rows = RD16(s, 0), n = (u16)(rows * pic_stride), x, y;
+    u8 *t = rows <= pic_rows ? malloc((u32)n * 2) : RT_NULL, *q = t, k;
+    if (!t) return 0;
+    zx0_unpack(s + 2, t);
+    for (x = 0; x < pic_stride; x++) {
+        u8 *o = vbuf + x;
+        for (y = rows; y; y--, o += pic_stride, q++) {
+            const u8 *p = o; u8 m = 0;
+            for (k = 6; k; k--, p += pic_plane) m |= *p;
+            o[0] |= (u8)(q[0] & ~m); o[pic_plane] |= (u8)(q[n] & ~m);
+        }
+    }
+    free(t);
+    return 1;
+}
+static u8 battle_picture(const u8 *s, u16 sky)
 {
     u16 size;
     const u8 *v = route_part((char)s[3], s[1], &size);
-    return v && view_window(v, core_view_banded_rows(v, size, 255, 'C'), RD16(s, 2), RD16(s, 3), vbuf, pic_stride, pic_rows);
+    return v && view_window(v, core_view_banded_rows(v, size, 255, 'C'), RD16(s, 2), RD16(s, 3), vbuf, pic_stride, pic_rows)
+        && (!sky || paint_sky(scene_assets + sky));
 }
 
 // A step's arg bit 2: a NARRATE packed as the PLAY after it is (the same picture and poses, stored once), an
@@ -339,7 +359,7 @@ static void step_start(void)
             pic_shape(RD16(s, 2));
             if(PACKED(s)){
                 u8 ok;
-                ZB(25);ok=play_script(opening_story)&&(view?battle_picture(view):play_picture(scene_assets+RD16(s,1)));ZE(25);
+                ZB(25);ok=play_script(opening_story)&&(view?battle_picture(view,RD16(s,1)):play_picture(scene_assets+RD16(s,1)));ZE(25);
                 if(!ok){set=RT_NULL;return;}
                 // (no table of its own: the set's, Orbonne's ffoa, shared with its battle)
                 amap=RD16(opening_story,2)<RD16(opening_story,0)?play+RD16(opening_story,2):set_amap;opening_story=play;picture_source=RT_NULL;
@@ -559,10 +579,11 @@ void game_scenario(u16 n)
             continue;
         }
         if(s[0]==STEP_WATER){            // falls inside the next picture's colour plane, glints on it
-            const u8 *w;u16 at=RD16(s,1),k,plane,rows;u8 ph,next;
-            next=i+1<RD16(set,5)?step_at((u8)(i+1))[0]:0;
+            const u8 *w;u16 at=RD16(s,1),k,plane,rows;u8 ph,next,j=(u8)(i+1);
+            while(j<RD16(set,5)&&(step_at(j)[0]==STEP_RAIN||step_at(j)[0]==STEP_VIEW))j++;
+            next=j<RD16(set,5)?step_at(j)[0]:0;
             if((next!=STEP_STORY&&next!=STEP_PLAY)||(at&1)||at>asset_size-2){set=RT_NULL;return;}
-            w=scene_assets+at;rows=PIC_ROWS(RD16(step_at((u8)(i+1)),2));plane=PIC_COLS(RD16(step_at((u8)(i+1)),2))*rows;
+            w=scene_assets+at;rows=PIC_ROWS(RD16(step_at(j),2));plane=PIC_COLS(RD16(step_at(j),2))*rows;
             if(at>asset_size-4||w[0]>7||w[1]>7){set=RT_NULL;return;}
             w+=2;at+=2;
             if(RD16(w,0)>(asset_size-at-2-224)/4){set=RT_NULL;return;}

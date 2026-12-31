@@ -697,22 +697,54 @@ def repaint(p, grey, oy, found=None, outlined=None):
 ABOVE = 256                                     # rows of sky() over the canvas: as far as a window goes up
 
 
-def sky(p, *tones):
-    """A sky where picture()'s p draws nothing, in place: tones, its (row of the canvas, grey 0-3) from the top
+def sky(p, *tones, void=None, sun=None, clouds=()):
+    """A sky where picture()'s p draws nothing (or in `void`), in place: tones, its (row of the canvas, grey 0-3) from the top
     down, the greys between two of them in a fine 8 x 8 weave. A dark roof before its dark half gets a white
-    line. It is part of the picture, it scrolls with it; the rows over the canvas are p['around'] (window's)."""
+    line. It is part of the picture, it scrolls with it; the rows over the canvas are p['around'] (window's).
+    sun: (x, y, radius, its halo's radius) on the canvas, a white disc ringed in light grey, its glow taking up to
+    1.5 greys off; clouds: (x, y, half width, half height) each, dark grey, light near the sun, lit below (03B)."""
     from scipy import ndimage
     bit = lambda n, k: n >> k & 1  # noqa: E731
     rows, cols = p['grey'].shape
     y, x = np.mgrid[-ABOVE:rows, :cols]
     weave = sum((bit(x ^ y, k) * 2 + bit(y, k)) << 2 * (2 - k) for k in range(3))
     level = np.interp(y, *zip(*tones))
-    g = np.minimum(3, level + (weave + .5) / 64).astype(np.uint8)
+    if sun:
+        cx, cy, r, halo = sun
+        far = np.hypot(x - cx, y - cy)
+        level = level - 1.5 * (1 - np.clip((far - r) / (halo - r), 0, 1)) ** 1.6
+    g = np.clip(np.floor(level + (weave + .5) / 64), 0, 3).astype(np.uint8)
+    if sun:
+        g[far <= r + 1.3], g[far <= r] = 1, 0
+    if clouds:
+        c = np.zeros(g.shape, bool)
+        for a, b, w, h in clouds:                      # (a ripple along each: not one plain lens)
+            c |= ((x - a) / w) ** 2 + ((y - b) / h) ** 2 * (1 + .5 * np.sin(x / 5. + a)) <= 1
+        g[c] = np.where(far[c] < 36, 1, 2) if sun else 2
+        if sun:
+            g[np.roll(c, 1, 0) & ~c & (far < 58) & (far > r)] = 0
     p['around'] = np.stack([np.packbits(g[:ABOVE] >> k & 1, axis=1) for k in (0, 1)])
-    void = (p['rgb'] == 255).all(2)                    # (a white texel is at most 248)
+    void = (p['rgb'] == 255).all(2) if void is None else void                    # (a white texel is at most 248)
     g = np.where(void & (p['grey'] == 0), g[ABOVE:], p['grey']).astype(np.uint8)
-    g[void & (level[ABOVE:] > 1.5) & ndimage.binary_dilation(~void & (p['grey'] >= 2))] = 0
+    p['void'] = void & (p['grey'] == 0)
+    g[void & ((g >= 2) if sun else (level[ABOVE:] > 1.5)) & ndimage.binary_dilation(~void & (p['grey'] >= 2))] = 0
     repaint(p, g, p['canvas'][0])
+
+
+def glitter(p, sun, x, y, w, h):
+    """A low sun's halo twinkling (sky's sun): the four phases of white dashes the scene player draws over the
+    window, as the still water's glints (igros_scene.water_record), 14 a phase, none on a cloud or a rock."""
+    cx, cy, r, _ = sun
+    pts = []
+    for b in range(max(0, y), min(len(p['grey']), y + h)):
+        for a in range(x, x + w, 2):
+            if r + 2 < np.hypot(a + .5 - cx, b - cy) < r + 17 and p['void'][b, a:a + 2].all() and set(p['grey'][b, a:a + 2]) == {0, 1}:
+                pts.append((a - x, b - y))
+    kept = []
+    for a, b in [pts[i] for i in np.random.default_rng(3).permutation(len(pts))]:       # apart from each other
+        if all(abs(a - c) + abs(b - d) > 4 for c, d in kept):
+            kept.append((a, b))
+    return [kept[k:56:4] for k in range(4)]
 
 
 def indoors(grey, blank):

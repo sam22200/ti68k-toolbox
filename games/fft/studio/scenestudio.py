@@ -1233,7 +1233,7 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
         trim = value(sid, 'trim')
     if outline == 'record':
         outline = value(sid, 'outline')
-    fought = battle_map(sid)
+    fought, sky, over = battle_map(sid), (outline or {}).get('sky'), (outline or {}).get('over')     # (over: sp.sky's sun and clouds)
     if fought:
         trim = outline = None
 
@@ -1289,8 +1289,9 @@ def scene_picture(sid, rot=None, trim='record', canvas=None, outline=None):
         p['blank'] = (p['rgb'] == 255).all(2)          # a white texel is at most 248
         p['around'] = 3
         sp.repaint(p, sp.indoors(p['grey'], p['blank']), p['canvas'][0])
-    if (outline or {}).get('sky'):
-        sp.sky(p, *outline['sky'])
+    if sky:                                            # (a battle's bank: where it is white and has no depth)
+        sp.sky(p, *sky, void=(p['grey'] == 0) & (np.unpackbits(np.bitwise_or.reduce(p['planes'][2:]), axis=1) == 0) if fought else None,
+               **(over or {}))
     return p
 
 
