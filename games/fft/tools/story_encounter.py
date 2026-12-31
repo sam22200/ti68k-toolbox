@@ -35,6 +35,7 @@ import chapter_desc
 import core_audit
 import extract
 import scene_staging
+import sky_openings
 import story_text
 import chapter_census
 import surface_data
@@ -45,6 +46,7 @@ MANIFEST = HERE / 'manifest/encounters.json'
 VIEWS = ('v0', 'v1', 'v2', 'v3', 'a', 'i')     # the map's banks, as its shipped route holds them
 # mapbeats.inc MS_*, and the conditions in a sequence's rot byte
 MS_AFTER, MS_FADE, MS_FACE, MS_CHOICE, MS_CUE, MS_LOOK = 1, 2, 16, 32, 64, 128
+MS_SKY = 128                     # (there too, the first one before the battle: down from the sky, sky_openings.py)
 MS_TURNS = 128                   # (there too: everyone standing turns to the unit the camera is on)
 MS_FALLS = 64                    # (in the fourth byte, with the view: map_cue.inc)
 ANSWER = {None: 0, 0: 1 << 2, 1: 2 << 2}
@@ -155,7 +157,7 @@ def turned(disc_path):
     return out
 
 
-def script(e, turns=()):
+def script(e, turns=(), skies=()):
     """MAP_SCRIPT: the watched unit's slot + 1, the count, then 8 bytes a sequence."""
     out = bytes((e.get('watch', -1) + 1, len(e['script'])))
     faces = scene_staging.face_events()
@@ -181,7 +183,8 @@ def script(e, turns=()):
                 follows |= 1 << 16 - back
         out += struct.pack('>6BH', FIRST_STAGE + i, FIRST_STAGE + i, flags,
                            (0 if s['when'] == 'during' else s.get('view', e['view'])) | (MS_FALLS if s.get('falls') else 0) |
-                           (MS_TURNS if s['when'] == 'after' and s['event'] in turns else 0) | ANSWER[s.get('answer')] | WATCHED[s.get('watched')], cue, s['look'],
+                           (MS_TURNS if s['when'] == 'after' and s['event'] in turns else 0) |
+                           (MS_SKY if not i and s['when'] == 'before' and s['event'] in skies else 0) | ANSWER[s.get('answer')] | WATCHED[s.get('watched')], cue, s['look'],
                            sum(1 << k for k in s.get('who', {}).values()) | follows)
     assert len(cues) <= 7, e['name']                # (st.cue)
     return out
@@ -270,7 +273,7 @@ def field(f, d, names):
     return [first[k % len(first)][0] for k in range(FIELD_SLOTS)], bytes((len(f['formations']), 0)) + pairs + b''.join(pool)
 
 
-def descriptor(e, raw, d, limit, turns=()):
+def descriptor(e, raw, d, limit, turns=(), skies=()):
     body, _ = surface_data.detach_descriptor(raw)
     body = bytearray(body)
     at = {n: 4 + 2 * i for i, n in enumerate(chapter_desc.FIELDS)}
@@ -310,7 +313,7 @@ def descriptor(e, raw, d, limit, turns=()):
     put('GEN_VAR', bytes(body[get('GEN_VAR'):][:15]) + bytes(var))
     put('UNIT_DEFS', b''.join(defs) + behind)
     put('UNIT_REWARDS', b''.join(spoils))
-    put('MAP_SCRIPT', script(e, turns) if 'script' in e else 0)
+    put('MAP_SCRIPT', script(e, turns, skies) if 'script' in e else 0)
     for name, value in dict(UNIT_COUNT=len(defs), RAMZA=ramza_at, PARTY=1 | 2 | 4 | (8 if behind else 0), WON=e.get('won', 0),
                             LOCATION=e['location'], START=0, UNIT_RAW=0, UNIT_NAMES=0).items():
         put(name, value)
@@ -329,7 +332,7 @@ def main():
     d = battle.Disc(args.disc)
     disc, files = extract.disc_files(args.disc)
     attack = disc.read(*files['EVENT/ATTACK.OUT'])
-    turns = turned(args.disc)
+    turns, skies = turned(args.disc), sky_openings.sky_events(args.disc)
     for e in encounters() + fields(disc, files):
         raw = (args.data / f"ff{e['map_route']}d.bin").read_bytes()
         source = source_map(e)
@@ -342,7 +345,7 @@ def main():
             assert len(limits) == 1
             limit = limits.pop()
         terrain, geometry, _ = surface_data.terrain(disc, files, source)
-        body = surface_data.attach_descriptor(descriptor(e, raw, d, limit, turns), surface_data.encode(
+        body = surface_data.attach_descriptor(descriptor(e, raw, d, limit, turns, skies), surface_data.encode(
             terrain, geometry['width'], geometry['height'], with_terrain=True))
         (args.data / f"ff{e['route']}d.bin").write_bytes(bytes(body))
         for s in VIEWS:

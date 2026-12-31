@@ -53,6 +53,7 @@ TABLES = [('RSM_PRE', 'rsm_pre', 'B'), ('BAG_INIT', 'bag_init', 'B'), ('GEN_BASE
 # Studio record, scene_staging.py; 64 a cue, 128 the camera on a unit: map_cue.inc), rot, s16
 # camx (a unit's slot; a cue: << 8, map_cue.inc's fifth byte: Ramza's turn, any HP), camy (a cue: the slots that must stand)
 MS_AFTER, MS_FADE, MS_PLACED, MS_CAMERA, MS_CUE, MS_LOOK, STANDING = 1, 2, 4, 8, 64, 128, 16
+MS_SKY = 128                                    # in the rot byte: down from the sky first (sky_openings.py)
 SCRIPT = {'opening': [(3, 4, MS_FADE, 0, 0, 0),                     # the gate, from the scene
                       (6, 5, 0, 0, 0, 0)],                          # player's fade; the banter
           # Gariland's three moments, as the disc's: the thief's line before the battle (event 10), the
@@ -232,8 +233,11 @@ def build(chapter):
         fields['MAP_SCRIPT'] = len(body)
         body += struct.pack('>2B', WATCH[chapter], len(SCRIPT[chapter]))
         faces = scene_staging.face_events()
-        for seq in SCRIPT[chapter]:     # MS_FACE (16): the scene record's staging (scene_staging.py)
-            body += struct.pack('>4B2h', seq[0], seq[1], scene_staging.flags(seq[1], seq[2], faces), *seq[3:])
+        import sky_openings
+        skies = sky_openings.sky_events()
+        for i, seq in enumerate(SCRIPT[chapter]):   # MS_FACE (16): the scene record's staging (scene_staging.py)
+            body += struct.pack('>4B2h', seq[0], seq[1], scene_staging.flags(seq[1], seq[2], faces),
+                                seq[3] | (MS_SKY if not i and seq[1] in skies else 0), *seq[4:])
     # NODE_XZ: every tile's x, then every tile's z (MAP_N bytes each), read in place as the
     # battle's TILE_X/TILE_Z (fft.c chapter_grid): 512 bytes of Work the descriptor holds instead.
     if len(body) & 1:

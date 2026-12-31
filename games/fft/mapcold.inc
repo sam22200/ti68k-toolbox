@@ -26,6 +26,12 @@ static void f2f_glide(void)              // each half glides to its camp (a quar
 #define F2F_BEGIN 0x40
 #define F2F_CUE 0x20                     // a cue's line, one camera: cue_line
 #define F2F_TURN 0x10                    // MS_TURNS: the next unit turns to the one who will talk
+// MS_SKY: a battle's first sequence comes down from the sky before its first line, where the source's
+// camera does (tools/sky_openings.py). st.quit is SKY_FALL until it lands (no skip menu then: a key
+// lands at once), W->f2f[3] is the camera's row to reach, W->f2f[1] the rows of sky past copy_view's own
+// (sky_slide.inc).
+#define SKY_FALL 254
+#define SKY_TOP (RT_H - 1)
 // The camera that shows a unit (MS_LOOK) above the dialogue box or under it.
 static void map_look(u8 i, s16 *x, s16 *y)
 {
@@ -43,6 +49,7 @@ static void map_look(u8 i, s16 *x, s16 *y)
 #include "choice_menu.inc"
 #endif
 #include "scene_skip.h"
+#include "sky_slide.inc"
 
 // MS_FACE: the sequence's dialogues face to face (campaign/FACE_TO_FACE.md, a scene's staging
 // decision in the Scene Studio): the screen split, each half the scene at its own camera on
@@ -212,10 +219,27 @@ static u8 map_view(const u8 *s)
     }
     return best;
 }
+// Down from the sky, five rows a frame, slowing to one for the last ones; a key lands at once. 1: landed.
+static u8 map_fall(void)
+{
+    s16 left = (s16)(W->f2f[3] - st.camy + W->f2f[1]), v = left > 96 ? 5 : left > 40 ? 4 : left > 12 ? 2 : 1;
+    st.tick++;
+    if (left <= v || input_pressed(K_A | K_ENTER | K_ESC | K_B)) {
+        st.camy = W->f2f[3]; st.quit = 0;
+        return 1;
+    }
+    if (W->f2f[1] >= v) W->f2f[1] -= v;
+    else { st.camy += (s16)(v - W->f2f[1]); W->f2f[1] = 0; }
+    return 0;
+}
 static void f2f_due(void)
 {
-    u8 how = W->f2f_on, begin = how & F2F_BEGIN,
+    u8 fell = 0, how = W->f2f_on, begin = how & F2F_BEGIN,
         told = BEAT_WHO(opening_story + RD16(opening_story + 2, st.open_beat));
+    if (st.quit == SKY_FALL) {
+        if (!map_fall()) return;
+        fell = 1; how = F2F_DUE | F2F_BEGIN; begin = F2F_BEGIN;       // the first line's framing, from the field
+    }
     if (how & F2F_TURN) {
         u8 i = (u8)(st.open_clock - TURNS_AT), to = map_seq(st.open_stage)[5];
         if (i != to && st.unit[i].hp) unit_faces(i, to);
@@ -232,6 +256,14 @@ static void f2f_due(void)
             if (v) {
                 st.rot = (u8)((st.rot + v) & 3); scene_rot = vbuf_rot = 255;
                 map_look(s[5], &st.camx, &st.camy);
+            }
+            if (SKY_SEQ(s) && !fell) {   // the view is chosen: up
+                st.quit = SKY_FALL; W->f2f_on = F2F_DUE | F2F_CUE;   // (asked again each frame: map_step)
+                W->f2f[3] = st.camy; st.camy = -SKY_TOP; W->f2f[1] = 1;
+#ifdef FFT_BAND_LZSA1
+                if (RD16(views[st.rot], 2)) W->f2f[1] += VIEW_HEAD;   // what the view's window cuts above the scene
+#endif
+                return;
             }
             if (!(s[2] & MS_FACE)) { W->f2f_on = 0; return; }
         }
@@ -275,7 +307,9 @@ static void map_choice_draw(void)
 
 static void map_prompt_draw(void)               // over the whole frame, the fade included
 {
-    if (st.quit) scene_skip_draw(st.quit, W->frz_n);
+    if (st.quit == SKY_FALL) {
+        if (W->f2f[1]) { sky_slide(rt_light, W->f2f[1]); sky_slide(rt_dark, W->f2f[1]); }
+    } else if (st.quit) scene_skip_draw(st.quit, W->frz_n);
     else map_choice_draw();
 }
 #endif
