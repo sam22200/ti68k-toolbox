@@ -288,10 +288,13 @@ static void trials(void)
     for(i=0;i<3;i++) {
         st.open_clock=160; // settled review; production starts each page at zero
         CHECK(st.reward_page==i);SHOT(i==0?"victory-1":i==1?"victory-2":"victory-3");
-        rt_prev=0;rt_keys=i&1?K_A:K_ENTER;CHECK(game_update()==(i<2));
+        rt_prev=0;rt_keys=i&1?K_A:K_ENTER;CHECK(game_update());
         CHECK(!st.open_clock);
         if(i<2){rt_prev=rt_keys;rt_keys=0;CHECK(game_update());CHECK(st.open_clock==1);}
     }
+    CHECK(st.reward_page==LAST_PAGE);   // the field again, then the sky (brave_faith_ui.inc)
+    for(i=0;i<250&&(rt_prev=rt_keys=0,game_update());i++)game_render();
+    CHECK(i>=60&&i<250);
     CHECK(st.open_handoff); // normal result confirmation saves and returns to the supervisor
     flush_save();
 #endif
