@@ -154,6 +154,8 @@ static void bf_set(u8 i,u8 brave0,u8 brave,u8 faith0,u8 faith)
     W->permanent_base[i][0]=brave0;st.unit[i].brave=brave;
     W->permanent_base[i][1]=faith0;st.unit[i].faith=faith;
 }
+// result_keys, the battle's last picture (LAST_PAGE) played to its end.
+static u8 results(void){u8 on;do on=result_keys();while(on&&st.reward_page==LAST_PAGE);return on;}
 static void check_brave_faith(void)
 {
     static const u8 verdicts[][3]={{5,50,1<<BF_LEAVE_BRAVE},{6,50,1<<BF_WARN_BRAVE},
@@ -199,7 +201,7 @@ static void check_brave_faith(void)
         {u8 job=st.unit[p[2]].job;st.unit[p[2]].job=94;      // a monster speaks the monster lines
          assert(!strncmp(bf_text(p[2],BF_WARN_FAITH),bf_lines[BF_WARN_FAITH][2][p[2]&3],5));st.unit[p[2]].job=job;}
         // the notice pages are 3..9; closing the last marks the leavers gone, for the save
-        st.reward_page=3;assert(result_keys());st.reward_page=10;assert(!result_keys());
+        st.reward_page=3;assert(results());st.reward_page=10;assert(!results());
         save_campaign();assert(rt_load(SAVE_NAME,&s,sizeof s));
         assert(s.n==3&&s.unit[0].type==2&&s.unit[0].brave==3&&s.unit[0].faith==99);
         for(k=1;k<3;k++)assert(s.unit[k].name==st.unit[p[k+1]].name&&s.unit[k].job==st.unit[p[k+1]].job);
@@ -217,7 +219,7 @@ static void check_brave_faith(void)
 // A recruit is asked for after the notices (recruit.h, recruit_ui.inc): Join puts it in the
 // party, Refuse leaves it out, a full party takes it for a member dismissed; the save holds
 // what was answered.
-static u8 rc_key(u32 pressed){rt_prev=0;rt_keys=pressed;return result_keys();}
+static u8 rc_key(u32 pressed){rt_prev=0;rt_keys=pressed;return results();}
 static void check_recruits(void)
 {
     u8 path,answer,i,a,b,n;
