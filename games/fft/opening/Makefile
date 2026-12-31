@@ -154,6 +154,10 @@ data/ffov0.bin data/ffov1.bin data/ffov2.bin data/ffov3.bin &: ../manifest/maps/
 	$(PY) ../tools/contour_assets.py --attach data/ffov0.bin
 	for v in 0 1 2 3; do $(PY) ../tools/band_views.py lzsa1 data/ffov$$v.bin data/ffov$$v.bin; done
 	touch data/ffov0.bin data/ffov1.bin data/ffov2.bin data/ffov3.bin
+# ...and its tower above the opening view's window, seen in the fall from the sky; in the descriptor
+data/sky_art.bin: ../manifest/maps/056.json ../tools/sky_art.py ../studio/build.py ../studio/look.py ../studio/mapstudio.py ../tools/extract.py
+	$(PY) ../tools/sky_art.py 56 2 $@
+data/ffod.bin: data/sky_art.bin
 # ...and its turn frames' shades (record_views.py --tiles); `assets` makes the bank itself
 data/ffoi.bin: ../manifest/maps/056.json ../tools/record_views.py ../studio/trial.py ../studio/look.py
 	$(PY) ../tools/record_views.py 56 --tiles $@

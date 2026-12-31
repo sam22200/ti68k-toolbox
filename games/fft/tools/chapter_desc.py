@@ -60,6 +60,7 @@ SCRIPT = {'opening': [(3, 4, MS_FADE, 0, 0, 0),                     # the gate, 
           # quarrel at Ramza's first turn, Delita and the thief standing (11), Ramza's word after it (12)
           'campaign': [(3, 10, MS_FADE | MS_LOOK, 0, 1, 0), (6, 11, MS_CUE | MS_LOOK, STANDING, (4 << 5 | 6) - 256 << 8 | 1, 0b1000011),
                        (4, 12, MS_AFTER | MS_FADE | MS_LOOK, 0, 6, 0)]}
+SKY_ART = {'opening': 'sky_art.bin'}            # Orbonne's tower (opening/Makefile)
 WATCH = {'opening': 0, 'campaign': 7}           # the unit a cue waits for (map_cue.inc): its slot + 1
 # Per chapter (campaign/ENGINE.md M4): Ramza's unit, a unit's frame cost (k cycles: Orbonne's
 # dry shader, Gariland's water check); per sprite (units.h UG_*) its portrait (0: the same
@@ -238,6 +239,9 @@ def build(chapter):
         for i, seq in enumerate(SCRIPT[chapter]):   # MS_FACE (16): the scene record's staging (scene_staging.py)
             body += struct.pack('>4B2h', seq[0], seq[1], scene_staging.flags(seq[1], seq[2], faces),
                                 seq[3] | (MS_SKY if not i and seq[1] in skies else 0), *seq[4:])
+        if SKY_ART.get(chapter):                # what stands above the view's window (sky_art.py), seen in the fall
+            body[fields['MAP_SCRIPT'] + 2 + 4] = 1      # the first sequence's fifth byte: it follows the script
+            body += (HERE / chapter / 'data' / SKY_ART[chapter]).read_bytes()
     # NODE_XZ: every tile's x, then every tile's z (MAP_N bytes each), read in place as the
     # battle's TILE_X/TILE_Z (fft.c chapter_grid): 512 bytes of Work the descriptor holds instead.
     if len(body) & 1:

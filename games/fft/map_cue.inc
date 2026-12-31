@@ -21,6 +21,7 @@ enum { MS_AFTER = 1, MS_FADE = 2, MS_PLACED = 4, MS_CAMERA = 8, MS_FACE = 16,
 #define MS_DOWN(s) ((s)[3]&32)
 #define MS_SKY 128                      // in that byte, before the battle: down from the sky first (mapcold.inc)
 #define SKY_SEQ(s) ((s)[3] & MS_SKY && !((s)[2] & MS_AFTER))
+#define SKY_ART(s) ((s)[4] == 1)        // ...past what its view stores: tools/sky_art.py's sprite follows the script
 #define MS_TURNS 128                    // in that byte: everyone standing turns to the unit the camera is on
 #define TURNS_AT 24                     // from that step of a line on, a unit a step (the fade in is over)
 #define MS_FALLS 64                     // in that byte: the beaten speaker has the first line on one knee, then lies there
