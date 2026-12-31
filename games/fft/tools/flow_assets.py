@@ -152,12 +152,13 @@ def main():
     staged=[dict(door=200,location=7,won=2,title='Deploy: Gariland')]
     for e in story_encounter.encounters():
         zones=b''
-        for k,squad in enumerate(e.get('squads',[e['squad']] if 'squad' in e else [])):
-            raw=disk.read(*files['EVENT/ATTACK.OUT'])[battle.SQUADS+12*squad:][:12]
+        attack=disk.read(*files['EVENT/ATTACK.OUT']);squads=story_encounter.squads(attack,e)
+        for k,squad in enumerate(squads):
+            raw=attack[battle.SQUADS+12*squad:][:12]
             cells,coords,face,_=deploy_cells(raw)
             if raw[9]!=story_encounter.source_map(e):raise ValueError(f"squad {squad}: another map's")
             first=next(i for i in range(25) if cells[i//5][i%5])       # as Gariland's: the first tile
-            two=128 if 'squads' in e and not k else 0                  # flow.h QD_TWO: a second one follows
+            two=128 if len(squads)>1 and not k else 0                  # flow.h QD_TWO: a second one follows
             zones+=deploy_bytes(e['door'],raw[8],face|two,coords,first)
         staged.append(dict(e,title='Deploy: '+e['name'],deploy=zones,
                            beats=scenes.beat_block(story_encounter.beats(e,evt))))

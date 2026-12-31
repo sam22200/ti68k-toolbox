@@ -88,6 +88,8 @@ static void replay(u32 seed)
         rt_prev=rt_keys;rt_keys=keys;
         old_mode=st.mode;
         running=game_update();
+        // The battle's last picture (brave_faith_ui.inc) is played apart: the trace is the battle's.
+        while(running&&st.reward_page==LAST_PAGE)running=game_update();
         if(st.mode==M_ACT&&old_mode!=M_ACT){
             actions++;if(unit_monster(&st.unit[st.atk]))monster_actions++;
             printf("{\"event\":\"action\",\"frame\":%lu,\"actor\":%u,\"job\":%u,"

@@ -19,6 +19,12 @@
    "by": "user",
    "note": "livrée au chapitre 1, porte 800"
   },
+  "49": {
+   "state": "shipped",
+   "at": "2026-12-31T11:58:33-06:00",
+   "by": "claude",
+   "note": "livrée au chapitre 1, porte 2100"
+  },
   "56": {
    "state": "shipped",
    "at": "2026-12-09T12:00:00-06:00",

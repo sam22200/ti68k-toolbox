@@ -49,7 +49,7 @@ static void cam_target(s16 *tx, s16 *ty)
         // to be watching is the half that is missing. So the victim is centred
         // across and set LOW, and the camera starts easing there the moment the
         // action starts rather than when the effect erupts fifteen frames later.
-        if (st.mode == M_ACT && st.tgt < NUNIT) {
+        if (st.mode == M_ACT && st.tgt < NUNIT && !(W->num_ok & NUM_BACK)) {   // back on the user: centred
             s16 head = fxb_headroom(st.abil);
             if (head) {
                 Feet t = unit_feet(st.rot, fx_victim());   // not the caster (area_impact_rules.inc)
@@ -72,7 +72,7 @@ static void cam_target(s16 *tx, s16 *ty)
                 x=scene_x(st.rot,u,v);y=scene_y(u,v)+HH-map_tiles[cell].stand*(HU/2);
             }else
 #endif
-            {Feet t=unit_feet(st.rot,st.tgt);x=t.x;y=t.y;}
+            {Feet t=unit_feet(st.rot,fx_victim());x=t.x;y=t.y;}
         }
         // The dynamic camera (Settings, the default) frames every action, seen or not
 #ifdef FFT_CHAPTER

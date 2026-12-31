@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """A story battle after Gariland: the descriptor of its route, from the disc's own encounter.
 
-manifest/encounters.json holds what is authored per battle: its door and route, the encounter
-(ENTD) and squad (ATTACK.OUT; "squads": two of them) of the disc, where a unit the event places stands, the slots the
+manifest/encounters.json holds what is authored per battle: its door and route, the encounter (ENTD)
+of the disc (its deployment zones, one or two, are read there too: squads()), where a unit the event places stands, the slots the
 event removes before the battle ("left"), the unit the
 beats watch, the view the scene and the battle open on (nobody hidden: fft-studio visibility; a sequence may have its own), and the sequences of the disc's messages played around and during the battle.
 Everything else is the disc's: jobs, levels, equipment, abilities, tiles, spoils, texts.
@@ -36,6 +36,7 @@ import core_audit
 import extract
 import scene_staging
 import story_text
+import chapter_census
 import surface_data
 import units
 
@@ -44,6 +45,7 @@ MANIFEST = HERE / 'manifest/encounters.json'
 VIEWS = ('v0', 'v1', 'v2', 'v3', 'a', 'i')     # the map's banks, as its shipped route holds them
 # mapbeats.inc MS_*, and the conditions in a sequence's rot byte
 MS_AFTER, MS_FADE, MS_FACE, MS_CHOICE, MS_CUE, MS_LOOK = 1, 2, 16, 32, 64, 128
+MS_TURNS = 128                   # (there too: everyone standing turns to the unit the camera is on)
 MS_FALLS = 64                    # (in the fourth byte, with the view: map_cue.inc)
 ANSWER = {None: 0, 0: 1 << 2, 1: 2 << 2}
 WATCHED = {None: 0, 'up': 1 << 4, 'down': 2 << 4}
@@ -59,6 +61,42 @@ def encounters():
     data = json.loads(MANIFEST.read_text())
     assert data['schema'] == 'FFT_ENCOUNTERS_1'
     return data['encounters']
+
+
+def scenarios(attack):
+    """(event, map, ENTD, first zone, second zone) of the disc's scenarios (ATTACK.OUT) that deploy a squad."""
+    from chapter_census import ATTACK_BASE, SCENARIO_TABLE
+    for o in range(SCENARIO_TABLE - ATTACK_BASE, len(attack) - 23, 24):
+        row = struct.unpack_from('<HB4x3H', attack, o)
+        if not row[0]:
+            return
+        if row[3]:
+            yield row
+
+
+def squads(attack, e):
+    """The deployment zones of encounter e, read in the disc's scenario table (the second field is 0 with one zone):
+    nobody writes in the manifest how many there are."""
+    assert not {'squad', 'squads'} & set(e), (e['name'], 'its zones are the disc\'s: nothing to write')
+    found = {(source, one, two) for _, source, entd, one, two in scenarios(attack) if entd == e['entd']}
+    assert len(found) == 1, (e['name'], 'scenario records', found)
+    source, one, two = found.pop()
+    assert source == source_map(e), (e['name'], "another map's zones", source)
+    return [one, two] if two else [one]
+
+
+def print_zones(attack, wanted):
+    """Every scenario's zones (or the wanted events'): their tiles, their limits, two sides or one."""
+    from flow_assets import deploy_cells
+    for event, source, entd, one, two in scenarios(attack):
+        if wanted and event not in wanted:
+            continue
+        zones = []
+        for k in filter(None, (one, two)):
+            raw = attack[battle.SQUADS + 12 * k:][:12]
+            c = deploy_cells(raw)[1]
+            zones.append(f"{k}: {raw[8]} units on {' '.join(f'{x},{z}' for on, x, z in zip(*[iter(c)] * 3) if on)}")
+        print(f'{event:03X} map {source:03d} ENTD {entd:3d}  {len(zones)} zone{"s"[:len(zones) - 1]}  ' + '  |  '.join(zones))
 
 
 def fields(disc=None, files=None):
@@ -104,10 +142,24 @@ def beats(e, evt):
     return out
 
 
-def script(e):
+def turned(disc_path):
+    """The events that turn everyone to a unit before their first line, as the disc has it: FACE_UNIT
+    (0x53) on a group (0x100 + battle_script_filter_unit_id_by_mode's mode) instead of a unit."""
+    out = set()
+    for event, s in chapter_census.Census(disc_path).scripts.items():
+        for op, a in s['ops']:
+            if op == chapter_census.MESSAGE:
+                break
+            if op == 0x53 and a[3] == 1:
+                out.add(event)
+    return out
+
+
+def script(e, turns=()):
     """MAP_SCRIPT: the watched unit's slot + 1, the count, then 8 bytes a sequence."""
     out = bytes((e.get('watch', -1) + 1, len(e['script'])))
     faces = scene_staging.face_events()
+    cues = []
     for i, s in enumerate(e['script']):
         flags = {'before': MS_FADE if i and s.get('answer') is None else 0,   # (an answer follows its menu at once)
                   'during': MS_CUE, 'after': MS_AFTER | MS_FADE}[s['when']]
@@ -116,11 +168,22 @@ def script(e):
             flags = scene_staging.flags(s['event'], flags, faces)
         # a cue's own condition (map_cue.inc): whose turn (the watched unit's), after the cue before it, his share of HP; its
         # speakers stand
-        cue = (s.get('turn', e['watch']) if s['when'] == 'during' else 0) | (16 if s.get('next') else 0) | s.get('hp', 100) // 25 << 5
-        assert s.get('hp', 25) in (25, 50, 75) and (s['when'] == 'during' or not {'turn', 'next', 'hp'} & set(s))
+        cue = (s.get('turn', e['watch']) if s['when'] == 'during' else 0) | s.get('hp', 100) // 25 << 5
+        assert 'who' in s or not s.get('falls'), 'a beaten speaker is hidden after the battle unless told (who)'
+        assert s.get('hp', 25) in (25, 50, 75) and (s['when'] == 'during' or not {'turn', 'next', 'after', 'hp'} & set(s))
+        follows = 0x8000 if s.get('next') else 0    # the cues it waits for (events), one to four back: bits 15 to 12
+        if s['when'] == 'during':
+            if s.get('answer') != 1:                # (the second answer's shares the bit of the one before it)
+                cues.append(s['event'])
+            for ev in s.get('after', ()):
+                back = len(cues) - 1 - cues.index(ev)
+                assert 1 <= back <= 4, (e['name'], ev)
+                follows |= 1 << 16 - back
         out += struct.pack('>6BH', FIRST_STAGE + i, FIRST_STAGE + i, flags,
-                           (0 if s['when'] == 'during' else s.get('view', e['view'])) | (MS_FALLS if s.get('falls') else 0) | ANSWER[s.get('answer')] | WATCHED[s.get('watched')], cue, s['look'],
-                           sum(1 << k for k in s.get('who', {}).values()))
+                           (0 if s['when'] == 'during' else s.get('view', e['view'])) | (MS_FALLS if s.get('falls') else 0) |
+                           (MS_TURNS if s['when'] == 'after' and s['event'] in turns else 0) | ANSWER[s.get('answer')] | WATCHED[s.get('watched')], cue, s['look'],
+                           sum(1 << k for k in s.get('who', {}).values()) | follows)
+    assert len(cues) <= 7, e['name']                # (st.cue)
     return out
 
 
@@ -207,7 +270,7 @@ def field(f, d, names):
     return [first[k % len(first)][0] for k in range(FIELD_SLOTS)], bytes((len(f['formations']), 0)) + pairs + b''.join(pool)
 
 
-def descriptor(e, raw, d, limit):
+def descriptor(e, raw, d, limit, turns=()):
     body, _ = surface_data.detach_descriptor(raw)
     body = bytearray(body)
     at = {n: 4 + 2 * i for i, n in enumerate(chapter_desc.FIELDS)}
@@ -247,7 +310,7 @@ def descriptor(e, raw, d, limit):
     put('GEN_VAR', bytes(body[get('GEN_VAR'):][:15]) + bytes(var))
     put('UNIT_DEFS', b''.join(defs) + behind)
     put('UNIT_REWARDS', b''.join(spoils))
-    put('MAP_SCRIPT', script(e) if 'script' in e else 0)
+    put('MAP_SCRIPT', script(e, turns) if 'script' in e else 0)
     for name, value in dict(UNIT_COUNT=len(defs), RAMZA=ramza_at, PARTY=1 | 2 | 4 | (8 if behind else 0), WON=e.get('won', 0),
                             LOCATION=e['location'], START=0, UNIT_RAW=0, UNIT_NAMES=0).items():
         put(name, value)
@@ -258,22 +321,28 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('disc', nargs='?', default=str(core_audit.DEFAULT_DISC))
     ap.add_argument('--data', type=Path, default=HERE / 'campaign/data')
+    ap.add_argument('--zones', nargs='*', metavar='EVENT', help='only print the deployment zones: these events (hex), or all')
     args = ap.parse_args()
+    if args.zones is not None:
+        disc, files = extract.disc_files(args.disc)
+        return print_zones(disc.read(*files['EVENT/ATTACK.OUT']), {int(v, 16) for v in args.zones})
     d = battle.Disc(args.disc)
     disc, files = extract.disc_files(args.disc)
-    squads = disc.read(*files['EVENT/ATTACK.OUT'])
+    attack = disc.read(*files['EVENT/ATTACK.OUT'])
+    turns = turned(args.disc)
     for e in encounters() + fields(disc, files):
         raw = (args.data / f"ff{e['map_route']}d.bin").read_bytes()
         source = source_map(e)
-        if 'squads' in e:                               # two squads, each on its side of the map
-            limit = sum(squads[battle.SQUADS + 12 * k + 8] for k in e['squads'])
-            assert len(e['squads']) == 2 and limit <= 5
+        size = lambda k: attack[battle.SQUADS + 12 * k + 8]
+        if 'formations' not in e:                       # one zone, or two, each on its side of the map
+            limit = sum(map(size, squads(attack, e)))
+            assert limit <= 5
         else:
-            limits = {squads[battle.SQUADS + 12 * x['squad'] + 8] for x in e.get('formations', [e])}
+            limits = {size(x['squad']) for x in e['formations']}
             assert len(limits) == 1
             limit = limits.pop()
         terrain, geometry, _ = surface_data.terrain(disc, files, source)
-        body = surface_data.attach_descriptor(descriptor(e, raw, d, limit), surface_data.encode(
+        body = surface_data.attach_descriptor(descriptor(e, raw, d, limit, turns), surface_data.encode(
             terrain, geometry['width'], geometry['height'], with_terrain=True))
         (args.data / f"ff{e['route']}d.bin").write_bytes(bytes(body))
         for s in VIEWS:

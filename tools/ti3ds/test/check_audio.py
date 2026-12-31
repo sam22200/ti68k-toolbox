@@ -218,7 +218,8 @@ def story():
                               ('the Cellar of Sand Mouse', 17, ['music 42', 'music 8', 'music 43', 'music 54', 'music 27']),
                               ("the Thieves' Fort", 18, ['music 42', 'music 10', 'music 43', 'music 76', 'music 27']),
                               ('Lenalia Plateau', 20, ['music 42', 'music 36', 'music 43', 'music 27']),
-                              ('the Windmill Shed', 16, ['music 63', 'music 42', 'music 11', 'music 43', 'music 68', 'music 27'])):
+                              ('the Windmill Shed', 16, ['music 63', 'music 42', 'music 11', 'music 43', 'music 68', 'music 27']),
+                              ('Fort Zeakden', 22, ['music 42', 'music 12', 'music 43', 'music 27'])):
         for _ in range(4):
             emu.keys('SHIFT', gap=200)
         emu.frames(400); listen(); del tunes[:], noises[:]

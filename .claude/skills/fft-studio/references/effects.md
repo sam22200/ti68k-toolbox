@@ -35,6 +35,8 @@ one at the limits).
     re-seeded until the user changes it; a 🌧 ⚡ ❄ badge marks it in the catalogue, the map's
     header and the console (☂ there: its font has no 🌧).
   - A storm draws 66b first, and snow draws 48 first.
+  - Three snows share one slot of the menu: 48 fine, 48b big flakes, 48c wind (user 2026-12-31);
+    looks and cycles in `fft-map-extraction`'s `references/weather.md`.
   - 66b and 77 never go together. 74 (slanted splashes) was removed on 2026-12-15.
 - The cost: an 'area' effect scales by the map's water (or zone ground) in the worst
   160x100 window of its four views against the bench's reference screen; a 'fixed' one is

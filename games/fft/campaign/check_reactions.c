@@ -55,7 +55,7 @@ static void change(u8 who,u8 sid)
     CoreStatusDelta d;memset(&d,0,sizeof d);d.add[sid>>3]=(u8)(0x80>>(sid&7));battle_status_apply(who,&d,0);
 }
 static void impact(void){st.act_t=ACT_HIT;attack_step();}
-static void end_anim(void){st.act_t=(st.gain?ACT_GAIN_END:ACT_END)-1;attack_step();}
+static void end_anim(void){st.act_t=(st.gain?ACT_GAIN_END:ACT_PLAIN_END)-1;attack_step();}
 static u16 choose(u8 kind,u8 flags)
 {
     u16 ab;const u8 *r;

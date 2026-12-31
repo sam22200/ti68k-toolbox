@@ -89,6 +89,9 @@ void battle_units(void)
         const UnitDef *d = &unit_defs[i];
         Unit *u = &st.unit[i];
         u->set = d->set; unit_status_seed(u,0); u->learned = DEF_LEARN(d);
+#ifdef FFT_CHAPTER
+        if (u->gfx == UG_ALGUS && u->team == TEAM_ENEMY) u->statuses.immune[1] |= 64;   // Fort Zeakden: a Knight on the disc, never invited
+#endif
 #ifdef FFT_BATTLE
         u->set2 = 0; u->learned2 = 0;         // a drawn unit takes no second command
 #endif

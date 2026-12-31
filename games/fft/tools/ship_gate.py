@@ -70,7 +70,7 @@ STORY_CHECKS = ['scene-staging-test', 'scene-test', 'scene-pack-test', 'pose-dou
                 'actor-cache-test', 'view-columns-test', 'rain-check-test']
 # Banks a map ship writes (ship.py: ff{p}v0..3 a i d, and the shop's ffsh): moving only these
 # leaves the core and the story battles' banks as they were, so no real-check.
-SHIP_BANK = re.compile(r'^games/fft/campaign/data/ff(sh|[dhjklnquvxy](v[0-3]|[aid]))\.(bin|89y)$')
+SHIP_BANK = re.compile(r'^games/fft/campaign/data/ff(sh|[dhjklnquvxy13](v[0-3]|[aid]))\.(bin|89y)$')
 # The Studio trial's own code: when it moves, every shipped map is trialled again.
 TRIAL_TOOLS = re.compile(r'^games/fft/(studio/trial\.py|tools/ti3ds_(fft|ram|check)\.py)$')
 
@@ -296,7 +296,7 @@ def fast(g, cls, rebuilt, jobs, every=False):
     by_prefix = {e['prefix']: m for m, e in ship.items()}
     maps = set(ship) if every else set(m for m in cls['maps'] if m in ship)
     for n in rebuilt:
-        k = re.match(r'^games/fft/campaign/data/ff([dhjklnquvxy])(v[0-3]|[aid])\.', n)
+        k = re.match(r'^games/fft/campaign/data/ff([dhjklnquvxy13])(v[0-3]|[aid])\.', n)
         if k and k.group(1) in by_prefix:
             maps.add(by_prefix[k.group(1)])
     core = [n for n in rebuilt if not SHIP_BANK.search(n)]

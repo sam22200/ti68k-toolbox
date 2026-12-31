@@ -121,6 +121,12 @@ the ROM-call table, never touch it. With `-mregparm=5` (our default) and no expl
 scalar arguments arrive in d0, d1, d2 in order and pointers in a0, a1 (checked in the caller's asm),
 the rest on the stack. Use explicit `asm("%reg")` bindings anyway.
 
+- **The assembler never says that a `.s` branch is too far (verified, 2026-12-31).** Past 127 bytes it wraps the
+  offset and jumps backwards: no error, no warning, an Address Error much later (FFT's snow: `bmi.s 8f`
+  at 128 bytes after eight bytes were added to the loop). Write `.w`, or `jmi`/`jra` and let it choose,
+  for any branch over half a loop. FFT's `tools/module.py` `short_branches` refuses such a module:
+  it assembles the code twice, `.s` as written and free, and compares the sizes.
+
 ## 3. 68000 costs for hand optimisation (cycles, no wait states)
 
 | Instruction | Cycles | Note |

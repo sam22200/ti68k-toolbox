@@ -399,6 +399,9 @@ static int game_frame(FxJob *j, int *budget)
     return -1;
 }
 
+/* the strip over the pause that says who turns into a crystal (menu_help.inc loot_draw): never filmed, the
+   window behind or the Studio's picture shows there */
+#define LOOT_STRIP 11
 static void shoot(FxJob *j)
 {
     static uint8_t lcd[EMU_LCD_W * EMU_LCD_H];
@@ -408,7 +411,7 @@ static void shoot(FxJob *j)
     int levels, u, v;
     emu_lcd(lcd, &levels);
     if (levels < 1) levels = 1;
-    for (v = 0; v < EMU_LCD_H; v++) {
+    for (v = LOOT_STRIP; v < EMU_LCD_H; v++) {
         int y = x->py + v;
         if (y < 0 || y >= f->h) continue;
         for (u = 0; u < EMU_LCD_W; u++) {

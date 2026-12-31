@@ -420,6 +420,20 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #define GAIN_N 9
 #define ACT_END (ACT_HIT + 28)
 #define ACT_GAIN_END (ACT_HIT + 54)
+// An action that also changed its own user -- Night Sword's HP, Dark Sword's MP come back, Wish's
+// HP are given: once the target's number has been read (BACK_T) the camera returns to
+// the user and only then does the user's number land, before the EXP (the user, 2026-12-31:
+// about a second and a half between the two; three, then two, were too long). Two bits of W->num_ok, cleared by act_start: one test each for the resident code.
+#define NUM_SELF 16                     // set by the commits, cleared once the user's number is out
+#define NUM_BACK 8                      // set from BACK_T on (numbers.inc): the camera on the user
+#define BACK_T (ACT_HIT + 20)
+#define SELF_T (ACT_HIT + 33)
+#define SELF_END (SELF_T + NUM_T)
+#ifdef FFT_CHAPTER
+#define ACT_PLAIN_END (W->num_ok & (NUM_SELF | NUM_BACK) ? SELF_END : ACT_END)
+#else
+#define ACT_PLAIN_END ACT_END
+#endif
 // The level-up cheer (battle_unit_set_level_up_animation: SEQ animation 0x1c on land, the
 // same in TYPE1/2/3): from the "LvUp" on, the user plays it once at the source's pace,
 // CHEER_N frames, and the action ends after it (ACT_LVUP_END) instead of ACT_GAIN_END.
@@ -430,9 +444,9 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #define ACT_LVUP_END (CHEER_T + CHEER_N)
 #define CHEER_UP 12                     // the blow frame's first clock, and the next one's
 #define CHEER_DOWN 34
-#define ACT_REWARD_END (st.gain ? st.lvup ? ACT_LVUP_END : ACT_GAIN_END : ACT_END)
+#define ACT_REWARD_END (st.gain ? st.lvup ? ACT_LVUP_END : ACT_GAIN_END : ACT_PLAIN_END)
 #else
-#define ACT_REWARD_END (st.gain ? ACT_GAIN_END : ACT_END)
+#define ACT_REWARD_END (st.gain ? ACT_GAIN_END : ACT_PLAIN_END)
 #endif
 
 // M_BROWSE: the cursor free (enemies' turns, or the player looking around); M_MENU: the

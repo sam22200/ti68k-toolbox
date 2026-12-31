@@ -255,7 +255,8 @@ def main():
         by = {r['map']: r for r in v['maps']}
         assert by[22]['state'] == by[56]['state'] == 'shipped' and by[22]['pack'] == 'I'
         assert 'cascade' in by[83]['tags'] and by[83]['effort']['level'] == 'long'
-        assert by[v['next']]['pack'] == 'I' and by[v['next']]['state'] == 'todo'
+        todo = [p for p, _ in cat.PACKS if any(r['pack'] == p and r['kind'] in cat.CAMPAIGN and r['state'] == 'todo' for r in v['maps'])]
+        assert by[v['next']]['pack'] == todo[0] and by[v['next']]['state'] == 'todo'
         assert by[62]['kind'] == 'scene' and not by[62]['ripper'] and by[74]['ripper'] and by[28]['ripper']
         assert v['total']['maps'] == sum(r['kind'] in cat.CAMPAIGN and bool(r['pack']) for r in v['maps'])
         cat.set_progress(83, 'wip', 'claude', 'test')

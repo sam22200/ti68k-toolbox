@@ -23,7 +23,11 @@ static void skill_extra(void)
     Unit *a=&st.unit[st.atk],*t=&st.unit[st.tgt];
     if(st.abil==NO_ABIL)return;
     b=&abilities[st.abil];
-    if(b->flags&AF_DRAIN){u16 n=st.dmg; if(n>a->max_hp-a->hp)n=a->max_hp-a->hp; a->hp+=n;}
+    if(b->flags&AF_DRAIN){u16 n=st.dmg; if(n>a->max_hp-a->hp)n=a->max_hp-a->hp; a->hp+=n;
+#ifdef FFT_CHAPTER
+        W->num_ok|=NUM_SELF;
+#endif
+    }
     if(b->flags&AF_AREA){
         u8 i;
         // Cross-shaped Stasis Sword splash, including allies (no team filtering).
@@ -174,6 +178,7 @@ static u8 action_commit(void)
     }
 #ifdef FFT_CHAPTER
     skill_extra();
+    if(st.abil==REACTION_SPLIT||st.self)W->num_ok|=NUM_SELF;
     if(kind==AB_DAMAGE&&!redirected)reaction_damage(st.tgt,st.dmg);
 #endif
     action_rewards(kind==AB_DAMAGE&&!ut->hp);

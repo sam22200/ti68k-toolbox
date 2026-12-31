@@ -42,7 +42,7 @@ TILES_MAX = 255
 # Lenalia Plateau (on the way, its own battle after the reed flute, flag 21) and Zeklaus Desert, the Cellar of Sand Mouse's place, after
 # Dorter's hut (flag 10), Igros again after the scene that follows the cellar (flag 14), Fovoham Plains,
 # the Windmill Shed's place, after Lenalia Plateau's battle (event 043, flag 22), itself after the reed flute at Mandalia Plains (event 03C, flag 21), after the scene Igros plays once more (event 038,
-# then the residence at dusk, 03A, flag 20) when the Thieves' Fort and the residence are over (flag 18), the fort itself shown by Igros's scene before (event 02D, flag 15).
+# then the residence at dusk, 03A, flag 20) when the Thieves' Fort and the residence are over (flag 18), Fort Zeakden once the Windmill's room (event 04C, flag 12) is over, the Thieves' Fort itself shown by Igros's scene before (event 02D, flag 15).
 # Per location: the story flag + 1 that shows it, the door its story starts by (the FP_FROM_MAP
 # step of campaign/packages/chapter-01.json: a deployment's or a battle's argument, 25500 + a
 # scene's number; 0 none) and the flag + 1 that story sets (then the location is a town or a
@@ -50,7 +50,7 @@ TILES_MAX = 255
 STORY = [(6, 2, 200, 2), (6, 2, 25516, 4), (24, 2, 1000, 3), (2, 5, 25518, 6), (26, 7, 1200, 8), (9, 8, 1400, 9),
          (28, 10, 1700, 13), (29, 10, 0, 10), (2, 14, 25526, 15), (17, 15, 1800, 16), (2, 18, 25529, 19),
          (24, 20, 25531, 21), (29, 21, 2000, 22),
-         (25, 22, 25523, 11)]
+         (25, 22, 25523, 11), (15, 12, 2200, 23)]
 SCALES = {'100': (1, 1), '75': (3, 4), '67': (2, 3)}
 MAP_SCALE = SCALES['67']
 

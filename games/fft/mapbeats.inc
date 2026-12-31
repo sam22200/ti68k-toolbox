@@ -99,10 +99,12 @@ static void map_resume(void)                    // a cue is over: the battle whe
 
 static void map_skip(void)                      // to the battle, or after it to the end
 {
+    u8 stage=st.open_fade&&st.open_fade<9?st.open_next:st.open_stage;
     if (HAS_MAP_SCRIPT) {
         const u8 *s = map_seq(st.open_stage);
         if (s && s[2] & MS_CUE) { map_resume(); return; }
-        if (!(st.cue & 1) && s && !(s[2] & MS_AFTER))   // never past a choice: to its line
+        s = map_seq(stage);                     // (faded out: from the one it goes to, past an answered choice)
+        if (s && !(s[2] & MS_AFTER))            // never past a choice: to its line
             for (; (s = map_next(s, 0)) != RT_NULL; s += 8) if (s[2] & MS_CHOICE) {
                 map_stage(s[0]);
                 while (st.open_beat + 2 < OPENING_BEATS &&
@@ -112,7 +114,6 @@ static void map_skip(void)                      // to the battle, or after it to
             }
     }
     {
-    u8 stage=st.open_fade&&st.open_fade<9?st.open_next:st.open_stage;
     const u8 *s = map_seq(stage);
     map_transition(stage==OPEN_DONE||(s && s[2]&MS_AFTER)?OPEN_DONE:OPEN_PLAY);
     }
@@ -128,7 +129,7 @@ static void map_choose(const u8 *s)             // the choice's keys: only an an
 {
     if (input_pressed(K_UP | K_DOWN)) st.open_seen = (u16)(3 - st.open_seen);
     if (!input_pressed(K_A | K_ENTER)) return;
-    st.cue = (u8)((st.cue & ~3) | 1 | (st.open_seen - 1) << 1);
+    st.cue = (u8)((st.cue & ~1) | (st.open_seen - 1));
     if (st.open_seen == 1) W->goal = RT_NULL;   // the first: the named objective is given up
     st.open_seen = 0;
     map_leave(s);
@@ -195,6 +196,8 @@ static u8 map_step(void)
         if (W->f2f_beat != st.open_beat) f2f_want(F2F_DUE | 1);   // a new line, or the box moved
         else f2f_glide();
     }
+    if (s && s[3] & MS_TURNS && s[2] & MS_AFTER && (u16)(st.open_clock - TURNS_AT) < NUNIT)   // one after the other, as the source's
+        f2f_want((u8)(F2F_DUE | F2F_TURN | (W->f2f_on & 1)));
     if (input_pressed(K_B) && !MAP_ASKS(s)) { map_skip(); return 1; }
     if (opening_beat()[2]) {
         if (st.open_clock >= opening_beat()[2]) map_advance();

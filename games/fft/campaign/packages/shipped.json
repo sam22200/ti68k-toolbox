@@ -36,6 +36,23 @@
    "before": "ripped"
   },
   {
+   "map": 49,
+   "name": "Fort Zeakden",
+   "chapter": 1,
+   "band": 21,
+   "prefix": "1",
+   "location": null,
+   "keep": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "at": "2026-12-31T11:56:00-06:00",
+   "by": "claude",
+   "before": "ripped"
+  },
+  {
    "map": 72,
    "name": "Fovoham Plains",
    "chapter": 1,

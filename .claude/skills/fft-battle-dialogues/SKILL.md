@@ -51,6 +51,14 @@ the original then pans from one speaker to the next with FOCUS, wherever they st
   whose speaker is KO and who raises herself to talk (SPRITE_MOVE jerks before her line, then down again).
 - No `split`, `who` alone: the camera glides from speaker to speaker. Never for two people who answer each other from
   afar (the user, 2026-12-28).
+- **Everyone turns to the one who will talk** (the user, 2026-12-31: as the original after most battles). Nothing to
+  write: `story_encounter.turned` reads the disc for a FACE_UNIT (0x53) on a group before the first line, and sets
+  `MS_TURNS` on that `after` sequence; the units standing turn to the `look` slot one after the other once the picture is
+  back (`TURNS_AT`). The original turns by sixteenths and rests on any of them, with five standing pictures (sheet
+  frames 3 front, 2 three-quarter front, 1 profile, 8 three-quarter back, 7 back); the TI has the two three-quarter
+  ones and their mirrors, the three others are proposed (~18 KB for 38 bodies).
+- An enemy who talks after the battle must be in `who`, a single speaker too: the others are hidden
+  (`opening_after`). The build refuses `falls` without it.
 
 ## 3. Check it with the speakers moved
 

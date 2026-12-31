@@ -30,7 +30,7 @@ function trials, not a full original action/menu/AI/recruitment playthrough.
   That is what keeps the unique enemies out of the roster: every job 1 to 73 is immune, so 73 of
   the story battles' 74 unique enemies are (Miluda, Wiegraf and the bosses included). The one
   exception is Algus at Fort Zeakden (scenario 04E, ENTD 191), an ordinary Knight (job 76) on
-  the disc: his battle, not built yet, must set `u->statuses.immune[1]|=64` on him. Generic
+  the disc: `unit_setup.inc` sets `u->statuses.immune[1]|=64` on him. Generic
   enemies can be invited; monsters too, with Monster Talk.
 - Charm changes the current camp and forces AI. It preserves the initial camp,
   lasts32 clock ticks, refreshes to32 when inflicted again and restores the

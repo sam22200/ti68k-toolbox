@@ -25,6 +25,7 @@ static void f2f_glide(void)              // each half glides to its camp (a quar
 #define F2F_DUE 0x80
 #define F2F_BEGIN 0x40
 #define F2F_CUE 0x20                     // a cue's line, one camera: cue_line
+#define F2F_TURN 0x10                    // MS_TURNS: the next unit turns to the one who will talk
 // The camera that shows a unit (MS_LOOK) above the dialogue box or under it.
 static void map_look(u8 i, s16 *x, s16 *y)
 {
@@ -168,6 +169,13 @@ static u8 f2f_aim(void)                  // this line's cameras into W->f2f_to; 
 // the camera's aim is on him (f2f_to[2..3]; the beats glide there). The speakers' own faces in the
 // battle are kept in st.open_next (no fade in a cue), two bits each, the lowest slot last in, for
 // map_resume.
+static void unit_faces(u8 i, u8 to)
+{
+    Unit *u = &st.unit[i], *v = &st.unit[to];
+    s16 dx = v->x - u->x, dz = v->z - u->z;
+    if (abs(dx) > abs(dz)) u->face = dx > 0 ? 0 : 1; else u->face = dz > 0 ? 2 : 3;
+}
+
 static void cue_line(u8 begin)
 {
     const u8 *b = opening_story + RD16(opening_story + 2, st.open_beat);
@@ -179,11 +187,7 @@ static void cue_line(u8 begin)
     } else last = f2f_last();                           // (the box moved on the first line: no one yet)
     W->f2f_beat = st.open_beat;
     if (!W->f2f_on) map_look(who ? who - 1 : map_seq(st.open_stage)[5], &W->f2f_to[2], &W->f2f_to[3]);
-    if (who && last && last != who) {
-        Unit *u = &st.unit[who - 1], *v = &st.unit[last - 1];
-        s16 dx = v->x - u->x, dz = v->z - u->z;
-        if (abs(dx) > abs(dz)) u->face = dx > 0 ? 0 : 1; else u->face = dz > 0 ? 2 : 3;
-    }
+    if (who && last && last != who) unit_faces(who - 1, last - 1);
 }
 
 // The view that shows the most of a sequence's speakers, the current one unless another shows more
@@ -192,7 +196,7 @@ static void cue_line(u8 begin)
 static u8 map_view(const u8 *s)
 {
     const u8 *t = cdesc + CD(MOVE_SEEN);
-    u16 who = RD16(s, 3);
+    u16 who = RD16(s, 3) & WHO_SLOTS;
     u8 n[4] = { 0, 0, 0, 0 }, i, q, r, best = st.rot;
     if (!who && s[2] & (MS_CUE | MS_AFTER)) who = (u16)(1U << s[5]);   // one speaker: the camera's
     if (t == cdesc || !(s[2] & (MS_LOOK | MS_CUE))) return best;
@@ -212,6 +216,12 @@ static void f2f_due(void)
 {
     u8 how = W->f2f_on, begin = how & F2F_BEGIN,
         told = BEAT_WHO(opening_story + RD16(opening_story + 2, st.open_beat));
+    if (how & F2F_TURN) {
+        u8 i = (u8)(st.open_clock - TURNS_AT), to = map_seq(st.open_stage)[5];
+        if (i != to && st.unit[i].hp) unit_faces(i, to);
+        W->f2f_on = how & 1;
+        return;
+    }
     if (begin) {
         const u8 *s = map_seq(st.open_stage);
         u8 v = (u8)((map_view(s) - st.rot) & 3);

@@ -51,15 +51,15 @@ In the game without the split they need: none.
 | 04A | 046 Windmill Shed | Ramza's turn | Ramza, Wiegraf | on a unit | **fight** | VS if off screen |
 | 04B | 046 Windmill Shed | Wiegraf at 25 % HP or less | Wiegraf, Ramza | on a unit | **fight** | VS if off screen |
 | 04F | 04E Fort Zeakden | before the battle | Golagros (placed), Zalbag, Ramza (placed), Delita (placed), Teta (placed), Algus, Hokuten Knight (placed) | set | start |  |
-| 050 | 04E Fort Zeakden | Ramza's turn | Ramza, Algus | on a unit | **fight** |  |
-| 051 | 04E Fort Zeakden | Algus's turn | Algus, Ramza | on a unit | **fight** |  |
-| 052 | 04E Fort Zeakden | Ramza's turn | Ramza, Algus | on a unit | **fight** |  |
-| 053 | 04E Fort Zeakden | Algus's turn | Algus, Ramza | on a unit | **fight** |  |
-| 054 | 04E Fort Zeakden | Algus's turn | Algus, Ramza | on a unit | **fight** |  |
-| 055 | 04E Fort Zeakden | Delita's turn | Delita | on a unit | fight, alone |  |
-| 056 | 04E Fort Zeakden | Algus's turn | Algus, Delita | on a unit | **fight** |  |
-| 057 | 04E Fort Zeakden | Delita at 50 % HP or less, Ramza's turn | Ramza, Delita | on a unit | **fight** |  |
-| 058 | 04E Fort Zeakden | Algus KO | Algus | on a unit | fight, alone |  |
+| 050 | 04E Fort Zeakden | Ramza's turn | Ramza, Algus | on a unit | **fight** | VS if off screen |
+| 051 | 04E Fort Zeakden | Algus's turn | Algus, Ramza | on a unit | **fight** | VS if off screen |
+| 052 | 04E Fort Zeakden | Ramza's turn | Ramza, Algus | on a unit | **fight** | VS if off screen |
+| 053 | 04E Fort Zeakden | Algus's turn | Algus, Ramza | on a unit | **fight** | VS if off screen |
+| 054 | 04E Fort Zeakden | Algus's turn | Algus, Ramza | on a unit | **fight** | VS if off screen |
+| 055 | 04E Fort Zeakden | Delita's turn | Delita | on a unit | fight, alone | VS if off screen |
+| 056 | 04E Fort Zeakden | Algus's turn | Algus, Delita | on a unit | **fight** | VS if off screen |
+| 057 | 04E Fort Zeakden | Delita at 50 % HP or less, Ramza's turn | Ramza, Delita | on a unit | **fight** | VS if off screen |
+| 058 | 04E Fort Zeakden | Algus KO | Algus | on a unit | fight, alone | one camera |
 
 ## Chapter 2
 

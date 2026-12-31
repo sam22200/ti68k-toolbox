@@ -95,15 +95,13 @@ Start and returns with Cross; L1/R1 selects roster members. Cursor pyramids and
 the orientation arrow also appear with a single squad, so they must not be
 treated as proof of a second area. The original has four25-cell squad buffers.
 
-The active native deployments are the staged battles' (below). The Cellar of Sand Mouse (027, 2026-12-28) is the first
-with two squads: [ALPHA] on the first's panel goes to the second, [ESC] comes back, the grids sliding up or down
+The active native deployments are the staged battles' (below). How many zones each has, their tiles and their
+limits are read from that table at each build (`tools/story_encounter.py`, `squads`; `--zones` prints them): nothing
+is written in the manifest. The Cellar of Sand Mouse (027) and Fort Zeakden (04E) have two:
+[ALPHA] on the first's panel goes to the second, [ESC] comes back, the grids sliding up or down
 (the original slides them sideways). Two stacked boxes, 1 over 2, show which is on screen, the arrow which way
-the other lies (`deploy_squads`, `deploy_swap_slide`; `make deploy-test`); one squad alone shows none of it. Later encounters must add
-their own grids/world coordinates, per-squad capacities, upper-level bits and
-unique assignments across groups. Do not clone the Gariland grid, silently
-discard units to fit five saved slots, or add inactive area-switch controls here.
-This is a source-verified future content/core requirement, not implemented
-multi-area gameplay or a played MAP034 encounter.
+the other lies (`deploy_squads`, `deploy_swap_slide`; `make deploy-test`); one squad alone shows none of it. Skill
+`fft-story-battle`. A zone on an upper level (byte 6) is not handled yet.
 
 ## Results and aftermath
 
@@ -216,7 +214,8 @@ the engine names a battle: `STAGED` (`fft.c`) is the descriptor's PARTY bit 2.
   during (`MS_CUE`, once each, as the watched unit's turn starts or once it is KO). Conditions:
   the answer given, the watched unit standing or KO. The words are the disc's own events.
 - **A cue's own condition** (the Windmill Shed, 2026-12-28; the sequence's fifth byte): `turn`, the slot whose
-  turn it waits for (absent: the watched unit's); `next`, once the cue before it was played; `hp`, that unit's
+  turn it waits for (absent: the watched unit's); `after`, the events of the cues it follows
+  (one to four back; `next`, the one before it), seven cues at most; `hp`, the `look` unit's
   share of HP or less, in quarters (absent: any; 4 x HP <= 3 x max for 75 %: within 2 % of the source's rounding). `who` names
   its speakers' slots: they must stand, and the camera goes to each; with `split`, one still camera when the
   speaker and the one he answers are on the screen together, the split when they are not
@@ -248,4 +247,6 @@ the engine names a battle: `STAGED` (`fft.c`) is the descriptor's PARTY bit 2.
 - **`never`**: items left out of an enemy's random draw. A slot holds two candidates, and the Windmill's
   knight has three accessories in the source (the third, id 201, is left out). Read only for a draw of
   more than two items (`story_encounter.candidates`).
-- The choice is not saved: it only lives in the battle (`st.cue`), nothing later reads it yet.
+- The choice lives in the battle (`st.cue` bit 0); Mandalia's second answer (Algus saved first) is kept by the save,
+  story flag 24 (`SAVE_ANSWER`, `save.inc`), and Fort Zeakden's battle has a line for each. A save made after Mandalia
+  before 2026-12-31 reads as the first answer.

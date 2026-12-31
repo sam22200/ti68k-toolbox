@@ -49,7 +49,12 @@ static u8 batch_commit(CastBatch *b)
     }
     // The presentation starts on the last victim it SHOWS, not on a KO body it walked last
     // (W->area_impact.dead, batch_prepare.inc; 3DS bug 4e10bc4e): the commit is done.
-    if(b==&W->cast&&(W->area_impact.dead>>st.tgt&1)&&(bit=b->mask&~W->area_impact.dead)){
+    // Nor on the caster a drain pays back (cast_return.inc): on the one it was taken from.
+    bit=b->mask&~W->area_impact.dead;
+    if(b->victim[b->actor].effect&EFFECT_RETURN&&magic_transfer_formula(abilities[b->ability].formula)&&b==&W->cast){
+        W->num_ok|=NUM_SELF;bit&=(u16)~((u16)1<<b->actor);
+    }
+    if(b==&W->cast&&bit&&!(bit>>st.tgt&1)){
         const CastVictim *v;
         for(i=15;!(bit&0x8000);i--)bit<<=1;
         v=&b->victim[i];st.tgt=i;st.hit=v->hit;st.dmg=v->amount;st.effect_kind=v->effect;

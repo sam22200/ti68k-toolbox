@@ -95,7 +95,7 @@ They are references for a new look, not approved designs.
   28-30 and Fort Zeakden 49 set SNOW (decoded 2026-12-20, `mapstudio.gns_snow`); with a strength
   of 2-4, Fort Zeakden's battle snows. The Studio seeds each record's `weather` from both
   (`mapstudio.forced_weather`) and its Météo default from it: rain 77, storm and strong storm
-  66b, snow 48 (`FORCED_FX`, user 2026-12-19), with a badge 🌧 ⚡ ❄ in the lists. The Scene
+  66b, snow 48 (`FORCED_FX`, user 2026-12-19; 48b and 48c are a choice, never a default), with a badge 🌧 ⚡ ❄ in the lists. The Scene
   Studio applies the same rule to scenes (`scenestudio.scene_weather`, census strength from
   `tools/forced_weather.py`, events' 0x3C WEATHER included: SCENE_STUDIO.md).
 - **Particles** (`battle_map_init_weather_particles`): snow is 64 flakes, rain 32 pairs of
@@ -137,9 +137,28 @@ As for water, each is proposed in two or three looks with their cycles before an
 coded. A 2D loop drawn over the view (sails turning, smoke puffs) costs no depth.
 
 ## The Studio's surface catalogue: our own effects, not the disc's
+## Snow: three looks, one of them the plain default
+
+| id | name | look | cycles a frame, still / panning |
+|---|---|---|---|
+| 48 | Neige fine | 45 one-pixel flakes, one in two while the map scrolls | 53.8k / 32.5k |
+| 48b | Neige à gros flocons | 50 flakes in three sizes, the big ones fall faster, no wind | 63.3k / 66.5k |
+| 48c | Neige et vent | 32 flakes in three sizes, blown to the left (46 at first: "garde le moins 30%", the user) | 47.2k / 48.1k |
+
+- The user picked 48b and 48c among four variants on 2026-12-31 ("les mieux c'est A et C"); A is 48b,
+  C is 48c. They stay on the map: a flake keeps its place on the ground while the camera moves, and
+  every flake is drawn during a pan.
+- Colour (the user, the same day, after a black corner then a light grey one everywhere): **white on the
+  map, even where the map is white and the flake cannot be seen; light grey only in the void around the
+  map**. No outline, no shadow. The view's depth masks tell, at the flake's middle: ~10k cycles for all.
+- Code: `surface_fx.inc`, `fx_flakes(t, wind)`: four passes, one a size, each a lattice of flakes
+  drawn by one asm loop (`surf_flakes`, its C is the PC's).
+- The planes stop at row 99 in the campaign (`RT_DRAW_ROWS` 100): the loop cuts a flake there. Only
+  the right side has hidden bytes to spill into.
+
 
 `MOD_SURF` (`games/fft/surface*.inc`, `campaign/SURFACE_FX.md`) draws the Studio's Eau and
-Météo menus (`studio/effects.py`): water textures and life, smoke, snow (48, 49) (mist and wind removed 2026-12-18),
+Météo menus (`studio/effects.py`): water textures and life, smoke, snow (48, 48b, 48c, 49) (mist and wind removed 2026-12-18),
 and since 2026-12-12 the creatures and sky of ids 54-74 (water bugs, frog, reeds, marsh, sun on
 the water, drifting branch, fireflies, birds and their shadows, cloud shadow, ripples or dust
 under the steps, the slanted storm and its own whole-screen flash, light shafts, crows,

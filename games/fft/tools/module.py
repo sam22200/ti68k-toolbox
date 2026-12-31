@@ -138,6 +138,19 @@ MOD_CONFIG = int(re.search(r'#define MOD_CONFIG (\d+)', _FFT_H)[1])
 PER_MODULE[MOD_CONFIG] = ['-DFFT_SURFACE']   # (the DEBUG page's Surface row, config.inc since 2026-12-14)
 
 
+def short_branches(source, asm, d):
+    """The assembler wraps a `.s` branch over 127 bytes without a word (the snow's `bmi.s`, 2026-12-31: it
+    jumped back into data, an Address Error seconds later). The same code with the branches left to its
+    own choice must have the same size."""
+    size = lambda s, o: (run('m68k-coff-tigcc-as', '-m68000', s, '-o', o),
+                         run('m68k-coff-tigcc-objdump', '-h', o).split('.text')[1].split()[0])[1]
+    free = d / 'free.s'
+    free.write_text(re.sub(r'\bb(ra|sr|hi|ls|cc|cs|ne|eq|vc|vs|pl|mi|ge|lt|gt|le)\.s\b',
+                           lambda m: 'jbsr' if m[1] == 'sr' else 'j' + m[1], asm.read_text()))
+    if size(asm, d / 'as.o') != size(free, d / 'free.o'):
+        sys.exit('%s: a .s branch is over 127 bytes away' % source)
+
+
 def module(source, k, d):
     src = Path(source).resolve()
     asm, obj, img = d / 'm.s', d / 'm.o', d / 'm.img'
@@ -152,6 +165,7 @@ def module(source, k, d):
     if k == MOD_SURF and extra is PER_MODULE[MOD_SURF] and '-DSURF_PART=0' in extra:
         asm.write_text(surf_cold(asm.read_text()))
     run('tigcc', '-c', '-o', obj, asm)
+    short_branches(source, asm, d)
     heads = run('m68k-coff-tigcc-objdump', '-h', '-r', obj)
     sizes = {n: int(v, 16) for n, v in re.findall(r'^\s*\d+\s+(\S+)\s+([0-9a-f]+)', heads, re.M)}
     if any(v for n, v in sizes.items() if n != '.text') or 'RELOCATION RECORDS' in heads:

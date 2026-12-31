@@ -2,7 +2,8 @@
 // its curves at 0x80067bac in BATTLE.BIN): the units first, the tens three frames later, the
 // hundreds three after. Each digit grows from half its size to full in three game frames, dips
 // once to 7/8 and stays. The original scales about a point 48 pixels over the feet for a loss,
-// so a digit comes DOWN, and about one 16 pixels over them for a gain, so it comes UP.
+// so a digit comes DOWN, and about one 16 pixels over them for a gain, so it comes UP. Here
+// both come down: from below, the units crossed the marker over the unit's head.
 // Four-pixel digits cannot be scaled: only the travel of their centre is kept, 24 * (1 - zoom)
 // source pixels at the port's 4:7. One game frame here is one of the original's.
 #define NUM_STEP 3                      // frames between two digits
@@ -57,7 +58,7 @@ static u8 number_land(u32 *out, const u32 *g, u8 cells, u8 t, u8 crit, s16 *top)
 {
     const s8 *travel = num_travel[crit != 0];
     u32 *o = out + NUM_TALL, from = 0xffffffffUL >> (u16)(4 * cells - 3);
-    s16 gain = NUM_GAIN(g) ? 0 : -1, low = NUM_FAR, high = -NUM_FAR;
+    s16 low = NUM_FAR, high = -NUM_FAR;
     do *--o = 0; while (o != out);
     out += NUM_FAR;
     if (cells > 3) cells = 3;
@@ -71,10 +72,10 @@ static u8 number_land(u32 *out, const u32 *g, u8 cells, u8 t, u8 crit, s16 *top)
         register const s8 *a2 asm("a2") = travel;
         asm volatile(
             "movem.l %%d3-%%d7/%%a3-%%a6,-(%%sp);"
-            "move.w %3,%%d7; move.w %4,%%a5; move.w %5,%%a6; clr.l -(%%sp);"  // low, high; (sp): seen
+            "move.w %3,%%a5; move.w %4,%%a6; clr.l -(%%sp);"  // low, high; (sp): seen
             "0: subq.w #1,%%d2; bne.s 1f; moveq #-1,%%d0;"      // the last cell: all the rest
             "1: moveq #0,%%d3; cmp.w #5,%%d1; bcc.s 2f; move.b (%%a2,%%d1.w),%%d3; ext.w %%d3;"
-            "2: eor.w %%d7,%%d3; sub.w %%d7,%%d3;"              // from above unless gained
+            "2: neg.w %%d3;"              // from above
             "cmp.w %%a5,%%d3; bge.s 3f; move.w %%d3,%%a5;"
             "3: cmp.w %%a6,%%d3; ble.s 4f; move.w %%d3,%%a6;"
             "4: move.l (%%sp),%%d4; eor.l %%d0,%%d4; move.l %%d0,(%%sp);"
@@ -84,7 +85,7 @@ static u8 number_land(u32 *out, const u32 *g, u8 cells, u8 t, u8 crit, s16 *top)
             "tst.w %%d2; beq.s 6f; subq.w #3,%%d1; bcc.s 0b;"
             "6: addq.l #4,%%sp; move.w %%a5,%%d0; move.w %%a6,%%d1;"
             "movem.l (%%sp)+,%%d3-%%d7/%%a3-%%a6"
-            : "+d"(d0), "+d"(d1), "+d"(d2) : "ad"(gain), "i"(NUM_FAR), "i"(-NUM_FAR), "a"(a0), "a"(a1), "a"(a2)
+            : "+d"(d0), "+d"(d1), "+d"(d2) : "i"(NUM_FAR), "i"(-NUM_FAR), "a"(a0), "a"(a1), "a"(a2)
             : "cc", "memory");
         low = (s16)d0; high = (s16)d1;
     }
@@ -95,7 +96,7 @@ static u8 number_land(u32 *out, const u32 *g, u8 cells, u8 t, u8 crit, s16 *top)
             s16 d = t < NUM_LANDS ? travel[t] : 0;
             u8 r;
             if (!--cells) from = 0xffffffffUL;
-            d = (s16)((d ^ gain) - gain);           // from above unless gained
+            d = (s16)-d;                            // from above
             if (d < low) low = d;
             if (d > high) high = d;
             for (r = 1; r < NUM_ROWS - 1; r++) out[d + r] |= g[r] & (from ^ seen);

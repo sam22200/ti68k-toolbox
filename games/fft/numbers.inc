@@ -47,8 +47,11 @@ static void make_number(u8 k, const char *s)
 // goes black: what tells an MP number from an HP one at a glance, a drain shows both at once),
 // NUM_DIGITS an amount of HP or MP landing digit by digit (number_land.h; anything else rises
 // whole), NUM_MP with its "MP", as wide as (NUM_MP >> 4), NUM_CRIT a critical's.
+// A gain ('+') rises whole, except what an action gives its own user (NUM_FALL): it lands as a
+// loss does, from above, so no digit crosses the marker over the unit's head.
 #define NUM_INV 1
 #define NUM_CRIT 2
+#define NUM_FALL 4
 #define NUM_DIGITS 0x40
 #define NUM_MP 0xA0
 // glyph `g`, `t` frames old, centred on x over the height y. The opaque area is the glyph
@@ -58,7 +61,7 @@ static void number_show(const u32 *g, u8 width, u8 how, u8 t, s16 x, s16 y)
     u32 rows[NUM_TALL], mask[NUM_TALL], halo[NUM_TALL];
     RtSprite s;
     s.w = 32; s.h = NUM_ROWS;
-    if (!(how & NUM_DIGITS) || NUM_GAIN(g)) y -= t < NUM_RISE ? t : NUM_RISE;
+    if (!(how & NUM_DIGITS) || (NUM_GAIN(g) && !(how & NUM_FALL))) y -= t < NUM_RISE ? t : NUM_RISE;
     else {
         y -= NUM_RISE;
         if (t < NUM_LANDED) {
@@ -76,21 +79,41 @@ static void number_show(const u32 *g, u8 width, u8 how, u8 t, s16 x, s16 y)
 // user earned from ACT_HIT + GAIN_T ("LvUp" for a level up) and its JP from ACT_HIT + JP_T
 // above the user. num_ok's high bits keep NUM_DIGITS and NUM_MP with the target's glyph
 // (cleared with its bit 0).
+// slot k's glyph over the unit i, `dy` rows lower.
+static void __attribute__((noinline)) number_over(u8 i, u8 k, u8 how, u8 t, s16 dy)
+{
+    Feet f = unit_feet(st.rot, i);
+    number_show(W->num[k][0], W->num_w[k], how, t, f.x - st.camx, f.y - st.camy - UNIT_FOOT - 6 + dy);
+}
+#ifdef FFT_CHAPTER
+// What the action did to its own user (NUM_SELF, fft.h), after the target's number: the HP
+// drained (an undead's burn instead: battle_formula_apply_hp_absorption.c), Damage Split's half,
+// Wish's HP given. A gain has its '+', a loss none, as everywhere.
+static void number_back(u8 t)
+{
+    if (W->num_ok & NUM_SELF) {
+        char s[8];
+        u8 wish = act_kind() == AB_WISH;
+        s[0] = '+'; s[put_n(s, 1, wish ? st.self : st.dmg)] = 0;
+        make_number(0, s + (wish || st.self & 32768U));      // weapon_freeze.inc: an undead's
+        W->num_ok &= (u8)~NUM_SELF;
+    }
+    number_over(st.atk, 0, NUM_DIGITS | NUM_FALL, t, 0);
+}
+#endif
 static void number_single(void)
 {
     u8 t = (u8)(st.act_t - ACT_HIT), k = 0, ready = W->num_ok;
-    Feet f;
     char s[8];
-    s16 x, y;
     u8 kind = act_kind(), how = 0;
     if (st.gain && t >= JP_T) { k = 2; t -= JP_T; }
     else if (st.gain && t >= GAIN_T) { k = 1; t -= GAIN_T; }
     if (t >= (k ? GAIN_N : NUM_T)) return;
-    f = unit_feet(st.rot, k ? st.atk : st.tgt);
     if (!(W->num_ok & (1 << k))) {                 // one a frame (AMS text)
         u8 n = 0, move = 0;
         if (k == 2) { n = put_s(s, 0, "JP+"); n = put_n(s, n, st.jpg); }
         else if (k) {
+            W->num_ok &= (u8)~4;                   // "Critical" had the JP's bit
             if (st.lvup) n = put_s(s, 0, "LvUp");
             else { n = put_s(s, 0, "EXP+"); n = put_n(s, n, st.gain); }
         } else if (!st.hit) n = put_s(s, 0, "Miss");
@@ -130,7 +153,6 @@ static void number_single(void)
         W->num_ok |= (u8)(1 << k | move);
     }
     if (k) t <<= 1;                         // reward rise follows the doubled display pace
-    x = f.x - st.camx; y = f.y - st.camy - UNIT_FOOT - 6;
     /* k is the reward slot: EXP and JP are amounts and never invert. A miss
        prints "Miss" whatever the kind says, so it is tested on its own. */
     if (!k) {
@@ -138,13 +160,13 @@ static void number_single(void)
         if (!st.hit || NUM_IS_WORD(kind)) how |= NUM_INV;
         if (st.crit) how |= NUM_CRIT;
     }
-    number_show(W->num[k][0], W->num_w[k], how, t, x, y);
+    number_over(k ? st.atk : st.tgt, k, how, t, 0);
     // A critical (3DS 4bc6af57) says so on a second line, a word. Its glyph borrows the
     // EXP slot, free until GAIN_T (after NUM_T), rastered the frame after the number
-    // (one AMS text a frame); bit 3 marks it, and the EXP finds its own bit 1 clear.
+    // (one AMS text a frame); the JP's bit 2 marks it, and the EXP, drawn before the JP, clears it.
     if (!k && st.crit && st.hit) {
-        if (W->num_ok & 8) number_show(W->num[1][0], W->num_w[1], NUM_INV, t, x, y + 8);
-        else if (ready & 1) { make_number(1, "Critical"); W->num_ok |= 8; }
+        if (W->num_ok & 4) number_over(st.tgt, 1, NUM_INV, t, 8);
+        else if (ready & 1) { make_number(1, "Critical"); W->num_ok |= 4; }
     }
 }
 
@@ -154,11 +176,20 @@ static u8 area_number_prepare(void);
 static void numbers_draw(void)
 {
 #ifdef FFT_CHAPTER
+    u8 t=(u8)(st.act_t-ACT_HIT),back=0;
+    if(W->num_ok&(NUM_SELF|NUM_BACK)&&st.act_t>=BACK_T&&!st.gain){
+        W->num_ok|=NUM_BACK;
+        W->area_impact.parade=0;             // the caster paid back, not struck in its turn
+        W->area_impact.centre=MAP_N;         // the camera leaves the cast's centre for them
+        if(st.act_t<SELF_T)return;
+        t-=SELF_T-ACT_HIT;back=EFFECT_RETURN;
+    }
     if(area_impact_root()&&(!st.gain||st.act_t<ACT_HIT+GAIN_T)){
-        AreaImpact *q=&W->area_impact;u8 i,t=(u8)(st.act_t-ACT_HIT);
+        AreaImpact *q=&W->area_impact;u8 i;
         if(W->cast.phase!=CAST_BATCH_APPLIED||t>=NUM_T)return;
         if(q->next<=NUNIT)area_number_prepare();
         for(i=0;i<NUNIT;i++)if(W->cast.mask&q->ready&((u16)1<<i)){
+            if((W->cast.victim[i].effect&EFFECT_RETURN)!=back)continue;
             // During a parade the victims are presented one at a time, so only
             // the one the cursor names has a number to show -- the others have
             // had theirs or are still waiting (fx_play.inc). Zero means no
@@ -172,6 +203,7 @@ static void numbers_draw(void)
                 if(!cv->hit)how=NUM_INV;
                 else if(ck==AB_MP_DAMAGE||ck==AB_MP_HEAL)how=NUM_INV|NUM_DIGITS|NUM_MP;
                 else if(NUM_IS_WORD(ck))how=NUM_INV;
+                if(back)how|=NUM_FALL;
                 number_show(q->glyph[i],q->width[i],how,t,x,y);
             }
             // the second line: Oil, or the added status once it holds (none on the KO'd or
@@ -182,8 +214,10 @@ static void numbers_draw(void)
                 :(W->cast.victim[i].effect&EFFECT_OIL)))
                 number_show(q->oil,q->oil_width,0,t,x,y+8);
         }
+        if(back)W->num_ok&=(u8)~NUM_SELF;
         return;
     }
+    if(back){number_back(t);return;}
 #endif
     number_single();
 }

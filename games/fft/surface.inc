@@ -253,7 +253,7 @@ static u8 __attribute__((noinline)) surf_needs(u8 fx)
     case SURF_33: case SURF_37:
         return SN_WPTS | SN_PAN;
     case SURF_49: return SN_ZPTS;
-    case SURF_48: return SN_PAN;
+    case SURF_48: case SURF_48B: case SURF_48C: return SN_PAN;
     case SURF_44: case SURF_52B: return 0;
     // the second wave's water life (surface_life.inc): sprites on the anchors, cut by their
     // tiles while the camera moves; the wisps no mask
