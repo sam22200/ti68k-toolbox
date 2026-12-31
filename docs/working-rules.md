@@ -28,7 +28,9 @@ Both apply to every agent working in this repository.
 
 - **FFT content packs and actor sharing (user decision2026-11-24):** the user
   accepts eight main packs: I whole; II split after Goug; III after Orbonne;
-  IV after Bethla and after Igros. Keep this split; optional quests and Deep
+  IV after Bethla and after Igros. **Changed 2026-12-31 (user): Chapter IV is
+  cut once, after Limberry, so seven main packs** (IV-A to Limberry, IV-B from
+  there to the ending; `games/fft/campaign/CHAPTER_WEIGHTS.md`). Keep this split; optional quests and Deep
   Dungeon remain separately planned. Default to one orientation per scripted
   scene, adding another only when source staging needs it. An orientation is
   not a camera crop or one picture per physical location: preserve needed pans,

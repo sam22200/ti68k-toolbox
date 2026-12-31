@@ -39,7 +39,7 @@ a legibility choice and never a budget one.**
 20 optional ripped effects** (user, 2026-12-14; the list and its factoring are
 `campaign/EFFECT_PLAN.md`; rip in that order), not every ability: a shipped
 effect weighs **5-7 KB**. Pack I has room for about 65 of the 68 left, the tightest
-later packs for 55 to 65 (`campaign/CHAPTER_WEIGHTS.md`, 2026-12-31), so every
+later packs for 45 to 65 (`campaign/CHAPTER_WEIGHTS.md`, 2026-12-31), so every
 kilobyte saved on a bank is an effect more. Anything much above ten kilobytes is
 spending somebody else's budget. If a bank will not come down to that, the lever
 is the frame count (`--ram N`), not the scale -- see §11h.

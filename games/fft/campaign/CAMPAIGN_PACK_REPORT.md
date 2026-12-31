@@ -4,7 +4,7 @@ Date:2026-11-24. Target: TI-89 Titanium, retail PS1 US campaign.
 
 ## Decisions
 
-- Keep the user-approved **eight main packs**: I whole; II split after Goug; III after Orbonne; IV after Bethla and after Igros.
+- Keep the user-approved **eight main packs**: I whole; II split after Goug; III after Orbonne; IV after Bethla and after Igros. Superseded for IV on 2026-12-31: cut once, after Limberry ([CHAPTER_WEIGHTS.md](CHAPTER_WEIGHTS.md)); the forecasts below keep the eight packs of 2026-11-24.
 - **Budget against the measured archive ceiling of 2,555,826 bytes**, not TI's2.7MB. That figure is `allExceptBaseCode` (2,686,976) and is not archivable. Add 23 bytes per archived variable; the reserve absorbs it.
 - **native30 is the official pose profile for every budget here.** It is the list the shipping renderer already uses. extended_regular stays a stress control and is now ruled out: it breaks the archive ceiling and the actor-bank ceiling at once.
 - Plan separate optional quest and Deep Dungeon packs. Content-pack phase never changes the original story chapter or town progression.

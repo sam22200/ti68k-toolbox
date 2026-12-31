@@ -106,8 +106,8 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   `ffsave1..3`, `ffslot`, `ffcfg`. Supervisor verification of the whole install costs
   26.3M datasheet cycles (~2.2 s) at entry only.
 - Resource ownership and pooling across every arena/scene/intro of a chapter:
-  [CORE_RESOURCES.md](../campaign/CORE_RESOURCES.md). Pack plan: **eight main packs**
-  (I whole; II after Goug; III after Orbonne; IV after Bethla and after Igros), optional
+  [CORE_RESOURCES.md](../campaign/CORE_RESOURCES.md). Pack plan: **seven main packs**
+  (I whole; II after Goug; III after Orbonne; IV after Limberry, the user, 2026-12-31), optional
   quest and Deep Dungeon packs apart; one canonical body per person (costumes dropped);
   native30 is the pose profile; complete sprites in combat; one orientation per scripted
   scene by default ([CAMPAIGN_PACK_REPORT.md](../campaign/CAMPAIGN_PACK_REPORT.md)).
@@ -122,7 +122,7 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
 | Core, last `make packages` (key 23ac858fb7df) | 1,168,036 | [BUDGET_LEDGER.md](../campaign/BUDGET_LEDGER.md) |
 | Content room per pack | 1,256,718 | ledger |
 | Pack I counted / margin / earmarked effects / free | 729,134 / 527,584 / 168,000 / 359,584 | ledger, 2026-12-31, measured package + Fort Zeakden |
-| Chapters whole: II / III / IV | 744,908 / 733,565 / 1,402,514 | ledger, 2026-12-31; IV alone needs its cuts, [CHAPTER_WEIGHTS.md](../campaign/CHAPTER_WEIGHTS.md) (recruits, random fields, effects per pack) |
+| Chapters whole: II / III / IV | 744,908 / 733,565 / 1,402,514 | ledger, 2026-12-31; IV alone needs its cut, [CHAPTER_WEIGHTS.md](../campaign/CHAPTER_WEIGHTS.md) (recruits, random fields, effects per pack) |
 | Battle image `fftbat` before packing | 64,640 | 2026-12-15, [RESIDENT_BUDGET.md](../campaign/RESIDENT_BUDGET.md) |
 | TTPack input ceiling (patched pucrunch) | 65,535 | was 64,936; `tools/gcc4ti-patches/` |
 | Program size ld-tigcc accepts (its `-v` size) | 65,517 | 0xFFEA + size word + tag: tighter than TTPack; 2026-12-15 |

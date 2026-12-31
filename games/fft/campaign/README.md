@@ -1,7 +1,7 @@
 # Opening -> Academy -> Gariland
 
 Campaign storage plan (2026-11-24): [complete measured pack report](CAMPAIGN_PACK_REPORT.md).
-Eight main packs are accepted; full combat sprites remain after the part study.
+Seven main packs are accepted (Chapter IV cut once, after Limberry, 2026-12-31); full combat sprites remain after the part study.
 Optional Ramza/Delita wardrobes fit the measured50KB envelope; the user then
 dropped them: one canonical body per person (CAMPAIGN_PACK_REPORT.md, Decisions). Scene/text,
 character lifetimes, detailed map lists, budgets and remaining gates are included.

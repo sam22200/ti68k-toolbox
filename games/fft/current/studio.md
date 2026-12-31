@@ -151,10 +151,10 @@ Sand Mouse (2026-12-17 to 12-19, bands 3-8), each with its committed record.
 | Archive ceiling, empty Titanium | 2,555,826 - 131,072 reserve = 2,424,754 | `BUDGET_LEDGER.md` |
 | Core / content per pack | 1,168,036 / 1,256,718 | `BUDGET_LEDGER.md` (generated 2026-12-31) |
 | Pack I margin | 527,584 (168,000 earmarked for magic effects, 359,584 free) | idem |
-| Other packs' margin (maps and bodies measured) | II-A 728,982, II-B 887,787, III-A 883,635, III-B 748,265, IV-A 706,081, IV-B 746,172, IV-C 652,671 | idem |
+| Other packs' margin (maps and bodies measured) | II-A 728,982, II-B 887,787, III-A 883,635, III-B 748,265, IV-A 419,174, IV-B 568,109 | idem |
 | 3DS send | 20 MB max (user); console measured 545 KB/s | STUDIO_PLAN P2 item 5 |
 
-Unit rates, every map's and body's measured bytes: `BUDGET_LEDGER.md`; what they mean: `CHAPTER_WEIGHTS.md`. Pack boundaries: eight main packs (decided 2026-11-24).
+Unit rates, every map's and body's measured bytes: `BUDGET_LEDGER.md`; what they mean: `CHAPTER_WEIGHTS.md`. Pack boundaries: seven main packs (2026-11-24; Chapter IV cut once, after Limberry, since 2026-12-31).
 
 ## Measurements still true
 
