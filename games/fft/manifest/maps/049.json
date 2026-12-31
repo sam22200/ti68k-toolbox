@@ -160,16 +160,26 @@
   "fx_weather": {
    "value": [
     {
-     "id": "48",
+     "id": "48c",
      "zone": "all"
     }
    ],
-   "note": "the forced weather's own coded effect (FORCED_FX)",
    "state": "approved",
-   "author": "disc",
-   "at": "2026-11-26",
-   "applied": false,
-   "built": true
+   "author": "user",
+   "at": "2026-12-31T13:28:18-06:00",
+   "note": "« je préfère celle avec du vent » (chat, 2026-12-31)",
+   "previous": {
+    "value": [
+     {
+      "id": "48",
+      "zone": "all"
+     }
+    ],
+    "state": "approved",
+    "author": "disc",
+    "at": "2026-11-26",
+    "note": "the forced weather's own coded effect (FORCED_FX)"
+   }
   },
   "fx_base": {
    "value": true,
@@ -472,6 +482,33 @@
     "author": "user",
     "at": "2026-12-31T11:50:41-06:00",
     "note": "3DS : 51 réglages"
+   }
+  },
+  {
+   "key": "fx_weather",
+   "before": {
+    "value": [
+     {
+      "id": "48",
+      "zone": "all"
+     }
+    ],
+    "state": "approved",
+    "author": "disc",
+    "at": "2026-11-26",
+    "note": "the forced weather's own coded effect (FORCED_FX)"
+   },
+   "after": {
+    "value": [
+     {
+      "id": "48c",
+      "zone": "all"
+     }
+    ],
+    "state": "approved",
+    "author": "user",
+    "at": "2026-12-31T13:28:18-06:00",
+    "note": "« je préfère celle avec du vent » (chat, 2026-12-31)"
    }
   }
  ],

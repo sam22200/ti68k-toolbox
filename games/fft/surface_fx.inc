@@ -999,7 +999,7 @@ static void fx_flakes(u16 t, u8 wind)
 {
     // half of them small, one in six big: the lattice's points by six, from these on
     static const u8 pass[4][3] = { { 0, 1, 2 }, { 1, 0, 6 }, { 1, 2, 6 }, { 2, 4, 6 } };   // the size, the first, the step
-    u16 n = wind ? 46 : 50, down = (u16)(t % 270), side = (u16)(t % 252), j;
+    u16 n = wind ? 32 : 50, down = (u16)(t % 270), side = (u16)(t % 252), j;
     FlakeJob job;
     job.light = (u8 *)rt_light; job.dark = (u8 *)rt_dark;
     job.line = vbuf; job.mask = vbuf + DEPTH_STRIDE; job.mask2 = vbuf + 3UL * DEPTH_STRIDE;

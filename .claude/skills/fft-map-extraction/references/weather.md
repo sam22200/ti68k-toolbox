@@ -143,7 +143,7 @@ coded. A 2D loop drawn over the view (sails turning, smoke puffs) costs no depth
 |---|---|---|---|
 | 48 | Neige fine | 45 one-pixel flakes, one in two while the map scrolls | 53.8k / 32.5k |
 | 48b | Neige à gros flocons | 50 flakes in three sizes, the big ones fall faster, no wind | 63.3k / 66.5k |
-| 48c | Neige et vent | 46 flakes in three sizes, blown to the left | 60.3k / 64.0k |
+| 48c | Neige et vent | 32 flakes in three sizes, blown to the left (46 at first: "garde le moins 30%", the user) | 47.2k / 48.1k |
 
 - The user picked 48b and 48c among four variants on 2026-12-31 ("les mieux c'est A et C"); A is 48b,
   C is 48c. They stay on the map: a flake keeps its place on the ground while the camera moves, and
