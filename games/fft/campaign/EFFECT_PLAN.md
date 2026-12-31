@@ -19,14 +19,15 @@ that the factoring table below maps onto it. The 16 effects already shipped
 
 ## Budget
 
-The rate is 6 KB an effect (5-7 KB, `BUDGET_LEDGER.md`). Chapter I's measured
-margin is 198,882 bytes after the event poses (ledger, core 902,105).
+The rate is 6 KB an effect (5-7 KB, `BUDGET_LEDGER.md`). Chapter I's margin
+is 527,584 bytes (ledger, 2026-12-31), which holds all three tiers before new random fields;
+the other packs: [CHAPTER_WEIGHTS.md](CHAPTER_WEIGHTS.md).
 
 | Tier | Assets | At 6 KB | Fits Chapter I |
 |---|---:|---:|---|
-| nominal | 30 | 180,000 | yes, with about 19 KB to spare |
-| secondary | 20 | 120,000 | only if the ledger's 242,000-byte pending line lands near its 134,000 low end |
-| optional | 20 | 120,000 | no room is known yet |
+| nominal | 30 | 180,000 | yes |
+| secondary | 20 | 120,000 | yes |
+| optional | 20 | 120,000 | nearly all: about 65 of the 68 left, with 100 KB kept for the core and the five random fields |
 
 Many monster techniques are short hits (claw, bite, beak), and they should come
 in under the 6 KB rate. Measure each one when it is ripped (`effect-to-ti.md`

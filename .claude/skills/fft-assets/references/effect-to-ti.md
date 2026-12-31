@@ -38,10 +38,9 @@ a legibility choice and never a budget one.**
 **AIM FOR UNDER 10 KB.** The target is **30 nominal, then 20 secondary, then
 20 optional ripped effects** (user, 2026-12-14; the list and its factoring are
 `campaign/EFFECT_PLAN.md`; rip in that order), not every ability: a shipped
-effect weighs **5-7 KB**. Pack I has ~199 KB left once its event poses and the
-surface effects are counted (`campaign/BUDGET_LEDGER.md`): the 30 nominal fit,
-the secondary tier does not yet, so every kilobyte saved on a bank is an
-effect more. Anything much above ten kilobytes is
+effect weighs **5-7 KB**. Pack I has room for about 65 of the 68 left, the tightest
+later packs for 55 to 65 (`campaign/CHAPTER_WEIGHTS.md`, 2026-12-31), so every
+kilobyte saved on a bank is an effect more. Anything much above ten kilobytes is
 spending somebody else's budget. If a bank will not come down to that, the lever
 is the frame count (`--ram N`), not the scale -- see §11h.
 

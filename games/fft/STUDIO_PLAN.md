@@ -289,6 +289,9 @@ portraits on its first pack; human bodies as the pack's **measured** native30 ba
 generic jobs, stable humans, active named NPCs, one body each) x 1.137; each non-human boss
 form one sprite sheet (6,563) on the pack whose battles first use it.
 
+**Since 2026-12-31** the rates, the calibration and the method above are replaced by measured maps and
+bodies and by what the Chapter I package weighs: `campaign/CHAPTER_WEIGHTS.md`.
+
 **First state (2026-12-04)**
 
 Superseded: core 902,105, 1,522,649 bytes of content per pack, Pack I margin 198,882

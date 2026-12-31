@@ -149,13 +149,12 @@ Sand Mouse (2026-12-17 to 12-19, bands 3-8), each with its committed record.
 | Depth margin, shipped maps | Orbonne 32, Gariland 216 bytes | skill `fft-studio`, "The light" |
 | Effects, free cycles at the peak / on average | 96,600 / 160,000 | `studio/effects.py` `PEAK_FREE`, `MEAN_FREE` |
 | Archive ceiling, empty Titanium | 2,555,826 - 131,072 reserve = 2,424,754 | `BUDGET_LEDGER.md` |
-| Core / content per pack | 914,786 / 1,509,968 | `BUDGET_LEDGER.md` (generated 2026-12-23) |
-| Pack I margin | 286,238 (180,000 earmarked for magic effects, 106,238 free) | idem |
-| Other packs' margin (cold estimates) | II-A 544,211, II-B 803,547, III-A 730,475, III-B 592,231, IV-A 507,412, IV-B 622,064, IV-C 586,103 | idem |
+| Core / content per pack | 1,168,036 / 1,256,718 | `BUDGET_LEDGER.md` (generated 2026-12-31) |
+| Pack I margin | 527,584 (168,000 earmarked for magic effects, 359,584 free) | idem |
+| Other packs' margin (maps and bodies measured) | II-A 728,982, II-B 887,787, III-A 883,635, III-B 748,265, IV-A 706,081, IV-B 746,172, IV-C 652,671 | idem |
 | 3DS send | 20 MB max (user); console measured 545 KB/s | STUDIO_PLAN P2 item 5 |
 
-Unit rates (map views 27,262 by columns, pose 322, portrait 348, ...) and the estimate method:
-STUDIO_PLAN section 9. Pack boundaries: eight main packs (decided 2026-11-24).
+Unit rates, every map's and body's measured bytes: `BUDGET_LEDGER.md`; what they mean: `CHAPTER_WEIGHTS.md`. Pack boundaries: eight main packs (decided 2026-11-24).
 
 ## Measurements still true
 
