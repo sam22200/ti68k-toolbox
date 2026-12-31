@@ -52,7 +52,8 @@ converter, costume) as its bucket, so the ledger learns which of Claude's drops 
 - A TI actor frame is the 208-byte record of `fft-assets` (16 x 26, light, dark, mask, inner
   mask, white outline, feet on row 21), made by `units.sprite()` (humans: scale 0.6, black
   line, face lightened, eyes placed) or `other_actors` (creatures).
-- Stored once per chapter as an LZSA1 stream in the common banks `ffca..ffcf`
+- Stored once as an LZSA1 stream in the common banks `ffca..ffcf` (the job bodies in the core's,
+  a chapter's own people after them)
   (`tools/common_actors.py`), a mirrored frame not stored. The ledger rate is 161 bytes a
   frame (`../STUDIO_PLAN.md` section 9, mean 158.6 + offset); the plan's "322 per pose" is
   a front + back pair.

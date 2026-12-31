@@ -339,8 +339,14 @@ in the tests is a QA fixture, not shipping campaign content.
 `packages/core.json` owns shared variable names; `packages/chapter-01.json`
 owns chapter data. The builder rejects overlaps, executable code in a chapter,
 save/configuration members, missing banks, conflicting folders and encounters
-outside the compiled envelope. `ffca`/`ffcb` belong to the active chapter: its
-encounters/scenes pool frames once, and the next pack may replace them. FCP2
+outside the compiled envelope. The actor frames are split since 2026-12-31: the 38 generic
+job bodies, any chapter's party and enemies, are the core's (`ffca`..`ffcc`, 176,680 bytes,
+1,118 frames); a chapter's own people follow in its first free bank (`ffcd`, 38,843 bytes in
+Chapter I) and the next pack may replace them. The frames are numbered across the core's banks
+then the chapter's: a chapter only plays on the core it was built with (`chapter_packages.py`
+`same_actors` refuses another at build time, and a gap between the banks). A saved generic's
+body follows his job (`job_bodies.inc`, in the cold battle load), whatever an older save kept.
+FCP2
 portraits and generic names remain shared, with no per-chapter identity copies.
 
 The battle's module images ship in the core as five FMB3 banks, `ffbm`..`ffbq`
