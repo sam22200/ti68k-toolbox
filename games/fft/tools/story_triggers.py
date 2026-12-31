@@ -30,7 +30,7 @@ TI = {'001': 'in the game', '003': 'in the game', '007': 'in the game (fixed pic
       '00F': 'in the game', '00D': 'in the game: on leaving Gariland',
       '018': 'in the game', '01A': 'in the game: on arriving at Igros',
       '01C': 'in the game', '01E': 'in the game', '021': "in the game, Wiegraf's scene (022) between the deployment and the battle",
-      '025': 'in the game', '027': 'in the game: on arriving at Zeklaus Desert', '02A': 'in the game', '02C': 'in the game: on arriving at Igros after the cellar', '02E': 'in the game', '033': 'in the game', '035': 'in the game', '037': 'in the game: on arriving at Igros after the residence', '039': 'in the game', '044': 'in the game: on arriving at Fovoham Plains', '046': 'in the game',
+      '025': 'in the game', '027': 'in the game: on arriving at Zeklaus Desert', '02A': 'in the game', '02C': 'in the game: on arriving at Igros after the cellar', '02E': 'in the game', '033': 'in the game', '035': 'in the game', '037': 'in the game: on arriving at Igros after the residence', '039': 'in the game', '03B': 'in the game: on arriving at Mandalia Plains', '044': 'in the game: on arriving at Fovoham Plains', '046': 'in the game',
       '04C': 'in the game'}
 
 

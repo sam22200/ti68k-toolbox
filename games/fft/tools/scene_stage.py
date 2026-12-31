@@ -315,14 +315,30 @@ def battle_view(sid):
         return None
     w = rec['window']
     cols, rows = w['w'] // 8, w['h']
-    want = scene_picture.window(scenestudio.scene_picture(whole(sid), rec['view'], trim=rec['trim'], outline=rec['outline'])['planes'][:2],
+    want = scene_picture.window(scenestudio.scene_picture(whole(sid), rec['view'], trim=rec['trim'], outline=None)['planes'][:2],
                                 w['x'], w['y'], w['w'], rows)
+    up = int(np.nonzero(want.any((0, 2)))[0][0])       # blank rows on top: the bank may start below them
+    want = want[:, up:]
     stride, planes, _ = band_views.read_view(route_file(route, 'v%d' % rec['view']).read_bytes())
     x = w['x'] // 8
-    y = next((y for y in range(planes.shape[1] - rows + 1) if stride == 40 and x + cols <= 40
-              and (planes[:, y:y + rows, x:x + cols] == want).all()), None)
+    y = next((y for y in range(planes.shape[1] - rows + up + 1) if stride == 40 and x + cols <= 40
+              and (planes[:, y:y + rows - up, x:x + cols] == want).all()), None)
     assert y is not None, 'scene %s: map %d is fought on, and view %d of ff%s does not hold its window %s' % (sid, m, rec['view'], route, w)
-    return rec['view'], ord(route), y, x
+    return rec['view'], ord(route), (y - up) & 0xFFFF, x
+
+
+def painted(p, w):
+    """The sky the scene player paints over a battle's view (campaign/scene.c paint_sky), where the
+    bank draws nothing: its rows from the window's top, then two planes by columns, ZX0."""
+    import scene_picture
+    import scene_pack
+    g = scene_picture.window(p['planes'], w['x'], w['y'], w['w'], w['h'], p['around'])[:2]
+    void = scene_picture.window(np.packbits(p['void'], axis=1)[None].repeat(2, 0), w['x'], w['y'], w['w'], w['h'])[0]
+    void[:max(0, -w['y'])] = 255
+    rows = int(np.nonzero((g & void).any((0, 2)))[0][-1]) + 1
+    pack = lambda a: scene_pack.zx0pack.pack(a[:, :rows].transpose(0, 2, 1).tobytes())                # noqa: E731
+    return struct.pack('>H', rows) + pack(g & void)
+
 
 
 def compiled(sid, event, lines, bank, pool=None, part=None):
@@ -355,6 +371,11 @@ def compiled(sid, event, lines, bank, pool=None, part=None):
         still, fall = (a[cut] for a in igros_scene.scene_water(p, m, rec['water']))
         assert still.shape == (w['h'], w['w']), 'the window leaves the canvas'
         water = igros_scene.water_record(fall, igros_scene.glints(still, p['grey'][cut]), igros_scene.SPEED[m])[0]
+    sun = ((rec['outline'] or {}).get('over') or {}).get('sun')
+    if sun:                                            # its halo twinkles, by the water's glints
+        import igros_scene
+        assert water is None
+        water = igros_scene.water_record(np.zeros((w['h'], w['w']), bool), scene_picture.glitter(p, sun, w['x'], w['y'], w['w'], w['h']), (0, 3))[0]
     planes = scene_picture.window(p['planes'], w['x'], w['y'], w['w'], w['h'], p['around']).tobytes()
     around = planes[0] & planes[w['w'] // 8 * w['h']] == 255        # what scene.c fills the sky with (PIC_AROUND)
     assert not w['sky'] or around == bool(p['around']), 'scene %s: its picture does not start on what is around it' % sid
@@ -378,5 +399,6 @@ def compiled(sid, event, lines, bank, pool=None, part=None):
                          ascii_text(text)[line[1]:line[2]] if line else ''))
     script = scene_pack.script(scenes.beat_block(blob), keys, bank if new else '', chunks, len(planes))
     stride = w['w'] // 8 | (w['h'] - 100) // 8 << 8 | (w['sky'] // 8 & 7) << 13 | (w['sky'] // 8 >> 3) << 6
-    picture = 0 if battle_view(sid) else scene_pack.picture(planes, w['w'] // 8, w['h'])
+    picture = scene_pack.picture(planes, w['w'] // 8, w['h']) if not battle_view(sid) else (
+        painted(p, w) if (rec['outline'] or {}).get('sky') else 0)
     return beats[0][2] | beats[0][3] & 7, [picture, stride, script], pool.pack() if new else b'', water

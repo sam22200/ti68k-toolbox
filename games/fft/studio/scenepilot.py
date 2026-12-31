@@ -591,6 +591,18 @@ CUT = {'035': dict(outline=dict(tone='light', objects={'c2.5': 'remove', 'c3.2':
                         **{(7, 'E18:%d' % n): to for to, ns in (
                             ('E18:211', (210,)), ('E18:212', (213, 214)), ('89', (215, 216)), ('E18:219', (217, 218, 220)),
                             ('E18:221', (222, 223))) for n in ns}}),
+       # Ramza and Delita sit in the grass at sunset; both play a reed. They stand low in the frame, the box in the sky
+       # above them, as on the PS1. Few pictures: sit, turn the head, bow it, reach for the grass, play
+       # the sky: a big sun low behind the rocks, clouds around it, its halo twinkling (the user, 2026-12-29: « F avec le ciel en E »)
+       '03b': dict(outline=dict(sky=[[-78, 3], [-56, 2], [26, 2], [58, 1.25], [90, .9]], over=dict(sun=[222, 99, 25, 64], clouds=[
+                       [118, 42, 26, 2.2], [138, 45, 20, 1.6], [206, 37, 30, 2.4], [236, 41, 22, 1.8], [172, 54, 24, 1.8], [243, 60, 17, 1.6],
+                       [196, 63, 15, 1.3], [108, 64, 16, 1.5], [150, 18, 34, 2.6], [232, 8, 30, 2.4], [110, -6, 26, 2.2], [190, -22, 36, 2.6]])), above=24,
+                   keep={(1, 'E23:%d' % n) for n in (210, 211, 212, 216, 242, 244)} |
+                        {(4, 'E23:%d' % n) for n in (219, 224, 227, 229, 235, 239)},
+                   sub={(sheet, 'E23:%d' % n): 'E23:%d' % to for sheet, to, ns in (
+                       (1, 212, (213, 214, 237)), (1, 216, (215,)), (1, 242, (240, 241)), (1, 244, (243,)),
+                       (4, 219, (217, 218)), (4, 224, (222, 223)), (4, 227, (225, 226)),
+                       (4, 229, (228, 230, 231)), (4, 235, (220, 221, 232, 233, 234)), (4, 239, (236, 238))) for n in ns}),
        '02c': dict(outline=dict(edges=1, objects={}, tone='light')),                             # the user, 2026-12-28: « prend le C2 tel quel »
        '02a': dict(trim=dict(remove=['5.3']), outline=dict(edges=1, own=True, objects={}, tone='relief'),   # the user, 2026-12-28: « go e2 »
                    # Wiegraf into the passage behind the pillar, hidden by it (the PS1 fades him there); Delita comes from behind it
@@ -630,7 +642,9 @@ OPENING = {'001': dict(rows=80, ticks=3, still=16, ps1=(440, 690), trim=dict(hma
            # (dx: 8 pixels right of the PS1's centre, or its right wall is cut)
            '037': dict(rows=168, dx=8, ticks=1, still=8, ps1=(0, 48), trim=dict(walls=[2, 0], hmax=40, lids=True)),
            # the residence, from the white above its roofs down to the terrace
-           '039': dict(rows=208, ticks=1, still=8, ps1=(0, 38))}
+           '039': dict(rows=208, ticks=1, still=8, ps1=(0, 38)),
+           # from the evening sky down to the grass, and back up (the PS1's own moves, longer)
+           '03b': dict(rows=112, ticks=1, still=16, ps1=(0, 46))}
 
 
 class Stage:
