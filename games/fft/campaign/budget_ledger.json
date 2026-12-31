@@ -143,52 +143,10 @@
    "earmarks": []
   },
   {
-   "id": "II-A",
-   "title": "Chapter II pack, ends after Goug",
+   "id": "II",
+   "title": "Chapter II, one pack",
    "status": "estimate, maps and bodies measured",
-   "note": "Boundaries accepted 2026-11-24; random fields: those accepted then. Proposed fields and their price: CHAPTER_WEIGHTS.md.",
-   "pack": {
-    "maps": [31, 35, 40, 78, 80, 83, 84],
-    "extra": [74, 85],
-    "battles": 7,
-    "fields": [78, 80, 83, 84, 74, 85],
-    "room_scenes": 8,
-    "map_scenes": 1,
-    "events": 53,
-    "played": ["RAMUZA2", "GARU"],
-    "people": ["DILY2", "HIME", "BARUNA", "KANBA", "RUDO", "VORU"],
-    "demons": [],
-    "poses_zx0": 14634,
-    "portraits": [8, 8]
-   },
-   "earmarks": []
-  },
-  {
-   "id": "II-B",
-   "title": "Chapter II pack, ends after Lionel",
-   "status": "estimate, maps and bodies measured",
-   "note": "Boundaries accepted 2026-11-24; random fields: those accepted then. Proposed fields and their price: CHAPTER_WEIGHTS.md.",
-   "pack": {
-    "maps": [12, 13, 63, 87],
-    "extra": [74, 85],
-    "battles": 4,
-    "fields": [87, 74, 85],
-    "room_scenes": 4,
-    "map_scenes": 0,
-    "events": 31,
-    "played": ["RAMUZA2", "GARU", "KANBA"],
-    "people": ["BARUNA", "DORA"],
-    "demons": ["KYUKU"],
-    "poses_zx0": 5095,
-    "portraits": [8, 8]
-   },
-   "earmarks": []
-  },
-  {
-   "id": "II (whole)",
-   "title": "Chapter II in one pack",
-   "status": "comparison",
-   "note": "Not a pack: the whole chapter in one, each shared thing counted once.",
+   "note": "One pack since 2026-12-31 (user), each shared thing counted once; random fields: those accepted 2026-11-24. Proposed fields: CHAPTER_WEIGHTS.md.",
    "pack": {
     "maps": [31, 35, 40, 78, 80, 83, 84, 12, 13, 63, 87],
     "extra": [74, 85],
@@ -206,52 +164,10 @@
    "earmarks": []
   },
   {
-   "id": "III-A",
-   "title": "Chapter III pack, ends after Orbonne",
+   "id": "III",
+   "title": "Chapter III, one pack",
    "status": "estimate, maps and bodies measured",
-   "note": "Boundaries accepted 2026-11-24; random fields: those accepted then. Proposed fields and their price: CHAPTER_WEIGHTS.md.",
-   "pack": {
-    "maps": [2, 27, 57, 58, 59],
-    "extra": [80, 84],
-    "battles": 5,
-    "fields": [80, 84],
-    "room_scenes": 3,
-    "map_scenes": 3,
-    "events": 35,
-    "played": ["RAMUZA2", "GARU", "KANBA"],
-    "people": ["ZARUMOU", "GYUMU", "ORAN", "H76", "H78"],
-    "demons": [],
-    "poses_zx0": 9506,
-    "portraits": [8, 11]
-   },
-   "earmarks": []
-  },
-  {
-   "id": "III-B",
-   "title": "Chapter III pack, ends after Riovanes",
-   "status": "estimate, maps and bodies measured",
-   "note": "Boundaries accepted 2026-11-24; random fields: those accepted then. Proposed fields and their price: CHAPTER_WEIGHTS.md.",
-   "pack": {
-    "maps": [5, 6, 7, 25, 79, 81],
-    "extra": [80, 84],
-    "battles": 6,
-    "fields": [79, 81, 80, 84],
-    "room_scenes": 7,
-    "map_scenes": 2,
-    "events": 49,
-    "played": ["RAMUZA2", "GARU", "MARA", "KANBA", "H79"],
-    "people": ["ORAN", "ERU", "H78", "H83", "ARUFU"],
-    "demons": ["VERI", "DEMON"],
-    "poses_zx0": 24754,
-    "portraits": [8, 11]
-   },
-   "earmarks": []
-  },
-  {
-   "id": "III (whole)",
-   "title": "Chapter III in one pack",
-   "status": "comparison",
-   "note": "Not a pack: the whole chapter in one, each shared thing counted once.",
+   "note": "One pack since 2026-12-31 (user), each shared thing counted once; random fields: those accepted 2026-11-24. Proposed fields: CHAPTER_WEIGHTS.md.",
    "pack": {
     "maps": [2, 27, 57, 58, 59, 5, 6, 7, 25, 79, 81],
     "extra": [80, 84],

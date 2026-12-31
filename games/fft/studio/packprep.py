@@ -5,10 +5,10 @@ among those already coded -- each a PROPOSED decision carrying its confidence an
 reason, which batch approval (batch.py) collects. Then a PS1 | TI board per map. Nothing is
 approved or shipped here: Claude proposes, the user decides.
 
-    packprep.py propose II-A [II-B ...]   # the proposals and a summary (x/studio/packprep/)
-    packprep.py boards II-A               # the PS1 | TI boards
-    packprep.py summary II-A              # the counts, from the records
-    FFT_STUDIO_SANDBOX=DIR packprep.py propose --api http://127.0.0.1:8091 [--ledger F] II-A
+    packprep.py propose II [III ...]      # the proposals and a summary (x/studio/packprep/)
+    packprep.py boards II                 # the PS1 | TI boards
+    packprep.py summary II                # the counts, from the records
+    FFT_STUDIO_SANDBOX=DIR packprep.py propose --api http://127.0.0.1:8091 [--ledger F] II
                                           # on a Studio server's records: each map's record
                                           # copied from the server into the sandbox, the
                                           # proposals computed there, then posted to the server

@@ -10,12 +10,8 @@ the previous one: **1,256,718 bytes of content per pack**.
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | I | 729,134 | 683,483 | 729,134 | 527,584 | 168,000 | 359,584 | 740,147 | 516,571 | in the package, Fort Zeakden left |
 | I (control) | 713,556 | 0 | 713,556 | 543,162 | 0 | 543,162 | 820,357 | 436,361 | control: compare with row I |
-| II-A | 527,736 | 0 | 527,736 | 728,982 | 0 | 728,982 | 594,964 | 661,754 | estimate, maps and bodies measured |
-| II-B | 368,931 | 0 | 368,931 | 887,787 | 0 | 887,787 | 408,125 | 848,593 | estimate, maps and bodies measured |
-| II (whole) | 744,908 | 0 | 744,908 | 511,810 | 0 | 511,810 | 842,662 | 414,056 | comparison |
-| III-A | 373,083 | 0 | 373,083 | 883,635 | 0 | 883,635 | 415,609 | 841,109 | estimate, maps and bodies measured |
-| III-B | 508,453 | 0 | 508,453 | 748,265 | 0 | 748,265 | 579,255 | 677,463 | estimate, maps and bodies measured |
-| III (whole) | 733,565 | 0 | 733,565 | 523,153 | 0 | 523,153 | 838,569 | 418,149 | comparison |
+| II | 744,908 | 0 | 744,908 | 511,810 | 0 | 511,810 | 842,662 | 414,056 | estimate, maps and bodies measured |
+| III | 733,565 | 0 | 733,565 | 523,153 | 0 | 523,153 | 838,569 | 418,149 | estimate, maps and bodies measured |
 | IV-A | 837,544 | 0 | 837,544 | 419,174 | 0 | 419,174 | 954,101 | 302,617 | estimate, maps and bodies measured |
 | IV-B | 688,609 | 0 | 688,609 | 568,109 | 0 | 568,109 | 783,822 | 472,896 | estimate, maps and bodies measured |
 | IV (whole) | 1,402,514 | 0 | 1,402,514 | -145,796 | 0 | -145,796 | 1,598,207 | -341,489 | comparison: does not fit |
@@ -94,53 +90,9 @@ Same rates, applied to Chapter I: what the method is worth.
 | 90 events: flow | 18,900 | 34,200 | - | rate flow_per_event |
 | headers, small variables | 2,500 | 5,000 | - | rate sundries |
 
-## Chapter II-A: Chapter II pack, ends after Goug
+## Chapter II: Chapter II, one pack
 
-Boundaries accepted 2026-11-24; random fields: those accepted then. Proposed fields and their price: CHAPTER_WEIGHTS.md.
-
-| Line | Estimate | High | Measured | Source |
-|---|---:|---:|---:|---|
-| 7 story battle maps: 31, 35, 40, 78, 80, 83, 84 | 199,809 | 199,809 | - | map_views, measured |
-| 2 more random fields: 74, 85 | 69,573 | 69,573 | - | map_views, measured |
-| their interfaces | 14,868 | 17,100 | - | rate map_interface |
-| 7 story battles | 45,500 | 59,500 | - | rate battle |
-| 6 random fields x 4 formations | 51,600 | 57,000 | - | rate field |
-| played characters: RAMUZA2, GARU | 10,723 | 11,795 | - | rate human_ratio |
-| other named fighters: DILY2, HIME, BARUNA, KANBA, RUDO, VORU | 26,243 | 28,867 | - | rate human_ratio |
-| demons: none | 0 | 0 | - | rate demon_ratio |
-| 8 scenes in their own room | 47,200 | 72,000 | - | rate room_scene |
-| 1 scenes on a battle map | 1,300 | 2,500 | - | rate map_scene |
-| scene poses, 14,634 forecast | 12,439 | 16,829 | - | rate pose_ratio |
-| new portraits | 2,784 | 2,784 | - | rate portrait |
-| world map, rumours, goods | 32,067 | 32,067 | - | rate flow_fixed |
-| 53 events: flow | 11,130 | 20,140 | - | rate flow_per_event |
-| headers, small variables | 2,500 | 5,000 | - | rate sundries |
-
-## Chapter II-B: Chapter II pack, ends after Lionel
-
-Boundaries accepted 2026-11-24; random fields: those accepted then. Proposed fields and their price: CHAPTER_WEIGHTS.md.
-
-| Line | Estimate | High | Measured | Source |
-|---|---:|---:|---:|---|
-| 4 story battle maps: 12, 13, 63, 87 | 128,743 | 128,743 | - | map_views, measured |
-| 2 more random fields: 74, 85 | 69,573 | 69,573 | - | map_views, measured |
-| their interfaces | 9,912 | 11,400 | - | rate map_interface |
-| 4 story battles | 26,000 | 34,000 | - | rate battle |
-| 3 random fields x 4 formations | 25,800 | 28,500 | - | rate field |
-| played characters: RAMUZA2, GARU, KANBA | 16,171 | 17,788 | - | rate human_ratio |
-| other named fighters: BARUNA, DORA | 8,391 | 9,230 | - | rate human_ratio |
-| demons: KYUKU | 12,549 | 15,401 | - | rate demon_ratio |
-| 4 scenes in their own room | 23,600 | 36,000 | - | rate room_scene |
-| 0 scenes on a battle map | 0 | 0 | - | rate map_scene |
-| scene poses, 5,095 forecast | 4,331 | 5,859 | - | rate pose_ratio |
-| new portraits | 2,784 | 2,784 | - | rate portrait |
-| world map, rumours, goods | 32,067 | 32,067 | - | rate flow_fixed |
-| 31 events: flow | 6,510 | 11,780 | - | rate flow_per_event |
-| headers, small variables | 2,500 | 5,000 | - | rate sundries |
-
-## Chapter II (whole): Chapter II in one pack
-
-Not a pack: the whole chapter in one, each shared thing counted once.
+One pack since 2026-12-31 (user), each shared thing counted once; random fields: those accepted 2026-11-24. Proposed fields: CHAPTER_WEIGHTS.md.
 
 | Line | Estimate | High | Measured | Source |
 |---|---:|---:|---:|---|
@@ -160,53 +112,9 @@ Not a pack: the whole chapter in one, each shared thing counted once.
 | 84 events: flow | 17,640 | 31,920 | - | rate flow_per_event |
 | headers, small variables | 2,500 | 5,000 | - | rate sundries |
 
-## Chapter III-A: Chapter III pack, ends after Orbonne
+## Chapter III: Chapter III, one pack
 
-Boundaries accepted 2026-11-24; random fields: those accepted then. Proposed fields and their price: CHAPTER_WEIGHTS.md.
-
-| Line | Estimate | High | Measured | Source |
-|---|---:|---:|---:|---|
-| 5 story battle maps: 2, 27, 57, 58, 59 | 134,720 | 134,720 | - | map_views, measured |
-| 2 more random fields: 80, 84 | 65,279 | 65,279 | - | map_views, measured |
-| their interfaces | 11,564 | 13,300 | - | rate map_interface |
-| 5 story battles | 32,500 | 42,500 | - | rate battle |
-| 2 random fields x 4 formations | 17,200 | 19,000 | - | rate field |
-| played characters: RAMUZA2, GARU, KANBA | 16,171 | 17,788 | - | rate human_ratio |
-| other named fighters: ZARUMOU, GYUMU, ORAN, H76, H78 | 21,268 | 23,395 | - | rate human_ratio |
-| demons: none | 0 | 0 | - | rate demon_ratio |
-| 3 scenes in their own room | 17,700 | 27,000 | - | rate room_scene |
-| 3 scenes on a battle map | 3,900 | 7,500 | - | rate map_scene |
-| scene poses, 9,506 forecast | 8,080 | 10,932 | - | rate pose_ratio |
-| new portraits | 2,784 | 3,828 | - | rate portrait |
-| world map, rumours, goods | 32,067 | 32,067 | - | rate flow_fixed |
-| 35 events: flow | 7,350 | 13,300 | - | rate flow_per_event |
-| headers, small variables | 2,500 | 5,000 | - | rate sundries |
-
-## Chapter III-B: Chapter III pack, ends after Riovanes
-
-Boundaries accepted 2026-11-24; random fields: those accepted then. Proposed fields and their price: CHAPTER_WEIGHTS.md.
-
-| Line | Estimate | High | Measured | Source |
-|---|---:|---:|---:|---|
-| 6 story battle maps: 5, 6, 7, 25, 79, 81 | 174,305 | 174,305 | - | map_views, measured |
-| 2 more random fields: 80, 84 | 65,279 | 65,279 | - | map_views, measured |
-| their interfaces | 13,216 | 15,200 | - | rate map_interface |
-| 6 story battles | 39,000 | 51,000 | - | rate battle |
-| 4 random fields x 4 formations | 34,400 | 38,000 | - | rate field |
-| played characters: RAMUZA2, GARU, MARA, KANBA, H79 | 26,490 | 29,139 | - | rate human_ratio |
-| other named fighters: ORAN, ERU, H78, H83, ARUFU | 20,785 | 22,864 | - | rate human_ratio |
-| demons: VERI, DEMON | 22,396 | 27,486 | - | rate demon_ratio |
-| 7 scenes in their own room | 41,300 | 63,000 | - | rate room_scene |
-| 2 scenes on a battle map | 2,600 | 5,000 | - | rate map_scene |
-| scene poses, 24,754 forecast | 21,041 | 28,467 | - | rate pose_ratio |
-| new portraits | 2,784 | 3,828 | - | rate portrait |
-| world map, rumours, goods | 32,067 | 32,067 | - | rate flow_fixed |
-| 49 events: flow | 10,290 | 18,620 | - | rate flow_per_event |
-| headers, small variables | 2,500 | 5,000 | - | rate sundries |
-
-## Chapter III (whole): Chapter III in one pack
-
-Not a pack: the whole chapter in one, each shared thing counted once.
+One pack since 2026-12-31 (user), each shared thing counted once; random fields: those accepted 2026-11-24. Proposed fields: CHAPTER_WEIGHTS.md.
 
 | Line | Estimate | High | Measured | Source |
 |---|---:|---:|---:|---|
