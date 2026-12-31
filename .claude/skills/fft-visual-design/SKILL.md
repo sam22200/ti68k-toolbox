@@ -71,9 +71,12 @@ taste of ours. A picture that breaks a **mandatory** line is not shown as finish
   Painted offline, no cycle: 333 bytes on 039, and 12 KB more of RAM while it plays, for the rows above the scenery.
   - **On a battle map's scene too** (the user, the same day: « reprendre cette idée de soleil couchant », Mandalia's evening
     with Ramza and Delita), when no battle comes right before or after it and a loading screen separates them: a map must not
-    change its sky from the scene to its fight. **Not built yet.** Its picture is the battle's own bank and is never
-    stored twice, so the sky has to be painted by the scene player over the blank, once, while loading; to settle then: the
-    blank told from the white ground, and the low-poly turn between two views. The battle itself keeps its white.
+    change its sky from the scene to its fight. **Built for 03B** (2026-12-30), 0 byte of map: its picture is
+    the battle's own bank, read in place, and the scene player paints the sky once while loading, where the bank has neither
+    grey nor depth (`scene_stage.painted`, `scene.c` `paint_sky`; `CUT[S]['outline']`: `sky`, its tones, and `over`: `sun`
+    x, y, radius, halo, and `clouds`). A low sun's halo twinkles by the water's glints (`scene_picture.glitter`), 2,500 cycles
+    a frame. The user's sun: half set behind the rocks, still read as a disc; larger and flatter was refused. Not settled:
+    a turn between two views under such a sky. The battle itself keeps its white.
 - **A wall cut for the view leaves no slab in the air**: 00D shipped with the top of a cut wall floating, white on white,
   over two people by the bed; seen only once the surroundings were black (`extract.trimmed`, `caps`, 2026-12-28).
 - A scene with a painter of its own (`tools/igros_scene.py`) takes its outer edge from the look kit too
