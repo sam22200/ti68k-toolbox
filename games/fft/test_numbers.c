@@ -31,7 +31,7 @@ static void lands(const char *text, u8 want, u8 tail, u8 crit, u8 up)
             if (t < NUM_STEP * n) break;            // the next digit is not there yet
             k = (u8)(t - NUM_STEP * n);
             dy = k < NUM_LANDS ? num_travel[crit][k] : 0;
-            if (!up) dy = -dy;                      // a loss comes from above
+            dy = -dy;                               // from above, a gain too
             at = dy - top; assert(at >= 0 && at + NUM_ROWS <= h);
             for (r = 0; r < NUM_ROWS; r++) {
                 u32 want_row = W->num[0][0][r] & cell_of(cells, n);

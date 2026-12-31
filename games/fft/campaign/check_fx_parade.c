@@ -61,7 +61,7 @@ static void paid_back(const char *what, u8 a, u8 tgt)
         if (t >= ACT_HIT) draw_number();
         if (W->num_ok & NUM_SELF) due = 1;
         else if (!paid && due) paid = n + 1;
-        if (!paid && t >= ACT_END && (fx_victim() != a || !(W->num_ok & NUM_BACK))) plate = 0;
+        if (!paid && t > BACK_T && (fx_victim() != a || !(W->num_ok & NUM_BACK))) plate = 0;
         if (!gain && st.gain) gain = n + 1;
         attack_step();
     }
@@ -69,7 +69,7 @@ static void paid_back(const char *what, u8 a, u8 tgt)
     check("...l'action se termine", n < 400);
     check("...la cible n'est jamais remplacee par le lanceur", still);
     check("...la camera revient sur le lanceur avant son nombre", plate);
-    check("...deux secondes environ entre les deux nombres (21 pas par seconde)", first && paid >= first + 40);
+    check("...une seconde et demie environ entre les deux nombres (21 pas par seconde)", first && paid >= first + 28);
     check("...et l'EXP vient apres", !gain || gain > paid);
 }
 

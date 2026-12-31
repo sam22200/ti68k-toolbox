@@ -421,12 +421,13 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #define ACT_END (ACT_HIT + 28)
 #define ACT_GAIN_END (ACT_HIT + 54)
 // An action that also changed its own user -- Night Sword's HP, Dark Sword's MP come back, Wish's
-// HP are given: once the target's number is over the camera returns to the user, rests a
-// moment and only then is the user's number shown, before the EXP (the user, 2026-12-31: about
-// two seconds between the two; three, tried first, was too long). Two bits of W->num_ok, cleared by act_start: one test each for the resident code.
+// HP are given: once the target's number has been read (BACK_T) the camera returns to
+// the user and only then does the user's number land, before the EXP (the user, 2026-12-31:
+// about a second and a half between the two; three, then two, were too long). Two bits of W->num_ok, cleared by act_start: one test each for the resident code.
 #define NUM_SELF 16                     // set by the commits, cleared once the user's number is out
-#define NUM_BACK 8                      // set from ACT_END on (numbers.inc): the camera on the user
-#define SELF_T (ACT_HIT + 45)
+#define NUM_BACK 8                      // set from BACK_T on (numbers.inc): the camera on the user
+#define BACK_T (ACT_HIT + 20)
+#define SELF_T (ACT_HIT + 33)
 #define SELF_END (SELF_T + NUM_T)
 #ifdef FFT_CHAPTER
 #define ACT_PLAIN_END (W->num_ok & (NUM_SELF | NUM_BACK) ? SELF_END : ACT_END)

@@ -47,8 +47,11 @@ static void make_number(u8 k, const char *s)
 // goes black: what tells an MP number from an HP one at a glance, a drain shows both at once),
 // NUM_DIGITS an amount of HP or MP landing digit by digit (number_land.h; anything else rises
 // whole), NUM_MP with its "MP", as wide as (NUM_MP >> 4), NUM_CRIT a critical's.
+// A gain ('+') rises whole, except what an action gives its own user (NUM_FALL): it lands as a
+// loss does, from above, so no digit crosses the marker over the unit's head.
 #define NUM_INV 1
 #define NUM_CRIT 2
+#define NUM_FALL 4
 #define NUM_DIGITS 0x40
 #define NUM_MP 0xA0
 // glyph `g`, `t` frames old, centred on x over the height y. The opaque area is the glyph
@@ -58,7 +61,7 @@ static void number_show(const u32 *g, u8 width, u8 how, u8 t, s16 x, s16 y)
     u32 rows[NUM_TALL], mask[NUM_TALL], halo[NUM_TALL];
     RtSprite s;
     s.w = 32; s.h = NUM_ROWS;
-    if (!(how & NUM_DIGITS) || NUM_GAIN(g)) y -= t < NUM_RISE ? t : NUM_RISE;
+    if (!(how & NUM_DIGITS) || (NUM_GAIN(g) && !(how & NUM_FALL))) y -= t < NUM_RISE ? t : NUM_RISE;
     else {
         y -= NUM_RISE;
         if (t < NUM_LANDED) {
@@ -95,7 +98,7 @@ static void number_back(u8 t)
         make_number(0, s + (wish || st.self & 32768U));      // weapon_freeze.inc: an undead's
         W->num_ok &= (u8)~NUM_SELF;
     }
-    number_over(st.atk, 0, NUM_DIGITS, t, 0);
+    number_over(st.atk, 0, NUM_DIGITS | NUM_FALL, t, 0);
 }
 #endif
 static void number_single(void)
@@ -174,7 +177,7 @@ static void numbers_draw(void)
 {
 #ifdef FFT_CHAPTER
     u8 t=(u8)(st.act_t-ACT_HIT),back=0;
-    if(W->num_ok&(NUM_SELF|NUM_BACK)&&st.act_t>=ACT_END&&!st.gain){
+    if(W->num_ok&(NUM_SELF|NUM_BACK)&&st.act_t>=BACK_T&&!st.gain){
         W->num_ok|=NUM_BACK;
         W->area_impact.parade=0;             // the caster paid back, not struck in its turn
         W->area_impact.centre=MAP_N;         // the camera leaves the cast's centre for them
@@ -200,6 +203,7 @@ static void numbers_draw(void)
                 if(!cv->hit)how=NUM_INV;
                 else if(ck==AB_MP_DAMAGE||ck==AB_MP_HEAL)how=NUM_INV|NUM_DIGITS|NUM_MP;
                 else if(NUM_IS_WORD(ck))how=NUM_INV;
+                if(back)how|=NUM_FALL;
                 number_show(q->glyph[i],q->width[i],how,t,x,y);
             }
             // the second line: Oil, or the added status once it holds (none on the KO'd or
