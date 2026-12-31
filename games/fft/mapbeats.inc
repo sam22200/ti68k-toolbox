@@ -49,10 +49,10 @@ static void map_stage(u8 stage)
         st.rot = s[3] & 3; scene_rot = vbuf_rot = 255; map_look(s[5], &st.camx, &st.camy);
     }
     if (s[2] & MS_AFTER) opening_after();       // (who stands there, before the framing looks at them)
-    {   // face to face: glides from this camera, or goes on from the previous sequence's split
+    {   // its view and its framing (f2f_due): from this camera, or on from the previous sequence's split
         u8 was = W->f2f_on && !(s[2] & MS_FADE);
         if (s[2] & MS_CUE) f2f_want(F2F_DUE | F2F_BEGIN | F2F_CUE);
-        else if ((s[2] & (MS_FACE | MS_PLACED)) != MS_FACE) W->f2f_on = 0;
+        else if (s[2] & MS_PLACED) W->f2f_on = 0;
         else f2f_want((u8)(F2F_DUE | F2F_BEGIN | was));
     }
 }
@@ -154,7 +154,12 @@ static u8 map_step(void)
     if(st.open_stage==OPEN_BEGIN)return 1; // resident resumes after this image returns
     if (!W || !opening_story) return !input_pressed(K_ESC);
     if (st.open_beat == CUE_NEW) map_stage(st.open_stage);
-    if ((W->f2f_on & (F2F_DUE | F2F_CUE)) == (F2F_DUE | F2F_CUE)) return 1;   // a cue begins: its first line's framing first (cue_line)
+    if ((W->f2f_on & (F2F_DUE | F2F_CUE)) == (F2F_DUE | F2F_CUE)) {   // a cue begins: its view and its first line's framing first
+#if MOD_CORE
+        f2f_due();                       // (its turn over: asked again)
+#endif
+        return 1;
+    }
     s = map_seq(st.open_stage);
     // A completed script hands over to the next program (the scene player's chapter card).
     if (st.open_stage == OPEN_DONE) {
@@ -245,8 +250,7 @@ static void map_still(u8 i, const Feet *f, u8 pose)
             if (body ? (pass ? x < 104 : x > 57) : pass ? x + 8 <= 72 : x - 8 >= 88) continue;
         }
         if (body) map_unit(i, f);
-        else opening_actor(u->gfx, i, f->x, f->y, (f->depth << 2) | dir,
-            (u16)(u->gfx * 44 + pose + (pose != P_KO ? (dir & 1 ? 5 : 0) : (dir & 1)) + (dir & 2 ? 22 : 0)));
+        else opening_actor(u->gfx, i, f->x, f->y, (f->depth << 2) | dir, still_frame(u->gfx, pose, dir));
     }
     W->feet_k[i] = old; st.camx = kx; st.camy = ky; opening_clip = 0;
 }
@@ -303,9 +307,12 @@ static void map_render(void)
             // KO poses. Scripted living roles retain the existing choreography.
             for(i=0;i<NUNIT;i++)if(!(st.scene_hide&(1U<<i))&&!(represented&(1U<<i))&&st.unit[i].x<MAP_W) {
                 Feet f=unit_feet(st.rot,i);
-                u8 up=(u8)(st.unit[i].hp||(i+1==MAP_SCRIPT[0]&&st.open_beat&&  // the one they came for:
-                    opening_story[RD16(opening_story+2,st.open_beat-1)]==b[0]));   // helped up after the first line
-                opening_tactical_cover=1;map_still(i,&f,up?2:P_KO);opening_tactical_cover=0;
+                u8 pose=st.unit[i].hp?2:P_KO;
+                if(i+1==MAP_SCRIPT[0]) {            // the one they came for: helped up after the first line, or MS_FALLS
+                    if(st.open_beat&&opening_story[RD16(opening_story+2,st.open_beat-1)]==b[0])pose=s[3]&MS_FALLS?P_KO:2;
+                    else if(s[3]&MS_FALLS)pose=P_KNEEL;
+                }
+                opening_tactical_cover=1;map_still(i,&f,pose);opening_tactical_cover=0;
             }
             if(s[2]&MS_PLACED)for(i=0;i<b[1];i++,a+=8)if(!(hidden_roles&(1U<<(a[0]>>4)))) {
                 u8 slot=a[0]>>4;

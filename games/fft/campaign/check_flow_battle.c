@@ -122,21 +122,52 @@ static void quarrel(u8 delita)
 }
 // The Windmill Shed's three cues (events 48, 49, 4A), each after the one before: Delita's turn,
 // Wiegraf's once he has 3/4 of his HP or less, Ramza's; none without its speakers.
-static void windmill_lines(u8 split)              // the lines under way, to their end: no camera moves with them
+static u8 seen_by(u8 i,u8 rot)                    // MOVE_SEEN: that unit's tile shows in that view
 {
-    u16 k,n=0;s16 to[4],cx=0,cy=0;u8 i,stage=st.open_stage,face[UNIT_CAPACITY],cue=map_seq(stage)[2]&MS_CUE,beat=0,settled=0;
-    for(i=0;i<NUNIT;i++)face[i]=st.unit[i].face;
+    u16 c=UNIT_CELL(&st.unit[i]);
+    return (u8)(cdesc[CD(MOVE_SEEN)+(c>>1)]>>((c&1)*4+rot)&1);
+}
+static void windmill_lines(u8 split)              // the lines under way, to their end: the camera still while one is read
+{                                                 // (split 0, 1: every line's; 2: its own choice, never on two who fit)
+    u16 k,at=0,n=0,who=RD16(map_seq(st.open_stage),3);s16 to[4],cx=0,cy=0;
+    u8 i,q,stage=st.open_stage,face[UNIT_CAPACITY],cue=map_seq(stage)[2]&MS_CUE,beat=255,on=0,shown[4]={0,0,0,0};
+    for(i=0;i<NUNIT;i++){face[i]=st.unit[i].face;if(who>>i&1)for(q=0;q<4;q++)shown[q]+=seen_by(i,q);}
     for(k=0;k<4000&&st.open_stage==stage&&!(n&&st.open_fade);k++) {
         // each line stays 30 frames before its key, for a glide to show
-        rt_prev=rt_keys;rt_keys=k%30>28?K_ENTER:0;CHECK(game_update());game_render();
-        if(st.open_stage!=stage||st.open_fade||st.open_beat==CUE_NEW)continue;
-        if(st.open_beat!=beat){beat=st.open_beat;n++;}
-        if(k<30)continue;
-        if(!settled){settled=1;memcpy(to,W->f2f,sizeof to);cx=st.camx;cy=st.camy;CHECK(W->f2f_on==split);}
-        CHECK(W->f2f_on==split&&(split?!memcmp(to,W->f2f,sizeof to):cx==st.camx&&cy==st.camy));
+        rt_prev=rt_keys;rt_keys=k-at>28&&k%30>28?K_ENTER:0;CHECK(game_update());game_render();
+        if(st.open_stage!=stage||st.open_fade||st.open_beat==CUE_NEW||st.turn||W->f2f_on&F2F_DUE)continue;
+        if(st.open_beat!=beat) {
+            beat=st.open_beat;n++;at=k;
+            for(q=0;q<4;q++)CHECK(shown[q]<=shown[st.rot]);     // no other view shows more of the speakers
+        }
+        if(k-at==27) {
+            memcpy(to,W->f2f,sizeof to);cx=st.camx;cy=st.camy;on=W->f2f_on;CHECK(split>1||on==split);
+            for(i=0;!(who>>i&1);i++);for(q=(u8)(i+1);q<NUNIT&&!(who>>q&1);q++);
+            if(q<NUNIT&&!(who>>(q+1))) {         // two speakers: split when they are not on the screen together, only then
+                Feet a=unit_feet(st.rot,i),b=unit_feet(st.rot,q);
+                CHECK(on==(abs(a.x-b.x)>F2F_NEAR_W||abs(a.y-b.y)>F2F_NEAR_H));
+                CHECK(on||(a.x>=cx&&b.x>=cx&&a.x<=cx+RT_W&&b.x<=cx+RT_W&&a.y>=cy&&b.y>=cy&&a.y<=cy+RT_H&&b.y<=cy+RT_H));
+            }
+        }
+        else if(k-at>27)CHECK(W->f2f_on==on&&(on?!memcmp(to,W->f2f,sizeof to):cx==st.camx&&cy==st.camy));
     }
-    CHECK(k<4000&&n>1&&settled);rt_prev=rt_keys=0;
+    CHECK(k<4000&&n>1);rt_prev=rt_keys=0;
     if(cue)for(i=0;i<NUNIT;i++)CHECK(st.unit[i].face==face[i]);
+}
+// The slot onto the tile farthest from that unit (far), or one hidden in the view under way and seen in another.
+static u8 windmill_place(u8 i,u8 from,u8 far)
+{
+    u8 x,z,to=UNIT_CELL(&st.unit[i]);s16 best=-1;
+    Feet a=unit_feet(st.rot,from);
+    for(z=0;z<MAP_H;z++)for(x=0;x<MAP_W;x++) {
+        s16 d;Feet f;u8 q,seen=0;
+        unit_place(&st.unit[i],(u8)(z*MAP_W+x));f=unit_feet(st.rot,i);
+        for(q=0;q<4;q++)seen|=(u8)(seen_by(i,q)<<q);
+        d=far?(s16)(abs(f.x-a.x)+2*abs(f.y-a.y)):(s16)(!(seen>>st.rot&1)&&seen);
+        if(far&&seen!=15)continue;
+        if(d>best&&d){best=d;to=(u8)(z*MAP_W+x);}
+    }
+    unit_place(&st.unit[i],to);return best>0;
 }
 static void windmill(u8 blow)
 {
@@ -146,16 +177,23 @@ static void windmill(u8 blow)
     CHECK(!map_cue(1)&&!map_cue(U_RAMZA)&&!map_cue(2));
     st.unit[U_RAMZA].hp=0;CHECK(!map_cue(0));st.unit[U_RAMZA].hp=st.unit[U_RAMZA].max_hp;
     w->hp=1;CHECK(!map_cue(1));w->hp=w->max_hp;             // (Delita has not spoken yet)
-    CHECK(map_cue(0));windmill_lines(1);CHECK(!st.open_stage);CHECK(!map_cue(0)&&!map_cue(1)&&!map_cue(U_RAMZA));
+    CHECK(map_cue(0));windmill_lines(2);CHECK(!st.open_stage);CHECK(!map_cue(0)&&!map_cue(1)&&!map_cue(U_RAMZA));
     w->hp=(s16)(w->max_hp*3/4+1);CHECK(!map_cue(1));
     w->hp=(s16)(w->max_hp*3/4);CHECK(!map_cue(0)&&!map_cue(U_RAMZA));CHECK(map_cue(1));
     {   // both on one screen: one still camera between them
-        u8 at=st.unit[U_RAMZA].x,az=st.unit[U_RAMZA].z;
-        st.unit[U_RAMZA].x=w->x;st.unit[U_RAMZA].z=(u8)(w->z-1);windmill_lines(0);
-        st.unit[U_RAMZA].x=at;st.unit[U_RAMZA].z=az;
+        u8 at=UNIT_CELL(&st.unit[U_RAMZA]);
+        if(blow){CHECK(windmill_place(U_RAMZA,1,1));windmill_lines(2);}      // (the second run: as far as the map goes)
+        else{unit_place(&st.unit[U_RAMZA],(u8)(UNIT_CELL(w)-MAP_W));windmill_lines(0);}
+        unit_place(&st.unit[U_RAMZA],at);
     }
     CHECK(!map_cue(1));
-    CHECK(map_cue(U_RAMZA));windmill_lines(1);CHECK(!map_cue(U_RAMZA)&&!map_cue(0)&&!map_cue(1));
+    {   // behind the scenery: the battle turns to a view that shows them, then he speaks
+        u8 rot,at=UNIT_CELL(&st.unit[U_RAMZA]);
+        for(rot=0;rot<4&&!(st.rot=rot,windmill_place(U_RAMZA,1,0));rot++);
+        CHECK(rot<4);scene_rot=vbuf_rot=255;
+        CHECK(map_cue(U_RAMZA));windmill_lines(2);CHECK(st.rot!=rot);CHECK(!map_cue(U_RAMZA)&&!map_cue(0)&&!map_cue(1));
+        unit_place(&st.unit[U_RAMZA],at);
+    }
     // the battle ends as he comes down to a quarter, the others standing
     CHECK(W->goal);w->hp=(s16)(w->max_hp*3/10);CHECK(battle_outcome()==END_NONE);
     w->hp=(s16)(w->max_hp/4);CHECK(battle_outcome()==END_VICTORY);
@@ -168,7 +206,7 @@ static void windmill(u8 blow)
             rt_prev=rt_keys;rt_keys=0;CHECK(game_update());game_render();
         }
         CHECK(k<300&&!(st.scene_hide&2)&&st.scene_hide&4&&w->hp);
-        windmill_lines(1);
+        windmill_lines(2);
     }
 }
 #endif

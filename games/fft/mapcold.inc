@@ -55,12 +55,80 @@ static void map_look(u8 i, s16 *x, s16 *y)
 #define F2F_TALL 48                      // and one spread higher (Gariland's thieves, on two levels)
 #define F2F_BIG(c) (hi[c] - lo[c] > F2F_WIDE || bot[c] - top[c] > F2F_TALL)
 // A line's own speaker, its slot + 1 (0: not told): the high nibble of an unplaced beat's count.
-// Such a sequence's camps are its speakers alone (its last word: their slots), and when they stand so
-// close that each half would show them both, nothing is split: one camera between them, which no
-// line moves.
+// Such a line is framed on two people: its speaker and the one he answers (f2f_pair). Both on the
+// screen above the box: one still camera between them; else the split (the user, 2026-12-31: a split
+// only when the speakers are not on the screen together). Decided at each line, so a sequence can open
+// the split on one line and close it on the next.
 #define BEAT_WHO(b) ((b)[1] >> 4)
-#define F2F_NEAR_W 72
-#define F2F_NEAR_H 26
+#define F2F_NEAR_W 136                   // both on the screen above a box of two rows (70 free, a body
+#define F2F_NEAR_H 44                    // UNIT_SH): a longer box covers the lower one while it is read
+// The rows the sequence's longest box leaves free (opening_layout: 7 a row, six at most, its name above),
+// from a line's length: 34 letters a row beside a portrait, never fewer.
+static u8 f2f_room(void)
+{
+    const u8 *at = opening_story + 2 + 2 * st.open_beat, *b = opening_story + RD16(at, 0);
+    u8 stage = b[0], left = (u8)(RD16(opening_story, 0) - st.open_beat), k, rows = 0;
+    for (k = st.open_beat; k && opening_story[RD16(at, -1)] == stage; k--) at -= 2, left++;
+    for (; left; left--, at += 2) {
+        u16 n = 0;
+        b = opening_story + RD16(at, 0);
+        if (b[0] != stage) break;
+        for (b += 4; *b++; ) ;                      // (no body placed in a told beat: its speaker's name)
+        for (k = 1; *b++; ) if (++n == 34) { n = 0; k++; }
+        if (k > rows) rows = k;
+    }
+    return (u8)(84 - 7 * (rows > 6 ? 6 : rows));
+}
+// The two halves' cameras. x on a word column: a settled split copies without rotating (62k a frame at
+// Orbonne's gate with the glides, ~180k at its columns 14 and 8, ti3ds-pc); the camp ±8 px off centre.
+static void f2f_halves(s16 x0, s16 y0, s16 x1, s16 y1, s16 band)
+{
+    W->f2f_to[0] = f2f_clamp((x0 - 32) & ~15, (s16)(SC_W - RT_W));
+    W->f2f_to[1] = f2f_clamp(y0 - band, (s16)(SC_H - RT_H));
+    W->f2f_to[2] = f2f_clamp((x1 - 112) & ~15, (s16)(SC_W - RT_W));
+    W->f2f_to[3] = f2f_clamp(y1 - band, (s16)(SC_H - RT_H));
+}
+// The speaker's slot before this line in its sequence, + 1 (0: none).
+static u8 f2f_last(void)
+{
+    const u8 *at = opening_story + 2 + 2 * st.open_beat, *p;
+    if (!st.open_beat) return 0;
+    p = opening_story + RD16(at, -1);
+    return (u8)(p[0] == opening_story[RD16(at, 0)] ? BEAT_WHO(p) : 0);
+}
+// A told line's cameras: its speaker and, among the sequence's speakers, the one he answers: across the
+// field before a friend, the last who spoke, then the nearest. 1: the split; 0: one camera on both.
+static u8 f2f_pair(u8 me)
+{
+    const u8 *s = map_seq(st.open_stage);
+    u16 told = RD16(s, 3), best = 65535U;
+    u8 i, last = f2f_last(), room;
+    Feet a = unit_feet(st.rot, me), b = a;
+    s16 w, h, x, y;
+    for (i = 0; i < NUNIT; i++, told >>= 1) if (told & 1 && i != me && st.unit[i].dc != DC_GONE && st.unit[i].x < MAP_W) {
+        Feet f = unit_feet(st.rot, i);
+        u16 d = (u16)(abs(f.x - a.x) + abs(f.y - a.y));
+        if (i + 1 != last) d += 1024;
+        if ((st.unit[i].team == TEAM_ENEMY) == (st.unit[me].team == TEAM_ENEMY)) d += 4096;
+        if (d < best) { best = d; b = f; }
+    }
+    W->f2f_beat = st.open_beat;
+    w = (s16)abs(a.x - b.x); h = (s16)abs(a.y - b.y); room = f2f_room();
+    if (w <= F2F_NEAR_W && h <= F2F_NEAR_H) {
+        if (room < h + UNIT_SH) room = (u8)(h + UNIT_SH);
+        x = (s16)((a.x + b.x) >> 1); y = (s16)(((a.y + b.y) >> 1) - UNIT_SH / 2);
+        W->f2f_to[2] = f2f_clamp(x - RT_W / 2, (s16)(SC_W - RT_W));
+        W->f2f_to[3] = f2f_clamp(y - (st.open_top ? RT_H - room / 2 : room / 2), (s16)(SC_H - RT_H));
+        return 0;
+    }
+    if (h < 56) {                        // one above the other: the lower one not a second time at the box's edge
+        Feet *f = (a.y < b.y) ^ st.open_top ? &a : &b;
+        if (st.open_top) f->y += 56 - h; else f->y -= 56 - h;
+    }
+    if (b.x < a.x || (b.x == a.x && b.y < a.y)) { Feet f = a; a = b; b = f; }   // the one further left on the left
+    f2f_halves(a.x, a.y - UNIT_SH / 2, b.x, b.y - UNIT_SH / 2, st.open_top ? 72 : 27);
+    return 1;
+}
 static u8 f2f_aim(void)                  // this line's cameras into W->f2f_to; 0: one camp only, or near
 {
     s16 lo[2] = { 32767, 32767 }, hi[2] = { -32767, -32767 }, top[2] = { 32767, 32767 },
@@ -68,8 +136,8 @@ static u8 f2f_aim(void)                  // this line's cameras into W->f2f_to; 
     u8 i, c, n[2] = { 0, 0 }, who = 2, left;
     const u8 *beat = opening_story + RD16(opening_story + 2, st.open_beat);
     const char *name = (const char *)(beat + 4 + (beat[1] & 15) * 8);   // its speaker's (or his slot told: BEAT_WHO)
-    u16 told = BEAT_WHO(beat) ? RD16(map_seq(st.open_stage), 3) : 0xFFFF;
-    for (i = 0; i < NUNIT; i++, told >>= 1) if (told & 1 && st.unit[i].hp && st.unit[i].x < MAP_W) {
+    if (BEAT_WHO(beat)) return f2f_pair((u8)(BEAT_WHO(beat) - 1));
+    for (i = 0; i < NUNIT; i++) if (st.unit[i].hp && st.unit[i].x < MAP_W) {
         Feet f = unit_feet(st.rot, i);
         const char *a = unit_name(i), *b = name;
         c = st.unit[i].team == TEAM_ENEMY; n[c]++;
@@ -78,19 +146,10 @@ static u8 f2f_aim(void)                  // this line's cameras into W->f2f_to; 
         if (f.y < top[c]) top[c] = f.y;
         if (f.y > bot[c]) bot[c] = f.y;
         while (*a && *a == *b) a++, b++;
-        if (BEAT_WHO(beat) ? i == BEAT_WHO(beat) - 1 : *name && !*a && !*b) { who = c; sx = f.x; sy = f.y; }
+        if (*name && !*a && !*b) { who = c; sx = f.x; sy = f.y; }
     }
     W->f2f_beat = st.open_beat;
     if (!n[0] || !n[1]) return 0;
-    if (BEAT_WHO(beat)) {
-        s16 l = lo[0] < lo[1] ? lo[0] : lo[1], h = hi[0] > hi[1] ? hi[0] : hi[1],
-            t = top[0] < top[1] ? top[0] : top[1], u = bot[0] > bot[1] ? bot[0] : bot[1];
-        if (h - l <= F2F_NEAR_W && u - t <= F2F_NEAR_H) {
-            W->f2f_to[2] = f2f_clamp(((l + h) >> 1) - RT_W / 2, (s16)(SC_W - RT_W));
-            W->f2f_to[3] = f2f_clamp(((t + u) >> 1) - UNIT_SH / 2 - band, (s16)(SC_H - RT_H));
-            return 0;
-        }
-    }
     for (c = 0; c < 2; c++) {
         cx[c] = (s16)((lo[c] + hi[c]) >> 1); cy[c] = (s16)(((top[c] + bot[c]) >> 1) - UNIT_SH / 2);
         if (F2F_BIG(c) && c == who) { cx[c] = sx; cy[c] = (s16)(sy - UNIT_SH / 2); }
@@ -101,12 +160,7 @@ static u8 f2f_aim(void)                  // this line's cameras into W->f2f_to; 
             u8 h = c == left ? 0 : 2;
             cx[c] = W->f2f_to[h] + (h ? 112 : 32); cy[c] = W->f2f_to[h + 1] + band;
         }
-    // x on a word column: a settled split copies without rotating (62k a frame at Orbonne's
-    // gate with the glides, ~180k at its columns 14 and 8, ti3ds-pc); the camp ±8 px off centre
-    W->f2f_to[0] = f2f_clamp((cx[left] - 32) & ~15, (s16)(SC_W - RT_W));
-    W->f2f_to[1] = f2f_clamp(cy[left] - band, (s16)(SC_H - RT_H));
-    W->f2f_to[2] = f2f_clamp((cx[!left] - 112) & ~15, (s16)(SC_W - RT_W));
-    W->f2f_to[3] = f2f_clamp(cy[!left] - band, (s16)(SC_H - RT_H));
+    f2f_halves(cx[left], cy[left], cx[!left], cy[!left], band);
     return 1;
 }
 
@@ -122,10 +176,7 @@ static void cue_line(u8 begin)
         u16 told = RD16(map_seq(st.open_stage), 3);
         st.open_next = 0;
         for (i = NUNIT; i--;) if (told >> i & 1) st.open_next = (u8)(st.open_next << 2 | st.unit[i].face);
-    } else if (st.open_beat) {                          // (the box moved on the first line: no one yet)
-        const u8 *p = opening_story + RD16(opening_story + 2, st.open_beat - 1);
-        if (p[0] == b[0]) last = BEAT_WHO(p);
-    }
+    } else last = f2f_last();                           // (the box moved on the first line: no one yet)
     W->f2f_beat = st.open_beat;
     if (!W->f2f_on) map_look(who ? who - 1 : map_seq(st.open_stage)[5], &W->f2f_to[2], &W->f2f_to[3]);
     if (who && last && last != who) {
@@ -135,16 +186,59 @@ static void cue_line(u8 begin)
     }
 }
 
+// The view that shows the most of a sequence's speakers, the current one unless another shows more
+// (the user, 2026-12-31: never behind a building). They stand where the fight left them, so it is asked
+// here, of the map's MOVE_SEEN table (ai_camera.inc: a nibble a tile, the views its ground shows in).
+static u8 map_view(const u8 *s)
+{
+    const u8 *t = cdesc + CD(MOVE_SEEN);
+    u16 who = RD16(s, 3);
+    u8 n[4] = { 0, 0, 0, 0 }, i, q, r, best = st.rot;
+    if (!who && s[2] & (MS_CUE | MS_AFTER)) who = (u16)(1U << s[5]);   // one speaker: the camera's
+    if (t == cdesc || !(s[2] & (MS_LOOK | MS_CUE))) return best;
+    for (i = 0; i < NUNIT; i++, who >>= 1) if (who & 1 && st.unit[i].x < MAP_W) {
+        u16 c = UNIT_CELL(&st.unit[i]);
+        r = t[c >> 1];
+        if (c & 1) r >>= 4;
+        for (q = 0; q < 4; q++, r >>= 1) n[q] += r & 1;
+    }
+    for (r = 1; r < 4; r++) {                    // quarter turns first
+        q = (u8)((st.rot + (r ^ r >> 1)) & 3);
+        if (views[q] && n[q] > n[best]) best = q;
+    }
+    return best;
+}
 static void f2f_due(void)
 {
     u8 how = W->f2f_on, begin = how & F2F_BEGIN,
         told = BEAT_WHO(opening_story + RD16(opening_story + 2, st.open_beat));
+    if (begin) {
+        const u8 *s = map_seq(st.open_stage);
+        u8 v = (u8)((map_view(s) - st.rot) & 3);
+        if (how & F2F_CUE) {             // a cue: the battle's own turn first (update), then asked again
+            if (v) { st.turn = v == 3 ? -1 : (s8)v; st.turn_t = 0; return; }
+            W->bg_ok = 0;
+        } else {
+            if (v) {
+                st.rot = (u8)((st.rot + v) & 3); scene_rot = vbuf_rot = 255;
+                map_look(s[5], &st.camx, &st.camy);
+            }
+            if (!(s[2] & MS_FACE)) { W->f2f_on = 0; return; }
+        }
+    }
     W->f2f_on = how & 1;
     if (how & F2F_CUE || told) cue_line(how & F2F_CUE ? begin : 0);
     if (how & F2F_CUE && !(told && map_seq(st.open_stage)[2] & MS_FACE)) return;   // one camera, on him
-    if (!begin) { if (f2f_aim()) f2f_glide(); return; }
-    if (!f2f_aim()) W->f2f_on = 0;
-    else if (!W->f2f_on) {               // from the scene's camera
+    if (!f2f_aim()) {
+        if (told && W->f2f_on) {         // the halves close: from the one nearer to what comes
+            u8 h = abs(W->f2f[0] - W->f2f_to[2]) + abs(W->f2f[1] - W->f2f_to[3]) <
+                   abs(W->f2f[2] - W->f2f_to[2]) + abs(W->f2f[3] - W->f2f_to[3]) ? 0 : 2;
+            st.camx = W->f2f[h]; st.camy = W->f2f[h + 1];
+        }
+        if (told || begin) W->f2f_on = 0;
+    }
+    else if (W->f2f_on) { if (!begin) f2f_glide(); }
+    else if (told || begin) {            // from the scene's camera
         W->f2f[0] = W->f2f[2] = f2f_clamp(st.camx, (s16)(SC_W - RT_W));
         W->f2f[1] = W->f2f[3] = f2f_clamp(st.camy, (s16)(SC_H - RT_H));
         W->f2f_on = 1;
