@@ -164,13 +164,12 @@ enum { S_GIL_ROLL = 4, S_TURN_L = 0x0B, S_TURN_R = 0x0C, S_TURN_END = 0x0D,
        S_UNARMED = 0x18, S_LAND_WATER = 0x23, S_JUMP = 0x27, S_LAND = 0x29, S_CHARGE = 0x1F, S_SUMMON = 0x21, S_WOMAN = 0x45, S_MONSTER = 0x46,
        S_STATUS = 0x71, S_CRITICAL = 0x72, S_BITE = 0x92, S_MAN = 0x9A };
 enum { T_VICTORY = 43, T_LEVEL = 45, T_DEFEAT = 50, ACT_WIND = 5, ACT_HIT = 16, ACT_CHEER = 45, MONSTER = 0x5E,
-       SUMMONS = 0x3C, SUMMONS_END = 0x4B, BOW_CHARGE = 0x196, BOW_CHARGE_END = 0x19D, CHARGE_TIME = 90, GIL_TIME = 60, RAIN = 2, THUNDER = 3, THUNDER_FAR = 0xE };
+       CHARGE_SPELL = 1, CHARGE_SUMMON = 2 /* fft.h */, BOW_CHARGE = 0x196, BOW_CHARGE_END = 0x19D, GIL_TIME = 60, RAIN = 2, THUNDER = 3, THUNDER_FAR = 0xE };
 
 static struct {
     int on, seen, tick, mode, cx, cz, menu, sub, skill, page, deny, act_t, atk, tgt, abil, again, rain, charge, turn, turner, path_i, air, reveal, ai, face, reward, loaded;
     unsigned hp[L_UNITS];
-    uint8_t pending[L_UNITS];
-    uint32_t charged, gil;
+    uint32_t gil;
 } o;
 static int tune_on;
 
@@ -293,20 +292,15 @@ static void action(int mode, int t)
     else if (p < ACT_HIT && t >= ACT_HIT && !B(hit)) missed(weapon_type(who, 0));
 }
 
-static void charges(void)                            /* a spell starts to charge: the circle's sound, as long as the original's */
+static void charges(int mode)                        /* the lights round a caster before the effect (fx_charge.inc): their sound as long as they play */
 {
-    int i;
-    for (i = 0; i < L_UNITS; i++) {
-        uint32_t c = st + L_State__pending + (uint32_t)i * L_Pending;
-        int s = m[c + L_Pending__state], abil = (int)rd16(c);
-        if (s == 1 && !o.pending[i] && o.on && (abil < BOW_CHARGE || abil > BOW_CHARGE_END)) {
-            if (o.charge) put(AU_OFF, o.charge);
-            o.charge = abil >= SUMMONS && abil <= SUMMONS_END ? S_SUMMON : S_CHARGE; o.charged = au_now;
-            put(AU_SFX, o.charge);
-        }
-        o.pending[i] = (uint8_t)s;
-    }
-    if (o.charge && au_now - o.charged >= CHARGE_TIME) { put(AU_OFF, o.charge); o.charge = 0; }
+    uint32_t w = rd32(mod + L_ModCtx__w);
+    int light = mode == M_ACT && w < RAM - 32768 && m[w + L_Work__charge] ? m[w + L_Work__gest + 1] : 0;
+    int s = light == CHARGE_SPELL ? S_CHARGE : light == CHARGE_SUMMON ? S_SUMMON : 0;
+    if (s == o.charge) return;
+    if (o.charge) put(AU_OFF, o.charge);
+    if (s) put(AU_SFX, s);
+    o.charge = s;
 }
 
 static void weather(void)                            /* battle_map_run_weather_command, battle_map_draw_mesh_and_weather */
@@ -354,7 +348,7 @@ void audio_frame(uint64_t frame)
     mode = B(mode); t = B(act_t);
     music();
     weather();
-    charges();
+    charges(mode);
     if (o.on) {
         menus(mode);
         walk(mode);
