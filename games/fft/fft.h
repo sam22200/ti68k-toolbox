@@ -444,6 +444,8 @@ enum { M_BROWSE, M_TARGET, M_WALK, M_MENU, M_FACE, M_STATUS, M_AIM, M_ACT, M_ACT
 enum { CT_DUE = 254, CT_WAIT = 255 }; // clock results, never unit indices
 #define PICK_TAUGHT 253   // st.pick: a crystal that also taught its abilities (loot.inc)
 enum { END_NONE, END_VICTORY, END_DEFEAT };
+#include "campaign/over_code.h"            // open_handoff once lost (over.inc)
+#define OVER_ON() (flow_bank&&st.end==END_DEFEAT)
 // an AI unit's turn (st.ai): thinking (a few frames), its move range shown, its target shown,
 // its facing shown; between them the walk and the act run as a player's (M_WALK, M_ACT)
 enum { AI_OFF, AI_THINK, AI_GO, AI_MOVE, AI_AIM, AI_FACE };   // AI_GO: the plan made, shown from

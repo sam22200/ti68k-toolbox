@@ -1602,6 +1602,10 @@ static void prepare_rewards(void);
 static u8 result_keys(void);             // campaign/brave_faith_ui.inc
 static void bf_notice_draw(void);
 #define RESULT_KEYS() result_keys()
+static u8 over_step(void);               // over.inc
+static void over_sky(void);
+#define OVER_STEP() over_step()
+#define OVER_SKY() over_sky()
 #endif
 static void party_load(void);
 static void guests_restore(void);
@@ -3432,7 +3436,7 @@ static void end_battle(u8 e)
 {
     st.end = e; st.mode = M_END; st.ai = AI_OFF;
 #ifdef FFT_CHAPTER
-    if(flow_bank&&e==END_VICTORY){prepare_rewards();st.banner=0;st.open_clock=0;return;}
+    if(flow_bank){if(e==END_VICTORY)prepare_rewards();st.banner=0;st.open_clock=0;return;}   // lost: over.inc
 #endif
     bn_start(e == END_VICTORY ? BN_VICTORY : BN_DEFEAT);   // then the results
 }
@@ -4717,6 +4721,8 @@ static u8 ai_think(void)
 static void draw_turn(void) { mod_call(MOD_TURN, 0, 0); }
 #ifdef FFT_CHAPTER                          // the Brave/Faith pages after the spoils (brave_faith_ui.inc)
 #define RESULT_KEYS() ((u8)mod_call(MOD_CONFIG,6,0))
+#define OVER_STEP() ((u8)mod_call(MOD_RESULTS,4,0))
+#define OVER_SKY() mod_call(MOD_RESULTS,5,0)
 static void draw_end(void)
 {
     u8 id=MOD_RESULTS;
@@ -5790,7 +5796,7 @@ static const u16 *unit_picto(u8 i)
     u8 list[8], n = 0, b, j, g, k, v;
 
     if (st.scenery & SCENERY_NO_PICTO) return RT_NULL;   // turned off in CATALOG
-    if (!st.unit[i].hp) return RT_NULL;             // a KO unit shows its counter instead
+    if (!st.unit[i].hp) return RT_NULL;             // a KO unit shows its counter instead, or stars
     for (b = 0; b < 5 && n < 8; b++, cs++) {
         v = (u8)(cs[0] | cs[sizeof ((CoreStatus *)0)->inflicted]);   // inflicted | innate
         while (v) {                                 // a clear byte costs one test, the usual case
@@ -5838,6 +5844,34 @@ static void draw_unit_markers(s16 sx, s16 sy, u8 i)
         draw_sprite(bx, sy - UNIT_FOOT - s.h + 1, &s);
 #endif
     }
+    if (!st.unit[i].hp
+#ifndef FFT_STATUS_PICTO
+        && st.unit[i].team != TEAM_GUEST
+#endif
+#ifdef FFT_COMBAT_FX
+        // The counter WAITS. It came up on the frame the unit died, which is the
+        // frame the damage number comes up, and the two numbers sat on top of each
+        // other over the same head. NUM_T is 28, so DC_WAIT ticks lets the damage be
+        // read and the body fall before the count starts.
+        && !(st.mode == M_ACT && i == st.tgt && st.act_t >= ACT_HIT && st.act_t < ACT_HIT + DC_WAIT)
+#endif
+       ) {   // a KO unit's death counter above it
+#ifdef FFT_STATUS_PICTO
+        // ... or, over who never turns into a crystal (a guest: no counter runs, status_dead_turn),
+        // the original's stars, a big one and a small one that trade places every 16 frames
+        // (battle_gfx_draw_status_bubble's bubble 0): a pictogram, drawn below where the counter goes
+        if (st.unit[i].team == TEAM_GUEST) {
+            pic = picto_blob + PICTO_KO * PICTO_STRIDE;
+            if (st.tick & 16) pic += PICTO_STRIDE;
+            sy += UNIT_FOOT + PICTO_H - 1 + PICTO_RAISE - DC_Y;
+        } else
+#endif
+        {
+        s.w = 8; s.h = 7; s.light = s.dark = W->dcg[st.unit[i].dc][0]; s.mask = W->dcg[st.unit[i].dc][1];
+        draw_sprite(sx - 3, sy - DC_Y, &s);
+        s.w = 16;
+        }
+    }
 #ifdef FFT_STATUS_PICTO
     if (pic) {
         s.h = PICTO_H; s.light = pic; s.dark = pic + PICTO_H; s.mask = pic + 2 * PICTO_H;
@@ -5848,18 +5882,6 @@ static void draw_unit_markers(s16 sx, s16 sy, u8 i)
                     sy - UNIT_FOOT - s.h + 1 - PICTO_RAISE, &s);
     }
 #endif
-    if (!st.unit[i].hp && st.unit[i].team != TEAM_GUEST
-#ifdef FFT_COMBAT_FX
-        // The counter WAITS. It came up on the frame the unit died, which is the
-        // frame the damage number comes up, and the two numbers sat on top of each
-        // other over the same head. NUM_T is 28, so DC_WAIT ticks lets the damage be
-        // read and the body fall before the count starts.
-        && !(st.mode == M_ACT && i == st.tgt && st.act_t >= ACT_HIT && st.act_t < ACT_HIT + DC_WAIT)
-#endif
-       ) {   // a KO unit's death counter above it
-        s.w = 8; s.h = 7; s.light = s.dark = W->dcg[st.unit[i].dc][0]; s.mask = W->dcg[st.unit[i].dc][1];
-        draw_sprite(sx - 3, sy - DC_Y, &s);
-    }
 }
 
 // The full compositor of a frame's first n rows, shared by the wading and the uncached
@@ -7416,7 +7438,7 @@ static u8 update(u8 fast)
             // are MOD_CONFIG's (brave_faith_ui.inc result_keys)
             return RESULT_KEYS();
         }
-        if(input_pressed(K_A|K_ENTER|K_ESC))return 0;
+        return OVER_STEP();                      // lost: the view climbs into the night (over.inc)
 #else
         if (input_pressed(K_A | K_ENTER)) game_scenario(0);
         else if (input_pressed(K_ESC)) return 0;
@@ -7547,7 +7569,7 @@ u8 game_update(void)
     }
     rt_catch_up = 0;
 #ifdef FFT_CHAPTER
-    if (W && (st.end == END_VICTORY || st.open_handoff)) {
+    if (W && (st.end == END_VICTORY || st.open_handoff == 1)) {   // (over: OVER_PARTY and up)
         st.open_handoff = 1;                    // the campaign goes on (fftbat returns it)
 #ifdef __m68k__
         // the victory loads the save into a block of its own (save_campaign): the depth
@@ -8809,7 +8831,10 @@ static void bn_draw(void){mod_call(MOD_ORDER,7,0);}
 #endif
 #ifdef FFT_CHAPTER
 #include "campaign/result_ui.inc"
+#include "objective_bank.h"
+#include "over.inc"
 #endif
+#ifndef FFT_CHAPTER                     // (the campaign has the spoils' pages, and over.inc for a defeat)
 // a label and its number at x, y of the results' picture (draw_end): one call for its five
 // (the bytes go to the zone, the largest image's size: MOD_RESULTS is it)
 static void end_num(s16 x, s16 y, const char *t, u16 v)
@@ -8818,6 +8843,7 @@ static void end_num(s16 x, s16 y, const char *t, u16 v)
     u8 n = put_n(s, put_s(s, 0, t), v);
     s[n] = 0; text_into((u16 *)scene_l, (u16 *)(scene_l + RT_PSIZE), x, y, s, C_BLACK);
 }
+#endif
 // the results (M_END): the outcome, then each of the player's units with its level (before >
 // after), the EXP and JP it earned, and the keys; drawn into the scene buffer one line a frame
 // (AMS text), copied to the screen
@@ -8828,7 +8854,9 @@ static void draw_end(void)
     if(flow_bank&&st.end==END_VICTORY&&st.reward_ready&&st.reward_page>=3){bf_notice_draw();return;}
 #endif
     if(flow_bank&&st.end==END_VICTORY&&st.reward_ready){result_draw();return;}
+    if(OVER_ON()){over_sky();return;}            // lost: nothing but the night sky left
 #endif
+#ifndef FFT_CHAPTER
     u8 *l = scene_l, *d = scene_l + RT_PSIZE, k = W->end_n, i, j = 0, n;
     char s[16];
     if (k < 9) {
@@ -8864,6 +8892,7 @@ static void draw_end(void)
         } else text_into((u16 *)l, (u16 *)d, 8, 90, help_lines[1], C_BLACK);
     }
     memcpy(rt_light, l, RT_H*RT_PBYTES); memcpy(rt_dark, d, RT_H*RT_PBYTES);
+#endif
 }
 #if !MOD_CORE
 #include "reaction_live.h"
@@ -8871,7 +8900,7 @@ static void draw_end(void)
 #include "reaction_select.inc"
 u16 mod_entry(u8 op, u8 a)
 {
-    (void)a;if(op==3)return reaction_select();if(op==1)return window_label(M.window_out);if(op==2){make_window();return 0;}draw_end();return 0;
+    (void)a;if(op==4)return over_step();if(op==5){over_sky();return 0;}if(op==3)return reaction_select();if(op==1)return window_label(M.window_out);if(op==2){make_window();return 0;}draw_end();return 0;
 }
 #endif
 #endif
@@ -9060,7 +9089,7 @@ void game_render(void)
 #endif
     if (st.mode == M_END && !st.banner && !st.morph_mask
 #ifdef FFT_CHAPTER
-        &&!(flow_bank&&st.end==END_VICTORY&&st.reward_ready)
+        &&!(flow_bank&&(st.end==END_VICTORY?st.reward_ready:st.camy>-RT_H))
 #endif
     ) {
 #ifdef FFT_CHAPTER
@@ -9243,6 +9272,9 @@ void game_render(void)
     if (!SURF_DARK_WATER())   // a night water effect's dark water carries only its moon/clouds
         draw_glints();
     if (st.banner && !st.morph_mask) bn_shade();                 // (the scenery only: the units stay bright)
+#ifdef FFT_CHAPTER
+    if(OVER_ON()&&!st.morph_mask)OVER_SKY();        // over the scenery's last rows, under the units
+#endif
     ZE(3);
     ZB(4);
 #ifdef FFT_ACTOR_BANK
@@ -9371,6 +9403,7 @@ void game_render(void)
     if(st.mode==M_END&&flow_bank&&st.end==END_VICTORY&&st.reward_ready&&st.story_done) {
         draw_end();ZE(5);FRAME_END();return;
     }
+    if(OVER_ON()&&!st.morph_mask){ZE(5);FRAME_END();return;}
 #endif
 #ifdef FFT_CHAPTER
     weapon_effect();

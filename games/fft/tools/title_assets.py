@@ -60,6 +60,17 @@ def picture(path,title=False,faded=False):
         grey=np.where(light<48,3,np.where(light<96,2,np.where(light<170,1,0))).astype(np.uint8)
     return b''.join(np.packbits((grey&bit)!=0,axis=1).tobytes() for bit in (1,2))
 
+def game_over(disc):
+    """The Game Over title of EVENT/GAMEOVER.BIN (8-bit, stored on its side, its palette last):
+    146x31 at x 7 of 160, black ground (campaign/title.c TITLE_OVER cuts it into letters)."""
+    d,files=extract.disc_files(str(disc));raw=d.read(*files['EVENT/GAMEOVER.BIN'])
+    pal=np.frombuffer(raw[-0x200:],'<u2');rows=(len(raw)-0x200)//256
+    rgb=np.stack([(pal>>s&31)*255//31 for s in (0,5,10)],1).astype(np.uint8)
+    im=np.rot90(rgb[np.frombuffer(raw[:rows*256],np.uint8).reshape(rows,256)])[209:250,16:207]
+    lum=np.asarray(Image.fromarray(im.copy()).convert('L').resize((146,31),Image.LANCZOS))
+    grey=np.full((31,160),3,np.uint8);grey[:,7:153]=3-np.digitize(lum,(60,110,140))
+    return b''.join(np.packbits((grey&bit)!=0,axis=1).tobytes() for bit in (1,2))
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('disc',type=Path)
     ap.add_argument('--observe',action='store_true')
@@ -73,8 +84,9 @@ def main():
                extract.zx0pack.pack(title_strip('FINAL FANTASY TACTICS',11)+title_strip('68k',15)) if args.legacy_serif else b'\0\0']
     else:
         blobs=[extract.zx0pack.pack(picture(REFERENCE/'title-clean.png',True,args.variant=='a')),
-               extract.zx0pack.pack(picture(REFERENCE/'load-background.png'))]
-    bank=bytearray(((b'FTB1' if args.legacy_serif else b'FTB2') if args.variant=='b' else b'FTL1')+bytes(4))
+               extract.zx0pack.pack(picture(REFERENCE/'load-background.png')),
+               extract.zx0pack.pack(game_over(args.disc.resolve()))]
+    bank=bytearray(((b'FTB1' if args.legacy_serif else b'FTB2') if args.variant=='b' else b'FTL2')+bytes(2*len(blobs)))
     for i,blob in enumerate(blobs):
         if len(bank)&1:bank.append(0)
         struct.pack_into('>H',bank,4+2*i,len(bank));bank+=blob

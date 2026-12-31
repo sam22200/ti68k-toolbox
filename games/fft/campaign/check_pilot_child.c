@@ -170,8 +170,8 @@ int main(int argc,char **argv)
 #endif
     }
     assert(!running);
-    if(!strcmp(action,"lose")){assert(st.end==END_DEFEAT&&!st.open_handoff);result=0;}
-    else {assert(st.open_handoff);result=1;}
+    if(!strcmp(action,"lose")){assert(st.end==END_DEFEAT&&st.open_handoff>=OVER_PARTY);result=st.open_handoff;}
+    else {assert(st.open_handoff==1);result=1;}
 #ifdef PILOT_AUTOPLAY
     {
         char name[80];snprintf(name,sizeof name,"battle-%u-%s-end.state",argument,action);assert(!sw_save_state(name));

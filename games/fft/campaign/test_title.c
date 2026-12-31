@@ -17,13 +17,26 @@ int main(void)
     char origin[PATH_MAX],folder[]="/tmp/fft-title-test-XXXXXX",path[PATH_MAX];Save back;
     FILE *f;u8 i;
     assert(getcwd(origin,sizeof origin));assert(mkdtemp(folder));
-    for(i=0;i<2;i++) {
-        const char *name=i?"ffmg.bin":"fftitle.bin";
+    for(i=0;i<3;i++) {
+        const char *name=i==2?"ffcp.bin":i?"ffmg.bin":"fftitle.bin";
         snprintf(path,sizeof path,"%s/data/%s",origin,name);char target[PATH_MAX];
         snprintf(target,sizeof target,"%s/%s",folder,name);assert(!symlink(path,target));
     }
     assert(!chdir(folder));sw_init(0);assert(title_bank&&title_mg&&title_back&&title_draft);
     assert(title.screen==TITLE_MAIN&&!strcmp(SAVE_NAME,SAVE_SESSION_NAME));
+    // Game Over (over_code.h): the letters, then who fell; a key ends them, the next leaves for
+    // the menu, or the files where a chapter has no New Game. A name out of the bank shows none.
+    for(i=0;i<3;i++) {
+        u16 blank,whole;u8 n;
+        sw_init(i==0?OVER_ARG|OVER_PARTY:i==1?OVER_ARG|OVER_FILES|(OVER_WHO+6):OVER_ARG|0xFF);
+        assert(title.screen==TITLE_OVER&&sw_step(0));blank=sw_checksum();
+        for(n=0;n<OVER_LETTER*4;n++)assert(sw_step(0));assert(sw_checksum()!=blank&&title.screen==TITLE_OVER);
+        press(K_ENTER);assert(title.screen==TITLE_OVER&&title.over_t==OVER_END);whole=sw_checksum();
+        for(n=0;n<200;n++)assert(sw_step(0));assert(sw_checksum()==whole);
+        press(K_ENTER);assert(title.screen==(i==1?TITLE_FILES:TITLE_MAIN)&&!title.result);
+        title_cleanup();
+    }
+    sw_init(0);
     // Continue on an empty slot is refused; SHIFT goes back.
     press(K_DOWN);press(K_ENTER);assert(title.action&&title.screen==TITLE_FILES);
     press(K_UP);assert(title.row==2);press(K_ENTER);assert(title.notice==1&&!title.result);
@@ -85,7 +98,7 @@ int main(void)
     reset_files();memcpy(sample.magic,"BAD!",4);
     assert(rt_save("ffsave3",&sample,sizeof sample));sw_init(2);assert(title_slots[2].kind==SLOT_DAMAGED);
     press(K_UP);press(K_ENTER);assert(title.notice==2&&!title.result);
-    title_cleanup();reset_files();remove("fftitle.bin");remove("ffmg.bin");assert(!chdir(origin));assert(!rmdir(folder));
+    title_cleanup();reset_files();remove("fftitle.bin");remove("ffmg.bin");remove("ffcp.bin");assert(!chdir(origin));assert(!rmdir(folder));
     puts("Title: session New Game/Continue/Save, slots written only by Save, overwrite cancellation/confirmation, old-format conversion, invalid data and metadata passed");
     return 0;
 }

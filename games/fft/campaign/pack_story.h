@@ -1,6 +1,7 @@
 #ifndef FFT_PACK_STORY_H
 #define FFT_PACK_STORY_H
 #include "pack_format.h"
+#include "over_code.h"
 enum { FP_TITLE=4, FP_MAP, FP_MANAGE };
 typedef struct {unsigned char flags[32],flow;} FpProgress;
 typedef unsigned short (*FpCall)(unsigned char,unsigned short);
@@ -12,7 +13,7 @@ static unsigned char fp_story(FpRead read,FpCall call,FpProgressRead progress,
                              void (*reset)(void),unsigned short arg,FpNotice *notice)
 {
     const unsigned char *p,*step;
-    unsigned short n,k,id,prerequisite,next,completion,handoff,door,entered=0;
+    unsigned short n,k,id,prerequisite,next,completion,handoff,door,entered=0,over=0;
     unsigned char result,saved=0,done,said=0;
     FpProgress state;
     notice->requested=FP_NONE;
@@ -24,13 +25,17 @@ static unsigned char fp_story(FpRead read,FpCall call,FpProgressRead progress,
        overwrite a slot before the first chapter has been installed. */
     /* A normal start goes back to the title when a step ends without handing over (a lost
        or quit battle, an abandoned scene): Game Over -> title as in FFT. Only the session
-       changed since the last Save; Continue reloads a slot. */
+       changed since the last Save; Continue reloads a slot. `over`: the battle just lost,
+       shown before the title (over_code.h); 0 for one the player left. */
 title:
-    if(!arg&&!call(FP_TITLE,prerequisite?2:0))return FP_OK;
+    if(!arg){
+        n=over>1?(unsigned short)(OVER_ARG|over|(prerequisite?OVER_FILES:0)):prerequisite?2:0;
+        over=0;if(!call(FP_TITLE,n))return FP_OK;
+    }
     if(arg==1)reset();
     if(arg==99){
         p=read("ffpack",&n);
-        if(fp_letter(p,0)=='o'&&!call(FP_BATTLE,105))return FP_OK;
+        if(fp_letter(p,0)=='o'&&call(FP_BATTLE,105)!=1)return FP_OK;
     }
     progress(&state);p=read("ffpack",&n);
     completion=fp_word(p+26);
@@ -55,11 +60,13 @@ steps:
                 if(entered!=door)break;
                 entered=0;
             }
-            if(!call(op,argument)){
+            over=call(op,argument);
+            if(op==FP_BATTLE?over!=1:!over){
                 if(op==FP_DEPLOY&&door)break;          /* left before the battle: back on the map */
                 if(!arg)goto title;
                 return FP_OK;
             }
+            over=0;
             if(flags&FP_SAVE_PROMPT)call(FP_TITLE,3);   /* SHIFT/ESC declines */
             progress(&state);
         }
@@ -91,9 +98,9 @@ steps:
             if(r<100||r>=25500||!fp_letter(p,(unsigned char)(r/100-1)))saved=FP_MAP_HANDOFF;
             else if(r%100){            /* a random battle met on the road: the party is placed, then
                                           its band's battle; lost, the game is over, as a story's */
-                if(call(FP_DEPLOY,r)&&!call(FP_BATTLE,(unsigned short)(r-r%100))&&!arg)goto title;
+                if(call(FP_DEPLOY,r)&&(over=call(FP_BATTLE,(unsigned short)(r-r%100)))!=1&&!arg)goto title;
             }
-            else call(FP_BATTLE,r);
+            else if((over=call(FP_BATTLE,r))>1&&!arg)goto title;
         }
         progress(&state);          /* a battle entered from the map may have ended the chapter */
     }
