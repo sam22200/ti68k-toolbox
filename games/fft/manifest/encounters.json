@@ -21,8 +21,8 @@
     {"when": "during", "event": 19, "messages": [11], "watched": "up", "look": 1},
     {"when": "during", "event": 20, "messages": [12], "watched": "down", "answer": 0, "look": 1},
     {"when": "during", "event": 21, "messages": [13], "watched": "down", "answer": 1, "look": 1},
-    {"when": "after", "event": 23, "messages": [15, 16, 17, 18, 19], "watched": "up", "look": 1},
-    {"when": "after", "event": 22, "messages": [14, 16, 17, 18, 19], "watched": "down", "look": 1}
+    {"when": "after", "event": 23, "messages": [15, 16, 17, 18, 19], "watched": "up", "who": {"Ramza": 8, "Algus": 1}, "split": true, "look": 1},
+    {"when": "after", "event": 22, "messages": [14, 16, 17, 18, 19], "watched": "down", "who": {"Ramza": 8, "Algus": 1}, "split": true, "look": 1}
    ]
   },
   {
@@ -56,7 +56,7 @@
    "view": 3,
    "script": [
     {"when": "before", "event": 34, "messages": [9, 10, 11, 12, 13], "look": 0},
-    {"when": "during", "event": 35, "messages": [14, 15, 16], "look": 0}
+    {"when": "during", "event": 35, "messages": [14, 15, 16], "who": {"Delita": 0, "Algus": 1}, "split": true, "look": 0}
    ]
   },
   {
@@ -115,6 +115,27 @@
     {"when": "during", "event": 48, "messages": [6, 7, 8, 9, 10, 11, 12], "turn": 2, "hp": 75, "who": {"Algus": 1, "Miluda": 2}, "split": true, "look": 2},
     {"when": "during", "event": 49, "messages": [13], "turn": 0, "next": true, "look": 0},
     {"when": "after", "event": 50, "messages": [14], "look": 8}
+   ]
+  },
+  {
+   "name": "Lenalia Plateau",
+   "door": 2000,
+   "route": "9",
+   "map_route": "v",
+   "entd": 399,
+   "squad": 263,
+   "location": 30,
+   "won": 22,
+   "never": [201, 54],
+   "watch": 1,
+   "view": 0,
+   "script": [
+    {"when": "before", "event": 62, "messages": [0, 1, 2], "look": 1},
+    {"when": "during", "event": 63, "messages": [3, 4, 5, 6, 7], "turn": 0, "who": {"Delita": 0, "Miluda": 1}, "split": true, "look": 0},
+    {"when": "during", "event": 64, "messages": [8], "turn": 1, "next": true, "hp": 75, "look": 1},
+    {"when": "during", "event": 65, "messages": [9, 10], "turn": 7, "next": true, "who": {"Miluda": 1, "Ramza": 7}, "split": true, "look": 7},
+    {"when": "during", "event": 66, "messages": [11, 12, 13, 14], "turn": 1, "hp": 25, "who": {"Miluda": 1, "Ramza": 7}, "split": true, "look": 1},
+    {"when": "after", "event": 67, "messages": [15, 16, 17], "who": {"Miluda": 1, "Ramza": 7, "Delita": 0}, "split": true, "falls": true, "look": 1}
    ]
   }
  ],

@@ -85,6 +85,23 @@
    "before": "ripped"
   },
   {
+   "map": 77,
+   "name": "Lenalia Plateau",
+   "chapter": 1,
+   "band": 19,
+   "prefix": "v",
+   "location": 29,
+   "keep": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "at": "2026-12-31T07:37:21-06:00",
+   "by": "claude",
+   "before": "ripped"
+  },
+  {
    "map": 85,
    "name": "Mandalia Plains",
    "chapter": 1,

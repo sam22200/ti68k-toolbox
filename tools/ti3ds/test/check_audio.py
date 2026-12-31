@@ -217,6 +217,7 @@ def story():
                               ('Dorter', 14, ['music 42', 'music 59', 'music 7', 'music 43', 'music 57', 'music 27']),
                               ('the Cellar of Sand Mouse', 17, ['music 42', 'music 8', 'music 43', 'music 54', 'music 27']),
                               ("the Thieves' Fort", 18, ['music 42', 'music 10', 'music 43', 'music 76', 'music 27']),
+                              ('Lenalia Plateau', 20, ['music 42', 'music 36', 'music 43', 'music 27']),
                               ('the Windmill Shed', 16, ['music 63', 'music 42', 'music 11', 'music 43', 'music 68', 'music 27'])):
         for _ in range(4):
             emu.keys('SHIFT', gap=200)
@@ -245,7 +246,7 @@ def story():
         for scene, spot, flag, heard_ in {17: [("Larg's scene at Igros", ti3ds_ram.IGROS, 16384, ['music 70'])],
                                           18: [("Dycedarg's room and the dusk at Igros", ti3ds_ram.IGROS, 524288, ['music 70', 'music 68']),
                                                ('the reed flute at Mandalia', ti3ds_ram.MANDALIA, 1048576, ['music 61'])]}.get(band, ()):
-            after, place_after = {17: (18, ti3ds_ram.FORT), 18: (16, ti3ds_ram.FOVOHAM)}[band]
+            after, place_after = {17: (18, ti3ds_ram.FORT), 18: (20, ti3ds_ram.LENALIA)}[band]
             for _ in range(8):                                      # a random battle met on the way is won, the way taken again
                 emu.frames(400); listen(); del tunes[:]
                 for key, n in ti3ds_ram.HAND[ti3ds_story.variable(emu, 'ffsave')[ti3ds_story.LOC], spot]:

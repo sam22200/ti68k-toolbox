@@ -44,10 +44,10 @@
    "note": "livrée au chapitre 1, porte 500"
   },
   "77": {
-   "state": "ripped",
-   "at": "2026-12-11T07:34:53-06:00",
+   "state": "shipped",
+   "at": "2026-12-31T07:38:28-06:00",
    "by": "claude",
-   "note": "retirée du chapitre 1"
+   "note": "livrée au chapitre 1, porte 1900"
   },
   "85": {
    "state": "shipped",

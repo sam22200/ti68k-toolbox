@@ -127,7 +127,7 @@
   },
   "weather": {
    "value": "none",
-   "note": "ATTACK.OUT byte 3 of its first battle (weather.md)",
+   "note": "ATTACK.OUT byte 3 of its first battle, snow by its GNS SET_SNOW (weather.md)",
    "state": "approved",
    "author": "disc",
    "at": "2026-11-26",
@@ -142,6 +142,42 @@
    "at": "2026-11-26",
    "applied": false,
    "built": true
+  },
+  "indoor": {
+   "value": false,
+   "note": "guessed from its name (effects.INDOOR)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "fx_water": {
+   "value": [],
+   "note": "no effect: the Eau menu (studio/effects.py)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "fx_weather": {
+   "value": [],
+   "note": "no effect: the Météo menu (studio/effects.py)",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
+  },
+  "fx_base": {
+   "value": true,
+   "note": "the map's glints (fft.c draw_glints) when no water layer replaces them",
+   "state": "approved",
+   "author": "approved art",
+   "at": "2026-11-26",
+   "applied": false,
+   "built": false
   }
  },
  "annotations": [],
@@ -1614,15 +1650,20 @@
   "headline": "✓ 23 s · 43.6 Ko (+9 %) · 4 orientations"
  },
  "ship": {
-  "state": "none",
-  "at": "2026-12-11T07:34:52-06:00",
+  "state": "ok",
+  "at": "2026-12-31T07:37:12-06:00",
   "author": "claude",
-  "headline": "retirée du paquet",
-  "lines": [],
-  "seconds": 83,
-  "band": 3,
-  "prefix": "d",
-  "door": 300,
+  "headline": "★ livrée : porte 1900, Lenalia Plateau",
+  "lines": [
+   "route 19 (porte 1900), banques ffv* : ffvv0, ffvv1, ffvv2, ffvv3, ffva, ffvi, ffvd",
+   "combat aléatoire de Lenalia Plateau",
+   "provisoire : 6 contre 6 sur les acteurs de Gariland",
+   "paquet chapitre 1 : 737 952 o, reste 844 931 o"
+  ],
+  "seconds": 77,
+  "band": 19,
+  "prefix": "v",
+  "door": 1900,
   "location": 29,
   "keep": [
    0,
@@ -1631,8 +1672,8 @@
    3
   ],
   "package": {
-   "chapter_bytes": 288793,
-   "headroom": 1467325
+   "chapter_bytes": 737952,
+   "headroom": 844931
   }
  }
 }

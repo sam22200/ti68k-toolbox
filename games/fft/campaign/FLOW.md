@@ -218,10 +218,15 @@ the engine names a battle: `STAGED` (`fft.c`) is the descriptor's PARTY bit 2.
 - **A cue's own condition** (the Windmill Shed, 2026-12-28; the sequence's fifth byte): `turn`, the slot whose
   turn it waits for (absent: the watched unit's); `next`, once the cue before it was played; `hp`, that unit's
   share of HP or less, in quarters (absent: any; 4 x HP <= 3 x max for 75 %: within 2 % of the source's rounding). `who` names
-  its speakers' slots: they must stand, and the camera goes to each, or holds them all in a still
-  `split` ([face to face](FACE_TO_FACE.md)). Checked by `check_flow.py` (`windmill`).
+  its speakers' slots: they must stand, and the camera goes to each; with `split`, one still camera when the
+  speaker and the one he answers are on the screen together, the split when they are not
+  ([face to face](FACE_TO_FACE.md)). Checked by `check_flow.py` (`windmill`).
+- **The view of a cue, and of the lines after the battle**, is chosen as they start: the one that shows the most of the
+  speakers ([face to face](FACE_TO_FACE.md)). `view` is only where that one starts from.
 - **The word after the victory**: the enemies leave the field, but the watched one still standing (Wiegraf at 25 %)
   stays to speak, back on his feet with 1 HP if one blow took him to 0; `who` and `split` as in a cue.
+  `falls` (Lenalia Plateau, 2026-12-31): the beaten enemy says the first line on one knee, then lies there, on the
+  rewards screen too.
 - **A view per sequence** (the cellar, 2026-12-28): `view` beside a sequence's `look` turns the map for it alone. The
   picture fades out and in between two of them (the original turns there; `MOD_ZONE` has no room for the short turn).
 - **Gariland's three moments** (2026-12-27, `chapter_desc.SCRIPT`), as the disc's events: the thief's
@@ -241,5 +246,6 @@ the engine names a battle: `STAGED` (`fft.c`) is the descriptor's PARTY bit 2.
 - **The view** a sequence with `look` opens on is the entry's `view`: the one that hides nobody
   who speaks (`fft-studio visibility N`). Mandalia's view 0 hid Algus behind a rock (78 %).
 - **`never`**: items left out of an enemy's random draw. A slot holds two candidates, and the Windmill's
-  knight has three accessories in the source (the third, id 201, is left out).
+  knight has three accessories in the source (the third, id 201, is left out). Read only for a draw of
+  more than two items (`story_encounter.candidates`).
 - The choice is not saved: it only lives in the battle (`st.cue`), nothing later reads it yet.

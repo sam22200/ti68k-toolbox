@@ -39,7 +39,7 @@ CHARS = [('RAMZA', 'RAMUZA', 'TYPE1'), ('DELITA', 'DILY', 'TYPE1'), ('SQUIRE_M',
 EXTRAS = [('ALGUS', 'ARU', 'TYPE1'), ('THIEF_M', 'THIEF_M', 'TYPE1'), ('KNIGHT_M', 'KNIGHT_M', 'TYPE1'),
           ('ARCHER_M', 'YUMI_M', 'TYPE1'), ('WIZARD_M', 'KURO_M', 'TYPE2'), ('WIEGRAF', 'WIGU', 'TYPE1'),
           ('KNIGHT_F', 'KNIGHT_W', 'TYPE1'), ('MONK_F', 'MONK_W', 'TYPE1'), ('MONK_M', 'MONK_M', 'TYPE1'),
-          ('PRIEST_F', 'SIRO_W', 'TYPE2')]
+          ('PRIEST_F', 'SIRO_W', 'TYPE2'), ('TIME_F', 'TOKI_W', 'TYPE2')]
 # Their palette of the sheet when it is not the first: Orbonne's enemies' (opening_assets.py), whose
 # pictures are already in the banks (the user, 2026-12-27, rather than Dorter's own green, 3)
 PALETTE = {'KNIGHT_M': 2, 'ARCHER_M': 2}

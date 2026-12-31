@@ -3,7 +3,7 @@
 // The conditions of a staged battle's sequences (mapbeats.inc, tools/story_encounter.py), read
 // by the beats and by the turn order, which starts the ones played during the battle.
 // MAP_SCRIPT: the watched unit's slot + 1, the count, 8 bytes a sequence; a sequence's fourth
-// byte: rot | answer << 2 (1 the first, 2 the second) | watched << 4 (1 standing, 2 KO); a cue's
+// byte: rot | answer << 2 (1 the first, 2 the second) | watched << 4 (1 standing, 2 KO) | MS_FALLS; a cue's
 // last word: the slots (bits) that must stand too, its speakers. A cue's fifth byte (MS_LOOK): the slot
 // whose turn it waits for, CUE_NEXT once the cue before it was played, in its top three
 // bits the most HP he has left, in quarters (4 any).
@@ -17,6 +17,7 @@ enum { MS_AFTER = 1, MS_FADE = 2, MS_PLACED = 4, MS_CAMERA = 8, MS_FACE = 16,
 #define CUE_NEW 255                     // st.open_beat: the turn order named the stage, not begun
 #define CUE_NEXT 16
 #define MS_DOWN(s) ((s)[3]&32)
+#define MS_FALLS 64                     // in that byte: the beaten speaker has the first line on one knee, then lies there
 static u8 map_down(u8 watched)          // the watched unit (its slot + 1, 0 none) is KO
 {return (u8)(watched&&!st.unit[watched-1].hp);}
 static u8 map_said(const u8 *s)         // the answer it is for was given (or it is for any)

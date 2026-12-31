@@ -63,7 +63,7 @@ static const unsigned char ams_f4x6[1536] = { 0 }, ams_f6x8[2048] = { 0 };
    68 archived banks once the four Mighty Sword effects ship, and the capacity
    check died on "more than 64 --file". The table lives at VAT_ADDR, 14 bytes
    an entry, and has 32 KB before FONT_ADDR, so this costs nothing. */
-#define NVAR       192
+#define NVAR       256
 
 static uint8_t ram[RAM_SIZE];
 static unsigned long long total;             /* cycles before the current timeslice */

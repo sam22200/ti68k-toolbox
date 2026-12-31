@@ -150,8 +150,14 @@ int main(void)
     point_at(24); assert(sw_step(K_ENTER) && wm.moving);
     for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
     assert(!wm.moving && wm.at == 24 && save.loc == 25 && wm.result == 25531 && !enc_door);
-    // Fovoham Plains, by Gariland and Lenalia Plateau: shown after that scene (event 03C), its own on arriving
-    assert(!shown(25) && shown(29)); fresh.flags[2] = 31; fresh.loc = 7; use_save(&fresh);
+    // Lenalia Plateau, by Gariland: its battle on arriving once that scene (event 03C) is over, Fovoham Plains not yet
+    fresh.flags[2] = 31; fresh.loc = 25; use_save(&fresh);
+    sw_init(0); assert(sw_step(0) && wm.at == 24 && shown(29) && !shown(25));
+    point_at(29); assert(sw_step(K_ENTER) && wm.moving);
+    for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
+    assert(!wm.moving && wm.at == 29 && save.loc == 30 && wm.result == 2000 && !enc_door);
+    // Fovoham Plains, by Gariland and Lenalia Plateau: shown after that battle, its own scene on arriving
+    assert(!shown(25) && shown(29)); fresh.flags[2] = 63; fresh.loc = 7; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 6 && shown(25) && shown(29));
     point_at(25); assert(sw_step(K_ENTER) && wm.moving);
     for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
@@ -214,13 +220,16 @@ int main(void)
             assert(id < 256 && on_sale((u8)id));
         }
         // Event 0x00C writes 0x6f = 1 before the map ever opens, so tier 1 needs no flag; event
-        // 0x01D, Igros's citadel (flag 7), opens tier 2; the later ones wait for scenes this
+        // 0x01D, Igros's citadel (flag 7), opens tier 2; 0x02B, the room under the cellar (flag 14), tier 3;
+        // 0x043, the end of Lenalia Plateau's battle (flag 22), tier 4; the later ones wait for scenes this
         // build does not have.
-        assert(!sh_tierflag[1] && sh_tierflag[2] == 7);
-        for (i = 3; i < 16; i++) assert(sh_tierflag[i] == 255);
+        assert(!sh_tierflag[1] && sh_tierflag[2] == 7 && sh_tierflag[3] == 14 && sh_tierflag[4] == 22);
+        for (i = 5; i < 16; i++) assert(sh_tierflag[i] == 255);
         {   u8 flags[32] = { 63 };
             assert(shop_stock_level(sh_tierflag, flags) == 1);
             flags[0] = 127; assert(shop_stock_level(sh_tierflag, flags) == 2);
+            flags[1] = 32; assert(shop_stock_level(sh_tierflag, flags) == 3);
+            flags[2] = 32; assert(shop_stock_level(sh_tierflag, flags) == 4);
         }
     }
     assert(sw_step(K_ENTER) && wm.screen == SC_TOWN);        // its services, not its won battle

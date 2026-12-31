@@ -39,7 +39,7 @@ ships the event ships it too: `TIER_FLAG` in `tools/shop_assets.py`, `rumor_even
 | 037 | scene | Beoulve Residence Room | 9 | arriving at Igros Castle |  | in the game: on arriving at Igros after the residence |
 | 039 | scene | Beoulve residence | 9 | follows 037 at once | bar: rumours | in the game |
 | 03B | scene | Mandalia Plains | 10 | arriving at Mandalia Plains |  | in the game: on arriving at Mandalia Plains |
-| 03D | battle | Lenalia Plateau | 11 | arriving at Lenalia Plateau | shops: tier 4 |  |
+| 03D | battle | Lenalia Plateau | 11 | arriving at Lenalia Plateau | shops: tier 4 | in the game: on arriving at Lenalia Plateau |
 | 044 | scene | Inside of Windmill Shed | 12 | arriving at Fovoham Plains |  | in the game: on arriving at Fovoham Plains |
 | 046 | battle | Windmill Shed | 12 | follows 044 at once |  | in the game |
 | 04C | scene | Inside of Windmill Shed | 12 | follows 046 at once |  | in the game |

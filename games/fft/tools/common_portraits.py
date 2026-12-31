@@ -103,7 +103,8 @@ SCENE_PORTRAITS = [('Zalbag', 'ZARU'), ('Knight ', 'WIGU'), ('Cadet', 'MINA_M'),
                    ('Archer', 'YUMI_M'), ('Soldier', 'MONK_M'),
                    # the Thieves' Fort (event 02F)
                    ('Miluda', 'KNIGHT_W', 11), ('Death Corps Priest', 'SIRO_W'), ('Priest', 'SIRO_W'),
-                   ('Death Corps Guard', 'THIEF_M')]        # (11: portrait())
+                   ('Death Corps Guard', 'THIEF_M'),
+                   ('Death Corps Soldier', 'KNIGHT_W', 11)]        # (Lenalia Plateau, event 03E; 11: portrait())
 EVENT_ALIASES = {'Lord Dycedarg': 'Dycedarg', 'Fencer of Death Corps': 'Fencer'}
 
 

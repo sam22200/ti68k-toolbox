@@ -7378,6 +7378,9 @@ static u8 update(u8 fast)
             st.camx = scene_x(st.rot, u, v) - px; st.camy = scene_y(u, v) - py;
             cam_clamp(&st.camx, &st.camy);
         }
+#ifdef FFT_CHAPTER
+        if (st.open_stage) return 1;               // a cue's turn to its speakers (mapcold.inc f2f_due)
+#endif
     } else {
         u8 q = st.want;                            // the view an AI unit wants (0xFF: none)
         if (!fast && input_pressed(K_F5 | K_F1)) { // the player's view from now on: [F1]
@@ -7622,7 +7625,7 @@ static u8 battle_update(void)
     if(W){W->actor_budget=ACTOR_BUDGET;W->actor_misses=W->actor_mirror=0;W->ac_now++;}
 #endif
 #ifdef FFT_CHAPTER
-    if (st.open_stage || st.open_fade || (st.end == END_VICTORY && !st.banner && story_after&&opening_story&&!st.story_done)) return map_update();
+    if (!st.turn && (st.open_stage || st.open_fade || (st.end == END_VICTORY && !st.banner && story_after&&opening_story&&!st.story_done))) return map_update();
 #endif
 #if defined(FFT_CONFIG) || defined(FFT_REACH_CONTOUR)
     if (config_update()) return 1;
@@ -9127,7 +9130,7 @@ void game_render(void)
     if (st.perspective) { perspective_render(); FRAME_END(); return; }
 #endif
 #ifdef FFT_CHAPTER
-    if (st.open_stage || st.open_fade) { map_render(); FRAME_END(); return; }
+    if (!st.turn && (st.open_stage || st.open_fade)) { map_render(); FRAME_END(); return; }
 #endif
     if (st.mode == M_END && !st.banner && !st.morph_mask
 #ifdef FFT_CHAPTER
