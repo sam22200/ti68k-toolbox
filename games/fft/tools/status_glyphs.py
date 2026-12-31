@@ -78,6 +78,22 @@ def charge_frame(k):
     return render(STAR, body, outline)
 
 
+# The stars over a KO'd guest, who never turns into a crystal: no counter but the original's
+# status bubble 0, FRAME.BIN's two pictures at rows 176 and 188 of the sheet, 16 frames each, a
+# big star and a small one that trade places. The charge star's black on white, which reads.
+KO_SMALL = ('.#.', '###', '.#.')
+
+
+def ko_frame(k):
+    img, a = np.zeros((7, 13), np.uint8), np.zeros((7, 13), bool)
+    for shape, x, y in ([(KO_SMALL, 0, 1), (STAR, 6, 0)] if k else [(STAR, 0, 0), (KO_SMALL, 8, 1)]):
+        i, m = render(shape, 'k', 'w')
+        h, w = m.shape
+        img[y:y + h, x:x + w][m] = i[m]
+        a[y:y + h, x:x + w] |= m
+    return img, a
+
+
 FALLBACK_NEG = ('#####', '#####', ' ### ', ' ### ', '  #  ')
 FALLBACK_POS = ('  #  ', ' ### ', ' ### ', '#####', '#####')
 
@@ -308,9 +324,11 @@ def header(out):
              '// unit. Same plane convention as art.h foe_gfx. Never edit by hand.',
              '#ifndef FFT_STATUS_ART_H', '#define FFT_STATUS_ART_H', '']
     order, blob = [], []
-    for name in names + ['charge%d' % k for k in range(len(CHARGE))]:
+    for name in names + ['charge%d' % k for k in range(len(CHARGE))] + ['ko0', 'ko1']:
         if name.startswith('charge'):
             r = rows16(*charge_frame(int(name[6:])))
+        elif name.startswith('ko'):
+            r = rows16(*ko_frame(int(name[2:])))
         else:
             r = rows16(*glyph(name))
         assert len(r) <= PICTO_H, (name, len(r))
@@ -324,7 +342,8 @@ def header(out):
             blob.extend(x[k] for x in r)
     lines += ['#define PICTO_COUNT %d' % len(names),
               '#define PICTO_CHARGE_STATES %d' % len(CHARGE),
-              '#define PICTO_N (PICTO_COUNT + PICTO_CHARGE_STATES)',
+              '#define PICTO_KO (PICTO_COUNT + PICTO_CHARGE_STATES)   // the two star pictures',
+              '#define PICTO_N (PICTO_KO + 2)',
               '#define PICTO_H %d                 // every pictogram, padded at the top' % PICTO_H,
               '#define PICTO_STRIDE (3 * PICTO_H) // its three planes, light then dark then mask',
               '',
