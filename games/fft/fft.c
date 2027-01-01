@@ -5285,7 +5285,9 @@ static void actor_show(const u8 *visible,u8 k)
 // Rings 1-3 then share one composition a frame: on the even frames nearest ring first, on the
 // odd ones the next unit in turn (PoseRings.rr), looked at too -- the odd frames' spare decode
 // goes round every unit on screen, so none waits more than ~2 s (2026-12-19, bug
-// 89dc10ddad38cf75: far and cropped units waited up to 15 s). Before, three units a frame
+// 89dc10ddad38cf75: far and cropped units waited up to 15 s). Out of a walk or an action the
+// unit of the turn leaves them that decode (2027-01-01: 7 battles of 16 had a wait of 61-86
+// frames, its idle pose having taken it; a big spell's animation still holds everybody). Before, three units a frame
 // were looked at in turn and the one composition went to the first unit DRAWN -- the farthest:
 // the frontmost unit lost it on most frames (Fukes, Orbonne's bottom-left Chemist, a third of
 // his frames behind his pose). A unit that waits shows its previous pose (draw_unit_covered).
@@ -5356,7 +5358,15 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
         "3:\tmove.w\t%%d4,%%d3\n"                    /* an odd frame: the forced units only */
         "\tmoveq\t#0,%%d7\n"
         "\tbtst\t#0,%c[tick](%%a2)\n"
-        "\tjbne\t20f\n"
+        "\tjbeq\t6f\n"
+        "\tmove.b\t%c[mode](%%a2),%%d1\n"           /* ...and only on a walk or an action: else */
+        "\tcmp.b\t#2,%%d1\n"                       /* the unit in turn has the frame's decode */
+        "\tjbeq\t20f\n"
+        "\tcmp.b\t#7,%%d1\n"
+        "\tjbeq\t20f\n"
+        "\tmoveq\t#0,%%d3\n"
+        "\tjbra\t20f\n"
+        "6:\n"
         "\tmove.b\t%c[cur](%%a2),%%d1\n"             /* the cursor's cell, 255 while the HUD */
         "\ttst.b\t%[hb]\n"                           /* works or when the cursor moved */
         "\tjbne\t4f\n"
@@ -5633,6 +5643,7 @@ static void __attribute__((noinline)) actor_animate(const u8 *visible,const Feet
         if(cc!=255&&(b=rp.nb)){rp.m[0]|=b;rp.m[1]&=(u16)~b;rp.m[2]&=(u16)~b;}
         todo=rp.m[0];due=rp.due&(u16)~todo;
     }
+    else if(st.mode!=M_WALK&&st.mode!=M_ACT)todo=0;   // the unit in turn has the odd frame's decode
     // Ring 0 first: it has the frame's decode (ACTOR_BUDGET); then the others due this frame.
     for(p=0;p<2;p++,todo=due)
         for(k=0,b=1;todo;k++,b<<=1)if(todo&b){todo&=(u16)~b;actor_show(visible,k);}
