@@ -60,10 +60,10 @@ def drawn_ims(a, *args, **kw):
     (B-F: Black Ink) draws nothing on black, so it is drawn on white and turned over: what
     it takes from the picture is then its light, and `ink` says to draw it black."""
     ims = A.render(*args, **kw)
-    if not ims or any((luminance(im) > a.halo).any() for im in ims[::2]):
+    if not ims or any((luminance(im) > a.halo).any() for im in ims[::a.step]):
         return ims, False
     ink = [255 - im for im in A.render(*args, ground=255, **kw)]
-    lit = any((luminance(im) > a.halo).any() for im in ink[::2])
+    lit = any((luminance(im) > a.halo).any() for im in ink[::a.step])
     return (ink, True) if lit else (ims, False)
 
 
@@ -140,7 +140,7 @@ def write_layers(a, raw, fr, seqs, cs, sec, centre, scale, out, feet0, canvas_h)
     for inst in insts:
         ims = A.render(raw, fr, seqs, cs, (A.TI_W, canvas_h), feet0, scale, sec, True,
                        effect_id=a.id, eye=True, centre=centre, keep={inst})
-        shown = ims[::2][first:last + 1] if ims else []
+        shown = ims[::a.step][first:last + 1] if ims else []
         lv = np.zeros((len(shown), 100, A.TI_W), np.uint8)
         for k, im in enumerate(shown):
             l = tone(a, luminance(im[y0:y0 + 100]).astype(float), core)
@@ -229,6 +229,9 @@ def main():
                          " luminance a step), C spreads the luminance around the middle of"
                          " the halo and core cuts (+15%% a step); the cuts themselves are"
                          " measured as before. None or 0,0: unchanged")
+    ap.add_argument('--step', type=int, default=2, choices=(1, 2),
+                    help="one image every STEP frames of the original's 30 a second: 2, or 1 for a"
+                         " blow so short that one image in two loses it (Choco Attack's star)")
     ap.add_argument('--exact', action='store_true',
                     help="the particles' motion as the decompilation has it (effect_anim.EXACT):"
                          " needed by an effect that spins or sheds dust. Off, the reading the"
@@ -278,8 +281,10 @@ def main():
                              effect_id=a.id, eye=True, centre=centre, keep=A.parse_keep(a.keep))
         if not ims:
             return None
-        first, last, _ = A.ti_window(ims, a.halo)
-        shown = ims[::2][first:last + 1]
+        first, last, _ = A.ti_window(ims, a.halo, a.step)
+        shown = list(ims[::a.step][first:last + 1])
+        if a.step == 1:        # the engine stops one tick before `ticks`: at one tick an image
+            shown.append(np.zeros_like(shown[0]))             # the last would never show
         vals = []
         for im in shown[::max(1, len(shown) // 12)]:
             l = luminance(im); v = l[l > a.halo]
@@ -372,10 +377,10 @@ def main():
     # (fx_play.inc), so this one number is the whole duration: halve it and the
     # same animation plays twice as fast, with every image still shown. Floor at
     # one tick an image, below which images would be skipped outright.
-    ticks = max(len(shown), int(round(2 * source_n / a.speed)))
+    ticks = max(len(shown), int(round(a.step * source_n / a.speed)))
     if a.speed != 1.0:
         print('  vitesse x%.2f : %d ticks au lieu de %d (%.2f s au lieu de %.2f)'
-              % (a.speed, ticks, 2 * source_n, ticks / 30.0, 2 * source_n / 30.0))
+              % (a.speed, ticks, a.step * source_n, ticks / 30.0, a.step * source_n / 30.0))
     if build_out['drop']:
         print('  ancre au sol : %d images, bas median %d px -> recale de %d'
               % (len(boxes), build_out['drop'], -build_out['drop']))

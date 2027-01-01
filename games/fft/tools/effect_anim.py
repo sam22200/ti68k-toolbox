@@ -648,12 +648,18 @@ def _tint(rec, cur, n):
 #     does not follow it. Potion's dust was carried down to 50 px under the feet;
 #   * a death child (`flags & 3`) is spawned: Cure 2's trailing dust, Potion's bursts;
 #   * the homing target is compared with the particle's own position, not its displacement;
-#   * an animation-driven particle ends on its sequence's frozen frame, not with its phase.
+#   * an animation-driven particle ends on its sequence's frozen frame, not with its phase;
+#   * EFFECT_EMITTER_VELOCITY_INWARD (`flags & 0x410` = 0x010, 853 of the disc's 3,175 emitters, seen
+#     on Choco Attack E316, 2027-01-01): the speed runs from where the particle is born to the
+#     emitter's own point, and through it; a negative speed flies apart. No angle is read.
 # Opt-in (`effect_export.py --exact`), so that the approved banks keep their bytes.
 EXACT = False
 
 
-def _velocity(rec, key, cur=None, step=0):
+VELOCITY_MASK, VELOCITY_INWARD = 0x410, 0x010
+
+
+def _velocity(rec, key, cur=None, step=0, born=(0.0, 0.0, 0.0)):
     """One particle's world displacement per frame, from its emitter's motion.
 
     `(0, radial_speed, 0)` rotated by the base angle plus a random spread, times
@@ -704,6 +710,9 @@ def _velocity(rec, key, cur=None, step=0):
     ph = (a[1] + r[1] * s[1]) / 4096.0 * 2 * math.pi
     ps = (a[2] + rz * s[2]) / 4096.0 * 2 * math.pi
     speed = (lo + (hi - lo) * (r[2] + 1) / 2.0) / 512.0
+    if EXACT and struct.unpack_from('<H', rec, 0x06)[0] & VELOCITY_MASK == VELOCITY_INWARD:
+        m = math.sqrt(sum(v * v for v in born))               # `born`: its offset in the spread
+        return tuple(-speed * v / m for v in born) if m else (0.0, speed, 0.0)
     if EXACT:                                                 # Rx.Ry.Rz on (0, speed, 0)
         x, y = -math.sin(ps), math.cos(ps)
         x, z = x * math.cos(ph), -x * math.sin(ph)
@@ -745,7 +754,8 @@ def _spawn_offset(spread, box, key):
     return v[0] / n * sx, v[1] / n * sy, v[2] / n * sz
 
 
-def _motion(rec, key, n, cur=None, step=0, physics=None, start=(0.0, 0.0, 0.0)):
+def _motion(rec, key, n, cur=None, step=0, physics=None, start=(0.0, 0.0, 0.0),
+            born=(0.0, 0.0, 0.0)):
     """A particle's world offset after `n` frames.
 
     `battle_effect_integrate_particle_motion`, to the letter:
@@ -776,7 +786,7 @@ def _motion(rec, key, n, cur=None, step=0, physics=None, start=(0.0, 0.0, 0.0)):
     with the original's `(step - delta) * strength / 127 + delta`, `strength`
     being -128 without a homing curve.
     """
-    vel = list(_velocity(rec, key, cur, step))
+    vel = list(_velocity(rec, key, cur, step, born))
     if n <= 0:
         return 0.0, 0.0, 0.0
     mass = struct.unpack_from('<h', rec, 0x44)[0] or 4096
@@ -958,7 +968,7 @@ def _emit(out, fr, seqs, cs, e, base, frm, to, span, cur, scatter, project,
                 root = (origin(base + _born + (0 if EXACT else age)) if origin
                         else (0.0, 0.0, 0.0))
                 m = _motion(rec, _key, age, cur, _step, phys,
-                            [_pw[q] + _j[q] + root[q] for q in range(3)])
+                            [_pw[q] + _j[q] + root[q] for q in range(3)], _j)
                 return [_pw[q] + _j[q] + m[q] + home[q] + root[q] for q in range(3)]
 
             for d0 in play_window(seqs[seq], len(fr), t0, t1, life < 0):
@@ -970,7 +980,7 @@ def _emit(out, fr, seqs, cs, e, base, frm, to, span, cur, scatter, project,
               # judged for depth there: the rock read as behind the lens on the
               # frame it was born and was dropped for its whole fall. A moving
               # particle is therefore emitted frame by frame.
-              moves = any(_velocity(rec, key, cur, step)) or cam
+              moves = any(_velocity(rec, key, cur, step, j)) or cam
               for d in (_per_frame(d0, t1) if moves and d0['ticks'] > 2 else [d0]):
                 n = (d['t'] - t0) // 2              # frames this one has lived
                 w = at(n)
