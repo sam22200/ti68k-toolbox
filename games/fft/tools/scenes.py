@@ -2,7 +2,7 @@
 """Scene sets for the scene player (campaign/scene.c, campaign/ENGINE.md M2).
 
 usage: scenes.py            ffs0, ffsq, ffs2
-       scenes.py chapter    the Academy (ffs1), the scenes between the battles (CHAPTER: ffsa), their poses (ffsr)
+       scenes.py chapter    the Academy (ffs1), the scenes between the battles (CHAPTER: ffsa, ffsb), their poses (ffsr)
 ffs0 (Orbonne's opening): the title strip (opening/data/ffost.bin, tools/opening_assets.py),
 then the chapel (PLAY) from its stage record, tools/scene_stage.py. Layout, big-endian:
   "FSC1", the pose table's variable name (6 bytes, NUL padded: logical -> bank frame),
@@ -182,16 +182,16 @@ def card():
 
 
 # The chapter's scenes from their stage records, in the story's order: (scene, the event whose
-# lines it speaks, the story flag + 1 it sets). The k-th is fftscn(16 + k): its set is in `ffsa`
+# lines it speaks, the story flag + 1 it sets, 0 none). The k-th is fftscn(16 + k): its set is in `ffsa`, the 17th's in `ffsb`
 # ("FSCN", u16 count, count + 1 u16 offsets, the sets), their poses together in `ffsr`. One variable
 # for all: AMS keeps a folder's entries by tens, 140 bytes a battle would lose (2026-12-26).
 CHAPTER = [('00d', 14, 4), ('018', 25, 5), ('01a', 27, 6), ('01c', 29, 7), ('021', 34, 0), ('025', 38, 10), ('003@6', 6, 0),
            ('044', 69, 0), ('04c', 77, 12), ('02a', 43, 14), ('02c', 45, 15), ('033', 52, 17),
-           ('035', 54, 18), ('037', 56, 19), ('039', 58, 20), ('03b', 60, 21)]
+           ('035', 54, 18), ('037', 56, 19), ('039', 58, 20), ('03b', 60, 21), ('04e@79', 79, 0)]
 
 
 def chapter():
-    """ffsa and ffsr: the story scenes between the battles (tools/scene_stage.py)."""
+    """ffsa, ffsb and ffsr: the story scenes between the battles (tools/scene_stage.py)."""
     import sys
     import scene_stage
     sys.path.insert(0, str(HERE / 'studio'))
@@ -211,17 +211,19 @@ def chapter():
                 assert picture == fields[0], ('scenes %s and %s store two pictures of map %d, view %d: give them the same trim, '
                                               'outline and window (fft-scenes owned %s)' % (other, shot, *where, shot))
             steps += (scene_stage.turn(shot) + scene_stage.split(shot) + ([(WATER, 0, [water])] if water else []) +
-                      ([(RAIN, 0, [rain])] if rain is not None else []) + ([(VIEW, view[0], view[1:])] if view else []) + [(PLAY, pan, fields)])
+                      ([(RAIN, scene_stage.record(shot).get('snow', 0), [rain])] if rain is not None else []) + ([(VIEW, view[0], view[1:])] if view else []) + [(PLAY, pan, fields)])
         sets.append(steps + ([(FLAG, 0, [flag])] if flag else []))
     academy(pool)
-    assert len(sets) <= 16, 'a second variable: ffsb'
-    sets, at = linked(sets)
-    for (sid, *_), s in zip(CHAPTER, sets):
-        print('scene', sid, len(s), 'bytes')
-    out = b'FSCN' + struct.pack('>%dH' % (len(at) + 1), len(sets), *at) + b''.join(sets)
-    (HERE / 'campaign/data/ffsa.bin').write_bytes(out)
+    for v, few in zip('ab', (sets[:16], sets[16:])):       # sixteen a variable: a TI variable ends at 65,517 bytes
+        few, at = linked(few)
+        for (sid, *_), s in zip(CHAPTER['ab'.index(v) * 16:], few):
+            print('scene', sid, len(s), 'bytes')
+        out = b'FSCN' + struct.pack('>%dH' % (len(at) + 1), len(few), *at) + b''.join(few)
+        assert len(out) <= 65517, 'ffs%s: %d bytes' % (v, len(out))
+        (HERE / 'campaign/data' / ('ffs%s.bin' % v)).write_bytes(out)
+        print('ffs' + v, len(out), 'bytes')
     (HERE / 'campaign/data/ffsr.bin').write_bytes(poses)
-    print('ffsa', len(out), 'bytes, ffsr', len(poses), 'bytes')
+    print('ffsr', len(poses), 'bytes')
 
 
 if __name__ == '__main__':

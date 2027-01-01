@@ -140,6 +140,25 @@ static void charge_orbs(s16 x, s16 y, u8 t, u8 front)
     }
 }
 
+#include "bolt.inc"
+// An aimed weapon's shot (one picture for all, as the original's arrow and bolt) from the shooter's chest to the target's (two thirds and three quarters of their height), over the
+// last ticks of the aim; the farther, the longer, as the original's 8 units a step. A bow's goes in an arc, the
+// others straight.
+static void charge_shot(s16 x, s16 y, u8 left)
+{
+    const Cover *c = &W->cover[st.tgt];
+    s16 dx = (s16)(c->x - st.camx - x), dy = (s16)(c->y - st.camy - 16 - y);
+    u16 n = (u16)(((dx < 0 ? -dx : dx) + 2 * (dy < 0 ? -dy : dy)) >> 3);
+    n = n < 4 ? 4 : n > 12 ? 12 : n;
+    if (left > n) return;
+    if ((u8)(current_weapon(st.atk) - 83) < 9) {             // a bow: lifted by 4 h k (n - k) / n2, tilted along it
+        s16 k = (s16)(n - left), h = (s16)((n + 4) << 2), up = (s16)(h * k * (s16)left / (s16)(n * n));
+        s16 tilt = (s16)(dy - h * (s16)(left - k - 1) / (s16)n);
+        y = (s16)(y - up + (dy - tilt) * k / (s16)n); dy = tilt;
+    }
+    bolt_draw(x, y, dx, dy, (u8)(n - left), (u8)n);
+}
+
 static void charge_draw(void)
 {
     u8 who = st.atk, t = W->body_t;
@@ -147,6 +166,7 @@ static void charge_draw(void)
     s16 x = (s16)(c->x - st.camx), y = (s16)(c->y - st.camy);
     if (st.mode != M_ACT || t >= W->body_need || x < -20 || x > RT_W + 20) return;
     if (W->gest[1] == CHARGE_SPELL) { charge_spell(x, (s16)(y - 13), t); return; }
+    if (W->gest[1] != CHARGE_SUMMON) { charge_shot(x, (s16)(y - 14), (u8)(W->body_need - t)); return; }
     charge_orbs(x, (s16)(y - 13), t, 0);
     draw_unit_covered(x, y, st.rot, who, c);
     charge_orbs(x, (s16)(y - 13), t, 1);

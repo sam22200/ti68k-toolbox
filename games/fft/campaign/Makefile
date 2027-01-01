@@ -16,7 +16,7 @@ DISC := $(ROOT)/roms/ps1/Final Fantasy Tactics (USA)/Final Fantasy Tactics (USA)
 # of them is a PICTURE, so none of them may ever ship as a drawn primitive).
 FX_BANKS := ffe002 ffe017 ffe031 ffe032 ffe163 ffe164 ffe165 ffe166 ffe172 ffe173 \
 	ffe168 ffe169 ffe170 ffe171 ffe260
-BANKS := ffs1 ffs2 ffsa ffsr ffs9 ffflow fftitle ffbm ffbn ffbo ffbp ffbq ffmg ffwm ffcj ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb ffcc ffcd
+BANKS := ffs1 ffs2 ffsa ffsb ffsr ffs9 ffflow fftitle ffbm ffbn ffbo ffbp ffbq ffmg ffwm ffcj ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb ffcc ffcd
 # The battle core is five module banks (four before 2026-12-20), built by one rule.
 # Eighty-two checks asked for three of them: a change to the core rebuilt ffbm/ffbn/ffbo
 # and left ffbp from the run before, and the check then ran against a mixed set -- a TI
@@ -902,7 +902,7 @@ water-scene-test: data/ffs3.bin data/ffs1.bin
 	$(CC) $(PC_CFLAGS) -o x/qa/water-scene-test test_water_scene.c $(RT_CORE) $(RT_SW)
 	$(RUN_LOCK) ./x/qa/water-scene-test
 .PHONY: scene-test
-scene-test: data/ffs1.bin data/ffs9.bin data/ffsa.bin
+scene-test: data/ffs1.bin data/ffs9.bin data/ffsa.bin data/ffsb.bin
 	$(CC) $(PC_CFLAGS) -o fftscn_test test_scene.c $(RT_CORE) $(RT_SW)
 	$(RUN_LOCK) ./fftscn_test
 .PHONY: scene-pack-test
@@ -1019,7 +1019,7 @@ fftdep_pc fftmng_pc: ../job_mastery.h ../job_mastery.inc
 fftbatflow_pc fftdep_pc fftmng_pc fftgar_pc fftintro_pc fftmap_pc: ../unit_card.h ../unit_card.inc ../portrait32.inc ../choice_menu.h ../choice_menu.inc
 fftbatflow_pc fftdep_pc fftmng_pc fftgar_pc fftintro_pc fftmap_pc: save.h save_slots.h
 fftbatflow_pc fftdep_pc fftmng_pc fftgar_pc fftintro_pc fftmap_pc ffttitle_pc fftscn_pc: save_types.h
-fftscn_pc: flow.h flow_draw.inc save.h ../route_part.h ../view_window.inc ../rain.inc
+fftscn_pc: flow.h flow_draw.inc save.h ../route_part.h ../view_window.inc ../rain.inc ../snow.inc ../surface_data.h ../bolt.inc
 fftmap_pc fftscn_pc fftgar_pc fftintro_pc fftbatflow_pc: ../dialogue_box.inc
 fftscn_pc fftgar_pc fftintro_pc: ../beats.inc ../poly_fill.inc ../turn_map.inc ../low_poly.h
 fftscn_pc: scene_turn.inc
@@ -1618,7 +1618,7 @@ data/ffs2.bin: ../tools/scenes.py
 # records, the looks of their people, and the common banks they borrow poses from; a scene on a map
 # that is fought on reads that battle's views (scene_stage.battle_view)
 STAGES := $(filter-out ../manifest/scenes/stages/001.json,$(wildcard ../manifest/scenes/stages/*.json))   # (001: the opening's)
-data/ffsa.bin data/ffsr.bin data/ffs1.bin &: ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../tools/band_views.py packages/shipped.json $(STORY_MAPS) ../studio/look.py $(STAGES) ../tools/igros_scene.py $(SPRITE_LOOKS) ../opening/data/assets.stamp
+data/ffsa.bin data/ffsb.bin data/ffsr.bin data/ffs1.bin &: ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../tools/band_views.py packages/shipped.json $(STORY_MAPS) ../studio/look.py $(STAGES) ../tools/igros_scene.py $(SPRITE_LOOKS) ../opening/data/assets.stamp
 	$(PY) ../tools/scenes.py chapter
 # ffs9, Alazlam's introduction, before Orbonne (tools/prologue.py)
 data/ffs9.bin: ../tools/prologue.py ../tools/scenes.py ../manifest/prologue_words.json data/ffcu.bin

@@ -40,6 +40,7 @@ from scene_stage import ascii_text, battle_frames  # noqa: E402
 
 TI_HZ = 32
 EVENT = 14
+BOLT = 10                               # a shot's way to its target, in ticks (the original: 8 units a frame)
 FLASH = 0x40                            # a beat that opens on a flash (scene.c)
 SET, BANK = 'ffs3', 'ffsq'
 GFX0 = 12                                    # gfx 12: a glide over the beat's hold, no walk cycle (beats.inc)
@@ -321,7 +322,7 @@ def settles(st, t, within=6., still=.5):
                  all(far(c, d) < 8 for v, d in at[k:] if v <= u + still)), at[-1][0])
 
 
-def frame_windows(beats, pan_y=PAN_Y):
+def frame_windows(beats, pan_y=PAN_Y, sides={}):
     """A window per beat (a line's pages share theirs and their box's side): its actors in
     frame and clear of the box, in fixed shots (shots), within the player's reach.
     beats' actors are in the scene frame's coordinates; returns the picture's origin and
@@ -358,7 +359,7 @@ def frame_windows(beats, pan_y=PAN_Y):
         for b in g:
             b['win'] = w
             if b['text']:
-                b['event'] = b['event'] & 0x7F | (0x80 if top else 0)
+                b['event'] = b['event'] & 0x7F | (0x80 if sides.get(b['line'], top) else 0)
     xs, ys = [b['win'][0] for b in beats], [b['win'][1] for b in beats]
     return min(xs), min(ys), max(xs) - min(xs) + 160, max(ys) - min(ys) + 100
 
@@ -655,7 +656,9 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                    | {ln['t'] for ln in st.lines} | turns)
     states = {t: state(t) for t in times}
     opened = {t: st.line_at(t) is not None for t in times}
-    flashes = sp.CUT.get(st.sid, {}).get('flash', ())
+    mortal = sp.CUT.get(st.part, sp.CUT.get(st.sid, {})).get('flash', ())
+    shot_at = {t: who for t, *who in sp.CUT.get(st.part, {}).get('bolt', ())}       # (seconds, who shoots, at whom: cast ids)
+    flashes = tuple(mortal) + tuple(shot_at) + tuple(t + BOLT / TI_HZ for t in shot_at)      # (beats of their own)
     times = sorted(set(times) | {tc for tc, _, _ in st.ps1_cam if times[0] < tc < st.end} | set(flashes))
     for t in times:
         if t not in states:
@@ -665,6 +668,15 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         c = st.cam_at(t)
         return c and (int(c[0]) // 8, int(c[1]) // 8)
     k = 0
+
+    def flight(t, t0, h):
+        """The shot in the air over the beat at t0: [who, at whom (slots), from, to (shares of its way)]."""
+        for at, who in shot_at.items():
+            a, b = ((x - at) * TI_HZ / BOLT for x in (t0, t0 + h / TI_HZ))
+            if -.05 < a < .95:
+                return [*(standing(c, t) for c in who), max(a, 0), min(b, 1)]
+        return None
+
     # the TI frames are counted from the PS1's clock (cum: frames emitted), so the time between
     # a line's close and the next sample is not lost
     last, glued_last = owners(times[0]), {id(e) for e in glued_at(times[0])}
@@ -740,8 +752,8 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             # as near as the nearer end: the floor he leaves was drawn over whoever goes to the back (02A, Ramza)
             aim = tuple((a[0], max(there[a[0] >> 4][1] & ~3, a[1] & ~3) | a[1] & 3) + there[a[0] >> 4][2:4] + a[4:]
                         if a[0] >> 4 in there else a for a in acts)   # the pose and its flip: the start's
-            beats.append(dict(event=EVENT | (FLASH if t in flashes and t0 == starts else 0), actors=aim, hold=h, speaker='', text='', t=t, line=None,
-                              tc=t0 + h / TI_HZ, ends=ends(max(t, lit), t_end)))
+            beats.append(dict(event=EVENT | (FLASH if t in mortal and t0 == starts else 0), actors=aim, hold=h, speaker='', text='', t=t, line=None,
+                              tc=t0 + h / TI_HZ, bolt=flight(t, t0, h), ends=ends(max(t, lit), t_end)))
             t0 += h / TI_HZ
             frames -= h
         last, glued_last = first, {id(e) for e in glued_at(t)}
@@ -808,7 +820,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         top = -9999
     down = PAN_Y
     while True:
-        ox, oy, pw, ph = frame_windows(beats, down)
+        ox, oy, pw, ph = frame_windows(beats, down, sp.CUT.get(st.sid, {}).get('boxes', {}))
         sky = max(0, min(SKY_MAX, (top - oy) // 8 * 8, ph - 100))
         if pw // 8 * 6 * (ph - sky) <= PICTURE_MAX or ph <= 100:
             break
@@ -826,7 +838,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                 log('%s: slot %d comes in out of frame at %.1f s' % (sid, a[0] >> 4, b['t']))
     # the opening's descent (scenepilot.OPENING): the first stage held at the top of the
     # picture, then the window down to it over the second beat's hold
-    dive = sp.OPENING.get(st.sid) if st.part == st.sid else None
+    dive = sp.OPENING.get(st.part)
     if dive:
         ox += dive.get('dx', 0)
         for b in beats:
@@ -842,7 +854,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         beats[:0] = [first, dict(first, hold=dive['rows'] * dive['ticks'], win=(x, y), event=EVENT | 0x80)]
     # the PS1's camera leaves after the last line (Stage.leaves): the window goes with it, its
     # rows spread over each hold (a beat's bit 7), then the scene fades
-    out_ = st.leaves()
+    out_ = None if sp.CUT.get(st.sid, {}).get('stay') else st.leaves()
     if out_:
         go, gone, rows = out_
         # a row a tick at most, and half as long again as the PS1's at most: no long empty sky
@@ -889,6 +901,14 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
         b['vstep'] = (b['win'][1] - oy) >> 3
         b['pan'] = (b['win'][0] - ox) | b['vstep'] & 7
         b['actors'] = tuple((g, f, x - ox, y - oy - sky, q) for g, f, x, y, q in b['actors'])
+    # a shot in flight: from the shooter's chest to the target's (bolt.inc), each beat of its way its own stretch
+    bolts = []
+    for b in beats:
+        if b.get('bolt'):
+            *who, start, end = b['bolt']
+            (ax, ay), (bx, by) = [[(a[2], a[3]) for a in b['actors'] if a[0] >> 4 == k][0] for k in who]
+            on = lambda f: (round(ax + (bx - ax) * f), round(ay - 14 + (by - 2 - ay) * f))            # noqa: E731
+            bolts.append([*on(start), *(q - p for p, q in zip(on(start), on(end)))])
     splits = far_pairs(st, beats, slot, ox, oy + sky)
     planes = spic.window(p['planes'], fx + ox, fy + oy + sky, pw, ph - sky, p['around']).tobytes()
     stride = pw // 8 | (ph - sky - 100) // 8 << 8 | (sky // 8 & 7) << 13 | (sky // 8 >> 3) << 6
@@ -897,20 +917,23 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                  poses=[p for _, p in sorted([(k, [int(p[0]), ss.idle_pose(p[0]) if p[:2] in st.missing else p[1], bool(p[2])])
                                              for p, k in logical.items()] +
                                              [(k, ['half', p[3], int(p[0]), p[1], bool(p[2])]) for p, k in strips.items()] + list(group_pose.items()))],
-                 beats=[[b['hold'], b['event'] >> 7 | (b['event'] & FLASH) >> 5, b['pan'] & ~7, b['vstep'], [list(map(int, a)) for a in b['actors']],
+                 beats=[[b['hold'], b['event'] >> 7 | (b['event'] & FLASH) >> 5 | bool(b.get('bolt')) << 2, b['pan'] & ~7, b['vstep'], [list(map(int, a)) for a in b['actors']],
                          [b['line'], *b['page']] if b['text'] else None] for b in beats])
     rain = sp.CUT.get(st.sid, {}).get('rain')               # the first beat under the rain
+    snow = sp.CUT.get(st.sid, {}).get('snow', 0)            # ...or the snow (1 calm, 2 blown aside)
     stage.update({} if rain is None else {'rain': rain})
+    stage.update({'snow': snow} if snow else {})
+    stage.update({'bolts': bolts} if bolts else {})
     (out / 'stage.json').write_text(json.dumps(stage))
     # the beats' bank (opening_assets.dialogue's layout), one STORY step: its walkers on the battle's walk, as the package's
     walk = scene_stage.walking(stage)
     assert len(table) == len(stage['poses'])
     table += [picture_of(*p) for p in walk['poses'][len(table):]]
     blob = []
-    for b, (hold, _, _, _, actors, _) in zip(beats, walk['beats']):
+    for b, (hold, _, _, _, actors, _) in zip(beats, scene_stage.shooting(walk)):
         b['hold'] = hold
         blob.append(scene_stage.beat(b['event'], hold, b['pan'] & ~7, b['vstep'], actors, b['speaker'], b['text']))
-    parts = dict(rain=rain, planes=planes, stride=stride, cols=pw // 8, rows=ph - sky, pan=beats[0]['pan'],
+    parts = dict(rain=rain, snow=snow, planes=planes, stride=stride, cols=pw // 8, rows=ph - sky, pan=beats[0]['pan'],
                  block=scenes.beat_block(blob), table=table, old=len(old), new=new)
     (out / 'parts.pickle').write_bytes(pickle.dumps(parts))
     pool = scene_pack.PoseBank({sid: new})
@@ -992,7 +1015,7 @@ def thin(r):
                 seq[k][0] = seq[k + 1][0]
     out = []
     for b in beats:
-        if out and not b[5] and not out[-1][5] and b[1:5] == out[-1][1:5] and b[0] + out[-1][0] <= 250:
+        if out and not b[5] and not out[-1][5] and b[1:5] == out[-1][1:5] and not b[1] & 4 and b[0] + out[-1][0] <= 250:
             out[-1][0] += b[0]
         else:
             out.append(b)
@@ -1016,7 +1039,7 @@ def turning(sid):
     ids = [sid, '%s.%d' % (group, n + 1)]
     info = [json.loads((folder(s) / 'build.json').read_text()) for s in ids]
     st = [sp.Stage(group, rot=v) for v, _, _ in shots_[n:n + 2]]           # the whole part: its own clock
-    sub = [sp.budget(group, t.who, t.tr, t.lines, t.speaker_of)['sub'] for t in st]
+    sub = [{**sp.budget(group, t.who, t.tr, t.lines, t.speaker_of)['sub'], **sp.CUT.get(sid, {}).get('sub', {})} for t in st]
     corner = [(b['window']['x'] + w[0], b['window']['y'] + w[1] - b['window']['sky'])
               for b, w in zip(info, (info[0]['trace'][-1]['win'], info[1]['trace'][0]['win']))]
     (a, _, t0), (b, t1, _) = shots_[n:n + 2]
@@ -1076,7 +1099,7 @@ def record(sid, log=print):
         run = sorted({u['sheet'] for x in json.loads(cast.read_text()) for u in x['units'] if u['anim'] in range(24, 28)})
         r.update({'run': run} if run else {})
     if path.exists():                               # written by hand, kept
-        r.update({k: v for k, v in scene_stage.record(sid).items() if k in ('rain', 'speakers', 'run')})
+        r.update({k: v for k, v in scene_stage.record(sid).items() if k in ('rain', 'snow', 'speakers', 'run')})
     end = turning(sid)
     if end:
         r['turn'] = dict({'from': len(r['beats'])}, **end[0])
@@ -1091,9 +1114,16 @@ def record(sid, log=print):
     up = 0 if isinstance(p['around'], np.ndarray) else max(0, int(np.nonzero(~p['blank'][:, w['x']:w['x'] + w['w']].all(1))[0][0]) - w['y'])      # first drawn row (the end of 003 rises 120 rows)
     if up:                                          # (the camera goes down in 8-row steps: moved by 4 rows at most)
         w.update(y=w['y'] + up, h=w['h'] - (up + 4) // 8 * 8, sky=w['sky'] + (up + 4) // 8 * 8)
+    under = w['y'] + w['h'] - int(np.nonzero(~p['blank'].all(1))[0][-1]) - 1        # past the last drawn row: a battle's bank ends there
+    if under > 0 and scene_stage.battle_route(sc.battle_map(sp.part(sid)[0])):
+        w['h'] -= (under + 7) // 8 * 8
+        for b in r['beats']:
+            b[3] = min(b[3], (w['h'] + w['sky'] - 100) // 8)
     for b in r['beats']:
         for a in b[4]:
             a[3] -= up
+    for s in r.get('bolts', []):
+        s[1] -= up
     poses, beats = r.pop('poses'), r.pop('beats')
     r.update(poses=poses, beats=beats)
     log('images de passage retirées : %s' % (', '.join('%s:%s' % (p[0], p[1]) for p in dropped) or 'aucune'))
@@ -1113,7 +1143,7 @@ def packed(parts, pool):
     keys = [key(k) for k in parts['table']]
     picture = scene_pack.picture(parts['planes'], parts['cols'], parts['rows'])
     script = scene_pack.script(parts['block'], keys, BANK, chunks, len(parts['planes']))
-    rain = [] if parts.get('rain') is None else [(scenes.RAIN, 0, [parts['rain']])]
+    rain = [] if parts.get('rain') is None else [(scenes.RAIN, parts.get('snow', 0), [parts['rain']])]
     return scenes.scene_set('', rain + [(scenes.PLAY, parts['pan'], [picture, parts['stride'], script])]), keys, picture
 
 

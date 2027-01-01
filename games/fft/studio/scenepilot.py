@@ -193,6 +193,8 @@ def cuts(sid):
     sid = part(sid)[0]
     if sc.scene(sid).get('kind') != 'battle':
         return stills(sid)
+    if CUT.get(sid, {}).get('fights'):              # said by hand: the recorder's lapse began before the scene's end
+        return list(CUT[sid]['fights'])
     tr = sc.track(sid, 'ps1') or {}
     lines = tr.get('lines', [])
     fi = sorted({(s['i'], s['f']) for s in sc.cast(sid)['cast']})
@@ -539,6 +541,8 @@ def budget(sid, who, tr, lines, speaker_of):
             q['near'], q['dist'] = sub[k], int(d[0, 1]) if len(keys) == 2 else None
     total = sum(q['t'] for q in poses.values())
     stored = lambda ks: sum(ss.set_cost(i, [p for (j, p) in ks if j == i]) for i in {j for j, _ in ks})  # noqa: E731
+    hand = own.get('sub', {})                      # (a battle pose too, and what the rules above chose)
+    sub = {**{k: hand.get((k[0], v), v) for k, v in sub.items()}, **hand}
     return dict(poses=poses, kept=kept, why=why, sub=sub, target=target, ranked=len(ranked),
                 bytes_before=stored({(q['sheet'], q['pose']) for q in scene if q['bytes']}),
                 bytes_after=stored(kept),
@@ -603,6 +607,11 @@ CUT = {'035': dict(outline=dict(tone='light', objects={'c2.5': 'remove', 'c3.2':
                        (1, 212, (213, 214, 237)), (1, 216, (215,)), (1, 242, (240, 241)), (1, 244, (243,)),
                        (4, 219, (217, 218)), (4, 224, (222, 223)), (4, 227, (225, 226)),
                        (4, 229, (228, 230, 231)), (4, 235, (220, 221, 232, 233, 234)), (4, 239, (236, 238))) for n in ns}),
+       # the snow of the battle, its own (48c); whoever speaks from the bridge has the box under them, and so have the short lines, the bridge in sight; the PS1 turns to the battle's
+       # view once the last line is said (111-116 s), the soldiers come in before it
+       '04e': dict(fights=((117.3, 168.),), rain=0, snow=2, stay=True, boxes=dict.fromkeys((0, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14), False)),
+       '04e@79.0': dict(sub={**{(k, '8'): '16' for k in (4, 7, 100)}, **{(k, '2'): '11' for k in (1, 4, 7)}},      # (pictures of the walk)
+                        bolt=((27.6, 7, 0), (34.95, 7, 1)), flash=(28.,)),             # its first shot: Algus shoots Teta, then Golagros
        '02c': dict(outline=dict(edges=1, objects={}, tone='light')),                             # the user, 2026-12-28: « prend le C2 tel quel »
        '02a': dict(trim=dict(remove=['5.3']), outline=dict(edges=1, own=True, objects={}, tone='relief'),   # the user, 2026-12-28: « go e2 »
                    # Wiegraf into the passage behind the pillar, hidden by it (the PS1 fades him there); Delita comes from behind it
@@ -644,7 +653,9 @@ OPENING = {'001': dict(rows=80, ticks=3, still=16, ps1=(440, 690), trim=dict(hma
            # the residence, from the white above its roofs down to the terrace
            '039': dict(rows=208, ticks=1, still=8, ps1=(0, 38)),
            # from the evening sky down to the grass, and back up (the PS1's own moves, longer)
-           '03b': dict(rows=112, ticks=1, still=16, ps1=(0, 46))}
+           '03b': dict(rows=112, ticks=1, still=16, ps1=(0, 46)),
+           # from the white above the fort down to its bridge
+           '04e@79.0': dict(rows=120, ticks=1, still=8, ps1=(150, 198))}
 
 
 class Stage:
@@ -733,7 +744,7 @@ class Stage:
         n = len(self.lines)
         last_line = self.line_close(n - 1) if n else 0
         stop = max(max(moved), last_line) + 1
-        if self.s.get('kind') == 'battle' and n:
+        if self.s.get('kind') == 'battle' and n and not CUT.get(sid, {}).get('fights'):
             stop = min(stop, last_line + 2)
         self.tail_cut = None
         if self.end - stop > (0 if self.s.get('kind') == 'battle' else 20):

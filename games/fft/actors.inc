@@ -1,23 +1,7 @@
 // The common actor bank's frame cache (actors.h).
 // A logical frame (units.h / actors.h) of the common actor bank, decoded into its
 // unit's slot of the frame cache: at most one ordinary decode a frame (actor_budget).
-#ifdef __m68k__
-// The four planes' 104 rows mirrored in place, by the 256 mirrored bytes ahead of ffca's streams
-// (common_actors.py REV): ~6.5k cycles (SpriteX8_MIRROR_H_R took 22.9k, and a copy on the stack).
-static void actor_flip(u8 *p)
-{
-    register u8 *a0 asm("%a0") = p;
-    register const u8 *a1 asm("%a1") = abank[0] + 2 + 2 * RD16(abank[0], 0);
-    asm volatile(
-        "\tmoveq\t#0,%%d0\n\tmoveq\t#0,%%d1\n\tmoveq\t#%c[n],%%d2\n"
-        "1:\tmove.b\t(%%a0),%%d0\n\tmove.b\t1(%%a0),%%d1\n"
-        "\tmove.b\t(%%a1,%%d1.w),(%%a0)+\n\tmove.b\t(%%a1,%%d0.w),(%%a0)+\n"
-        "\tmove.b\t(%%a0),%%d0\n\tmove.b\t1(%%a0),%%d1\n"
-        "\tmove.b\t(%%a1,%%d1.w),(%%a0)+\n\tmove.b\t(%%a1,%%d0.w),(%%a0)+\n"
-        "\tdbra\t%%d2,1b\n"
-        : "+a"(a0) : "a"(a1), [n] "i"(UNIT_FB / 4 - 1) : "d0", "d1", "d2", "memory", "cc");
-}
-#endif
+#include "flip.inc"
 #ifdef ACTOR_OWN                        // in RAM already, a 208-byte copy: a glued body's strips change together
 #define ACTOR_WAITS(id) (!ACTOR_OWN(id))
 #else
@@ -60,19 +44,7 @@ static const u8 *actor_frame(u16 logical, u8 slot)
             b += 2 + 2 * RD16(b, 0) + RD16(b + 2, r);
             lzsa1_asm(b, (u8 *)acache[e]);
         }
-#ifdef __m68k__
-        if (frame_key & 0x8000) actor_flip((u8 *)acache[e]);
-#else
-        if (frame_key & 0x8000) {
-            static const u8 rev[16] = {0,8,4,12,2,10,6,14,1,9,5,13,3,11,7,15};
-            u8 *p = (u8 *)acache[e], *end = p + UNIT_FB;
-            for (; p < end; p += 2) {
-                u8 a = p[0], c = p[1];
-                p[0] = (u8)(rev[c & 15] << 4 | rev[c >> 4]);
-                p[1] = (u8)(rev[a & 15] << 4 | rev[a >> 4]);
-            }
-        }
-#endif
+        if (frame_key & 0x8000) actor_flip((u8 *)acache[e], UNIT_FB / 4 - 1);
         ac_key[e] = frame_key;
         W->actor_misses++;
         // Counted apart: the flip's own cycles (ACTOR_FLIP_K).

@@ -40,6 +40,7 @@ this is the order of work, the weights to announce and the traps.
 | 01A, office, 13 lines | 1,920 | - | 753 | 460 (8) | 3.1 KB |
 | 01C, citadel, 36 lines, moving camera | 4,427 | 1,696 | 2,678 | 3,520 (58) | 12.3 KB |
 | 021, Wiegraf in Dorter, 9 lines, rain | **0** (the battle's) | - | 703 | 1,612 (27 strips and poses) | 2.3 KB (and 0.7 of portraits) |
+| 04E's opening at Fort Zeakden, 25 lines, snow, a shot, a quarter turn | **0** (the battle's) | - | 1,814 | 1,570 (33) | 3.4 KB |
 
 - **Count about 60 bytes a new pose**, and count them from the record, not from the event poses alone: 01C was
   announced at 40 poses, 2.3 KB, and has 58. People who never fight (Alma, Teta, Zalbag at home) bring their
@@ -156,6 +157,14 @@ sits in **one place, `scenepilot.CUT[scene]`**; nothing is patched in the record
 - **A gesture the PS1 makes in one pixel** is unseen here: `CUT[S]['play']` plays it larger and more times (Ramza's cough,
   head up and down twice).
 - A graded sky (`outline`'s `sky`): skill `fft-visual-design`. Its rows over the scenery are stored, not filled.
+
+## Snow, and a shot
+
+- **Snow** is the battle's own (`snow.inc`, included by `surface_fx.inc` and by `scene.c`): a stage record's weather asks for it, nothing is stored.
+- **A bolt or an arrow** is the battle's too (`bolt.inc`): the record names the shooter and the victim in `scenepilot.CUT[part]['bolt']`, the
+  stage gets one actor of kind `ACTOR_BOLT`. Who shoots is left out of `scenegroups.blows`, which draws a blade for a sword's blow.
+- **A standing pose that is a walk picture a pixel apart**: `CUT[part]['sub']` names the walk's, in `pose_doubles.py`'s words.
+- A short line's box that hides what it talks about goes to the bottom (`CUT[part]['box']`).
 
 ## Traps
 

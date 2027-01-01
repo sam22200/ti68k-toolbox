@@ -21,13 +21,23 @@ import action_anims
 import extract
 import units
 
-W, H, FOOT = 48, 38, 30              # offline canvas; each stored frame cropped to 32 columns
-WEAPONS = [(1, 1), (0x13, 3)]                 # item id, weapon type: Dagger, Broad Sword
+W, H, FOOT = 64, 38, 30              # offline canvas; each stored frame cropped to 32 columns
+# One row a family of items, in id order: its first item, the item drawn, its weapon type, and how
+# it is shown: a WEPn.SEQ script (the swing 2, the thrust 24, the bag's and the cloth's 90), or the
+# one picture held all along on our own aiming and reading poses, (front, back) for WEP1 then WEP2:
+# the bow's J2 and the sway's K4 (skill fft-unit-gestures) are not the bodies those scripts follow.
+# The axe drawn is the Giant Axe: its edge is light, the Battle Axe reads as a ball.
+# A ninja blade, a knight's sword and a katana show the sword: a pixel apart at this size.
+ROWS = [(1, 1, 1, 2), (11, 0x13, 3, 2), (48, 49, 6, 2), (51, 51, 7, 2), (59, 59, 8, 2), (67, 67, 9, 2),
+        (71, 71, 10, ((4, 21), (9, 20))), (77, 77, 11, ((4, 22), (6, 31))), (83, 83, 12, ((4, 21), (6, 28))),
+        (92, 92, 13, ((0, 4), (0, 6))), (95, 95, 14, ((4, 9), (4, 9))),
+        (99, 99, 15, 24), (107, 107, 16, 24), (115, 115, 17, 90), (119, 119, 18, 90)]
+WEAPONS = [(1, 1), (0x13, 3)]                 # --check's: item id, weapon type
 
 
-def strike_frames(seq, direction):
-    """The level swing's weapon frames up to its held impact pose."""
-    off = struct.unpack_from('<i', seq, 4 + 4 * (2 + direction))[0]
+def strike_frames(seq, direction, script=2):
+    """The level swing's (script) weapon frames up to its held impact pose."""
+    off = struct.unpack_from('<i', seq, 4 + 4 * (script + direction))[0]
     p, frames, striking = 0x406 + off, [], False
     while len(frames) < 3:
         op = seq[p]; p += 1
@@ -56,14 +66,14 @@ def weapon(spr, shp, frame, item, battle):
     a = angle * np.pi / 2048
     co, si = np.cos(a), np.sin(a)
     # Inverse map each target pixel's 3x3 source samples through the screen rotation.
-    yy, xx = np.mgrid[:H, :W]
+    yy, xx = np.mgrid[:H + 4, :W]
     samples = []
     for dy in (-1/3, 0, 1/3):
         for dx in (-1/3, 0, 1/3):
             x = (xx + .5 + dx - W / 2) / units.SCALE
             y = (yy + .5 + dy - FOOT) / units.SCALE
             rx, ry = co * x + si * y, -si * x + co * y
-            canvas = np.zeros((H, W), np.uint8)
+            canvas = np.zeros(yy.shape, np.uint8)
             for j in reversed(range((shp[o] & 7) + 1)):
                 sx, sy, fl = struct.unpack_from('<bbH', shp, o + 2 + 4 * j)
                 w, h = units.SIZES[fl >> 10 & 15]
@@ -82,11 +92,14 @@ def weapon(spr, shp, frame, item, battle):
     g = hist.argmax(0)
     # A one-pixel source blade becomes a readable two-pixel blade at 0.6 scale.
     thick = ndimage.binary_dilation(opaque, np.array([[0, 0, 0], [0, 1, 1], [0, 1, 0]]))
-    out = np.full((H, W), -1)
+    out = np.full(yy.shape, -1)
     out[thick] = 1; out[opaque] = g[opaque]
     ring = ndimage.binary_dilation(thick) & ~thick
     out[ring] = 0
-    assert not (out[[0, -1]] >= 0).any() and not (out[:, [0, -1]] >= 0).any(), 'blade clipped'
+    low = max(0, int(np.nonzero((out >= 0).any(1))[0][-1]) - H + 1)   # a bag or a cloth swung under
+    assert low < 3                                                    # the feet: a row or two up
+    out = out[low:low + H]
+    assert not (out[:2] >= 0).any() and not (out[:, [0, -1]] >= 0).any(), 'blade clipped'
     return out
 
 
@@ -128,16 +141,17 @@ def build(cue, header, preview=None):
         for record, s in body_records(name, typ, read('BATTLE/%s.SPR' % name), read('BATTLE/%s.SHP' % typ)):
             out.extend(record); frames.append(s)
     body_bytes = len(out)
-    # Blade-only sprites: TYPE1/2, knife/sword, mirror, front/back, three blade phases.
-    for wep in ('WEP1', 'WEP2'):
-        shp, seq = read('BATTLE/%s.SHP' % wep), read('BATTLE/%s.SEQ' % wep)
-        for item, wtype in WEAPONS:
+    # Blade-only sprites: each row, TYPE1/2, front/back, three blade phases; the calculator mirrors them.
+    for _, item, wtype, shown in ROWS:
+        for w, wep in enumerate(('WEP1', 'WEP2')):
+            shp, seq = read('BATTLE/%s.SHP' % wep), read('BATTLE/%s.SEQ' % wep)
             first = struct.unpack_from('<H', shp, 4 + 2 * wtype)[0]
-            poses = [weapon(spr, shp, first + k, item, battle) for back in range(2) for k in strike_frames(seq, back)]
-            for mirror in range(2):
-                for s in poses:
-                    s = s[:, ::-1] if mirror else s
-                    left = min(int(np.nonzero((s >= 0).any(0))[0][0]), W - 32)
+            for back in range(2):
+                for k in strike_frames(seq, back, shown) if isinstance(shown, int) else [shown[w][back]] * 3:
+                    s = weapon(spr, shp, first + k, item, battle)
+                    cols = np.nonzero((s >= 0).any(0))[0]
+                    left = min(int(cols[0]), W // 2 - 8)
+                    assert cols[-1] < left + 32, 'a weapon wider than 32 columns'
                     offsets.append(left - W // 2)
                     # Same anchor as the body, two spare rows above and below.
                     store(s[2:, left:left + 32])
@@ -145,8 +159,8 @@ def build(cue, header, preview=None):
     frame_bytes = 12 * (H - 2)
     blades = [bytes(out[i:i+frame_bytes]) for i in range(body_bytes, len(out), frame_bytes)]
     unique = list(dict.fromkeys(blades)); lookup = {frame:i for i,frame in enumerate(unique)}
-    ids = bytes(lookup[frame] for frame in blades)
-    assert len(unique) < 256 and all(unique[ids[i]] == frame for i,frame in enumerate(blades))
+    ids = bytes(v for frame, x in zip(blades, offsets) for v in (lookup[frame], x & 255))
+    assert len(unique) < 127                  # fft.c weapon_key: the frame + 1, bit 7 its mirror
     packed = [extract.lzsa1pack(frame) for frame in unique]   # LZSA1: x1.42 faster to decode than ZX0, +978 bytes
     starts = [0]
     for frame in packed: starts.append(starts[-1] + len(frame))
@@ -165,7 +179,9 @@ def build(cue, header, preview=None):
         f.write('// Each ability\'s gesture (action_anims.gesture_table), two a byte, the even one high.\n'
                 'static const u8 gesture_kind[%d] __attribute__((unused)) = { %s };\n'
                 % (len(gestures := action_anims.gesture_table()), ', '.join(map(str, gestures))))
-        f.write('static const s8 weapon_x[48] = { %s };\n' % ', '.join(map(str, offsets)))
+        f.write('// The first item of each weapon row (ROWS).\n'
+                'static const u8 weapon_rows[%d] __attribute__((unused)) = { %s };\n'
+                % (len(ROWS), ', '.join(str(r[0]) for r in ROWS)))
     open(os.path.join(os.path.dirname(header), 'fftw.bin'), 'wb').write(out)
     if preview:
         lcd = np.array([[208, 214, 190], [150, 158, 135], [90, 96, 80], [30, 34, 28]], np.uint8)

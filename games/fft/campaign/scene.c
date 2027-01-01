@@ -88,6 +88,7 @@ static const u8 *picture_source;
 // low or a high fall). RT_NULL: a still picture.
 static const u8 *scene_water;
 static u16 rain_from;                   // the PLAY's first beat under the rain (a RAIN step before it), 65535: none
+static u8 snow_on;                      // ...or, its arg, under the snow: 1 calm, 2 blown aside (snow.inc)
 // Face to face over the next PLAY's picture (a SPLIT step, campaign/FACE_TO_FACE.md): from beat, to
 // beat (excluded), then the cameras of the left and right halves, x, y. RT_NULL: none.
 static const u8 *split_step;
@@ -162,6 +163,28 @@ static u8 scene_text_width(const char *s){u8 n=0;while(*s)n+=UI_SHARED(ADV)[(u8)
 #include "../choice_menu.inc"
 #include "../scene_skip.h"
 #include "../rain.inc"
+// The battle's snow over the scene's picture: its rows all as long, its masks the picture's fourth and sixth planes.
+#define SURF_USE(n) 0
+#include "../surface_data.h"
+#define SURF_SC_ROW(y) ((u16)(y) * RT_PBYTES)
+typedef struct { u16 off; u8 x0, w; } DepthRow;
+#define DEPTH_ROW(y, t, x0, w) do { u16 r_ = (u16)((y) + st.open_vpan); t = vbuf + 2UL * pic_plane + r_ * pic_stride; x0 = 0; w = r_ < pic_rows ? pic_stride : 0; } while (0)
+#define DEPTH_STRIDE pic_plane
+#define FLAKE_ROWS
+#include "../snow.inc"
+static void snow_draw(void)
+{
+    FlakeJob job;
+    DepthRow rows[RT_H + 1];            // the screen's, from the camera's (its sky: none)
+    s16 y = st.open_vpan;
+    u16 i;
+    for (i = 0; i <= RT_H; i++, y++) { rows[i].off = (u16)(y * pic_stride); rows[i].x0 = 0; rows[i].w = (u16)y < pic_rows ? (u8)pic_stride : 0; }
+    job.line = (const u8 *)rows; job.mask = vbuf + 3UL * pic_plane; job.mask2 = vbuf + 5UL * pic_plane;
+    job.cx = (u16)(st.open_pan + 1); job.cy = 1; job.h = RT_H + 1;
+    snow_fall(&job, st.tick, snow_on > 1, st.open_pan, st.open_vpan);
+}
+#include "../bolt.inc"
+#define ACTOR_BOLT 13                   // an actor's group: a shot, its pose word how far it goes (dx, dy) over the beat's hold
 #include "story_choice_draw.inc"
 static void opening_actor(u8 gfx,u8 slot,s16 x,s16 y,u8 face,u16 logical);
 #define BEATS_PICTURE
@@ -344,7 +367,7 @@ static void step_start(void)
             st.choice_armed=!(rt_keys&(K_A|K_ENTER));return;
         }
         // what goes with the next picture
-        if (s[0] == STEP_RAIN) { rain = RD16(s, 1); st.step++; continue; }
+        if (s[0] == STEP_RAIN) { rain = RD16(s, 1); snow_on = s[1]; st.step++; continue; }
         if (s[0] == STEP_VIEW) { view = s; st.step++; continue; }
         if (s[0] == STEP_SPLIT) { split = s; st.step++; continue; }
         if (s[0] == STEP_TURN) { turn = s; st.step++; continue; }
@@ -1046,6 +1069,10 @@ void game_render(void)
             // yet (opening_positions runs before advance), so drawn from the next frame on,
             // never once at its slot's old feet
             if ((a[0] & 15) == 12 && !(st.open_seen & (1U << slot))) continue;
+            if ((a[0] & 15) == ACTOR_BOLT) {
+                bolt_draw((s16)(RD16(a + 2, 0) - st.open_pan), (s16)(RD16(a + 4, 0) - st.open_vpan), (s8)a[6], (s8)a[7], st.open_clock, b[2]);
+                continue;
+            }
             // wholly past the line: nothing fetched
             if (half) { s16 x = W->feet[slot].x - st.open_pan; if (half == 1 ? x - 8 >= 88 : x + 8 <= 72) continue; }
             pose = RD16(a + 6, 0);              // bit 15: a walk's five pictures from there, its middle one at rest;
@@ -1066,7 +1093,7 @@ void game_render(void)
         if(!b[2])tilog("box %u %u %u %u",(unsigned)rt_frame,(unsigned)st.open_top,(unsigned)W->dialog_h,(unsigned)W->dialog_w);
 #endif
         ZE(21);
-        if (st.open_beat >= rain_from) { ZB(26); rain_draw(st.tick); ZE(26); }
+        if (st.open_beat >= rain_from) { ZB(26); if (snow_on) snow_draw(); else rain_draw(st.tick); ZE(26); }
         if(step_at(st.step)[0]==STEP_NARRATE){
             if(PACKED(step_at(st.step))&&st.open_vpan>=0&&!W->actor_misses)keep_people();
             if(!CAPTION)qshade();if(PACKED(step_at(st.step)))qshade();   // twice over people: their white outlines go dark

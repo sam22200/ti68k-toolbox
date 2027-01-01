@@ -773,6 +773,11 @@ multiplied a spot effect's price by every chimney of the map, 3 on Gariland. Tha
 over the whole shore, whatever the number of cells. `effects.spot_tiles` now gives an
 effect's default cells, and both the price and the console's choice use it: 66k and 50k.
 
+## The snow is shared with the scenes (2026-12-31)
+
+48, 48b and 48c's flakes live in `snow.inc`: the battle's layer and the scene player (`campaign/scene.c`, Fort Zeakden's opening)
+include the same code.
+
 ## The straight rain is an effect, a forced weather shows its own (2026-12-14)
 
 The user: "la pluie de base (24 gouttes toute droite) devrait être un effet", and "orage

@@ -109,7 +109,7 @@ two music guides (32355, 24181) refuse automatic reading and are **not** checked
 
 Chapter I's battles, opening tune then battle tune: Orbonne 52, 12; Gariland 3; Mandalia 6 (40
 once it is won); Sweegy 2; Dorter 59, 7 (its hut after the victory 57); Sand Mouse's cellar 8; Thieves' Fort 10; Lenalia 36;
-Windmill 11 (its scenes: 63 before, 68 after); Fort Zeakden 6, 12. Lines played during a battle (`MS_CUE`) keep its battle tune. The guide gives no battle tune for Mandalia, the cellar, the Fort
+Windmill 11 (its scenes: 63 before, 68 after); Fort Zeakden 6, 12 (its opening scene: 6, then 12 as the fight nears). Lines played during a battle (`MS_CUE`) keep its battle tune. The guide gives no battle tune for Mandalia, the cellar, the Fort
 or Zeakden: those four rest on the disc alone.
 
 A map is not a battle. Until 2026-12-25 the first scenario of a map gave its tune, even a mere scene:

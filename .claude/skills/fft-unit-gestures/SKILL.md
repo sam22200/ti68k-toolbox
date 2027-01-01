@@ -144,7 +144,11 @@ The SEQ code `0xf2` queues a second sprite. Without it a gesture can look wrong 
 - `0x58` `0x59` `0x5a`: the parrying weapon. `0x5b`..`0x5d`, `0x61`..`0x63`: the parried one.
 - `0x6d`: the weapon. `0x4c`: the thrown object.
 
-The TI's blades and their anchors: `games/fft/campaign/CORE_WEAPONS.md`.
+**Every family of weapons draws its own** (2026-12-31, no new pose): `tools/weapons.py` `ROWS`, 14.9 KB in `ffcw`. Fifteen rows: knife;
+sword (ninja blade, knight's sword and katana show it too); axe; rod; staff; flail; gun; crossbow; bow; instrument; book; spear; pole;
+bag; cloth. F1's weapons follow the original's `WEPn.SEQ` script (swing, thrust, bag); J2's and K4's are one picture held all along, chosen
+where the hand of OUR pose is. One way is stored, the calculator mirrors the other. `gesture_start` leaves the row in `W->gest_blow`.
+An aimed weapon's shot: `charge_shot` (`fx_charge.inc`), a bow's in an arc. Anchors: `games/fft/campaign/CORE_WEAPONS.md`.
 
 ## Adding a character, or checking one
 
@@ -208,8 +212,8 @@ applies to a human sheet if the generic bodies cost too much.
   while an armed pose plays, and a test `k >= P_GEST` took it for a gesture. The clock and pose
   checks passed; only the film showed it. The check now compares the actor key on screen with the
   pose's own: keep that assertion for any new gesture.
-- The blade is guarded by `blade_pose`, not `armed_pose`: bare hands and weapons that reach past
-  the next tile play the blow without one.
+- The weapon is guarded by `blade_pose`, not `armed_pose`: bare hands play the blow without one, and a
+  weapon held through its gesture (`gest_blow` bit 7: J2, K4) has no armed pose at all.
 - `W->body_t` runs only while an action does; a charging caster sways on `st.tick`.
 - After a change to `units.GESTURES` or `gesture_table()`, `units.h` and `weapons.h` come first,
   then `opening/data/assets.stamp`, then the banks: `UNIT_BODY_N` must agree in `units.h` and

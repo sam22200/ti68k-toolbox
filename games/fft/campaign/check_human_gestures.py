@@ -3,7 +3,7 @@
 
 One case per gesture (skill fft-unit-gestures), its kind read from the disc by
 action_anims.gesture_table: the pose changes only where the original moves, the action waits for
-the theft and the shot, the blade shows for a weapon's blow alone; PC and ASan/UBSan.
+the theft and the shot (a crossbow's bolt in the air at its end: bolt.inc), the blade shows for a weapon's blow alone; PC and ASan/UBSan.
 --film DIR writes one PNG a tick of --case N (--before: the poses before the gestures; one past
 the last case: a spell being charged), seen from --dir 0..3.
 """
@@ -20,7 +20,7 @@ import action_anims  # noqa: E402
 
 GK_AIM, NEED = 9, {3: 20, 9: 23, 10: 50, 11: 61, 12: 50}      # fft.c: GK_*, monster_body_hold; the casting lights
 # ability (None: the plain Attack), the weapon's range in tiles (0: bare hands)
-CASES = [(None, 1), (None, 0), (None, 5), (None, 8), (None, 3), (138, 1), (169, 1), (102, 0), (148, 1),
+CASES = [(None, 1), (None, 0), (None, 4), (None, 5), (None, 8), (None, 3), (138, 1), (169, 1), (102, 0), (148, 1),
          (108, 1), (150, 1), (116, 1), (86, 3), (146, 1), (153, 1), (181, 1), (1, 1), (368, 1),
          (17, 1), (63, 1), (75, 1), (234, 1)]
 
@@ -47,7 +47,7 @@ def main():
     table = action_anims.gesture_table()
     rows = [(a, r, kind(a, r, table)) for a, r in CASES]
     (out/'human_gesture_cases.h').write_text(''.join('{%s,%d,%d,%d},\n' % (
-        'NO_ABIL' if a is None else a, r, k, NEED.get(k, 0)) for a, r, k in rows))
+        'NO_ABIL' if a is None else a, r, k, NEED.get(k, 0) - (k == GK_AIM)) for a, r, k in rows))
     logs = []
     for label, flags in [('pc', []), ('san', ['-fsanitize=address,undefined', '-fno-sanitize=shift', '-fno-pie', '-no-pie'])]:
         run(['cc', '-std=gnu99', '-O1', '-g', '-w', *flags, '-I', out, '-o', out/label, HERE/'check_human_gestures.c',

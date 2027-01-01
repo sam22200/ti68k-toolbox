@@ -65,7 +65,8 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   `fftdep(1600)` and `fftbat(1600)` (band 16, prefix `6`, map 103 as route `u`, event 046: Wiegraf, a knight, two monks,
   a chocobo; three cues one after the other; won when Wiegraf is down to 25 % of his HP; story flag 11) and at once the
   mill after it (`fftscn(24)`, event 04C, story flag 12, which opens Fort Zeakden). Both
-  scenes show one stored picture. Route `u`'s own 6 v 6 does not ship. Fort Zeakden: `fftdep(2200)`, two squads each on its
+  scenes show one stored picture. Route `u`'s own 6 v 6 does not ship. Fort Zeakden: on arriving its opening scene (`fftscn(32)`, set 0 of
+  `ffsb`, event 04E's first part, no flag: skipped once the battle is won), then `fftdep(2200)`, two squads each on its
   side of the fort (read from the disc), `fftbat(2200)` (band 22, prefix `2`, map 049 as route `1`, event 04E: Algus, three
   knights, three wizards; Delita guest; seven exchanges, two of them after Ramza's answer at Mandalia, which the save keeps:
   story flag 24; won when Algus falls, story flag 23, the chapter's `completion_flag`). Snow (`fx_weather`). Everyone

@@ -209,7 +209,8 @@ def story():
     # Sweegy Woods, the story's: the deployment, tune 2 under its lines and its battle, the victory, the
     # map. Dorter: Wiegraf's scene between the two and the hut's after the victory (event 025,
     # tune 57), both played whole ([ENTER] alone once their text is there). The Windmill Shed: its scene
-    # on arriving at Fovoham Plains and the one after its victory (event 044, tune 63; event 04C, tune 68).
+    # on arriving at Fovoham Plains and the one after its victory (event 044, tune 63; event 04C, tune 68). Fort Zeakden: its opening scene on arriving (event 04F, tunes 6
+    # then 12).
     # The Cellar of Sand Mouse: Wiegraf's scene after its victory (event 02A, tune 54). The Thieves' Fort:
     # Miluda's after its own (event 033) has sounds and no tune, as in the original, then the Beoulve
     # residence's (event 035, tune 76), both played whole
@@ -219,7 +220,7 @@ def story():
                               ("the Thieves' Fort", 18, ['music 42', 'music 10', 'music 43', 'music 76', 'music 27']),
                               ('Lenalia Plateau', 20, ['music 42', 'music 36', 'music 43', 'music 27']),
                               ('the Windmill Shed', 16, ['music 63', 'music 42', 'music 11', 'music 43', 'music 68', 'music 27']),
-                              ('Fort Zeakden', 22, ['music 42', 'music 12', 'music 43', 'music 27'])):
+                              ('Fort Zeakden', 22, ['music 6', 'music 12', 'music 42', 'music 12', 'music 43', 'music 27'])):
         for _ in range(4):
             emu.keys('SHIFT', gap=200)
         emu.frames(400); listen(); del tunes[:], noises[:]
@@ -231,7 +232,7 @@ def story():
                 over |= won and band == 18; won = False
             elif not won and emu.read('open_stage') == 0 and emu.read('banner') and not emu.read('end'):
                 emu.frames(120); poke('end', 1); won = True
-            emu.keys(ti3ds_story.KEYS[i % 4] if not over and tunes[-1:] not in (['music 59'], ['music 57'], ['music 63'], ['music 68'], ['music 54']) else 'ENTER', gap=30); listen()
+            emu.keys(ti3ds_story.KEYS[i % 4] if not over and tunes[-1:] not in (['music 59'], ['music 57'], ['music 63'], ['music 68'], ['music 54'], ['music 6']) else 'ENTER', gap=30); listen()
             if tunes[-1:] in (['music 57'], ['music 76']) and not hut:
                 hut = len(noises)
             if tunes[-1:] == ['music 27']:
@@ -239,6 +240,9 @@ def story():
         if tunes[-6:-2] == ['music 7', 'music 43'] * 2:           # won by hand before Delita's first turn: its lines come after
             del tunes[-6:-4]
         check('its tunes', tunes[-len(want):], want)
+        if band == 22:
+            check('the shot in the snow: the order, the bolt, the fall', [e for e in noises if e in ('sfx 76', 'sfx 59', 'sfx 125', 'sfx 120')][:4],
+                  ['sfx 76', 'sfx 59', 'sfx 125', 'sfx 120'])
         if band == 18:
             check("the residence: the riders, the four steps, Zalbag's sword, the fall, Dycedarg's", [e for e in noises[hut:] if e in ('sfx 40', 'sfx 65', 'sfx 24', 'sfx 68', 'sfx 83')],
                   ['sfx 40', 'sfx 65', 'sfx 65', 'sfx 65', 'sfx 65', 'sfx 24', 'sfx 68', 'sfx 83'])

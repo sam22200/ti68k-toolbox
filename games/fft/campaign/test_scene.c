@@ -84,14 +84,13 @@ int main(void)
     assert(st.step==3&&st.open_stage==OPEN_CHAPEL);
     for(i=0;i<2000&&sw_step(i%2?0:K_ENTER);i++){}
     assert(i<2000&&chapter_completed());
-    {   // ffsa, the chapter's stories in one variable: fftscn(16), (17)...; none past the last
+    {   // ffsa, then ffsb, the chapter's stories, sixteen a variable: fftscn(16), (17)...; none past the last
         u8 k,n=0;
-        for(k=0;k<16;k++){game_scenario((u16)(16+k));if(!set)break;assert(st.step<RD16(set,5)&&step_at(st.step)[0]==STEP_PLAY&&!scene_water==(step_at((u8)(step_at(0)[0]==STEP_SPLIT))[0]!=STEP_WATER));
+        for(k=0;k<32;k++){game_scenario((u16)(16+k));if(!set)break;assert(st.step<RD16(set,5)&&step_at(st.step)[0]==STEP_PLAY&&!scene_water==(step_at((u8)(step_at(0)[0]==STEP_SPLIT))[0]!=STEP_WATER));
             for(i=st.step;i<RD16(set,5)&&step_at((u8)i)[0]!=STEP_FLAG;i++){}
             assert(i>=RD16(set,5)-1);n++;   // (Wiegraf's sets no flag; the abduction plays five shots)
             for(i=0;i<20000&&sw_step(i%2?0:K_ENTER);i++){}assert(i>100&&i<20000&&chapter_completed());}   // each plays to its end
-        assert(n==RD16((const u8 *)rt_file("ffsa",RT_NULL),2));for(;k<16;k++){game_scenario((u16)(16+k));assert(!set);}
-        game_scenario(32);assert(!set);            // no ffsb
+        assert(n==RD16((const u8 *)rt_file("ffsa",RT_NULL),2)+RD16((const u8 *)rt_file("ffsb",RT_NULL),2));for(;k<32;k++){game_scenario((u16)(16+k));assert(!set);}
     }
     {   // Igros face to face (a SPLIT step): each half is the ordinary view at its own camera, the line
         // between them (a glint on it is dropped whole); the halves meet again and the line goes away.
