@@ -398,7 +398,7 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
          night_map=False, straight=None, ram=None, zbits=(True, True, True), cores=0):
     """The engine's draw (surface.inc surf_pick), on a pool's entries (each with fx, cost,
     weight). `weather` the option (0 auto, else 1 + a WEATHERS index), `scroll` the option,
-    `seed` the draw, `original` the scenario's weather byte (2 rain, 3-4 storm: kept), `moment`
+    `seed` the draw, `original` the scenario's weather byte (2 rain, 3-4 storm: kept; 9 dry, neither drawn), `moment`
     the option (0 auto, 1 day, 2 night), `night_map` a night battle (always night on auto).
     `own` the catalogue numbers of OWN_RAIN, `carried` those the build holds (None: all), `ram`
     the RAM rule's model (ram_model; None or avail 0: no rule; the entries then need their zone),
@@ -408,7 +408,8 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
     rng = Rng(seed)
     if straight is None:
         straight = catalogue().index(STRAIGHT_RAIN)
-    if weather:                          # a forced weather replaces the scenario's (user 2026-12-14:
+    dry = original == 9                  # a random battle the calendar keeps dry (fft.c SKY_WEATHER)
+    if weather or dry:                   # a forced weather replaces the scenario's (user 2026-12-14:
         original = 0                     # Storm on Orbonne kept its rain and left 66b out)
     elif original >= 2:                  # the scenario's weather is a forced one (user 2026-12-14)
         weather = 1 + (RAIN if original == 2 else STORM)
@@ -447,7 +448,7 @@ def pick(entries, tab, bad, weather=0, scroll=0, seed=0, original=0, own=(), car
               and any(tab[e['fx']][0] >> b & 1 and level_ok(flags(e)[1], scroll) for e in entries)]
         wets = [b for b in ok if b in WET_ONLY]
         have = [b for b in ok if b not in WET_ONLY for _ in range(SUN_WEIGHT if b == SUN else 1)]
-        if wets and rng.next(WET_IN) == 0:
+        if wets and not dry and rng.next(WET_IN) == 0:
             w = wets[rng.next(len(wets))]
         else:
             w = have[rng.next(len(have))] if have else None

@@ -124,7 +124,7 @@ class Census:
             conds = 0
             while conds < 16 and struct.unpack_from('<h', self.attack, block + 2 * conds)[0]:
                 conds += 1
-            rows[e] = dict(event=e, map=b[2], entd=u16(b, 7), squads=[u16(b, 9), u16(b, 11)],
+            rows[e] = dict(event=e, map=b[2], weather=b[3] & 7, entd=u16(b, 7), squads=[u16(b, 9), u16(b, 11)],
                            replay_entd=u16(b, 0xf), next=u16(b, 0x12), after=b[0x14],
                            script=script, conditions=conds, offset=o)
         return rows

@@ -19,6 +19,8 @@
 #define SAVE_RAW_NO_MOVE 0x80             // guest_raw's top bit (prefs is full): the Camera row's "actions
                                          // only", no Move camera (fft.h CAM_NO_MOVE); guest_raw's own
                                          // bits are the GUEST_MAX low ones
+#define SAVE_RAW_WEATHER 0x70             // guest_raw: the weather's strength, 0..4, the last event or battle
+                                         // left (script variable 0x23), which a random battle starts from
 #define SAVE_PREF_MASK (SAVE_PREF_CYCLE_LIVE|SAVE_PREF_MOVE|SAVE_PREF_DESIGN|SAVE_PREF_HIDDEN)
 #define SAVE_FLAGS 4                    // byte offset of the story flags (fftstory reads them)
 #define FLAG_N 256                      // story flags: bit k of flags[k >> 3]
@@ -56,7 +58,7 @@ typedef struct {
     u8 discovered[SAVE_DISCOVERY_BYTES]; //128 source maps, four once-only item locations each
     u8 raw_current[2];                  // party-slot bitmap: current raw stats instead of level-one seeds
     u8 guest_id[GUEST_MAX][2];          // stable authored source identities; zero is an empty slot
-    u8 guest_raw, guest_reserved;       // current-raw bitmap (+ SAVE_RAW_NO_MOVE); reserved must be zero
+    u8 guest_raw, guest_reserved;       // current-raw bitmap (+ SAVE_RAW_NO_MOVE, SAVE_RAW_WEATHER); reserved must be zero
     SaveUnit guest[GUEST_MAX];
     WorldParty world;                   // append-only FSV7; old guest/prefix offsets stay
     u8 world_rng[4],prefs;               // BE nonzero xorshift32 state; SAVE_PREF_* (was a zero pad)

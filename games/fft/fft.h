@@ -200,6 +200,7 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
 #define MOD_COUNT 36
 #define AI_BAD (-0x7FFF)
 // The units' extra records (unit_extra.inc, field_battle.inc; PARTY bit 16)
+#define FIELD_GEAR_DRAWN 0xFE                // UnitDef.eq: an item drawn at the unit's level (field_gear)
 #define UNIT_EXTRA 5                     // bytes a unit: flags, who it looks for, support, movement, lists
 enum { UX_IMMORTAL=1, UX_PARTY_LEVEL=2, UX_FOCUS=4, UX_FIRST=8 };
 #define UNIT_EXTRAS (cdesc+CD(UNIT_REWARDS)+2*NUNIT)
@@ -267,6 +268,7 @@ extern const Item *items;                     // every chapter's, by FFT item id
 extern const char *job_names;                 // 14 bytes a job (ffcj)
 extern const u8 *job_sets;                    // a job's skill set, FFT id (ffcj)
 extern const u8 *common, *charge_ticks;
+#define ITEM_LEVEL(i) (charge_ticks[28+(i)])     // an item's required level, behind Charge's counts (common_tables.py)
 #define JOB_NAME(j) (job_names + 14 * (j))
 extern const Ability *abilities;
 extern const UnitDef *unit_defs;

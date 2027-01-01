@@ -141,7 +141,7 @@ static u8 scen_objective(void)
 {
     u8 ok=(u8)mod_call(MOD_RESOURCES,16,(u8)(chapter_now-1));
     if(ok&2)mod_call(MOD_PARTY,15,0);
-    st.weather=(u8)(CD(SOURCE_MAP)>>8);    // rain, storm: Fire, Lightning, bows, marshes (weather_rules.h)
+    st.weather=calendar_weather();           // rain, storm: Fire, Lightning, bows, marshes (weather_rules.h)
     unit_extra();job_bodies();battle_traits();
     if(ok)ok=(u8)mod_call(MOD_RESOURCES,15,(u8)(chapter_now-1));
     if(!ok){W=RT_NULL;igfx=RT_NULL;}
@@ -151,7 +151,7 @@ static u8 scen_objective(void)
 // the door's party (PARTY 13: 1 when the player places the units), its monsters, its objective
 static u8 scen_party(u8 n)
 {
-    const UnitDef *source=unit_defs;UnitDef defs[UNIT_CAPACITY];const u8 *who[FIELD_SLOTS];
+    const UnitDef *source=unit_defs;UnitDef defs[UNIT_CAPACITY];const u8 *who[FIELD_MAX];
     u8 manual,road=ROAD_BATTLE!=0,drawn=road||(CD(PARTY)&16);
     if(drawn){mod_call(MOD_PARTY,11,0);if(road)field_draw(defs,who);else party_levels(defs);unit_defs=defs;mod_id=0;}   // (11: the save read)
     manual=(u8)mod_call(MOD_PARTY,13,n);

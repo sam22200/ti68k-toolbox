@@ -70,7 +70,7 @@ OFFICE_ROWS = (0, 1)                 # battle.py gen(): 0 male, 1 female
 OFFICE_PRICE = (1500, 1400)
 OFFICE_JOBS = (0x4A, 0x4B)           # Squire, Chemist: FFT's two hireable jobs
 ENCOUNTERS_MAX = 3
-ROLLS = 5                            # shop_stock.h FSH_ROLLS: the roads whose end may be a battle
+ROLLS = 10                           # shop_stock.h FSH_ROLLS: the roads whose end may be a battle
 # Chapter I's five field locations and the battle doors their random formations
 # enter. Authored exactly like world_assets.py STORY: 0 is "not ripped yet".
 ENCOUNTERS = {
@@ -142,8 +142,10 @@ def build(cue):
     out = (b'FSH3' + bytes((ITEMS - 1, TOWNS)) + bytes(price) + bytes(tier)
            + bytes(kind) + bytes(avail) + bytes(loc) + bytes(flags)
            + bytes(place) + bytes(office) + bytes(OFFICE_JOBS) + bytes(encounters))
-    rolls = [(f['location'] - 1, e['road'], e['chance'], 0, e['door'])
-             for f in story_encounter.fields(disc, files) for e in f['formations']]
+    rolls = []                          # a road's second formation (door + 10) goes with its first
+    for f in story_encounter.fields(disc, files):
+        since = {e['road']: e['since'] for e in f['formations']}
+        rolls += [(f['location'] - 1, e['road'], e['chance'], since[e['road']], e['door']) for e in f['formations'] if not e['since']]
     assert len(rolls) <= ROLLS
     for r in rolls + [(255, 255, 0, 0, 0)] * (ROLLS - len(rolls)):
         out += struct.pack('>4BH', *r)

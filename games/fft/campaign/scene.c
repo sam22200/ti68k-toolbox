@@ -220,6 +220,7 @@ static void scene_progress(void)
         const u8 *s=step_at(i);u16 f=RD16(s,1);
         if(s[0]!=STEP_FLAG||!scene_choice_load(&scene_save))continue;
         scene_save.flags[(f-1)>>3]|=(u8)(1U<<((f-1)&7));
+        scene_save.guest_raw=(u8)((scene_save.guest_raw&~SAVE_RAW_WEATHER)|s[1]<<4);   // (the event's weather: a random battle's start)
         scene_choice_store(&scene_save);
     }
     if(scene_flow&&(st.set_id==1||st.set_id==2)&&scene_choice_load(&scene_save)) {

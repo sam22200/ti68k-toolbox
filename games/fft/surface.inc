@@ -501,7 +501,7 @@ static u8 __attribute__((noinline)) surf_begin(void)
             seed = design >= 2 ? (u16)(design * 40503U ^ m * 2654U) : (u16)rt_seed;
 #if SURF_BASE                            // the draw's part makes it (op 6), then this again
             if (surf_pk != 2) {
-                surf_job.b = b; surf_job.seed = seed ? seed : 1; surf_job.original = (u8)(CD(SOURCE_MAP) >> 8);
+                surf_job.b = b; surf_job.seed = seed ? seed : 1; surf_job.original = SKY_WEATHER();
                 surf_job.wopt = FX_OPT_WEATHER(st.fx_opt); surf_job.scroll = FX_OPT_SCROLL(st.fx_opt);
                 surf_job.mopt = FX_OPT_MOMENT(st.fx_opt);
                 // the RAM the drawn set must install in: the free block now, before the draw's
@@ -524,7 +524,7 @@ static u8 __attribute__((noinline)) surf_begin(void)
             surf_pk = 0; memcpy(&o, &surf_job.o, sizeof o);
 #else
             surf_pick(b, FX_OPT_WEATHER(st.fx_opt), FX_OPT_SCROLL(st.fx_opt), seed ? seed : 1,
-                      (u8)(CD(SOURCE_MAP) >> 8), FX_OPT_MOMENT(st.fx_opt), &o, RT_NULL);   // (the PC: no RAM rule)
+                      SKY_WEATHER(), FX_OPT_MOMENT(st.fx_opt), &o, RT_NULL);   // (the PC: no RAM rule)
 #endif
             for (i = 0; i < o.n; i++) {
                 s.fx[i] = o.fx[i]; s.zone[i] = o.zone[i];
@@ -546,7 +546,7 @@ static u8 __attribute__((noinline)) surf_begin(void)
                 s.n++;
             }
             // the scenario's rain, unless a falling effect of the set's own replaces it
-            if ((u8)(CD(SOURCE_MAP) >> 8) >= 2 && !FX_OPT_WEATHER(st.fx_opt) && !own) s.rain = 1;
+            if (SKY_WEATHER() >= 2 && SKY_WEATHER() != 9 && !FX_OPT_WEATHER(st.fx_opt) && !own) s.rain = 1;
         }
     }
 #if SURF_BASE

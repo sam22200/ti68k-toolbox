@@ -798,7 +798,14 @@ static ModCtx *mod_context(u8 id);
 #include "campaign/flow.h"
 #define STAGED (flow_bank&&CD(PARTY)&4)   // the player deploys, beats around the battle (flow.h Q_STAGED)
 #define ROAD_BATTLE (CD(PARTY)&8)               // a random battle of the world map (field_battle.inc field_draw)
-enum { FIELD_SLOTS = 6, FIELD_RECORD = 30 };
+enum { FIELD_MAX = 7, FIELD_RECORD = 36 };      // a field's tiles at most; its own count is the player's first slot
+#define FIELD_SLOTS U_RAMZA
+// The weather the picture is held to: the scenario's; on a field the calendar's, 9 when it is dry
+// (the draw then takes neither rain, storm nor snow: surface_pick.inc).
+#define SKY_WEATHER() ((u8)(ROAD_BATTLE?(st.weather>1?st.weather:9):CD(SOURCE_MAP)>>8))
+#define FIELD_HEAD ((const u8 *)&unit_defs[NUNIT])
+#define FIELD_PAIRS(h) ((h)+2+(((h)[0]+1)&~1))
+#define FIELD_POOL(h) (FIELD_PAIRS(h)+(h)[0]*(2*FIELD_SLOTS))
 #include "funds.inc"
 #endif
 #if defined(FFT_CHAPTER) && MOD_CORE
@@ -6798,11 +6805,12 @@ static u8 aim(AbId ab)
 #include "job_bodies.inc"
 #include "unit_traits.inc"
 #include "unit_extra.inc"
+static u8 calendar_weather(void);              // field_battle.inc
 static u8 objective_bind(void)
 {
     u8 ok=guest_load((u8)(chapter_now-1));
     if(ok&2)guests_restore();
-    unit_extra();job_bodies();battle_traits();
+    st.weather=calendar_weather();unit_extra();job_bodies();battle_traits();
     if(ok)ok=objective_load((u8)(chapter_now-1));
     if(!ok){W=RT_NULL;igfx=RT_NULL;return 0;}
     return 1;

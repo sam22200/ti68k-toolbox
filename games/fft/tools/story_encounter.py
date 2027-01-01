@@ -20,7 +20,7 @@ A map's surface block holds its Studio set and the pool the engine draws from at
 start; "own_effects" ships the set alone: that battle always plays it.
 
 Its "fields" are the random battles of a place of the world map, from the disc's own table: one
-descriptor for the formations of its roads (field()), a door each (band * 100 + 1, 2, 3).
+descriptor for the formations of its roads (field()), a door each (band * 100 + 1, 2, 3; + 10: its second).
 
 usage: story_encounter.py DISC [--data campaign/data]
 """
@@ -55,8 +55,10 @@ WATCHED = {None: 0, 'up': 1 << 4, 'down': 2 << 4}
 FIRST_STAGE = 16                                # st.open_stage of the first sequence
 NAMED = {4: 'DELITA', 7: 'ALGUS', 0x20: 'WIEGRAF'}      # ENTD id: his body (units.CHARS, units.EXTRAS)
 TYPE_MONSTER = 3
-FIELD_SLOTS = 6                                 # unit_setup.inc: the tiles of a random formation
+FIELD_MAX = 7                                   # fft.c: the tiles of a random formation, the field's largest for all of its
 WLD_BASE, RANDOM_PTR = 0x80067000, 0x80096a40   # WLDCORE.BIN, its random battles' table
+STOCKS = range(1, 6)                            # the shops' stock levels of Chapter I, which its table goes by
+GEAR_DRAWN = 0xFE                               # UnitDef.eq of a field's people: drawn at their level (field_gear)
 DRAWN = 0xFFFF                                  # UnitDef.learned: its abilities are drawn, with 100 JP
 JOB_NEEDS, JP_LEVELS = 0x800660c4, 0x80066182   # job levels each job asks for (nibbles); JP of a job level
 
@@ -104,8 +106,9 @@ def print_zones(attack, wanted):
 
 
 def fields(disc=None, files=None):
-    """The manifest's fields; with the disc, each with its formations: per road to the place, the
-    first tier's (the only one before the fourth shop stock level) road, chance, ENTD and squad."""
+    """The manifest's fields; with the disc, each with its formations: per road to the place, its
+    door (the band's 1, 2, 3), road, chance, ENTD and squad, the ENTD of the first tier; then, at
+    door + 10, the second one a later tier adds, met one time in three from that stock level on ("since")."""
     out = json.loads(MANIFEST.read_text())['fields']
     if disc is None:
         return out
@@ -113,13 +116,18 @@ def fields(disc=None, files=None):
     at = struct.unpack_from('<I', world, RANDOM_PTR - WLD_BASE)[0] - WLD_BASE
     for f in out:
         rows = [world[at + 72 * (f['location'] - 1 - 24) + 24 * k:][:24] for k in range(3)]
-        rows = [r for r in rows if r[0] != 0xFF and r[3]]
-        assert len(rows) == len(f['doors'])
+        rows = {r[0]: r for r in rows}
         f['formations'] = []
-        for door, r in zip(f['doors'], rows):       # the high bits of its mask first: one ENTD
-            entds = {r[14 + k] for k in range(8) if r[4] & 0x80 >> k}
-            assert len(entds) == 1 and r[22] == source_map(f)
-            f['formations'].append(dict(door=door, road=r[0], chance=r[3], entd=entds.pop(), squad=r[1] + 0x200))
+        for n, road in enumerate(f['roads']):
+            r = rows[road]
+            assert r[22] == source_map(f)
+            tiers = [next(r[2 + 3 * t:][:3] for t in range(4) if r[2 + 3 * t] >= level) for level in STOCKS]
+            assert {(t[1], t[2]) for t in tiers} <= {(r[3], 0xC0), (r[3], 0xE0)} and r[14] == r[15]    # (high bit first)
+            one = dict(door=100 * f['band'] + 1 + n, road=road, chance=r[3], entd=r[14], squad=r[1] + 0x200, since=0)
+            f['formations'].append(one)
+            since = next((level for level, t in zip(STOCKS, tiers) if t[2] == 0xE0), 0)
+            if since:
+                f['formations'].append(dict(one, door=one['door'] + 10, entd=r[16], since=since))
     return out
 
 
@@ -282,29 +290,51 @@ def field_tiles(d, entd):
             tiles.setdefault((r[25], r[26]), []).append(r)
     for t, rs in tiles.items():
         assert len(rs) <= 2 and not any(r[24] & 0x80 for r in rs[:-1])
-        assert all(r[10] >= 94 and r[3] == 254 for r in rs)     # monsters, at the party's level
-    assert len(tiles) <= FIELD_SLOTS
+        assert all(r[3] == 254 for r in rs)     # at the party's level
+    assert len(tiles) <= FIELD_MAX
     return list(tiles.values())
 
 
 def field(f, d, names):
-    """What follows UNIT_DEFS in a field's descriptor (field_battle.inc field_draw), and the units
-    of UNIT_DEFS itself: the count and 0, per formation FIELD_SLOTS pairs (record + 1, bit 7: one time in two; 0
-    nobody), then the records, a UnitDef and its trophy and money."""
-    pool, pairs = [], b''
-    for e in f['formations']:
-        tiles = field_tiles(d, e['entd'])
-        for rs in tiles + [[]] * (FIELD_SLOTS - len(tiles)):
+    """What follows UNIT_DEFS in a field's descriptor (field_battle.inc field_draw), the units of
+    UNIT_DEFS itself, and the records' lists (unit_draws.py), which follow the extras' own block: the
+    counts of formations and of records, a formation's door % 100 each (even), per formation a pair a slot
+    (record + 1, bit 7: one time in two; 0 nobody), then the records: a UnitDef, its trophy and money, its
+    five bytes of extras (the lists' place from the first list) and 0."""
+    pool, pairs, lists = [], b'', b''
+    drawn = [field_tiles(d, e['entd']) for e in f['formations']]
+    slots = max(map(len, drawn))
+    for tiles in drawn:
+        for rs in tiles + [[]] * (slots - len(tiles)):
             two = []
             for r in rs:
-                raw = unit(d, r, names, None) + bytes(r[30:32])
+                raw = bytearray(unit(d, r, names, None) + bytes(r[30:32]))
+                if r[10] < 94:                      # people: their gear at the level they will have
+                    for k in range(5):
+                        if r[18 + k] == battle.RANDOM:
+                            raw[12 + 2 * k:14 + 2 * k] = GEAR_DRAWN, 255
+                    row, look, own = unit_draws.unit(d, r)
+                    assert look is None and not row[0] & unit_draws.IMMORTAL
+                    if own:
+                        if own not in lists:
+                            lists += own
+                        row = row[:4] + bytes((lists.index(own) // 2 + 1,))
+                        assert lists.index(own) % 2 == 0
+                    raw += row + b'\0'
+                else:
+                    raw += bytes(6)
+                raw = bytes(raw)
                 if raw not in pool:
                     pool.append(raw)
                 two.append(pool.index(raw) + 1 | (0 if r[24] & 0x80 else 0x80))
             pairs += bytes((two + [0, 0])[:2])
     assert len(pool) < 127
-    first = field_tiles(d, f['formations'][0]['entd'])
-    return [first[k % len(first)][0] for k in range(FIELD_SLOTS)], bytes((len(f['formations']), 0)) + pairs + b''.join(pool)
+    first = drawn[0]
+    people = [(r[8], r[9], r[1]) for r in pool if r[1] < 94]
+    assert len(people) == len(set(people))          # (unit_extra.inc finds a person's record by tile and job)
+    tags = bytes(e['door'] % 100 for e in f['formations'])
+    head = bytes((len(f['formations']), len(pool))) + tags + bytes(len(tags) & 1)
+    return [first[k % len(first)][0] for k in range(slots)], head + pairs + b''.join(pool), lists
 
 
 def descriptor(e, raw, d, limit, turns=(), skies=()):
@@ -330,7 +360,7 @@ def descriptor(e, raw, d, limit, turns=(), skies=()):
     recruit = next(u for u in old if u[11] == battle.TEAM_PLAYER and u[2] != battle.T_RAMZA)
     behind = b''
     if 'formations' in e:
-        records, behind = field(e, d, names)
+        records, behind, lists = field(e, d, names)
     else:
         records = [d.entd(e['entd'], s) for s in range(16)]
     placed = {int(k): v for k, v in e.get('placed', {}).items()}
@@ -346,7 +376,7 @@ def descriptor(e, raw, d, limit, turns=(), skies=()):
     put('GEN_BASE', bytes(body[get('GEN_BASE'):][:15]) + bytes(base))
     put('GEN_VAR', bytes(body[get('GEN_VAR'):][:15]) + bytes(var))
     put('UNIT_DEFS', b''.join(defs) + behind)
-    extra = b'' if 'formations' in e else unit_draws.block(
+    extra = unit_draws.block(d, [None] * len(defs)) + lists if 'formations' in e else unit_draws.block(
         d, [r for _, r in source] + [None] * limit, ramza_at, [records[s] for s in e.get('left', ())],
         [(i, k, item) for i, (_, r) in enumerate(source) for k, item in third(d, r, e.get('never', ()))])
     put('UNIT_REWARDS', b''.join(spoils) + extra)
@@ -385,8 +415,9 @@ def main():
         body = surface_data.attach_descriptor(descriptor(e, raw, d, limit, turns, skies), surface_data.encode(
             terrain, geometry['width'], geometry['height'], with_terrain=True))
         (args.data / f"ff{e['route']}d.bin").write_bytes(bytes(body))
-        for s in VIEWS:
-            shutil.copyfile(args.data / f"ff{e['map_route']}{s}.bin", args.data / f"ff{e['route']}{s}.bin")
+        for s in VIEWS:                                 # (a map may keep two views of its four)
+            if (args.data / f"ff{e['map_route']}{s}.bin").exists():
+                shutil.copyfile(args.data / f"ff{e['map_route']}{s}.bin", args.data / f"ff{e['route']}{s}.bin")
         print(f"ff{e['route']}d {len(body)} bytes: {e['name']}, {limit} to deploy")
 
 

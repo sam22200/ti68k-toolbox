@@ -270,7 +270,12 @@ static u16 road_encounter(u8 road)
     u8 k;
     if (!shop) return 0;
     for (r = shop + FSH_ROLL, k = 0; k < FSH_ROLLS; k++, r += 6) if (r[0] == wm.at && r[1] == road)
-        return r[2] >= (u8)((u32)(world_draw(&save) & 32767U) * 100 >> 15) ? b16(r + 4) : 0;
+    {
+        if (r[2] < (u8)((u32)(world_draw(&save) & 32767U) * 100 >> 15)) return 0;
+        k = r[3] && shop_stock_level(shop + FSH_TIERFLAG, save.flags) >= r[3]
+            && !((u32)(world_draw(&save) & 32767U) * 3 >> 15);      // the second formation, once the shops sell enough
+        return (u16)(b16(r + 4) + (k ? 10 : 0));
+    }
     return 0;
 }
 

@@ -22,7 +22,7 @@ then the chapel (PLAY) from its stage record, tools/scene_stage.py. Layout, big-
     BRANCH a = flag1..256; arg = expected0/1; b/c = next step on mismatch/match.
     WATER  a = water record (tools/igros_scene.py): the falls' ropes and the glints of the
            next step, which must be a STORY or a PLAY.
-    FLAG   a = flag1..256 set once the scene is over, watched or skipped: the map's `skip_flag`.
+    FLAG   its argument the weather the event leaves (the disc's scenario table), a = flag1..256 set once the scene is over, watched or skipped: the map's `skip_flag`.
     SPLIT  a = from beat << 8 | to beat (excluded), b, c = the left and right halves' cameras, x << 8 | y:
            the next PLAY's screen in two over those beats (FACE_TO_FACE.md); first of what goes with it.
     RAIN   a = the first beat of the next step, a PLAY, on which it rains (rain.inc, the battle's).
@@ -195,10 +195,13 @@ def chapter():
     import sys
     import scene_stage
     sys.path.insert(0, str(HERE / 'studio'))
+    import chapter_census
+    import core_audit
     import scene_pack
     import scenestudio
     pool = scene_pack.PoseBank({sid: scene_stage.poses(sid)[0] for sid in ['007'] + [s for c in CHAPTER for s in scene_stage.shots(c[0])]})
     sets, pictures = [], {}
+    weather = {e: s['weather'] for e, s in chapter_census.Census(str(core_audit.DEFAULT_DISC)).rows.items()}
     for sid, event, flag in CHAPTER:
         steps = []
         for shot in scene_stage.shots(sid):
@@ -212,7 +215,7 @@ def chapter():
                                               'outline and window (fft-scenes owned %s)' % (other, shot, *where, shot))
             steps += (scene_stage.turn(shot) + scene_stage.split(shot) + ([(WATER, 0, [water])] if water else []) +
                       ([(RAIN, scene_stage.record(shot).get('snow', 0), [rain])] if rain is not None else []) + ([(VIEW, view[0], view[1:])] if view else []) + [(PLAY, pan, fields)])
-        sets.append(steps + ([(FLAG, 0, [flag])] if flag else []))
+        sets.append(steps + ([(FLAG, weather[event], [flag])] if flag else []))
     academy(pool)
     for v, few in zip('ab', (sets[:16], sets[16:])):       # sixteen a variable: a TI variable ends at 65,517 bytes
         few, at = linked(few)

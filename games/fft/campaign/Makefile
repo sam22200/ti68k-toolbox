@@ -40,8 +40,9 @@ BANKS += $(filter-out ffu%,$(SHIPPED_BANKS))
 # same places: Mandalia Plains, routes y and e, on the shipped route d's map; Sweegy Woods, 4 and x (z is the Studio trial's: studio/trial.py),
 # on k's; Dorter, 5 on l's; the Windmill Shed, 6 on u's; the Cellar of Sand Mouse, 7 on n's;
 # the Thieves' Fort, 8 on q's; Lenalia Plateau, 9 on v's; Fort Zeakden, 2 on 1's; and the battles' named objectives.
-STORY_BANKS := $(foreach r,y e 4 x 5 6 7 8 9 2,$(foreach p,v0 v1 v2 v3 a i d,ff$(r)$(p)))
-STORY_MAPS := $(foreach r,d k l u n q v 1,$(foreach p,v0 v1 v2 v3 a i d,data/ff$(r)$(p).bin))
+# Random battles too on h's, j's and v's maps: Fovoham 3 (two views), Zeklaus 0, Lenalia w.
+STORY_BANKS := $(foreach r,y e 4 x 5 6 7 8 9 2 0 w,$(foreach p,v0 v1 v2 v3 a i d,ff$(r)$(p))) $(addprefix ff3,v2 v3 a i d)
+STORY_MAPS := $(foreach r,d k l u n q v 1 j,$(foreach p,v0 v1 v2 v3 a i d,data/ff$(r)$(p).bin)) $(addprefix data/ffh,v2.bin v3.bin a.bin i.bin d.bin)
 BANKS += $(STORY_BANKS) ffgo
 TI_FILES := $(addprefix data/,$(BANKS:=.89y))
 # Serial, except for the checks run by ../tools/run_checks.py (make test-j, guard-j,
@@ -878,6 +879,11 @@ ai-rules-test: probe-gar
 	$(call probe_cc,gar,x/qa/ai-rules,check_ai_rules.c) -w
 	cd data && $(RUN_LOCK) ../x/qa/ai-rules
 test: ai-rules-test
+.PHONY: ability-gaps-test
+# The list of techniques the core cannot play yet (skill fft-abilities) is today's.
+ability-gaps-test:
+	$(PY) ../tools/ability_gaps.py --check
+test: ability-gaps-test
 .PHONY: status-frames-test
 # The reference hash is the one a build that redraws everything produces
 # (-DFFT_NO_SETTLE); the two must stay equal.
@@ -1529,7 +1535,7 @@ data/ffcj.bin ../opening/data/ffcj.bin &: ../tools/common_tables.py ../tools/bat
 data/ffwm.bin: ../tools/world_assets.py $(SPRITE_LOOKS) ../tools/management_data.py ../tools/units.py ../tools/interface.py
 	$(PY) ../tools/world_assets.py "$(DISC)" $@
 
-data/ffsh.bin: ../tools/shop_assets.py ../tools/story_encounter.py ../manifest/encounters.json data/ffdd.bin data/ffkd.bin data/ffld.bin data/ffud.bin data/ffnd.bin data/ffqd.bin data/ffvd.bin data/ff1d.bin ../tools/world_assets.py ../tools/management_data.py packages/shipped.json
+data/ffsh.bin: ../tools/shop_assets.py ../tools/story_encounter.py ../manifest/encounters.json data/ffdd.bin data/ffkd.bin data/ffld.bin data/ffud.bin data/ffnd.bin data/ffqd.bin data/ffvd.bin data/ff1d.bin data/ffhd.bin data/ffjd.bin ../tools/world_assets.py ../tools/management_data.py packages/shipped.json
 	$(PY) ../tools/shop_assets.py "$(DISC)" $@
 
 data/ffid.bin: ../tools/item_help.py ../tools/management_data.py
@@ -1619,7 +1625,7 @@ $(STORY_BANKS:%=data/%.bin) &: ../tools/story_encounter.py ../tools/unit_draws.p
 	$(PY) ../tools/story_encounter.py "$(DISC)"
 data/ffgo.bin: ../tools/objective_bank.py ../tools/banner.py ../manifest/objectives.json
 	$(PY) ../tools/objective_bank.py ../manifest/objectives.json $@
-data/ffflow.bin: ../tools/story_encounter.py ../manifest/encounters.json data/ffdd.bin data/ffkd.bin data/ffld.bin data/ffud.bin data/ffnd.bin data/ffqd.bin data/ffvd.bin data/ff1d.bin
+data/ffflow.bin: ../tools/story_encounter.py ../manifest/encounters.json data/ffdd.bin data/ffkd.bin data/ffld.bin data/ffud.bin data/ffnd.bin data/ffqd.bin data/ffvd.bin data/ff1d.bin data/ffhd.bin data/ffjd.bin
 data/ffflow.bin: ../tools/flow_assets.py ../tools/scene_staging.py $(wildcard ../manifest/scenes/*.json) ../tools/shared_font_assets.py $(ROOT)/lib/bitmap_font.py $(FLOW_FIXTURE)
 	$(PY) ../tools/flow_assets.py "$(DISC)" --fixture $(FLOW_FIXTURE)
 .PHONY: flow-fixture
