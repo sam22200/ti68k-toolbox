@@ -247,7 +247,8 @@ def unit(d, rec, names, place, never=()):
     # a monster knows its own techniques (the first three of its set), nothing is drawn
     learned, draw = (known & 7, 0) if monster else (drawn_with(d, rec), known)
     if not monster and rec[0x1d] not in (0, battle.NONE):
-        learned = DRAWN             # a set of its own (Wiegraf): known whole in the source, still drawn here
+        learned, draw = known, 0    # a set of its own (Wiegraf): known whole (main_unit_calculate_abilities)
+        assert known <= DRAWN - 64
     x, z, face = place or (rec[25], rec[26], rec[27] & 3)
     team = battle.TEAM_ENEMY if (rec[24] >> 4 & 3) == 1 else battle.TEAM_GUEST
     kind = TYPE_MONSTER if monster else battle.T_MALE if rec[1] & 0x80 else battle.T_FEMALE

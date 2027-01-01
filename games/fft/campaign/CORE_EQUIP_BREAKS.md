@@ -64,5 +64,7 @@ are not refreshed; the base/effective stat split near caps (one value per stat).
 224 native) compared on the slot, the item, the percent and Maintenance; a
 production break of each kind with its bonuses lost; a lost weapon's Charge;
 the default Attack forecast and executed; Maintenance over many rolls; weapon
-reach; Silence does not block, Frog does; no AI use. 3255 PC/sanitizer/68000
+reach; Silence does not block, Frog does; the AI ranks a break that
+has an item to break at 51 (CORE_STEAL_EQUIP), from every tile its weapon reaches; with
+nothing worn it is the Attack. 3162 PC/sanitizer
 assertions, 0AF4C46E.
