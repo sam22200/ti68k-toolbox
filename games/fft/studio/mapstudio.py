@@ -1259,6 +1259,15 @@ def decide(m, key, value, author='user', state=None, note='', _history=True, ans
     answers, for the decision ledger ({act, offered, chosen_name}: a duel, an effect set).
     confidence: a proposal's high / medium / low, which batch approval reads (packprep.py)."""
     value = _valid(m, key, value)
+    other = None                       # the baked pattern and the effects over it go together
+    if author == 'user' and state in (None, 'approved') and key in ('fx_water', 'water_pattern') and value is not None:
+        import effects
+        old, own = decision(m, 'fx_water') or [], decision(m, 'water_pattern')
+        water, pattern = effects.paired(key, value, old, own)
+        if key == 'fx_water':
+            value, other = water, ('water_pattern', pattern) if pattern != own else None
+        else:
+            other = ('fx_water', water) if water != old else None
     with _lock:
         rec = record(m)
         cur = rec['decisions'].get(key, {})
@@ -1278,6 +1287,8 @@ def decide(m, key, value, author='user', state=None, note='', _history=True, ans
     if author == 'user' and _history:
         import ledger as lg
         lg.safe(lg.map_decided, m, key, value, prev, rec, **(ledger or {}))
+    if other:
+        decide(m, other[0], other[1], author, note='va avec %s' % key, _history=_history)
     return record(m)['decisions'][key]
 
 
