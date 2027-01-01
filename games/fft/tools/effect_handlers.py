@@ -29,7 +29,7 @@ LOAD = 0x801C2500
 FILE_PTRS = 0x801B50D0
 FILE_PTR_COUNT = 198
 
-# The five families transcribed in effect_mesh.py, and the width of the
+# The families transcribed in effect_mesh.py, and the width of the
 # brightness table each one reads (effect.h's own array bounds).
 FAMILIES = {
     'update_ring_stack_mesh_state': ('ring_stack', 'ring_stack_mesh_brightness_table', 9),
@@ -37,6 +37,9 @@ FAMILIES = {
     'update_summon_mesh_state': ('summon_mesh', 'summon_mesh_brightness_table', 9),
     'update_textured_quad_grid_4x4': ('quad_grid_4x4', 'gfx_brightness_table', 5),
     'update_polar_mesh_state': ('polar_mesh', 'polar_mesh_brightness_table', 6),
+    'update_tube_mesh_state': ('tube_mesh', 'tube_mesh_brightness_table', 9),
+    'update_particle_ribbons_short_state': ('ribbons_short', 'particle_ribbon_short_brightness_table', 9),
+    'update_particle_ribbons_long_state': ('ribbons_long', 'particle_ribbon_long_brightness_table', 17),
 }
 
 

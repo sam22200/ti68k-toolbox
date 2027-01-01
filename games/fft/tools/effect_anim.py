@@ -1026,7 +1026,7 @@ def at_of(at, base, born):
 
 
 def schedule(fr, seqs, cs, tl, scatter=True, project=None, cur=None, centre=None,
-             cam=None, phys=None):
+             cam=None, phys=None, mesh=()):
     """Every draw of the effect as its timeline orders it, in 60 Hz ticks.
 
     Each keyframe of a particle channel spawns its emitter's `particle_count`
@@ -1071,6 +1071,16 @@ def schedule(fr, seqs, cs, tl, scatter=True, project=None, cur=None, centre=None
                 _emit(out, fr, seqs, cs, e, base, k['frm'],
                       max(k['to'], k['frm'] + 1), span, cur, scatter, project,
                       centre, chan=c, cam=cam, phys=phys)
+    # A ribbon's record spawns its mid-life child at the ribbon's head, every frame.
+    for m in mesh:
+        st = m['stack']
+        if not hasattr(st, 'heads') or not st.flags & MID_LIFE_CHILD_MASK or st.raw[0xc1] >= len(cs):
+            continue
+        for f in range(m['frm'], m['to']):
+            for i, head in enumerate(st.heads(f - m['frm'])):
+                _emit(out, fr, seqs, cs, st.raw[0xc1], 0, f, f + 1, f + 1, cur, scatter, project,
+                      centre, chan=i, origin=lambda _, _h=head: _h, step0=0, depth=1, cam=cam,
+                      phys=phys)
     # The ordering table is walked from its far end, so the farthest index is
     # drawn first; within one index the last primitive added is drawn first.
     out.sort(key=lambda d: (d['t'], -d['ot'], -d['chan'], -d['inst']))
@@ -1409,8 +1419,11 @@ def mesh_actors(raw, sec, cur, effect_id=None):
                 bright = effect_mesh.brightness_table(raw, table_off, width=width)
                 if len(rec) < 196 or not bright:
                     continue
+                more = (dict(velocity=_velocity, offset=_spawn_offset, seed=kf['emitter'])
+                        if family.startswith('ribbons') else {})
                 out.append(dict(frm=base + kf['frm'], to=base + kf['to'],
-                                stack=effect_mesh.FAMILY[family](rec, bright, cur)))
+                                name='mesh%d' % len(out),
+                                stack=effect_mesh.FAMILY[family](rec, bright, cur, **more)))
     return out
 
 
@@ -1831,8 +1844,8 @@ def parse_keep(text):
     out = set()
     for part in text.split(','):
         part = part.strip()
-        if part == 'mesh':
-            out.add('mesh')
+        if part.startswith('mesh'):          # every native renderer, or `mesh0`, `mesh1`... one
+            out.add(part)
         elif part:
             out.add(int(part))
     return out
@@ -2170,12 +2183,12 @@ def render(raw, fr, seqs, cs, size, anchor, scale, raw_sections=None, scatter=Tr
     eye_track = (camera_play(raw_sections[7], (phases(raw_sections[7]) or {}).get('total', 0),
                              centre=centre)
                  if eye and raw_sections else None)
+    mesh = mesh_actors(raw, raw_sections, curves(raw_sections[4]), effect_id) if raw_sections else []
     tl = schedule(fr, seqs, cs, phases(raw_sections[7]), scatter,
                   cur=curves(raw_sections[4]), centre=centre, cam=eye_track,
-                  phys=physics(raw_sections[3])) if raw_sections else None
+                  phys=physics(raw_sections[3]), mesh=mesh) if raw_sections else None
     if tl is None:
         tl = timeline(fr, seqs, cs)
-    mesh = mesh_actors(raw, raw_sections, curves(raw_sections[4]), effect_id) if raw_sections else []
     if not tl and not mesh:
         return []
     tl = tl or []
@@ -2208,7 +2221,7 @@ def render(raw, fr, seqs, cs, size, anchor, scale, raw_sections=None, scatter=Tr
     last = max([d['t'] + d['ticks'] for d in tl] + [m['to'] * 2 for m in mesh])
     if keep is not None:                        # after the framing, so both line up
         tl = [d for d in tl if d['inst'] in keep]
-        mesh = [m for m in mesh if 'mesh' in keep]
+        mesh = [m for m in mesh if 'mesh' in keep or m['name'] in keep]
     out = []
     prim = np.zeros((size[1], size[0], 3), dtype=float)
     cov = np.zeros((size[1], size[0]), dtype=float)
