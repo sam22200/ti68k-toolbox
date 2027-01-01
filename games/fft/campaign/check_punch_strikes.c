@@ -47,7 +47,8 @@ static void strike_production(void)
         rng32=s;skill(U_RAMZA,10,102);CHECK(st.mode,M_ACT);
         if(!st.hit)continue;
         CHECK(st.dmg>=amount&&st.dmg<=2*amount,1);
-        if(st.crit){crits++;CHECK(st.push,1);}else{CHECK(st.dmg,amount);CHECK(st.push,0);}
+        if(st.crit)crits++;else CHECK(st.dmg,amount);
+        CHECK(st.push,0);                       // the arena is water: nobody is pushed into it
         impact();CHECK(t->hp,hp-st.dmg);
     }
     CHECK(crits>0,1);

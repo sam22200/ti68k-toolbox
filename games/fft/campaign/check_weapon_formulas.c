@@ -104,7 +104,7 @@ static void facing_refactor(void)
  for(face=0;face<4;face++)for(x=-8;x<=7;x++)for(z=-8;z<=7;z++){
   st.unit[10].face=face;st.unit[U_RAMZA].x=8+x;st.unit[U_RAMZA].z=8+z;ax=x<0?-x:x;az=z<0?-z:z;c=0;
   if(ax>=az)c+=dx[face]*(x<0?-1:x>0);if(az>=ax)c+=dz[face]*(z<0?-1:z>0);
-  CHECK(attack_side(U_RAMZA,10),!ax&&!az?SIDE_BACK:c>0?SIDE_FRONT:c<0?SIDE_BACK:SIDE_SIDE);
+  CHECK(attack_side(U_RAMZA,10),!ax&&!az?SIDE_BACK:c>0?SIDE_FRONT:c<0&&ax!=az?SIDE_BACK:SIDE_SIDE);
  }
 }
 static void trials_weapon_formulas(void){source_scalars();execution();response_rolls();expanded_hands();facing_refactor();}

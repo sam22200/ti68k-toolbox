@@ -72,7 +72,7 @@ def main():
             o.uc.mem_write(t+0x58,bytes(STATUS[mode]));o.uc.mem_write(t+0x1bb,bytes(STATUS[mode]))
             a=ability&0x1fffff
             o.uc.mem_write(a+0x30,r);o.uc.mem_write(a+0x16,struct.pack('<H',ab))
-            o.uc.mem_write(a+0x18,bytes((0 if not wp else 0x13,)))
+            o.uc.mem_write(a+0x18,b'\0')   # battle_action_store_used_weapon: a steal strikes with no weapon
             action=bytearray(44);action[0]=1;action[42]=100;o.uc.mem_write(t+0x18c,bytes(action))
             o.write(0x8018f5fc,0 if execute else 2);rng=seed;draws=0
             o.call('remove');o.call('f26');o.call('finish')

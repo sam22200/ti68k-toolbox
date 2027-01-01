@@ -138,6 +138,7 @@ static u8 scen_objective(void)
 {
     u8 ok=(u8)mod_call(MOD_RESOURCES,16,(u8)(chapter_now-1));
     if(ok&2)mod_call(MOD_PARTY,15,0);
+    st.weather=(u8)(CD(SOURCE_MAP)>>8);    // rain, storm: Fire, Lightning, bows, marshes (weather_rules.h)
     job_bodies();battle_traits();
     if(ok)ok=(u8)mod_call(MOD_RESOURCES,15,(u8)(chapter_now-1));
     if(!ok){W=RT_NULL;igfx=RT_NULL;}

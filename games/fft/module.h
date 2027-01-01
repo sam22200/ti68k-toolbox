@@ -103,7 +103,7 @@ typedef struct {
     u8 (*skill_kind)(u8 a,u8 t,AbId ab);
     u8 (*magic_hit)(u8 a,u8 t,AbId ab,u8 execute);
     u16 (*special)(u8 a,u8 t,AbId ab,u8 query); // the companion image (MOD_COMPANION), any caller
-    u16 (*target_query)(u8 who,u16 criterion); // bit15: ability applicability;255/254/253/252: validity/reaction/critical/Jump
+    u16 (*target_query)(u8 who,u16 criterion); // bit15: ability applicability;255/254/253/252/251: validity/reaction/critical/Jump/deep water
     u16 (*weapon_amount)(u8 a,u8 t,u8 weapon,u8 critical,u16 roll,u8 awake,u8 charge,u16 base_roll);
     // The three the damage maths reach back for, now that they live in the
     // companion image rather than the resident (fft.c, "THE DAMAGE MATHS").

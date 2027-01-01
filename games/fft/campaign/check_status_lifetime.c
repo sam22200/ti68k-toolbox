@@ -81,7 +81,7 @@ static void tick(void)
 static u8 upkeep(u8 who)
 {
 #ifdef FFT_MODULES
-    return (u8)mod_call(MOD_ORDER,5,who);
+    return (u8)mod_call(MOD_STATUS,15,who);
 #else
     return status_upkeep(who);
 #endif

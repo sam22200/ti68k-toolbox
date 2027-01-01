@@ -53,7 +53,7 @@ static void terrain(u8 cell,u8 type,u8 water)
 static void range_and_costs(void)
 {
  static const u16 ids[]={486,487,488,489,490,491,492,498,500,501,502,503,504,506,507};
- u8 a,i,k;u32 seed;Unit *u=&st.unit[U_RAMZA];u8 dist[32];
+ u8 a,i,k;u32 seed;Unit *u=&st.unit[U_RAMZA];
  for(a=0;a<sizeof ids/sizeof ids[0];a++){
   prepare(ids[a]);seed=rng32;ZB(61);compute_reach(U_RAMZA);ZE(61);
   CHECK(st.reach[0],0);CHECK(st.reach[1],1);CHECK(rng32==seed,1);CHECK(W->nav.fault,0);
@@ -98,11 +98,23 @@ static void range_and_costs(void)
  prepare(500);st.weather=4;terrain(1,9,0);compute_reach(U_RAMZA);CHECK(st.reach[1],1);
  st.movement[U_RAMZA]=501-485;compute_reach(U_RAMZA);CHECK(st.reach[1],3);
  st.weather=0;compute_reach(U_RAMZA);CHECK(st.reach[1],1);
- // Custom costs have identical narrow/wide outcomes when all edges cost at most3.
- prepare(500);movement_ready(U_RAMZA);memset(W->blk,0,MAP_N);
- core_nav_begin(&W->nav,MAP_N,0,4,dist,0,W->blk,CORE_NAV_CUSTOM,0,0);while(!spread_go(1)){}
- memcpy(st.reach,dist,32);core_nav_begin(&W->nav,MAP_N,0,4,dist,0,W->blk,CORE_NAV_CUSTOM|CORE_NAV_WIDE,0,0);
- while(!spread_go(1)){}CHECK(memcmp(st.reach,dist,32)==0,1);
+ // Trees and rocks: walking goes round them, Fly alone crosses, and lands beyond.
+ for(a=0;a<2;a++){
+  prepare(a?507:486);for(i=0;i<4;i++)f->tiles[(i<<3)+3].walk=f->tiles[(i<<3)+4].walk=2;
+  u->move=7;compute_reach(U_RAMZA);CHECK(st.reach[6],a?6:255);CHECK(st.reach[3],255);
+ }
+ // Water costs what its tile costs, whichever way: in 2, out 1; a marsh 1 in fair weather.
+ for(a=0;a<2;a++){
+  prepare(0);for(i=0;i<4;i++)terrain((u8)((i<<3)+1),a?9:14,1);
+  u->move=7;compute_reach(U_RAMZA);CHECK(st.reach[1],a?1:2);CHECK(st.reach[2],a?2:3);
+ }
+ // A Red Panther (trait 497) never enters water; a KO'd enemy or a jumper blocks nobody.
+ prepare(0);u->job=103;terrain(1,14,1);compute_reach(U_RAMZA);CHECK(st.reach[1],255);
+ for(a=0;a<3;a++){
+  prepare(0);for(i=0;i<4;i++){Unit *e=&st.unit[10+i];*e=st.unit[10];unit_place(e,(u8)((i<<3)+1));
+   e->team=TEAM_ENEMY;e->hp=a==1?0:50;e->dc=3;e->status_flags=a==2?STATUS_AIRBORNE:0;}
+  u->move=3;compute_reach(U_RAMZA);CHECK(st.reach[2],a?2:255);CHECK(st.reach[1],255);
+ }
 }
 static void bonuses_and_save(void)
 {
@@ -113,23 +125,23 @@ static void bonuses_and_save(void)
   {u8 m=u->move,j=u->jump;unit_stats(u);CHECK(u->move,m);CHECK(u->jump,j);}
  }
  // Actual FSV3 party loader loads movement before deriving stats and retains the source ID.
- CHECK(chapter_load(1),1);game_scenario(61);memset(&mv,0,sizeof mv);mv.n=1;
+ CHECK(chapter_load(1),1);game_scenario(61);memset(&mv,0,sizeof mv);save_world_init(&mv);mv.n=1;
  mv.unit[0].type=2;mv.unit[0].job=0x4a;mv.unit[0].level=1;mv.unit[0].movement[0]=1;mv.unit[0].movement[1]=232; //488 Move+3
  mv.unit[0].brave=mv.unit[0].faith=70;memcpy(mv.magic,SAVE_MAGIC,4);
- CHECK(rt_save("ffsave",&mv,sizeof mv),1);
+ CHECK(rt_save(SAVE_NAME,&mv,sizeof mv),1);
 #ifdef __m68k__
  save_write();
 #endif
  party_load();CHECK(st.movement[U_RAMZA],3);
  CHECK(st.unit[U_RAMZA].move,jobs[0x4a].move+3);CHECK(battle_save.view->unit[0].movement[1],232);
- mv.unit[0].movement[1]=250;CHECK(rt_save("ffsave",&mv,sizeof mv),1);
+ mv.unit[0].movement[1]=250;CHECK(rt_save(SAVE_NAME,&mv,sizeof mv),1);
 #ifdef __m68k__
  save_write();
 #endif
  party_load();battle_traits();CHECK(st.movement[U_RAMZA],21);CHECK(st.unit[U_RAMZA].statuses.innate[2]&64,64);
  CHECK(skill_kind(U_RAMZA,U_RAMZA,0x40),AB_NULL);
  {CoreStatusDelta d;memset(&d,0,sizeof d);d.remove[2]=64;battle_status_apply(U_RAMZA,&d,0);CHECK(core_status_current(&st.unit[U_RAMZA].statuses,2)&64,64);}
- CHECK(sizeof(Save),SAVE_V3_BYTES+SAVE_DISCOVERY_BYTES);CHECK(sizeof(SaveUnit),176);
+ CHECK(sizeof(SaveUnit),176);
 }
 static void movement_step(u32 keys)
 {

@@ -70,12 +70,12 @@ static void talk_production(void)
 static u8 upkeep(u8 id)
 {
 #ifdef FFT_MODULES
-    return (u8)mod_call(MOD_ORDER,15,id);
+    return (u8)(mod_call(MOD_STATUS,14,id)||mod_call(MOD_STATUS,15,id));
 #else
-    return status_upkeep(id);
+    return status_turn_upkeep(id)||status_upkeep(id);
 #endif
 }
-// Source end-of-turn upkeep: Death Sentence's turn counter, its expiry, Undead, Brave +1.
+// Source upkeep, as a turn opens then ends: Death Sentence's turn counter, its expiry, Undead, Brave +1.
 static void sentence(void)
 {
     u8 i;Unit *t;

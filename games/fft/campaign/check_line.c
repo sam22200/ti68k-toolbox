@@ -124,9 +124,11 @@ static void line_production(void)
     hp=st.unit[10].hp;impact();CHECK(st.unit[10].hp,hp);
     // A single critical can push, with its destination fixed at preparation.
     prepare_line();st.unit[8].dc=DC_GONE;st.unit[8].x=255;rng32=9;
-    CHECK(cast_order(U_RAMZA,second,103,0),1);CHECK(st.crit,1);CHECK(st.push,1);
-    CHECK(st.push_cell,third);hp=st.unit[10].hp;amount=W->cast.victim[10].amount;
-    impact();CHECK(UNIT_CELL(&st.unit[10]),third);CHECK(st.unit[10].hp,hp-amount);
+    k=(u8)(W->surface[((u16)(W->grid_row[TILE_Z[third]]+TILE_X[third])<<3)+1]<=2);   // never into water or up a steep slope
+    CHECK(cast_order(U_RAMZA,second,103,0),1);CHECK(st.crit,1);CHECK(st.push,k);
+    if(k)CHECK(st.push_cell,third);
+    hp=st.unit[10].hp;amount=W->cast.victim[10].amount;
+    impact();CHECK(UNIT_CELL(&st.unit[10]),k?third:second);CHECK(st.unit[10].hp,hp-amount);
     // The nearer high-slot victim receives the first source draws, even if
     // the farther actor has a lower native ID. Both formulas freeze before HP.
     prepare_line();unit_place(&st.unit[8],third);rng32=9;

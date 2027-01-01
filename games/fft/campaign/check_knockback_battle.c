@@ -42,7 +42,7 @@ static void trials(void)
         for(i=0;i<3;i++)bank[15+8*i]=128;
         bank[8+8]=4;bank[24]=1;bank[28]=3;bank[31]=0;
         if(origin==4){bank[20]=4;bank[23]=0;bank[19]=128;}
-        if(variant==2||variant==3||variant==4||variant==5||variant==9||variant==10||variant==11||variant==13||variant==14)push=0;
+        if(variant==8||variant==2||variant==3||variant==4||variant==5||variant==9||variant==10||variant==11||variant==13||variant==14)push=0;
         if(variant==4){bank[24]=5;bank[28]=6;}
         if(variant==5||variant==6){bank[16]=3;bank[24]=0;bank[28]=6;bank[31]=variant==5?3:2;destination=2;damage=20;}
         if(variant==7||variant==8||variant==12){bank[31]=128;destination=2;damage=20;}

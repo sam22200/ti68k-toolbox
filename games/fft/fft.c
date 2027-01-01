@@ -2654,7 +2654,7 @@ u8 battle_bind_grid(const CoreGrid *grid,const Tile *tiles,const u8 *x,const u8 
 #endif
     for(i=0;i<MAP_N;i++) {
         W->hs[i]=tiles[i].stand;W->hl[i]=lower((u8)i);
-        W->hw[i]=(u8)((tiles[i].walk!=0)|(tiles[i].water<<1));
+        W->hw[i]=(u8)((tiles[i].walk==1)|(tiles[i].water<<1));
         W->top[i]=(u16)(tile_h(&tiles[i])*12);
     }
     W->ej=255;W->edge_sig=0;W->from_who=0;W->cur_k=0;W->reach_pre=0;
@@ -2681,6 +2681,13 @@ u8 battle_bind_surface(const u8 *bank,u16 bytes)
 
 // started by spread_start, carried on by spread_go a number of tiles at a time (the AI's spread
 // over the map takes several frames); 1 once done
+// A KO'd unit or a jumper in the air stops nobody, and the AI's spread from its focus (out) sees
+// no unit at all (battle_move_store_unit_movement_to_scratchpad, battle_ai_propagate_target_movement).
+#ifdef FFT_CHAPTER
+#define SPREAD_STOPS(u) (!(out&CORE_NAV_OUT)&&!unit_airborne(u))
+#else
+#define SPREAD_STOPS(u) (!out)
+#endif
 static void spread_start(u8 who, u8 c, u8 limit, u8 *dist, u8 *from, u8 out, const u8 *need, u16 left)
 {
     const Unit *un = &st.unit[who];
@@ -2697,7 +2704,7 @@ static void spread_start(u8 who, u8 c, u8 limit, u8 *dist, u8 *from, u8 out, con
     memset(blk, 0, MAP_N);
     for (i = 0; i < NUNIT; i++) {
         const Unit *u = &st.unit[i];
-        if (!DC_OBJ(u->dc) && (u->team == TEAM_ENEMY) != foe) blk[UNIT_CELL(u)] = 1;
+        if (!DC_OBJ(u->dc) && u->hp && (u->team == TEAM_ENEMY) != foe && SPREAD_STOPS(u)) blk[UNIT_CELL(u)] = 1;
     }
     // Resident callers use validated map IDs, generated edges and bounded
     // Move/AI limits; keep repeated parameter validation outside this hot path.
@@ -2845,7 +2852,7 @@ u8 attack_side(u8 a, u8 t)
     if(ut->face<2){if(ax<az)return SIDE_SIDE;d=dx;}
     else{if(az<ax)return SIDE_SIDE;d=dz;}
     if(ut->face&1)d=-d;
-    return d>0?SIDE_FRONT:ax==az?SIDE_SIDE:SIDE_BACK;       // (a diagonal is never the back)
+    return d>0?SIDE_FRONT:ax&&ax==az?SIDE_SIDE:SIDE_BACK;   // (a diagonal is never the back)
 }
 
 // from the front the target evades with its class evade, from the front or a side with its
@@ -2877,12 +2884,13 @@ u8 hit_chance(u8 a,u8 t)
 #endif
 }
 
-// XA = x changed by the signs' compatibility (at least 1); Serpentarius (12) has none
+// XA = x changed by the signs' compatibility (at least 1); Serpentarius (12) leaves it untouched
 static s16 zodiac_xa(const Unit *ua, const Unit *ut, s16 xa)
 {
-    u8 c = ua->zodiac == 12 || ut->zodiac == 12 ? 0 :
-        zodiac_compat[ua->zodiac > ut->zodiac ? ua->zodiac - ut->zodiac : ut->zodiac - ua->zodiac];
+    u8 c;
     u16 p = (u16)(xa * 25);
+    if (ua->zodiac == 12 || ut->zodiac == 12) return xa;
+    c = zodiac_compat[ua->zodiac > ut->zodiac ? ua->zodiac - ut->zodiac : ut->zodiac - ua->zodiac];
     if (c == 3) c = unit_monster(ua) || unit_monster(ut) ? 1 : ua->female == ut->female ? 4 : 5;   // opposite signs: bad with a monster, worst, best
     if (c == 1) xa -= p / 100;
     else if (c == 2) xa += p / 100;
@@ -2933,7 +2941,7 @@ u8 magic_target(u8 t);
 #include "reaction_live.h"
 static u16 target_query(u8 who,u16 criterion){
     if(criterion&32768U)return criterion<32768U+NABIL?magic_applicable(who,criterion&32767U):0;
-    return criterion==255?magic_target(who):criterion==254?reaction_live(who):criterion==253?reaction_critical_ready(who):criterion==252?jump_limits(who):(u16)TARGETS_INVALID;
+    return criterion==255?magic_target(who):criterion==254?reaction_live(who):criterion==253?reaction_critical_ready(who):criterion==252?jump_limits(who):criterion==251?unit_deep(&st.unit[who]):(u16)TARGETS_INVALID;
 }
 #endif
 #endif
@@ -3691,7 +3699,7 @@ static void chapter_grid(void)
     for (i = 0; i < MAP_N; i++) {
         const Tile *t = &map_tiles[i];
         W->hs[i] = t->stand; W->hl[i] = (u8)(t->stand + (t->water << 1));   // lower()
-        W->hw[i] = (u8)((t->walk != 0) | t->water << 1);
+        W->hw[i] = (u8)((t->walk == 1) | t->water << 1);
         W->top[i] = (u16)(tile_h(t) * 12);
     }
     for(i=0;i<NUNIT;i++)W->cover[i].rot=0xFF;
@@ -6613,7 +6621,7 @@ void game_init(void)
             W->tx[i] = (u8)(i % MAP_W); W->tz[i] = (u8)(i / MAP_W);
 #endif
             W->hs[i] = map_tiles[i].stand; W->hl[i] = lower((u8)i);
-            W->hw[i] = (u8)((map_tiles[i].walk != 0) | map_tiles[i].water << 1);
+            W->hw[i] = (u8)((map_tiles[i].walk == 1) | map_tiles[i].water << 1);
             W->top[i] = (u16)(tile_h(&map_tiles[i]) * 12);
         }
 #ifndef FFT_TABLES_ARCHIVED

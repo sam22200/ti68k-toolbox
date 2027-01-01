@@ -68,14 +68,14 @@ static void effects_lifecycle(void)
  // Healing weapons bypass four evades and critical RNG; Undead reverses them.
  for(i=0;i<2;i++){
   combat_arena();a=&st.unit[U_RAMZA];t=&st.unit[10];t->hp=500;if(i)status(10,SID_UNDEAD);
-  fx_root(23,17);CHECK(st.hit,1);CHECK(st.crit,0);CHECK(st.effect_kind,i?AB_DAMAGE:AB_HEAL);hp=t->hp;amount=st.dmg;seed=rng32;
+  fx_root(61,17);CHECK(st.hit,1);CHECK(st.crit,0);CHECK(st.effect_kind,i?AB_DAMAGE:AB_HEAL);hp=t->hp;amount=st.dmg;seed=rng32;
   impact();CHECK(t->hp,i?hp-amount:hp+amount);CHECK(rng32==seed,1);hp=t->hp;impact();CHECK(t->hp,hp);complete();
  }
  // Drain mirrors the prepared scalar on its actor, reverses on Undead and keeps
  // one root reward, including overkill and actor KO.
  for(i=0;i<3;i++){
   combat_arena();a=&st.unit[U_RAMZA];t=&st.unit[10];a->hp=i==2?1:300;t->hp=i==0?1:500;if(i)status(10,SID_UNDEAD);
-  fx_root(61,17);amount=st.dmg;hp=a->hp;mp=a->mp;jp=a->jp;CHECK(st.self&16384,16384);impact();
+  fx_root(23,17);amount=st.dmg;hp=a->hp;mp=a->mp;jp=a->jp;CHECK(st.self&16384,16384);impact();
   CHECK(a->hp,i?amount>=hp?0:hp-amount:hp+amount);CHECK(t->hp,i?500+amount:0);CHECK(a->mp,mp);hp=a->hp;impact();CHECK(a->hp,hp);complete();CHECK(a->jp>=jp,1);
  }
  // A physical null still consumes base/critical, but never19% or a proc.

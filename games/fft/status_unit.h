@@ -49,7 +49,23 @@ static __attribute__((noinline)) void unit_status_refresh(Unit *u)
     if(u->allegiance&ALLEGIANCE_INVITED)u->status_flags|=STATUS_NO_CONTROL;
 }
 static inline u8 unit_can_move(const Unit *u){return !(u->status_flags&(STATUS_CT_FROZEN|STATUS_NO_MOVE|STATUS_AIRBORNE));}
-static inline u8 unit_can_act(const Unit *u){return !(u->status_flags&(STATUS_CT_FROZEN|STATUS_NO_ACT|STATUS_AIRBORNE));}
+// Two levels of water or more: no action, no reaction, no guard, unless the unit floats, rides or
+// moves in or on water, or is a Frog or a Chicken (battle_unit_get_action_restriction).
+#if MOD_CORE
+static u8 __attribute__((noinline,unused)) unit_deep(const Unit *u)
+{
+    const u8 *p;u8 f[3];
+    if(!W||!W->surface||u->x>=MAP_W||u->z>=MAP_H)return 0;
+    p=W->surface+((u16)(W->grid_row[u->z]+u->x)<<3)+4*node_layer(UNIT_CELL(u));
+    if((p[1]>>5)<2||(core_status_current(&u->statuses,2)&0x46)||(u->status_flags&STATUS_RIDER))return 0;
+    cj_movement(common,u->job,st.movement[u-st.unit],f);
+    return !(f[2]&200);
+}
+#else
+#define unit_deep(u) ((u8)M.target_query((u8)((u)-st.unit),251))
+#endif
+static inline u8 unit_can_act(const Unit *u)
+{return !(u->status_flags&(STATUS_CT_FROZEN|STATUS_NO_ACT|STATUS_AIRBORNE))&&!unit_deep(u);}
 // Source target XA vulnerability is applied once, before zodiac compatibility.
 // A support equipped or innate to the job (a Monk's Martial Arts): the source tests both alike.
 static u8 __attribute__((noinline,unused)) unit_support(u8 who,u16 id)

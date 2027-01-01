@@ -39,9 +39,9 @@ static void source_profiles(void)
 static u8 sentence_turn(void)
 {
 #ifdef FFT_MODULES
-    return (u8)mod_call(MOD_ORDER,15,10);
+    return (u8)mod_call(MOD_STATUS,14,10);
 #else
-    return status_upkeep(10);
+    return status_turn_upkeep(10);
 #endif
 }
 static void secret_production(void)

@@ -19,7 +19,7 @@ static void movement_begin(u8 who)
     W->move_who=who+1;W->move_status=status;W->move_weather=weather;W->move_code=st.movement[who];W->move_job=u->job;
     weather=weather==3||weather==6?2:weather==4||weather==7?3:1;
     if(!W->move_kind){                  // no policy: walk and water, nothing else
-        for(i=0;i<MAP_N;i++)W->hw[i]=(u8)((map_tiles[i].walk!=0)|(map_tiles[i].water<<1));
+        for(i=0;i<MAP_N;i++)W->hw[i]=(u8)((map_tiles[i].walk==1)|(map_tiles[i].water<<1));
         return;
     }
     {
@@ -27,23 +27,27 @@ static void movement_begin(u8 who)
         // landing), so the tile loop reads a table instead of calling
         // core_movement_cost, and the two invariant tests leave the loop with it.
         u8 tb[64],deep=!move_config.water,shallow=!(move_config.stored&208);
+        // trees and rocks (walk 2) are crossed by Fly alone; some monsters never enter water
+        u8 walks=move_config.kind?1:2,dry=(move_config.flags[1]&16)&&!(move_config.flags[2]&140);
         const u8 *surf=(W->surface&&(W->surface_flags&SURFACE_TERRAIN))?W->surface+((u16)(area<<3)):RT_NULL;
         costs=cj_section(common,CJ_BATTLE)+CJ_MOVEMENT+((u16)move_config.row<<6);
         for(i=0;i<64;i++){
             u8 c=core_movement_cost(costs[i],f[1],weather);
             tb[i]=(u8)((c==255?0x38:(u8)((c-1)<<4))|(i==18&&!move_config.lava?64:0));
         }
-#define MOVE_HW(TERRAIN) do{ \
-        const Tile *t=&map_tiles[i];u8 w=t->water,v=tb[TERRAIN]; \
-        W->hw[i]=(u8)((t->walk&&!(v&8)&&!(w>=4&&deep)?1:0)|(w<<1)|(v&0x30)| \
+#define MOVE_HW(TERRAIN,DEPTH) do{ \
+        const Tile *t=&map_tiles[i];u8 w=DEPTH,v=tb[TERRAIN]; \
+        W->hw[i]=(u8)((t->walk&&t->walk<=walks&&!(v&8)&&!(w>=4&&deep)&&!(w&&dry)?1:0)|(t->water<<1)|(v&0x30)| \
                       ((v&64)||(w==3&&shallow)||(w>=4&&deep)?64:0)); }while(0)
         if(surf){
             // The column index is three indexed bytes and a shift a tile; the
             // layer lookup leaves the loop as the pointer it dereferences.
             const CoreTilePosition *pos=W->grid&&W->grid->position?W->grid->position:RT_NULL;
-            for(i=0;i<MAP_N;i++)
-                MOVE_HW(surf[((u16)(W->grid_row[TILE_Z[i]]+TILE_X[i])<<1)+(pos?(pos[i].z_layer>>5):0)]);
-        } else for(i=0;i<MAP_N;i++) MOVE_HW(map_tiles[i].water?17:0);
+            for(i=0;i<MAP_N;i++){
+                u16 col=(u16)(W->grid_row[TILE_Z[i]]+TILE_X[i]);u8 up=pos?(u8)(pos[i].z_layer>>5):0;
+                MOVE_HW(surf[(col<<1)+up],W->surface[(col<<3)+(up?4:0)+1]>>5);
+            }
+        } else for(i=0;i<MAP_N;i++) MOVE_HW(map_tiles[i].water?17:0,map_tiles[i].water);
 #undef MOVE_HW
     }
 }
@@ -67,9 +71,10 @@ static void movement_profile(void)
     u16 i,area=(u16)MAP_W*MAP_H;const u8 *costs=cj_section(common,CJ_BATTLE)+CJ_MOVEMENT;
     W->surface_flags&=(u8)~SURFACE_COSTS;
     if(!W->surface||!(W->surface_flags&SURFACE_TERRAIN))return;
-    for(i=0;i<MAP_N;i++)if(map_tiles[i].walk&&!map_tiles[i].water){
-        u8 surface=W->surface[(area<<3)+((u16)(W->grid_row[TILE_Z[i]]+TILE_X[i])<<1)+node_layer((u8)i)];
-        if(costs[surface]>1&&costs[surface]!=255){W->surface_flags|=SURFACE_COSTS;break;}
+    for(i=0;i<MAP_N;i++)if(map_tiles[i].walk){
+        u8 cost=costs[W->surface[(area<<3)+((u16)(W->grid_row[TILE_Z[i]]+TILE_X[i])<<1)+node_layer((u8)i)]];
+        // dry ground dearer than 1, or a marsh: water that costs the weather's price, 1 when fair
+        if(map_tiles[i].water?!cost:cost>1&&cost!=255){W->surface_flags|=SURFACE_COSTS;break;}
     }
 #endif
 }

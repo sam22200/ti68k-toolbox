@@ -41,8 +41,8 @@ static u8 __attribute__((noinline)) legacy_go(u16 budget)
             for(k=0;k<m;k+=2) {
                 u8 next=e[k],kind=e[k+1],nd;
                 if(W->blk[next]||((kind&1)&&W->blk[((u16)t+next)>>1]))continue;
-                nd=(u8)(d+1+(kind&1)+(wet&&(out||kind)));
-                if(nd>limit||nd>=legacy->dist[next]||((kind&2)&&!wet&&nd==limit))continue;
+                nd=(u8)(d+1+(kind&1)+(out?wet!=0:(kind>>1)&1));
+                if(nd>limit||nd>=legacy->dist[next])continue;
                 legacy->dist[next]=nd;legacy->from[next]=t;
                 queues[nd&3][legacy->size[nd&3]++]=next;
             }

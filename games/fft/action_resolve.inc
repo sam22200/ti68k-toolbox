@@ -150,7 +150,8 @@ static u8 action_commit(void)
         if(!redirected)ut->hp = action_hp(kind,ut->hp,ut->max_hp,st.dmg);
         if (st.push) {
 #ifdef FFT_CHAPTER
-            unit_place(ut,st.push_cell);
+            unit_place(ut,st.push_cell);           // pushed: its Charge is lost, a spell is kept
+            if(st.pending[st.tgt].state==DEFER_CHARGING){st.pending[st.tgt].state=DEFER_NONE;unit_status_action(ut,0);}
 #else
             ut->x=st.kx;ut->z=st.kz;
 #endif

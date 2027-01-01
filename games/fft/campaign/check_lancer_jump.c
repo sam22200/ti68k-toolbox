@@ -66,7 +66,8 @@ static void delayed(void)
     st.abil=NO_ABIL;CHECK(aim_ok(U_RAMZA),0);st.abil=JUMP_FIRST;CHECK(can_use(U_RAMZA,JUMP_FIRST),0);
     CHECK(hit_chance(10,U_RAMZA),0);CHECK(skill_hit(10,U_RAMZA,0x94),0);
     CHECK(t->hp,hp);CHECK(a->jp,jp);CHECK(rng32==seed,1);
-    turn_order();for(i=1;i<ORDER_N;i++)CHECK(st.turns[i]==U_RAMZA,0);
+    // Its own clock runs on: the AT list keeps its next turns beside the landing.
+    turn_order();for(i=1,amount=0;i<ORDER_N;i++)if(st.turns[i]==U_RAMZA)amount++;CHECK(amount>0,1);
     // Jump does not follow a unit: another occupant at the old tile is hit.
     unit_place(t,third);unit_place(&st.unit[1],second);st.unit[1]=*t;unit_place(&st.unit[1],second);
     st.unit[1].hp=999;st.unit[1].dc=3;st.reaction[1]=0;
@@ -82,9 +83,9 @@ static void delayed(void)
     CHECK(st.pending[U_RAMZA].state,DEFER_NONE);CHECK(unit_airborne(&st.unit[U_RAMZA]),0);
     CHECK(st.unit[U_RAMZA].jp,jp);CHECK(pending_next(),255);
     // Shared CT clock: the separate Jump timer progresses, actor CT stays fixed.
-    ready();a=&st.unit[U_RAMZA];a->ct=255;st.unit[10].sp=1;st.unit[10].ct=0;
+    ready();a=&st.unit[U_RAMZA];a->ct=98;st.unit[10].sp=1;st.unit[10].ct=0;
     skill(U_RAMZA,10,JUMP_FIRST);st.pending[U_RAMZA].ticks=2;
-    CHECK(ct_next(),CT_DUE);CHECK(a->ct,255);CHECK(st.pending[U_RAMZA].ticks,0);
+    CHECK(ct_next(),CT_DUE);CHECK(a->ct,99);CHECK(st.pending[U_RAMZA].ticks,0);
     CHECK(charge_resolve(),1);CHECK(st.atk,U_RAMZA);
     // KO cancels flight through the existing lifecycle, never a stale due strike.
     ready();skill(U_RAMZA,10,JUMP_FIRST);a=&st.unit[U_RAMZA];a->hp=0;pending_next();

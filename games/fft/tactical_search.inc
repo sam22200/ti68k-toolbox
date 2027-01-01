@@ -84,14 +84,14 @@ static u8 core_nav_start(CoreNavSearch *s,CoreTileCount count,u8 origin,u8 limit
 #ifdef CORE_NAV_HAS_SPANS
 static u8 core_nav_wide_step(CoreNavSearch *s,const CoreNavGraph *g,u16 budget)
 {
-    static const u8 costs[3][4]={{1,2,1,2},{1,3,2,3},{2,3,2,3}};
+    static const u8 costs[3][4]={{1,2,2,3},{1,2,1,2},{2,3,2,3}};   // walked: the tile entered; the AI's spread from its focus (out): the tile left, dry, wet
     u8 *dist=s->dist,*from=s->from;const u8 *need=s->need;
     u16 left=s->remaining;s16 d=s->distance,limit=s->limit;
     u8 terrain_mask=s->out&CORE_NAV_FLOAT?221:255; // Float: no water surcharge or explicit cost3
     for(;d<limit&&s->wide.total;d++) {
         u8 bucket=d&7;
         while(s->wide.count[bucket]) {
-            u8 id=s->wide.head[bucket],wet=NAV_TERRAIN(id)&terrain_mask&2;
+            u8 id=s->wide.head[bucket],wet=NAV_TERRAIN(id)&terrain_mask&2;s16 own;
             const u8 *edge,*end,*via,*costs_here;
             if(need&&(need[id]&1)&&!--left) {
                 s->remaining=0;s->done=1;return CORE_NAV_DONE;
@@ -103,7 +103,7 @@ static u8 core_nav_wide_step(CoreNavSearch *s,const CoreNavGraph *g,u16 budget)
             budget--;s->wide.total--;
             if(--s->wide.count[bucket])s->wide.head[bucket]=s->wide.next[id];
             edge=NAV_EDGE(id);end=edge+NAV_COUNT(id);via=NAV_VIA(id);
-            costs_here=costs[wet?((s->out&CORE_NAV_OUT)?2:1):0];
+            costs_here=costs[(s->out&CORE_NAV_OUT)?(wet?2:1):0];own=(s->out&CORE_NAV_OUT)?id:-1;
             while(edge<end) {
                 u8 next=*edge++,kind=*edge++&terrain_mask,via_id=0,b;
 #ifndef CORE_NAV_COMPACT
@@ -111,8 +111,8 @@ static u8 core_nav_wide_step(CoreNavSearch *s,const CoreNavGraph *g,u16 budget)
 #endif
                 s16 cost;
                 if(NAV_BLOCKED(next)||((kind&1)&&!(kind&4)&&NAV_VIA_BLOCKED(id,kind,via_id)))continue;
-                cost=d+((s->out&CORE_NAV_CUSTOM)?1+((NAV_TERRAIN(next)>>4)&3)+(kind&1):((kind&32)?3+((kind&1)?1+((kind>>3)&3):0):costs_here[kind&3]+((kind>>3)&3)));
-                if(cost>limit||cost>=dist[next]||(!(s->out&CORE_NAV_CUSTOM)&&(kind&2)&&!wet&&cost==limit))continue;
+                cost=d+((s->out&CORE_NAV_CUSTOM)?1+((NAV_TERRAIN(own<0?next:own)>>4)&3)+(kind&1):((kind&32)?3+((kind&1)?1+((kind>>3)&3):0):costs_here[kind&3]+((kind>>3)&3)));
+                if(cost>limit||cost>=dist[next])continue;
                 if(dist[next]!=255) {
                     b=dist[next]&7;
                     if(--s->wide.count[b]) {
@@ -144,7 +144,7 @@ static u8 core_nav_step(CoreNavSearch *s,const CoreNavGraph *g,u16 budget)
 #ifdef CORE_NAV_HAS_SPANS
     if(s->out&CORE_NAV_WIDE)return core_nav_wide_step(s,g,budget);
 #endif
-    static const u8 costs[3][4]={{1,2,1,2},{1,3,2,3},{2,3,2,3}};
+    static const u8 costs[3][4]={{1,2,2,3},{1,2,1,2},{2,3,2,3}};   // walked: the tile entered; the AI's spread from its focus (out): the tile left, dry, wet
     u8 *sizes=s->size,*queues[4];
     u16 left=s->remaining;u8 index=s->index,bucket_index;
     s16 d=s->distance,limit=s->limit,out=s->out;
@@ -169,15 +169,15 @@ static u8 core_nav_step(CoreNavSearch *s,const CoreNavGraph *g,u16 budget)
             budget--;
             wet=NAV_TERRAIN(id)&terrain_mask&2;edge=NAV_EDGE(id);
             via=NAV_VIA(id);end=edge+NAV_COUNT(id);
-            costs_here=costs[wet?(out?2:1):0];
+            costs_here=costs[(out&CORE_NAV_OUT)?(wet?2:1):0];
             while(edge<end) {
                 s16 next=*edge++,kind=*edge++&terrain_mask,via_id=0,cost,b;
 #ifndef CORE_NAV_COMPACT
                 via_id=*via++;
 #endif
                 if(NAV_BLOCKED(next)||((kind&1)&&!(kind&4)&&NAV_VIA_BLOCKED(id,kind,via_id)))continue;
-                cost=d+((s->out&CORE_NAV_CUSTOM)?1+((NAV_TERRAIN(next)>>4)&3)+(kind&1):costs_here[kind&3]);
-                if(cost>limit||cost>=dist[next]||(!(s->out&CORE_NAV_CUSTOM)&&(kind&2)&&!wet&&cost==limit))continue;
+                cost=d+costs_here[kind&3];
+                if(cost>limit||cost>=dist[next])continue;
                 b=cost&3;
                 dist[next]=(u8)cost;if(from)from[next]=id;
                 queues[b][sizes[b]++]=next;

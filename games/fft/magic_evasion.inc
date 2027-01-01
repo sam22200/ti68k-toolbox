@@ -23,13 +23,7 @@ static u8 magic_accuracy(u8 a,u8 t,AbId ab,u8 evade,u8 execute)
 // Guard rolls run before those four stages, as in the original pre-formula setup.
 static u8 combat_restricted(u8 t)
 {
-    const Unit *u=&st.unit[t];
-    if(core_status_current(&u->statuses,4)&4)return 1;
-    if(W&&W->surface){
-        const u8 *p=W->surface+((u16)(W->grid_row[u->z]+u->x)<<3)+4*node_layer(UNIT_CELL(u));
-        if((p[1]>>5)>=2&&!(core_status_current(&u->statuses,2)&0x46)&&!(u->status_flags&STATUS_RIDER))return 1;
-    }
-    return 0;
+    return (core_status_current(&st.unit[t].statuses,4)&4)||unit_deep(&st.unit[t]);
 }
 u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute)
 {
@@ -96,6 +90,10 @@ u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute)
     if(st.reaction[t]==REACTION_ABANDON&&!combat_restricted(t)){base>>=1;scale<<=1;}
     if(core_status_no_evade(&u->statuses)||unit_transparent(&st.unit[a]))ev[0]=ev[1]=ev[2]=ev[3]=0;
     if(core_status_current(&u->statuses,0)&2){base>>=1;scale<<=1;}
+    // A bow or a crossbow in a storm (battle_formula_apply_weather_effects_on_bows; a Charge is exempt).
+    if(st.weather>=3&&st.weather!=5&&(!b||((b->flags&AF_WEAPON)&&!(b->flags&AF_CHARGE)))){
+        id=current_weapon(a);if(id!=255){id=cj_equipment_item(common,id)[0];if(id==11||id==12)base=(u8)((base*3)>>2);}
+    }
     for(k=0;k<4;k++){
         if(execute){u16 r=rand15();if(ev[k]&&(ev[k]>=base||(u16)(muls16((s16)r,base)>>15)<ev[k])){st.push_cell=k;return 0;}}
         else {if(ev[k]>=base)return 0;factor[k]=physical?(u16)((base-ev[k])*100)/base:100-ev[k]*scale;}

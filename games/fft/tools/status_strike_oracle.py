@@ -67,7 +67,7 @@ def main():
         for execute in(0,1):
             for ptr,sign in((actor,az),(target,tz)):
                 at=ptr&0x1fffff;o.uc.mem_write(at,bytes(448))
-                o.uc.mem_write(at+6,bytes((128,)))
+                o.uc.mem_write(at+6,bytes((32 if ptr==actor else 128,)))   # a monster strikes a man
                 o.uc.mem_write(at+8,struct.pack('<H',sign<<12));o.uc.mem_write(at+0x26,bytes((70,)))
                 o.uc.mem_write(at+0x28,struct.pack('<4H',999,999,999,999))
                 o.uc.mem_write(at+0x1a,bytes((255,)*7))
@@ -110,7 +110,7 @@ def main():
         for execute in(0,1):
             for ptr,sign,faith in((actor,az,af),(target,tz,tf)):
                 at=ptr&0x1fffff;o.uc.mem_write(at,bytes(448))
-                o.uc.mem_write(at+6,bytes((128,)))
+                o.uc.mem_write(at+6,bytes((32 if ptr==actor else 128,)))   # a monster strikes a man
                 o.uc.mem_write(at+8,struct.pack('<H',sign<<12));o.uc.mem_write(at+0x26,bytes((faith,)))
                 o.uc.mem_write(at+0x28,struct.pack('<4H',999,999,999,999))
                 o.uc.mem_write(at+0x1a,bytes((255,)*7))
@@ -142,7 +142,7 @@ def main():
             outputs=[]
             for execute in(0,1):
                 for ptr in(actor,target):
-                    at=ptr&0x1fffff;o.uc.mem_write(at,bytes(448));o.uc.mem_write(at+6,bytes((128,)))
+                    at=ptr&0x1fffff;o.uc.mem_write(at,bytes(448));o.uc.mem_write(at+6,bytes((32 if ptr==actor else 128,)))   # a monster strikes a man
                     o.uc.mem_write(at+0x28,struct.pack('<4H',999,999,999,999));o.uc.mem_write(at+0x1a,bytes((255,)*7))
                 t=target&0x1fffff;v=ability&0x1fffff
                 current=mask(*WAVE[mode]);innate=mask(*INNATE[mode])
@@ -171,7 +171,7 @@ def main():
         ma,az,tz,up,defense,gear,af,tf,seed=p;outputs=[]
         for execute in(0,1):
             for ptr,sign,faith in((actor,az,af),(target,tz,tf)):
-                at=ptr&0x1fffff;o.uc.mem_write(at,bytes(448));o.uc.mem_write(at+6,bytes((128,)))
+                at=ptr&0x1fffff;o.uc.mem_write(at,bytes(448));o.uc.mem_write(at+6,bytes((32 if ptr==actor else 128,)))   # a monster strikes a man
                 o.uc.mem_write(at+8,struct.pack('<H',sign<<12));o.uc.mem_write(at+0x26,bytes((faith,)))
                 o.uc.mem_write(at+0x28,struct.pack('<4H',999,999,999,999));o.uc.mem_write(at+0x1a,bytes((255,)*7))
             a=actor&0x1fffff;t=target&0x1fffff;v=ability&0x1fffff
@@ -204,7 +204,7 @@ def main():
         ma,az,tz,up,defense,gear,hp,mhp,seed=p;outputs=[]
         for execute in(0,1):
             for ptr,sign in((actor,az),(target,tz)):
-                at=ptr&0x1fffff;o.uc.mem_write(at,bytes(448));o.uc.mem_write(at+6,bytes((128,)))
+                at=ptr&0x1fffff;o.uc.mem_write(at,bytes(448));o.uc.mem_write(at+6,bytes((32 if ptr==actor else 128,)))   # a monster strikes a man
                 o.uc.mem_write(at+8,struct.pack('<H',sign<<12));o.uc.mem_write(at+0x26,bytes((70,)))
                 o.uc.mem_write(at+0x28,struct.pack('<4H',999,999,999,999));o.uc.mem_write(at+0x1a,bytes((255,)*7))
             a=actor&0x1fffff;t=target&0x1fffff;v=ability&0x1fffff
@@ -233,7 +233,7 @@ def main():
     for hp,mhp in((1,250),(200,200),(37,120),(300,999)):
         for mode in range(4):
             for ptr in(actor,target):
-                at=ptr&0x1fffff;o.uc.mem_write(at,bytes(448));o.uc.mem_write(at+6,bytes((128,)))
+                at=ptr&0x1fffff;o.uc.mem_write(at,bytes(448));o.uc.mem_write(at+6,bytes((32 if ptr==actor else 128,)))   # a monster strikes a man
                 o.uc.mem_write(at+0x28,struct.pack('<4H',999,999,999,999));o.uc.mem_write(at+0x1a,bytes((255,)*7))
             a=actor&0x1fffff;victim=actor if mode==3 else target;t=victim&0x1fffff;v=ability&0x1fffff
             o.uc.mem_write(a+0x28,struct.pack('<2H',hp,mhp))
@@ -265,7 +265,7 @@ def main():
         assert raw[8]==0x50 and raw[6]==0x22 and request[0]==(0x80 if ab==0x11E else 0x40)
         for execute in(0,1):
             for ptr,sign in((actor,az),(target,tz)):
-                at=ptr&0x1fffff;o.uc.mem_write(at,bytes(448));o.uc.mem_write(at+6,bytes((128,)))
+                at=ptr&0x1fffff;o.uc.mem_write(at,bytes(448));o.uc.mem_write(at+6,bytes((32 if ptr==actor else 128,)))   # a monster strikes a man
                 o.uc.mem_write(at+8,struct.pack('<H',sign<<12));o.uc.mem_write(at+0x26,bytes((70,)))
                 o.uc.mem_write(at+0x28,struct.pack('<4H',999,999,999,999));o.uc.mem_write(at+0x1a,bytes((255,)*7))
             a=actor&0x1fffff;t=target&0x1fffff;v=ability&0x1fffff
@@ -298,7 +298,7 @@ def main():
         ma,az,tz,up,defense,gear,af,tf,seed=p;outputs=[]
         for execute in(0,1):
             for ptr,sign,faith in((actor,az,af),(target,tz,tf)):
-                at=ptr&0x1fffff;o.uc.mem_write(at,bytes(448));o.uc.mem_write(at+6,bytes((128,)))
+                at=ptr&0x1fffff;o.uc.mem_write(at,bytes(448));o.uc.mem_write(at+6,bytes((32 if ptr==actor else 128,)))   # a monster strikes a man
                 o.uc.mem_write(at+8,struct.pack('<H',sign<<12));o.uc.mem_write(at+0x26,bytes((faith,)))
                 o.uc.mem_write(at+0x28,struct.pack('<4H',999,999,999,999));o.uc.mem_write(at+0x1a,bytes((255,)*7))
             a=actor&0x1fffff;t=target&0x1fffff;v=ability&0x1fffff
