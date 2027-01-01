@@ -393,6 +393,38 @@
       "real_head": 78
     },
     {
+      "ability": "0x109",
+      "name": "Choco Attack",
+      "effect": 316,
+      "kind": "bank",
+      "bank": "ffe316",
+      "args": [
+        "--keep",
+        "0,1,2",
+        "--exact",
+        "--step",
+        "1",
+        "--rim",
+        "black",
+        "--scale",
+        "0.90",
+        "--halo",
+        "26",
+        "--factor",
+        "0.83"
+      ],
+      "pool": "fx",
+      "head": 39,
+      "why": "version 6, verdict de l'utilisateur 2027-01-01: les trois calques du disque (etoiles d'impact, flammes, etincelles), contraste fort, 30 images/s",
+      "sha256": "05f228c1d3c36029c9b7de06ac44f0960fa907523b910e6eb5170a082d07ae8d",
+      "bytes": 2722,
+      "images": 19,
+      "images_total": 19,
+      "ticks": 19,
+      "box": "57x53",
+      "real_head": 39
+    },
+    {
       "ability": "0x170",
       "name": "Potion",
       "effect": 260,

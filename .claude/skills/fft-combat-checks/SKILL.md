@@ -165,6 +165,7 @@ last confirmation — once the action has started it is too late, and
 | 4c | An area cast's victim parade ends (re-arming at ACT_HIT, QA.md B14) | `make fx-parade-test` |
 | 4d | Every unit on screen is drawn on every frame, with the SHIPPING flags (QA.md B16) | `make units-drawn-test` |
 | 4e | Every effect with pictures draws on its second cast too (QA.md B13) | `make fx-twice-test` |
+| 4f | A monster's technique of the index plays its effect when the AI casts it (0.6 s) | `make monster-fx-test` |
 | 4f | Whole battles, AI on both sides: each turn's reach = a fresh graph's (B11), no stalled turn, the battle ends (B14), every walk step lasts WALK_FRAMES/CLIMB_FRAMES, every AI area cast marks exactly the tiles it hits while it aims (3DS bugs 49726c77/0076c2d7) and Orbonne has one | `make battle-live-test` |
 | 4f2 | After every camera turn (8, both ways, 2 band slots) each unit's cover is the new view's from the first frame (QA.md B18) | `make rotation-covers-test` |
 | 4f3 | The water glints shine on every frame the cursor pans the camera (Gariland, 3DS bug 6651b142) | `make glints-pan-test` |

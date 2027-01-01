@@ -2381,6 +2381,10 @@ static void fx_schedule(const Feet *f, const u8 *vis)
     // The caster stays lit through the swing and the target takes over the moment
     // the effect erupts: on the original the lit figure is Agrias while the blade
     // travels, and the effect only appears on the target afterwards.
+#ifdef FFT_CHAPTER
+    // A monster's gesture holds the action past the blow: the map dims when it is over, once.
+    if (!fx_wash_t && W->body_t < W->body_need) { if (W->fx_sel) fx_focus(FX_NO_UNIT, 0); return; }
+#endif
     fx_focus(fx_wash_t ? fx_victim() : st.atk, 1);
 }
 
