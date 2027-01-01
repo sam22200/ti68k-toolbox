@@ -877,6 +877,7 @@ def main():
         ship._tools()
         import shop_assets
         shop_assets.SHIPPED = ship.SHIPPED
+        shop_assets.story_encounter.fields = lambda *a: []     # as if no place had its own random battles yet
         assert ship.allocate(77, 1) == (3, 'd'), 'the first free band and prefix'
         e = dict(map=77, name='Lenalia', chapter=1, band=3, prefix='d', location=29, keep=[0, 2, 3], at='', by='user', before='ripped')
         ship.write_shipped([e])
