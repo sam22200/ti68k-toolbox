@@ -195,6 +195,22 @@ At 35 KB, 25 gestures of 47 are unchanged and 37 differ by less than 5 %. The fu
 (22 %), the dragon's Dash (17 %), Wave Around (15 %), Cat Kick, Goblin Punch. The same method
 applies to a human sheet if the generic bodies cost too much.
 
+### The preparation, and the rule of the sprites (user, 2027-01-01)
+
+**Never double a sprite.** Before giving a monster a gesture for an effect, draw the sheet of
+everything its family already ships (body bank and `ffme`) beside the original's frames, and
+build the gesture from those. Rip a picture only when none of them does the job, and only that one.
+
+In the original every technique but Blaster and Blood Suck first plays a preparation
+(`battle_state_enter_pre_attack_animation`, SEQ `0x2a`; the Chocobo beats its wings), which
+the first `ffme` left out. `PREPARE` in `monster_gestures.py` gives it back, family by family,
+when the family's effects are ripped. All sixteen from their own frames would cost 12.6 KB.
+
+Done, the Chocobo: raised wing and blow down to the ground, taken from Choco Meteor's gesture, for 790 bytes
+in all. Two pictures had to be ripped (`MUST`: frames 93 and 36, the wing at the very bottom):
+`thin()` had replaced them by a neighbour 40 to 50 % wrong, and the user saw it. Its double peck was
+there already: the attack animation holds two, and a technique plays it whole.
+
 ## Showing a gesture to the user
 
 - Compare variants in ONE GIF, side by side: front and back, game speed first, then three times

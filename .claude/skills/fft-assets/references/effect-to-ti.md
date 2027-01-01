@@ -11,6 +11,31 @@ battlefield.** Two of the steps need a human.
 
 ---
 
+## 00. BEFORE RIPPING ANYTHING: five questions, in this order  (user, 2027-01-01)
+
+Every effect, and above all every monster technique (monsters have almost no plain attack:
+their techniques are what the player sees most). The answers go in the effect's row of
+`campaign/EFFECT_PLAN.md` before its bank exists.
+
+1. **Does a shipped effect already look like it?** Read the factoring table of `EFFECT_PLAN.md`,
+   then compare the two on a sheet of the original's pictures. Two techniques that read the
+   same at 160x100 in four greys are ONE asset and an index row (Fire plays Fire 2; the Guts
+   family plays Yell). Do not rip twins one by one. The user confirms a grouping on pictures.
+2. **Which packs meet it?** `tools/chapter_census.py`, then `tools/monster_census.py`, never a
+   guess: the plain Goblin comes back in every chapter's random battles, the dragons do not
+   come before IV. An archive holds the core and ONE pack, so an effect weighs the same in
+   either for a chapter that uses it; in the core it also weighs on the chapters that never
+   show it. Hence: **every pack meets it: core. Only some: in each of those packs, and nowhere
+   else. None: not ripped.**
+3. **What does the body do before and during it?** The gesture is part of the technique: wing
+   beat, two pecks, recoil (skill `fft-unit-gestures`, "The monsters"). Film it with the effect.
+4. **Are its sprites already in the bank?** List the family's shipped pictures FIRST
+   (`ffmb`..`ffmd`, `ffme`) and build the gesture from them. A picture is never ripped twice; a
+   new one is ripped only when the sheet shows that none does the job, and only that one.
+5. **Is anything of the old drawing left?** A placeholder is removed, never hidden.
+
+Only then the steps below, and the user picks among the versions.
+
 ## 0a. NO EFFECT SHIPS WITHOUT A HUMAN VERDICT. This is the gate.
 
     effect_review.py <effect id> --abil <ability> --name "Fire 2" --keep 0,1

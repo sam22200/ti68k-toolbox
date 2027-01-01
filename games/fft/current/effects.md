@@ -62,7 +62,7 @@ when the command is given. The user's picks, on films beside the PS1's:
 
 The battle program `fftbat` is built with `-DFFT_SURFACE -DFFT_COMBAT_FX -DFFT_FX_KEEP
 -DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE` (campaign Makefile): the layer is on and the
-battle starts with it on. 32 abilities have an effect: 18 of
+battle starts with it on. 33 abilities have an effect: 19 of
 their own, 14 playing another's bank (`shared` rows of `effects.json`; measured bytes):
 
 | ability | kind | bytes | images kept | ticks |
@@ -84,9 +84,10 @@ their own, 14 playing another's bank (`shared` rows of `effects.json`; measured 
 | 0x0a3 Icewolf Bite | ffe171 | 1,756 | 9/9 | 18 |
 | 0x0a4 Dark Sword | ffe172 | 3,008 | 22/22 | 44 |
 | 0x0a5 Night Sword | ffe173 | 4,032 | 18/32 | 64 |
+| 0x109 Choco Attack (one image a tick, 30 fps) | ffe316 | 2,722 | 19/19 | 19 |
 | 0x170 Potion (also 0x171-0x17c: every consumable but Phoenix Down) | ffe260 | 1,588 | 16/16 | 32 |
 
-Total 55,931 bytes: 15 banks 52,760 (3.5 KB mean), 3 recorded programs 3,171. All are core
+Total 58,653 bytes: 16 banks 55,482 (3.5 KB mean), 3 recorded programs 3,171. All are core
 resources (`FX_BANKS`, `packages/core.json`, index `ffex`), not chapter data.
 
 **How it works** (code: `fx_focus.inc`, `fx_play.inc`, `fx_baked.inc`, `fx_keep.h`, `fxdark.s`):
@@ -145,7 +146,7 @@ resources (`FX_BANKS`, `packages/core.json`, index `ffex`), not chapter data.
 - **Plan V3** (EFFECT_PLAN.md, user 2026-12-14): the 16 shipped are tier 0; then 30
   nominal (monster techniques first: 151 of Chapter I's 156 random-battle units are
   monsters), 20 secondary, 20 optional. No Geomancer, no summons, no Draw Out. Ledger
-  earmark 173,424 bytes in every pack for the 48 to rip (nominal + secondary, user 2027-01-01); Chapter I margin 474,736, free 301,312
+  earmark 169,811 bytes in every pack for the 48 to rip (nominal + secondary, user 2027-01-01); Chapter I margin 474,736, free 301,312
   (`BUDGET_LEDGER.md`, 2026-12-31; effects per pack: `CHAPTER_WEIGHTS.md`). When an effect ships: move its row to tier 0, record
   its bytes, update the earmark in `budget_ledger.json`.
 - **Adding one**: `effect-to-ti.md` §11m "Adding the fifty-first effect" (catalogue kind,

@@ -24,7 +24,7 @@ that the factoring table below maps onto it. The 16 effects already shipped
 ## Budget
 
 The rate planned was 6 KB an effect; the 15 shipped with their own bank average 3,613 bytes, and the
-48 are earmarked at that in every pack (173,424 bytes, `BUDGET_LEDGER.md`). Chapter I's margin
+47 are earmarked at that in every pack (169,811 bytes, `BUDGET_LEDGER.md`). Chapter I's margin
 is 474,736 bytes (ledger, 2027-01-01), which holds all three tiers before new random fields;
 the other packs: [CHAPTER_WEIGHTS.md](CHAPTER_WEIGHTS.md).
 
@@ -38,16 +38,17 @@ Many monster techniques are short hits (claw, bite, beak), and they should come
 in under the 6 KB rate. Measure each one when it is ripped (`effect-to-ti.md`
 §0a) and carry the measured size here.
 
-## Tier 0: shipped (18)
+## Tier 0: shipped (19)
 
 Holy Sword ×5 (Stasis Sword, Split Punch, Crush Punch, Lightning Stab, Holy
 Explosion), Mighty Sword ×4 (Shellbust Stab, Blastar Punch, Hellcry Punch,
 Icewolf Bite), Dark Sword, Night Sword, Fire 2 (also plays Fire, since 2026-12-27),
 Flare, Haste (Haste 2 has no index row yet), Holy, Meteor, Cure 2 (also plays Cure;
 3,965 bytes) and Potion (also plays every consumable but Phoenix Down; 1,588 bytes), both
-2026-12-27 at the user's request, ahead of the end-of-chapter freeze.
+2026-12-27 at the user's request, ahead of the end-of-chapter freeze. Choco Attack (2,722 bytes),
+2027-01-01: the monsters' techniques started, one by one, six versions each (the user's order).
 
-## Tier 1: nominal (28 left of 30)
+## Tier 1: nominal (27 left of 30)
 
 The "Ch I units" column counts how many Chapter I units carry the technique
 (story battles + random battles, from the disc). It counts carriers, not
@@ -55,7 +56,7 @@ measured casts.
 
 | # | Asset (effect file) | Also plays | Ch I units | Why |
 |---:|---|---|---:|---|
-| 1 | Choco Attack (E316) | | 40 | chocobos, the commonest monster |
+| 1 | Choco Attack (E316) | | 40 | **shipped 2027-01-01**; chocobos, the commonest monster |
 | 2 | Choco Ball (E317) | | 17 | black chocobos |
 | 3 | Choco Meteor (E318) | | 17 | red chocobos |
 | 4 | Tackle (E321) | | 34 | goblins |
@@ -85,6 +86,51 @@ measured casts.
 | 28 | Dash (E154) | Wing Attack (same file) | 61 | Squire/Guts sets and floating eyes |
 | 29 | Steal (E103-E110) | every Steal and Gil Taking | 9 | Thieves |
 | 30 | Chakra (E101) | | 5 | Monks, a player favourite |
+
+## Monsters: what is shared, and which pack carries it (proposal, 2027-01-01)
+
+Asked by the user: do not rip twins, and keep a chapter's own techniques out of the core. The
+groupings below wait for their word (review pictures 402 to 408); until then the rows above hold.
+
+**Who meets what.** `tools/monster_census.py` counts, per pack, the carriers in the story battles
+and in every formation of the pack's fields (after `tools/chapter_census.py`; the fields are
+`CHAPTER_WEIGHTS.md`'s proposal). Two surprises: the first chapter's monsters do not leave, they
+come back in the random battles of all five packs (Goblin 22 / 35 / 7 / 2 / 17 units in I / II /
+III / IV-A / IV-B); and some techniques have no carrier anywhere (the pigs', Circle, Level Blast...).
+
+**Where a bank goes.** The archive holds the core and one pack, so a bank costs a chapter that
+uses it the same in either; in the core it also costs the chapters that do not. Core: met in four
+packs or more, IV-A (the tightest) among them. Otherwise: in the packs that meet it.
+
+| Asset | Also plays | Met in | Goes in |
+|---|---|---|---|
+| Choco Attack (E316), shipped | Beak | all | core |
+| Choco Ball (E317) | | all (I: one unit) | core |
+| Tackle (E321) | Dash (dragon), Wing Attack, Stab Up, Triple Attack | all | core |
+| Goblin Punch (E322) | Turn Punch, Eye Gouge, Cat Kick | all | core |
+| Scratch Up (E356) | Scratch | all | core |
+| Tentacle (E336) | Morbol's Tentacle, Knife Hand, Tail Swing, Bite, Sudden Cry | all | core |
+| Poison Nail (E334) | Lick | all | core |
+| Ice Soul (E344) | Thunder, Aqua, Wind Soul, Throw Spirit | all | core |
+| Drain Touch (E349) | Sleep, Grease, Zombie Touch | II to IV-B | core |
+| Small Bomb (E327) | the Grenade's Small Bomb, Shine Lover | all | core |
+| Self Destruct (E328) | Shake Off, Spark | all | core |
+| Feather Bomb (E359) | | all | core |
+| Fire Bracelet (E389) | Ice, Thunder, Triple Bracelet, Blow Fire, Bad Bracelet | all | core |
+| Black Ink (E337) | | I to IV-A | core |
+| Look of Fright (E353) | Look of Devil | all | core |
+| Odd Soundwave (E338) | Mind Blast | I to IV-A | core |
+| Choco Meteor (E318) | | IV-A (19 and 4 units), 1 or 2 units in II, III, IV-B | IV-A |
+| Leaf Dance (E366) | Protect, Clam, Magic Spirit, Spirit of Life | III, IV-A | III, IV-A |
+| the heroes' | Choco Cure on Cure 2, Choco Esuna on Esuna, Gather Power on Accumulate, Giga Flare on Flare, Triple Flame on Fire 2, Triple Thunder on Bolt 2 | | core |
+| optional | Blaster, Death Sentence, Wave Around, Hurricane, Ulmaguest | IV only | IV |
+
+Seventeen banks left for the monsters instead of the 22 rows of tiers 1 and 2, and some sixty
+techniques covered instead of thirty.
+
+**What a recruited monster does**: one brought into a pack without its bank plays its gesture and
+its result, with no effect. Before the first pack bank ships, `fx_baked_has` must answer no when the bank
+is not installed (today the map would dim for two frames and nothing would play), with a check.
 
 ## Tier 2: secondary (20)
 
