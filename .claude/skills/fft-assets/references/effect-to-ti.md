@@ -32,6 +32,12 @@ their techniques are what the player sees most). The answers go in the effect's 
    **A monster's effect starts with the attack animation, never after it**: its own empty lead
    (`lead` in `effects.json`, recorded from the disc) says on which tick of the gesture the
    first picture comes, and the gesture goes on underneath.
+   **Where does it start from?** Read each emitter's placement word (record + 2): origin
+   `0x400` caster, `0x600` target; homing `0x80` towards the target. An effect that leaves the
+   caster needs no more pictures: bake it on the target and give its `flight` in `effects.json`,
+   the ticks of its life: the engine slides the same pictures from one to the other (Choco Ball).
+   **Is it centred on the body?** The engine draws from a point 6 rows above the sprite's last
+   one, so check the burst against the victim on the film and correct with `--shift X,Y`.
 4. **Are its sprites already in the bank?** List the family's shipped pictures FIRST
    (`ffmb`..`ffmd`, `ffme`) and build the gesture from them. A picture is never ripped twice; a
    new one is ripped only when the sheet shows that none does the job, and only that one.

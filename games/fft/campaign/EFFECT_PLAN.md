@@ -120,7 +120,7 @@ packs or more, IV-A (the tightest) among them. Otherwise: in the packs that meet
 | Black Ink (E337) | | I to IV-A | core |
 | Look of Fright (E353) | Look of Devil | all | core |
 | Odd Soundwave (E338) | Mind Blast | I to IV-A | core |
-| Choco Meteor (E318) | | IV-A (19 and 4 units), 1 or 2 units in II, III, IV-B | IV-A |
+| Choco Meteor (E318) | | II (Zirekile, Bariaus Hill), III (Grog Hill too), IV-A (23 units), IV-B: the red chocobo | core |
 | Leaf Dance (E366) | Protect, Clam, Magic Spirit, Spirit of Life | III, IV-A | III, IV-A |
 | the heroes' | Choco Cure on Cure 2, Choco Esuna on Esuna, Gather Power on Accumulate, Giga Flare on Flare, Triple Flame on Fire 2, Triple Thunder on Bolt 2 | | core |
 | optional | Blaster, Death Sentence, Wave Around, Hurricane, Ulmaguest | IV only | IV |
@@ -128,13 +128,12 @@ packs or more, IV-A (the tightest) among them. Otherwise: in the packs that meet
 Seventeen banks left for the monsters instead of the 22 rows of tiers 1 and 2, and some sixty
 techniques covered instead of thirty.
 
-**The cap (the user's remark, 2027-01-01: the monsters must not eat the 48).** A recruited monster
-is rare and does not count, in the census or in any choice. Proposed, waiting for their word: **12
-banks for the monsters**, so 36 for the heroes (tiers 1 and 2 as written give the monsters 23):
-Choco Attack, Choco Ball, Tackle, Goblin Punch, Scratch Up, Tentacle, Ice Soul, Drain Touch, Small
-Bomb, Self Destruct, Look of Fright, and Choco Meteor in the IV-A pack. Left out unless room is
-found at the end: Poison Nail (plays Scratch Up), Fire Bracelet, Feather Bomb, Black Ink, Odd
-Soundwave, Leaf Dance, and the optional row.
+**The cap (user, 2027-01-01): 15 banks for the monsters**, so 33 of the 48 for the heroes (tiers 1
+and 2 as first written gave the monsters 23). A recruited monster is rare and does not count, in the
+census or in any choice. The fifteen: Choco Attack, Choco Ball, Choco Meteor, Tackle, Goblin Punch,
+Scratch Up, Tentacle, Ice Soul, Drain Touch, Small Bomb, Self Destruct, Look of Fright, Feather Bomb
+(the user's), Black Ink, Fire Bracelet. Left out unless room is found at the end: Poison Nail (plays
+Scratch Up), Odd Soundwave, Leaf Dance, and the optional row.
 
 **What a recruited monster does**: one brought into a pack without its bank plays its gesture and
 its result, with no effect. Before the first pack bank ships, `fx_baked_has` must answer no when the bank
