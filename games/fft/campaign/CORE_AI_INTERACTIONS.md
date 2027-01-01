@@ -1,5 +1,7 @@
 # Temporal and weapon-planner interactions
 
+Scores: replaced by the source's tables on 2027-01-01 (`ORIGINAL_RULES.md`).
+
 Current continuation: [CORE_MELEE_COLLISION.md](CORE_MELEE_COLLISION.md).
 ABI74 deliberately splits scalar-cache ownership back to WEAPON22 op6 while
 PLANNER24 owns strike preparation and origin geometry. The ABI73 ownership and

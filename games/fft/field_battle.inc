@@ -11,22 +11,46 @@ static const u8 *stage_row(void)
     if(ROAD_BATTLE&&battle_save.view)row=qstaged(flow_bank,qword(save.deploy_battle),0,0);
     return row&&row[2]==(u8)CD(LOCATION)&&!row[3]?row:qstaged(flow_bank,0,(u8)CD(LOCATION),(u8)CD(WON));
 }
-// The descriptor's units with the FIELD_SLOTS first ones drawn (tools/story_encounter.py field()):
-// behind the NUNIT records, the count of formations and 0, per formation FIELD_SLOTS pairs of
-// bytes, a pair a tile: the first that is present stands on it (0 nobody, else its record + 1; bit
-// 7: present one time in two); then the records, each with its trophy and money. The formation is
-// the road's. Their level is the party's (ENTD level 254, battle_unit_calculate_level): the highest
-// of the roster's, guests included, less an eighth of it, up to that highest itself.
-static void field_draw(UnitDef *defs,const u8 **who)          // who: each tile's record, RT_NULL: nobody
+// A level of the party's (ENTD level 254, battle_unit_calculate_level): the highest of the
+// roster's, guests included, less an eighth of it, up to that highest itself.
+static u8 party_top(void)
 {
-    const u8 *pairs=(const u8 *)&unit_defs[NUNIT],*row=stage_row(),*pool=pairs+2+pairs[0]*(2*FIELD_SLOTS);
-    u8 form=row?(u8)(QS_DOOR(row)%100-1):0,i,k,top=1,part;
-    memcpy(defs,unit_defs,NUNIT*sizeof *defs);
+    u8 i,top=1;
     if(battle_save.view)for(i=0;i<PARTY_MAX+GUEST_MAX;i++) {
         const SaveUnit *s=i<PARTY_MAX?&save.unit[i]:&save.guest[i-PARTY_MAX];
         if((i<PARTY_MAX?i<save.n&&!save_egg(&save,i):s->job)&&s->level>top)top=s->level;
     }
-    part=(u8)(top>>3);
+    return top;
+}
+static u8 party_level(u8 top)
+{
+    u8 part=(u8)(top>>3),k=(u8)(top-part+(((u32)(part+1)*rand15())>>15));
+    return k>99?99:k;
+}
+#if MOD_CORE || MOD_PART(MOD_SCENARIO)
+// A story battle's units at that level (unit_extra.inc's flag), a third candidate for their gear
+// one time in three.
+static void party_levels(UnitDef *defs)
+{
+    const u8 *row=UNIT_EXTRAS;u8 i,top=party_top();
+    memcpy(defs,unit_defs,NUNIT*sizeof *defs);
+    for(i=0;i<NUNIT;i++,row+=UNIT_EXTRA)if(row[0]&UX_PARTY_LEVEL)defs[i].level=party_level(top);
+    for(i=row[2],row+=3;i;i--,row+=2)if((3UL*rand15())>>15==0){
+        u8 *eq=defs[row[0]>>3].eq[row[0]&7];
+        eq[0]=row[1];eq[1]=0xFF;
+    }
+}
+#endif
+// The descriptor's units with the FIELD_SLOTS first ones drawn (tools/story_encounter.py field()):
+// behind the NUNIT records, the count of formations and 0, per formation FIELD_SLOTS pairs of
+// bytes, a pair a tile: the first that is present stands on it (0 nobody, else its record + 1; bit
+// 7: present one time in two); then the records, each with its trophy and money. The formation is
+// the road's. Their level is the party's.
+static void field_draw(UnitDef *defs,const u8 **who)          // who: each tile's record, RT_NULL: nobody
+{
+    const u8 *pairs=(const u8 *)&unit_defs[NUNIT],*row=stage_row(),*pool=pairs+2+pairs[0]*(2*FIELD_SLOTS);
+    u8 form=row?(u8)(QS_DOOR(row)%100-1):0,i,k,top=party_top();
+    memcpy(defs,unit_defs,NUNIT*sizeof *defs);
     pairs+=2+(form<pairs[0]?form:0)*(2*FIELD_SLOTS);
     for(i=0;i<FIELD_SLOTS;i++,pairs+=2) {
         who[i]=RT_NULL;
@@ -34,7 +58,7 @@ static void field_draw(UnitDef *defs,const u8 **who)          // who: each tile'
             who[i]=pool+((pairs[k]&0x7F)-1)*FIELD_RECORD;
         if(!who[i])continue;
         memcpy(&defs[i],who[i],sizeof *defs);
-        k=(u8)(top-part+(((u32)(part+1)*rand15())>>15));defs[i].level=k>99?99:k;
+        defs[i].level=party_level(top);
     }
 }
 // Once the units are made: a tile left empty is a unit gone before the battle, as an unused party

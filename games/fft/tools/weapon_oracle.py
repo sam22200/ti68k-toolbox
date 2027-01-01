@@ -96,7 +96,7 @@ def main():
   o.uc.mem_write((a&0x1fffff)+0x6d,bytes((0,0,0,0,p['strength'])))
   o.uc.mem_write((t&0x1fffff)+0x6d,bytes(p[k]for k in('absorb','null','half','weak'))+b'\0')
   # Native guard-free evade still draws four physical sources, even at zero.
-  if not p['preview']and f not in(3,4,6):
+  if not p['preview']and f not in(3,4,7):
    for _ in range(4):random();draws.append(-1)
   conditional=1
   if f in(1,2):
@@ -106,15 +106,15 @@ def main():
     else:o.call('proc')
   elif f==3:o.call('gun')
   elif f==4:o.call('magic')
-  elif f==6:o.call('heal')
-  elif f==7:
+  elif f==7:o.call('heal')
+  elif f==6:
    o.call('base');o.call('charge');o.call('physical');o.call('absorb')
   else:raise AssertionError(f)
   action=read(t+0x18c,44);dmg,heal=struct.unpack_from('<hh',action,4);kind=0 if not action[0]else 3 if action[37]&64 else 0
   amount=heal if kind==3 else dmg
   if amount>999 and not p['power']:amount=999
   packet=0
-  if f==7:packet=16384|(32768 if kind==3 else 0)
+  if f==6:packet=16384|(32768 if kind==3 else 0)
   if f==2 and conditional==0:packet=raw[7]
   if f==1 and conditional==0:
    chosen=[i for i in range(40)if action[27+(i>>3)]&(128>>(i&7))]

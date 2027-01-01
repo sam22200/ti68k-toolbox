@@ -22,14 +22,7 @@ static u8 reaction_select(void)
         // Reflect bypasses normal Brave/reaction-incapacity checks, but the
         // source action restriction (Don't Act/deep water) still applies.
         if(id==REACTION_REFLECT&&unit_on_field(&st.unit[who])&&
-           !(core_status_current(&st.unit[who].statuses,4)&4)){
-            const Unit *u=&st.unit[who];u8 restricted=0;
-            if(W->surface){
-                const u8 *p=W->surface+((u16)(W->grid_row[u->z]+u->x)<<3)+4*node_layer(UNIT_CELL(u));
-                restricted=(p[1]>>5)>=2&&!(core_status_current(&u->statuses,2)&0x46)&&!(u->status_flags&STATUS_RIDER);
-            }
-            if(!restricted)kind=3;
-        }
+           !(core_status_current(&st.unit[who].statuses,4)&4)&&!unit_deep(&st.unit[who]))kind=3;
         if(reaction_live(who)){
             if(id==REACTION_COUNTER&&st.unit[c->root].hp&&
                ranged_reach(who,UNIT_CELL(&st.unit[who]),UNIT_CELL(&st.unit[c->root])))kind=1;

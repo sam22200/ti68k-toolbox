@@ -9,7 +9,7 @@ typedef struct {
     u8 returned_hit[FFT_CORE_UNIT_MAX];
     u16 returned_useful,reflect;
     union {u8 open[32];u16 math_mask[16];}; // centre bitmap or frozen numeric masks
-    u16 next,origin;
+    u16 next,origin,before;    // before: who acts before the spell lands
     u8 flags,self_kind,x,z,layer;
 } AreaAi;
 typedef char AreaAiFitsIdleDistance[(sizeof(AreaAi)<=256)?1:-1];

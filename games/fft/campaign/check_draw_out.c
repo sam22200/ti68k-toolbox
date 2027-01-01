@@ -161,7 +161,8 @@ static void draw_production(void)
     for(i=0;i<4;i++){
         ab=i==0?76:i==1?79:i==2?81:78;prepare_draw(ab);st.unit[U_RAMZA].ma=40;
         if(i==1)st.unit[10].hp=1;
-        if(i==3){st.unit[10].set=11;st.unit[10].learned=0xffff;}
+        if(i==2)st.unit[10].hp=st.unit[10].max_hp>>1;     // Protect, Shell: under 3/4 of its HP
+        if(i==3){st.unit[10].set=11;st.unit[10].learned=0xffff;st.unit[10].mp=st.unit[10].max_mp=100;}   // MP: a caster's
         st.act=U_RAMZA;st.moved=1;st.acted=0;W->ai_k=0;n=0;
         while(!ai_think()&&++n<2048){}CHECK(n<2048,1);found=0;
         for(k=0;k<W->ai_n;k++)if(W->ai_rank[k].ab==ab)found=1;

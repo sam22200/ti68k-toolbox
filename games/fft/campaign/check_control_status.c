@@ -5,6 +5,14 @@
 #include "x/core-control-status/oracle/source.h"
 static const AbId controls[]={29,53,55};
 static const u8 control_bits[][2]={{2,2},{2,8},{1,16}};   // status byte, mask per spell
+static void turn_opens(u8 who)
+{
+#ifdef FFT_MODULES
+    mod_call(MOD_STATUS,14,who);
+#else
+    status_turn_upkeep(who);
+#endif
+}
 static void prepare_control(AbId ab)
 {
     prepare_cleanse(ab);st.unit[10].team=TEAM_ENEMY;st.unit[10].ct=10;
@@ -173,10 +181,10 @@ static void foxbird(void)
     prepare_control(54);t=&st.unit[10];st.unit[U_RAMZA].ma=99;st.unit[U_RAMZA].faith=t->faith=100;t->brave=70;
     CHECK(cast_order(U_RAMZA,10,54,1),2);st.pending[U_RAMZA].ticks=0;CHECK(charge_resolve(),1);impact();
     CHECK(t->brave,40);CHECK(t->status_flags&STATUS_NO_CONTROL,0);for(k=0;k<16&&st.action.phase!=CTX_IDLE;k++)end_anim();
-    // Upkeep: 9 -> 10 lifts Chicken.
+    // As the turn opens: 9 -> 10 lifts Chicken.
     prepare_control(54);t=&st.unit[10];t->brave=9;change(10,SID_CHICKEN);CHECK(t->status_flags&STATUS_NO_CONTROL,STATUS_NO_CONTROL);
-    st.act=10;turn_end(1,1);CHECK(t->brave,10);CHECK(core_status_current(&t->statuses,2)&4,0);CHECK(t->status_flags&STATUS_NO_CONTROL,0);
-    prepare_control(54);t=&st.unit[10];t->brave=3;change(10,SID_CHICKEN);st.act=10;turn_end(1,1);
+    st.act=10;turn_opens(10);CHECK(t->brave,10);CHECK(core_status_current(&t->statuses,2)&4,0);CHECK(t->status_flags&STATUS_NO_CONTROL,0);
+    prepare_control(54);t=&st.unit[10];t->brave=3;change(10,SID_CHICKEN);st.act=10;turn_opens(10);
     CHECK(t->brave,4);CHECK(core_status_current(&t->statuses,2)&4,4);
 }
 static void control_trials(void){profiles();control_production();physical();commands();control();ai_and_guards();foxbird();}

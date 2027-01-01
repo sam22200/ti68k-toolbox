@@ -121,7 +121,8 @@ TiEmu are untouched. Current provenance/results/source hashes are in
 
 Continue with incapacitation/cast interruption and explicit action/reaction
 contexts. Other timed effects still need their gameplay hooks before the API
-can accept them. Equipment/job innate/immunity producers, Death Sentence/Reraise,
+can accept them. (Equipment/job innate/immunity producers: done 2026-12-31,
+[CORE_STATUS_STATE.md](CORE_STATUS_STATE.md).) Death Sentence/Reraise,
 team/control/occupancy policies, terrain status producers and original upkeep
 presentation remain open. Jump refinements stay deferred. L2 and the content
 production gate are not closed by this slice.

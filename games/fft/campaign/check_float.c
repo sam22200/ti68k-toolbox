@@ -76,7 +76,7 @@ static void producer(void)
 static void ai_and_reach(void)
 {
     u8 k,found=0,*baseline;u16 steps=0,c,extra=0;
-    prepare_float();st.moved=1;W->ai_k=0;
+    prepare_float();st.unit[10].hp=st.unit[10].max_hp>>1;st.moved=1;W->ai_k=0;   // (Float: under 3/4 of its HP)
     while(!ai_think()&&++steps<2048){}CHECK(steps<2048,1);
     for(k=0;k<W->ai_n;k++)if(W->ai_rank[k].ab==38)found=1;CHECK(found,1);
     prepare_float();baseline=malloc(MAP_N);CHECK(baseline!=RT_NULL,1);if(!baseline)return;

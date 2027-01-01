@@ -7,7 +7,7 @@ Everything the menus show or rule on, by FFT's own ids (campaign/save.h), big-en
 - "FMG5", then u16 offsets: jobs, items, two reserved entries (names now in ffcj), icons, sprites,
   portrait IDs, font, and the roster's own text (offsets from the bank's start): Remove Unit's
   from WORLD/WORLD.BIN, then the post-battle Brave/Faith notices from EVENT/REQUIRE.OUT;
-- 21 jobs of JOB_SIZE bytes: the 20 generic ones (Squire 0x4A .. Mime 0x5D, a unit's career
+- 23 jobs of JOB_SIZE bytes: the 20 generic ones (Squire 0x4A .. Mime 0x5D, a unit's career
   row) then Ramza's own Squire (0x01): name, FFT id, skill set, growth and multiplier per raw
   stat (HP MP SP PA MA), Move, Jump, equipment type bits, the job levels each career needs
   (a nibble each, 0 none: SCUS 0x800660c4), who may take it (0 anyone, 1 men, 2 women).
@@ -19,7 +19,7 @@ Everything the menus show or rule on, by FFT's own ids (campaign/save.h), big-en
 - Ability and skill set names are shared with the battle catalogue in ffcj (FCJ2);
 - 8x8 icons (EVENT/ITEM.BIN, 24 bytes: light, dark, mask; 0: empty), 16x26 sprites (one still
   idle frame, white outline, 156 bytes) and 32x29 portraits (348 bytes) per career and sex
-  (2 career + 1 for a woman), then Ramza's (index 40), then the story guests' (41: Delita);
+  (2 career + 1 for a woman), then Ramza's (index 40), then the story guests' (41: Delita, 42: Algus);
   portraits use IDs into ffcp;
 - the menus' pixel font (management_assets.pixel_fonts);
 - generic units' names are shared in ffcp: 255 men's, then 255 women's offsets.
@@ -42,7 +42,9 @@ HERE=Path(__file__).resolve().parents[1]
 JOB_NAMES, ITEM_NAMES, ABILITY_NAMES, SET_NAMES = 0xfad41, 0xfb2c3, 0xfcb88, 0xfe93a   # BATTLE.BIN
 REQUIRE = 0x800660c4                    # 19 rows of 10 bytes (Chemist .. Mime), a nibble per career
 CAREERS = 20
+BASE_JOBS = (0x01, 0x04, 0x07)           # Ramza's own Squire, Delita's, Algus's (job_mastery.h jm_record)
 SHEETS = 'MINA ITEM KNIGHT YUMI MONK SIRO KURO TOKI SYOU THIEF WAJU ONMYO FUSUI RYU SAMU NINJA SAN GIN ODORI MONO'.split()
+GUESTS = ('DILY', 'ARU')
 ONLY = {17: 1, 18: 2}                   # Bard: men, Dancer: women
 JOB_SIZE, ITEM_SIZE = 32, 16
 # FFT's text: digits, capitals, small letters, then a few signs (two-byte ones: page * 208 + byte)
@@ -217,8 +219,8 @@ def main():
 
     req = d.at(REQUIRE, 19 * 10)
     jobs = []
-    for k in range(CAREERS + 1):
-        jid = 0x4A + k if k < CAREERS else 0x01
+    for k in range(CAREERS + len(BASE_JOBS)):
+        jid = 0x4A + k if k < CAREERS else BASE_JOBS[k - CAREERS]
         j = d.job(jid)
         rows = req[(k - 1) * 10:k * 10] if 0 < k < CAREERS else bytes(10)
         jobs.append((string(jobn[jid]), jid, j['set'], j['growth'], j['mult'], j['move'], j['jump'], j['cats'],
@@ -263,19 +265,22 @@ def main():
             face = portrait(spr)
             sprites.append(interface.planes(im, 16)); faces.append(interface.planes(face, 32))
             previews.append(np.concatenate((np.pad(im, ((3, 0), (0, 16)), constant_values=-1), face), 0))
-    # The story guests after Ramza (picture 41 on): Delita, the only guest bound (GUESTS.md,
-    # key 4), in his Chapter I sheet; his portrait is Gariland's own (ffcp directory 0).
-    spr = disc.read(*files['BATTLE/DILY.SPR'])
-    im = units.sprite(spr, shp['TYPE1'][11], look=units.approved_look('DILY', 11))
-    face = portrait(spr)
-    sprites.append(interface.planes(im, 16)); faces.append(interface.planes(face, 32))
-    previews.append(np.concatenate((np.pad(im, ((3, 0), (0, 16)), constant_values=-1), face), 0))
+    # The story guests after Ramza (picture 41 on, GUESTS.md): Delita then Algus, each in his own
+    # sheet; their portraits are the battles' (ffcp).
+    for name in GUESTS:
+        spr = disc.read(*files['BATTLE/%s.SPR' % name])
+        im = units.sprite(spr, shp['TYPE1'][11], look=units.approved_look(name, 11))
+        face = portrait(spr)
+        sprites.append(interface.planes(im, 16)); faces.append(interface.planes(face, 32))
+        previews.append(np.concatenate((np.pad(im, ((3, 0), (0, 16)), constant_values=-1), face), 0))
     font = management_assets.pixel_fonts()
 
     from identity_assets import section as identity_section
     pool=(HERE/'campaign/data/ffcp.bin').read_bytes()
     directory=identity_section(pool,2)
-    ids=list(pool[directory:directory+len(faces)-1])+[pool[identity_section(pool,0)+1]]   # units.CHARS[1]: DILY
+    first=int.from_bytes(pool[4:6],'big')
+    ids=list(pool[directory:directory+len(faces)-len(GUESTS)])
+    ids+=[next(i for i in range(256) if pool[first+348*i:][:348]==face) for face in faces[len(ids):]]
     for i,face in enumerate(faces):
         at=int.from_bytes(pool[4:6],'big')+ids[i]*348
         assert face==pool[at:at+348],('portrait mismatch',i)

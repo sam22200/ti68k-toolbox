@@ -21,10 +21,10 @@ static s16 evaluate(u8 ally,u8 returned_spell,u8 receiver_reflect)
 }
 static void evaluation_trials(void)
 {
- s16 hostile,allied,twice;
+ s16 hostile;
  CHECK(evaluate(0,0,0)>0,1);CHECK(evaluate(1,0,0),AI_BAD);
- hostile=evaluate(0,1,0);allied=evaluate(1,1,0);twice=evaluate(1,1,1);
- CHECK(hostile>allied,1);CHECK(allied,twice); // No second bounce at an innate Reflect receiver.
+ // A target under Reflect is worth the same whoever stands behind: the weapon's spell never bounces.
+ hostile=evaluate(0,1,0);CHECK(hostile>0,1);CHECK(evaluate(1,1,0),hostile);CHECK(evaluate(1,1,1),hostile);
 }
 #ifndef __m68k__
 int main(void){setbuf(stdout,NULL);sw_init(61);evaluation_trials();printf("final_evaluations %08lX failures %u checks %u\n",(unsigned long)digest,failures,checks);return failures!=0;}

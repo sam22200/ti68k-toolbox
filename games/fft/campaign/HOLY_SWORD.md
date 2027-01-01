@@ -9,8 +9,8 @@ nothing in the companion: it is a variant of the ordinary weapon strike (user ru
 
 **Never evaded** (see below), XA = PA, YA = WP + Y of the **equipped weapon**, the
 weapon's element strengthen, the physical support/status/zodiac stages, a 4% critical with
-knockback, the weapon's element Half/Weak, absorb/null, then the record's status at 100% on a
-hit (status set type 0x20, one status). The pre-formula setup copies the equipped weapon into
+knockback, the weapon's element Half/Weak, absorb/null, then the record's status 24 times in 100 after a
+hit (status set type 0x20, one status; 100% until 2027-01-01). The pre-formula setup copies the equipped weapon into
 `weapon_data`: the record's own element byte (Lightning Stab's lightning + holy) is unused.
 A sword or knight sword must be equipped (flags_4 0x08, `main_unit_set_equipment_attributes`).
 

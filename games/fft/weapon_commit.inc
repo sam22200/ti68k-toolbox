@@ -34,7 +34,10 @@ static u8 weapon_commit(void)
     redirected=reaction_resources(t,kind,st.dmg);
     if(redirected)st.effect_kind=AB_MP_DAMAGE;
     else u->hp=magic_hp(kind,u->hp,u->max_hp,st.dmg);
-    if(st.push&&kind==AB_DAMAGE&&!redirected&&u->hp)unit_place(u,st.push_cell);
+    if(st.push&&kind==AB_DAMAGE&&!redirected&&u->hp){
+        unit_place(u,st.push_cell);               // pushed: its Charge is lost, a spell is kept
+        if(st.pending[t].state==DEFER_CHARGING){st.pending[t].state=DEFER_NONE;unit_status_action(u,0);}
+    }
     if(!u->hp&&!ko){u->kos++;status_knockout(t);}
     else if(kind==AB_DAMAGE&&!redirected)status_damage(t);
     if((packet&16384)&&!redirected&&actor->hp){

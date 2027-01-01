@@ -45,7 +45,7 @@ static void fixed_units(void)
         u->zodiac=unit_zodiac[i];u->set=d->set;u->learned=DEF_LEARN(d);u->dc=3;
         for(k=0;k<5;k++){u->eq[k]=d->eq[k][0];u->raw[k]=RD32(igfx+CD(UNIT_RAW),(u16)(i*10+2*k));}
         unit_stats(u);
-        unit_status_seed(u,0); // fixed encounters need innate Float just like generated units
+        unit_status_seed(u,0);
         st.reaction[i]=unit_reaction(u,d->reaction,0); // (no R/S/M learned: nothing drawn)
     }
     unit_reward_fields();monster_refresh();
@@ -89,14 +89,11 @@ void battle_units(void)
         const UnitDef *d = &unit_defs[i];
         Unit *u = &st.unit[i];
         u->set = d->set; unit_status_seed(u,0); u->learned = DEF_LEARN(d);
-#ifdef FFT_CHAPTER
-        if (u->gfx == UG_ALGUS && u->team == TEAM_ENEMY) u->statuses.immune[1] |= 64;   // Fort Zeakden: a Knight on the disc, never invited
-#endif
 #ifdef FFT_BATTLE
         u->set2 = 0; u->learned2 = 0;         // a drawn unit takes no second command
 #endif
-        if (DEF_LEARN(d) == DRAW_LEARNED) {                  // its job's JP, then each ability in order:
-            u16 jp = (u16)(100 + ((100UL * rand15()) >> 15));   // its learn rate, if JP are left
+        if (DEF_DRAWN(d)) {                                  // its job's JP, then each ability in order:
+            u16 jp = (u16)(DEF_DRAW_JP(d) + ((100UL * rand15()) >> 15));   // its learn rate, if JP are left
             LearnBits mask = DEF_DRAW(d);
             u->learned = 0; u->tjp = jp;
             for (k = 0; k < SET_N; k++) if (mask & (1U << k)) {
@@ -111,7 +108,7 @@ void battle_units(void)
     for (i = 0; i < NUNIT; i++) {                  // then the JP of those whose abilities are
         const UnitDef *d = &unit_defs[i];          // fixed (Ramza), the EXP (ENTD: 0..99; a new
         Unit *u = &st.unit[i];                     // game's Ramza 0)
-        if (DEF_LEARN(d) != DRAW_LEARNED) u->jp = u->tjp = (u16)(100 + ((100UL * rand15()) >> 15));
+        if (!DEF_DRAWN(d)) u->jp = u->tjp = (u16)(100 + ((100UL * rand15()) >> 15));
         u->exp = d->type == 2 ? 0 : (u8)((100UL * rand15()) >> 15);
         u->kos = 0; u->lv0 = u->level; u->gexp = u->gjp = 0;
     }

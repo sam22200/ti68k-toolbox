@@ -167,7 +167,8 @@ def story():
             won = False
         elif not won and emu.read('open_stage') == 0 and emu.read('banner') and not emu.read('end'):
             emu.frames(120); poke('end', 1); won = True
-        emu.keys(ti3ds_story.KEYS[i % 4], gap=30); listen()
+        # no skip from the victory on, until the scene's tune: on its first frame it has none yet
+        emu.keys(ti3ds_story.KEYS[i % 4] if tunes[-1:] != ['music 43'] else 'ENTER', gap=30); listen()
         if tunes[-1:] == ['music 27']:
             break
     check('its tunes, from the deployment back to the map', tunes, [f'music {n}' for n in (73, 27, 42, 6, 43, 40, 27)])

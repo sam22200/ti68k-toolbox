@@ -49,8 +49,27 @@ static __attribute__((noinline)) void unit_status_refresh(Unit *u)
     if(u->allegiance&ALLEGIANCE_INVITED)u->status_flags|=STATUS_NO_CONTROL;
 }
 static inline u8 unit_can_move(const Unit *u){return !(u->status_flags&(STATUS_CT_FROZEN|STATUS_NO_MOVE|STATUS_AIRBORNE));}
-static inline u8 unit_can_act(const Unit *u){return !(u->status_flags&(STATUS_CT_FROZEN|STATUS_NO_ACT|STATUS_AIRBORNE));}
+// Two levels of water or more: no action, no reaction, no guard, unless the unit floats, rides or
+// moves in or on water, or is a Frog or a Chicken (battle_unit_get_action_restriction).
+#if MOD_CORE
+static u8 __attribute__((noinline,unused)) unit_deep(const Unit *u)
+{
+    const u8 *p;u8 f[3];
+    if(!W||!W->surface||u->x>=MAP_W||u->z>=MAP_H)return 0;
+    p=W->surface+((u16)(W->grid_row[u->z]+u->x)<<3)+4*node_layer(UNIT_CELL(u));
+    if((p[1]>>5)<2||(core_status_current(&u->statuses,2)&0x46)||(u->status_flags&STATUS_RIDER))return 0;
+    cj_movement(common,u->job,st.movement[u-st.unit],f);
+    return !(f[2]&200);
+}
+#else
+#define unit_deep(u) ((u8)M.target_query(251,(u16)((const u8 *)(u)-(const u8 *)st.unit)))   // (its offset: no division)
+#endif
+static inline u8 unit_can_act(const Unit *u)
+{return !(u->status_flags&(STATUS_CT_FROZEN|STATUS_NO_ACT|STATUS_AIRBORNE))&&!unit_deep(u);}
 // Source target XA vulnerability is applied once, before zodiac compatibility.
+// A support equipped or innate to the job (a Monk's Martial Arts): the source tests both alike.
+static u8 __attribute__((noinline,unused)) unit_support(u8 who,u16 id)
+{return cj_support(common,st.unit[who].job,st.support[who],id);}
 static inline s16 unit_protect_xa(const Unit *u,s16 xa)
 {
     return core_status_current(&u->statuses,3)&32?(s16)(muls16(xa<<1,21846)>>16):xa;
@@ -63,18 +82,11 @@ static inline s16 unit_status_xa(const Unit *u,s16 xa)
 }
 static inline void unit_status_seed(Unit *u,u8 compact)
 {
-    u8 i,f[3];compact&=15;
+    compact&=15;
     memset(&u->statuses,0,sizeof u->statuses);u->status_flags=0;u->allegiance=0;
     memset(u->status_ct,0,sizeof u->status_ct);
     if(compact&ST_POISON)u->status_ct[0]=cj_status_rules(common)[(SID_POISON<<4)+3];
     core_status_compact_mask(u->statuses.inflicted,compact);u->status=compact;
-    // Original status initialization promotes equipped Float to an innate
-    // status: it also grants Earth immunity and survives ordinary removal.
-    for(i=0;i<NUNIT;i++)if(u==&st.unit[i]){
-        cj_movement(common,u->job,st.movement[i],f);
-        if(f[2]&8)u->statuses.innate[2]|=64;
-        break;
-    }
 }
 static inline u8 status_curable(const Unit *u,u8 mask)
 {

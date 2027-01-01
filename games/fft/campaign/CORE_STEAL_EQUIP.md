@@ -11,7 +11,7 @@ entries (75 remaining entries are not 75 effects).
   empty slot is a forced failure: no evasion roll, no Attack (unlike the breaks).
 - Then physical evasion, `battle_formula_store_speed_and_x` (XA = Speed, YA =
   X) and `battle_formula_calculate_physical_status_accuracy`: the same chain as
-  Steal Exp (Attack UP, Martial Arts bare-handed, target statuses, zodiac),
+  Steal Exp (Attack UP, Martial Arts whatever the hands hold, target statuses, zodiac),
   (XA + zodiac(X))%, one roll; `battle_formula_apply_maintenance` then fails a
   hit on a Maintenance target.
 - `battle_action_remove_broken_or_stolen_equipment` removes the item as a break
@@ -34,8 +34,17 @@ entries (75 remaining entries are not 75 effects).
 - The SAVE image's `save_party` adds `st.stolen` to the inventory with the
   source's 99 rule (price / 4 gil). Losing the battle saves nothing, as a
   reload in the original.
-- Forecasts and numbers print "Steal" (0% with nothing to steal). The scalar AI
-  does not choose steals (same policy as the breaks).
+- Forecasts and numbers print "Steal" (0% with nothing to steal).
+- The AI chooses steals as the source does (2026-12-31): an item still worn is worth
+  51 points of a unit's score whatever the item (`AI_WORN`,
+  `battle_ai_simulate_action_and_score`), against a blow's share of max HP; the hit
+  chance only ranks equals and draws the action. Range 1 and evadeable: every reachable
+  tile is tried, so the thief goes for the back. Nothing worn, or Maintenance: no steal.
+  Gil Taking and Steal Exp carry no "usable by the AI" flag on the disc: never chosen.
+- An enemy's JP are those of its job level in the encounter record (`drawn_with`,
+  `tools/story_encounter.py`; 100..199 before for everyone, under the cheapest steal's
+  350). In Chapter I only the Thieves' Fort's two level-3 thieves can know one (Helmet
+  or Shield). What an enemy steals is gone: nobody gets it back, as in the source.
 - `charge_query` now tests its seven `punch_strike` formulas with one 16-bit
   mask: the resident shrinks by ~110 bytes.
 
@@ -57,6 +66,7 @@ first 11 for the inventory. The 99 rule's gil path is not exercised by a test.
 production steal of each kind with its bonuses lost and the item kept; an enemy
 thief (item lost, not gained); a lost weapon's Charge; nothing to steal
 (forced failure, no Attack, forecast 0%); Maintenance over many rolls; range 1;
-Silence does not block, Frog does; no AI use. 4478 PC/sanitizer/68000
-assertions, F66BB1DC. `make save-test`: a stolen accessory reaches the
+Silence does not block, Frog does; the AI ranks each
+steal at 51 and never Gil nor EXP. 4259 PC/sanitizer assertions. 60 whole battles at
+the Thieves' Fort (AI on both sides, PC): 12 steals tried, 6 items taken. `make save-test`: a stolen accessory reaches the
 campaign inventory.

@@ -27,8 +27,8 @@ Jump binds the selected compact terrain cell, not its current occupant. A moving
 target can escape; another eligible occupant is hit instead. An empty cell
 finishes without damage or rewards. The jumper remains logically at its origin,
 with that movement cell reserved, but is absent from targeting and drawing.
-Its ordinary CT and status timers do not advance during flight; its independent
-deferred timer does. On landing it becomes visible at its origin and uses the
+Its CT advances during flight, up to 99 (2027-01-01), and so does its independent
+deferred timer. On landing it becomes visible at its origin and uses the
 existing action/reward/response pipeline once. KO/invalid actor cancellation
 clears the pending command and airborne state.
 
@@ -41,7 +41,7 @@ wind-up/impact poses at landing. Initial manual targeting selects an occupied
 cell, through the existing command UI. The ordinary immediate-utility AI can
 choose Jump using its true reach and current damage; it does not predict target
 movement or future CT. Full source counter/special-actor/mount dispatch remains
-outside this slice.
+outside this slice. Since 2027-01-01 a Jump can be caught, guarded by Golem and answered.
 
 ## Ownership and storage
 

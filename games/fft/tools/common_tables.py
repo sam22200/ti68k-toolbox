@@ -94,7 +94,7 @@ def truth_magic_record(r):
 def holy_sword_record(d,r):
     """Formula 0x2D (Holy Sword: Stasis Sword, Split/Crush Punch, Lightning Stab, Holy Explosion):
     a physical strike that is never evaded (flags_4 lacks 0x02) with PA x (WP + Y) in the weapon's element (the record's element
-    byte is not used) and the record's one status at 100% on a hit (status type 0x20); a sword
+    byte is not used) and the record's one status 24 times in 100 after a hit (status type 0x20); a sword
     is required (flags_4 0x08). Single target, radius 1, or Holy Explosion's cardinal line
     (flags_1 0x15, flags_2 0x15: the Earth Slash line, caster excluded)."""
     line=r[3]==0x15 and r[4]==0x15
@@ -708,6 +708,18 @@ def equipment_tables(d):
     return out
 
 
+def permanent_states(d):
+    """CJ_TRAITS: each job's and each item's status sets (job_data_t +0x1A, item_attribute_t +5:
+    always, immune, at the start; five bytes each), one index byte a job then an item, and the
+    different rows. Row 0 is empty."""
+    jobs = [d.at(battle.JOBS + 48*j + 0x1a, 15) for j in range(JOBS)]
+    items = [d.at(battle.ATTRS + 25*d.at(battle.ITEMS + 12*i + 7, 1)[0] + 5, 15) for i in range(ITEMS)]
+    rows = sorted({bytes(15), *jobs, *items})
+    assert rows[0] == bytes(15) and len(rows) < 256
+    ids = {row: i for i, row in enumerate(rows)}
+    return bytes(ids[r] for r in jobs + items) + b''.join(rows)
+
+
 def innate_reactions(d):
     """CJ_REACTIONS: each job's innate reaction (main_unit_enable_rsm_flags sets the four
     innate abilities' flags beside the equipped R/S/M): id - 0x1A5, 0 none. Every monster
@@ -786,7 +798,7 @@ def build(d):
     maps=d.bat[0x800f5e74-battle.BAT:0x800f6674-battle.BAT]
     assert len(maps)==2048
     aliases=bytearray([255]*64);aliases[7]=22;aliases[19]=56
-    section(battle_records(d)+movement+equipment_tables(d)+d.at(0x80066064,96)+maps+aliases+b''.join(struct.pack('>H',int.from_bytes(d.at(battle.ITEMS+12*i+8,2),'little'))for i in range(256))+d.at(battle.WEAPONS,128*8)+innate_reactions(d))
+    section(battle_records(d)+movement+equipment_tables(d)+d.at(0x80066064,96)+maps+aliases+b''.join(struct.pack('>H',int.from_bytes(d.at(battle.ITEMS+12*i+8,2),'little'))for i in range(256))+d.at(battle.WEAPONS,128*8)+innate_reactions(d)+permanent_states(d))
     assert len(offs) == 14 and len(body) < 65000
     struct.pack_into('>15H', body, 4, *offs, len(body))
     return bytes(body)

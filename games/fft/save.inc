@@ -79,17 +79,24 @@ static void learn(u8 *bits, u8 p) { bits[p >> 3] |= (u8)(0x80 >> (p & 7)); }
 #include "reward_prepare.inc"
 #endif
 
+// One more of an item for the bag; at 99 owned (worn included), a quarter of its price.
+static void bag_gain(u8 item)
+{
+    u32 m;
+    if(save_owned_count(&save,item)<99){save.inv[item]++;return;}
+    if(!flow_bank)return;
+    m=qlong(save.money)+(qword(qpart(flow_bank,Q_PRICES)+2*item)>>2);
+    qput(save.money,m>99999999UL?99999999UL:m);
+}
+
 static void save_rewards(void)
 {
     u32 money=qlong(save.money)+st.reward_base+st.reward_bonus;
     u8 i;
-    for(i=0;i<st.reward_n;i++) {
-        u8 item=st.reward_items[i];u16 count=save_owned_count(&save,item);
-        if(count>=99)money+=qword(qpart(flow_bank,Q_PRICES)+2*item);
-        else save.inv[item]++;
-    }
     if(money>99999999UL)money=99999999UL;
-    qput(save.money,money);save.flow=4;save.deploy_n=0;
+    qput(save.money,money);
+    for(i=0;i<st.reward_n;i++)bag_gain(st.reward_items[i]);
+    save.flow=4;save.deploy_n=0;
     memset(save.deploy_battle,0,sizeof save.deploy_battle);
 }
 
@@ -134,7 +141,13 @@ static void party_update(void)
             if(u->allegiance&ALLEGIANCE_INVITED)*l=1;
             continue;
         }
-        if(slot>=save.n||DC_OBJ(u->dc))*l=1;
+        if(slot>=save.n||DC_OBJ(u->dc)) {
+            // a crystal, taken or not, leaves its gear to the party; a chest and a deserter
+            // (bf_send_away: still on the field) nothing
+            if(slot<save.n&&(u->dc==DC_CRYSTAL||(u->dc==DC_GONE&&u->x==0xFF)))
+                for(k=0;k<EQ_N;k++)if(u->eq[k]!=0xFF&&u->eq[k])bag_gain(u->eq[k]);
+            *l=1;
+        }
         else {save_unit_progress(&save.unit[slot],u,i,slot);share_apply(&save.unit[slot],i);}
     }
     for (k = 0; k < save.n; k++) {
@@ -189,6 +202,10 @@ static void save_new_unit(SaveUnit *s,Unit *u,u8 i,u8 slot)
     for (k = 0; k < NRSM_PRE; k++) if (u->rsm & (1 << k)) learn(s->learned[0], rsm[k]);
     if (u->rsm & 0x80) learn(s->learned[0], rsm[NRSM_PRE]);
     if(!W->guest_key[i])learn(s->learned[1], (u8)CD(EQUIP_CHANGE_POS));
+    if(u->set2)for(c=0;c<CAREER_N;c++)if(job_sets[0x4A+c]==u->set2) {   // the Secondary command he was drawn with
+        s->secondary=u->set2;
+        for(k=0;k<SET_N;k++)if(u->learned2&(1U<<k))learn(s->learned[c],k);
+    }
 }
 static void guests_update(void)
 {
@@ -224,18 +241,8 @@ static void save_party(void)
         share_apply(s,i);
     }
     for (k = 0; k < BAG_MAX; k++) save.inv[0xF0 + k] = st.bag[k];
-    for (k = 0; k < st.nfound; k++) {
-        u8 *n = &save.inv[items[st.found[k]].id];
-        if (*n < 99) ++*n;
-    }
-    for (k = 0; k < st.nstolen; k++) {      // steals: at 99 owned (worn included), price / 4 gil
-        u8 item = items[st.stolen[k]].id; u16 count = save_owned_count(&save,item);
-        if (count < 99) save.inv[item]++;
-        else if (flow_bank) {
-            u32 m = qlong(save.money) + (qword(qpart(flow_bank, Q_PRICES) + 2 * item) >> 2);
-            qput(save.money, m > 99999999UL ? 99999999UL : m);
-        }
-    }
+    for (k = 0; k < st.nfound + st.nstolen; k++)    // chests and steals
+        bag_gain(items[k < st.nfound ? st.found[k] : st.stolen[k - st.nfound]].id);
 }
 
 static void save_campaign(void)
@@ -325,13 +332,12 @@ static void saved_unit_load(u8 i,const SaveUnit *s,u8 slot)
     u->set2 = 0; u->learned2 = 0;
     {
         u8 want = s->secondary, c2;
-        if (want && want != u->set) for (c2 = 0; c2 < CAREER_N; c2++)
-            if (job_sets[0x4A + c2] == want) {
-                u->set2 = want;
-                for (k = 0; k < SET_N; k++)
-                    if (s->learned[c2][k >> 3] & (0x80 >> (k & 7))) u->learned2 |= (LearnBits)(1U << k);
-                break;
-            }
+        if (want && want != u->set) {
+            for (c2 = CAREER_N; --c2 && job_sets[0x4A + c2] != want;);   // 0: the Squire's, Ramza's own Guts too
+            u->set2 = want;
+            for (k = 0; k < SET_N; k++)
+                if (s->learned[c2][k >> 3] & (0x80 >> (k & 7))) u->learned2 |= (LearnBits)(1U << k);
+        }
     }
     u->defend = (u16)(s->support[0] << 8 | s->support[1]) == CD(DEFEND_ID);
     st.reaction[i]=(u16)(s->reaction[0]<<8|s->reaction[1]);
@@ -418,10 +424,11 @@ static u8 scenario_prepare(u8 n)
 #ifndef FFT_MODULE                             // (modules: scenario_load.inc scen_party)
     const UnitDef *source=unit_defs;UnitDef defs[UNIT_CAPACITY];const u8 *who[FIELD_SLOTS];
     if(ROAD_BATTLE){save_view_load();field_draw(defs,who);unit_defs=defs;}
+    else if(CD(PARTY)&16){save_view_load();party_levels(defs);unit_defs=defs;}
 #endif
     battle_units();
 #ifndef FFT_MODULE
-    if(ROAD_BATTLE){unit_defs=source;field_done(who);}
+    unit_defs=source;if(ROAD_BATTLE)field_done(who);
 #endif
     for(i=0;i<NBAG;i++)st.bag[BAG_SLOT(i)]=bag_init[i];
     funds_load();

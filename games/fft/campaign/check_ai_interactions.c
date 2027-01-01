@@ -48,6 +48,11 @@ static void clock_profiles(void)
 static void prepare_plan(AbId ab)
 {
     u8 i=0;State before=st;u32 seed=rng32;st.act=U_RAMZA;
+#ifdef FFT_MODULES
+    mod_call(MOD_AI_PREP,3,0);
+#else
+    ai_profiles();
+#endif
     W->ai_weapon_left=(u16)1<<(ab==NO_ABIL?0:ab-0x195);W->ai_weapon_at=0;
     while(W->ai_weapon_left&&i++<8){
         ZB(61);
@@ -77,8 +82,8 @@ static void weapon_plans(void)
     s16 value;Unit *a,*t;u16 hp;
     // Plain attacks add no hidden utility; drain values its actor, including Undead reversal.
     CHECK(bonus(19,255,0,0,0,999,NO_ABIL),0);
-    CHECK(bonus(61,255,0,0,0,999,NO_ABIL)>0,1);
-    CHECK(bonus(61,SID_UNDEAD,0,0,1,500,NO_ABIL)<0,1);
+    CHECK(bonus(23,255,0,0,0,999,NO_ABIL)>0,1);
+    CHECK(bonus(23,SID_UNDEAD,0,0,1,500,NO_ABIL)<0,1);
     // Conditional poison is useful against an enemy, harmful on a friend, and
     // absent when immunity, an innate copy, a lethal hit or Golem prevents it.
     value=bonus(55,255,0,0,0,999,NO_ABIL);CHECK(value>0,1);
@@ -96,17 +101,17 @@ static void weapon_plans(void)
     prepare_plan(NO_ABIL);CHECK(W->ai_weapon_bonus[0][10],0);
     st.affinity[10][1]=0;st.affinity[10][0]=128;prepare_plan(NO_ABIL);CHECK(W->ai_weapon_bonus[0][10]<0,1);
     // Cache rows include Charge's own power, not just the ordinary amount.
-    combat_arena();a=&st.unit[U_RAMZA];a->eq[EQ_WEAPON]=61;a->hp=100;prepare_plan(NO_ABIL);hp=W->ai_weapon_bonus[0][10];
+    combat_arena();a=&st.unit[U_RAMZA];a->eq[EQ_WEAPON]=23;a->hp=100;prepare_plan(NO_ABIL);hp=W->ai_weapon_bonus[0][10];
     prepare_plan(406);CHECK(W->ai_weapon_bonus[1][10]>=hp,1);
     // Dual weapons include the second hand only while target and actor survive.
-    combat_arena();a=&st.unit[U_RAMZA];a->eq[EQ_WEAPON]=19;a->eq[EQ_SHIELD]=61;st.support[U_RAMZA]=SUPPORT_TWO_SWORDS;a->hp=100;
+    combat_arena();a=&st.unit[U_RAMZA];a->eq[EQ_WEAPON]=19;a->eq[EQ_SHIELD]=23;st.support[U_RAMZA]=SUPPORT_TWO_SWORDS;a->hp=100;
     prepare_plan(NO_ABIL);CHECK(W->ai_weapon_bonus[0][10]>0,1);
 }
 static void planner_choice(void)
 {
     u16 i;Unit *a,*t;u8 ready;
     // The actual planner still has to choose a legal hit. Preview/cache setup is pure RNG.
-    combat_arena();a=&st.unit[10];t=&st.unit[U_RAMZA];a->eq[EQ_WEAPON]=61;a->move=0;a->hp=100;a->learned=0;
+    combat_arena();a=&st.unit[10];t=&st.unit[U_RAMZA];a->eq[EQ_WEAPON]=23;a->move=0;a->hp=100;a->learned=0;
     st.act=10;st.ai=AI_THINK;st.acted=st.moved=0;W->ai_k=0;
     for(i=0,ready=0;i<1000&&!ready;i++)ready=ai_think();
     CHECK(ready,1);CHECK(st.ai_ab,NO_ABIL);CHECK(st.ai_tgt,UNIT_CELL(t));

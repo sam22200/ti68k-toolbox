@@ -39,6 +39,7 @@ import sky_openings
 import story_text
 import chapter_census
 import surface_data
+import unit_draws
 import units
 
 HERE = Path(__file__).resolve().parents[1]
@@ -56,7 +57,8 @@ NAMED = {4: 'DELITA', 7: 'ALGUS', 0x20: 'WIEGRAF'}      # ENTD id: his body (uni
 TYPE_MONSTER = 3
 FIELD_SLOTS = 6                                 # unit_setup.inc: the tiles of a random formation
 WLD_BASE, RANDOM_PTR = 0x80067000, 0x80096a40   # WLDCORE.BIN, its random battles' table
-DRAWN = 0xFFFF                                  # UnitDef.learned: its abilities are drawn
+DRAWN = 0xFFFF                                  # UnitDef.learned: its abilities are drawn, with 100 JP
+JOB_NEEDS, JP_LEVELS = 0x800660c4, 0x80066182   # job levels each job asks for (nibbles); JP of a job level
 
 
 def encounters():
@@ -200,7 +202,7 @@ def body_of(rec, names):
 
 def candidates(d, rec, level, never=()):
     """Per UnitDef slot, its item, or the two the draw chooses between (255: none);
-    `never`: the encounter's "never", the items left out where the source draws from three."""
+    `never`: the encounter's "never", which of three candidates goes to the extras (third())."""
     if rec[10] >= 94:                               # a monster wears nothing
         return bytes((255,)) * 10
     out = bytearray()
@@ -217,6 +219,35 @@ def candidates(d, rec, level, never=()):
     return out
 
 
+def third(d, rec, never):
+    """(slot, item) of the third candidate of the slots the source draws among three."""
+    if rec[10] >= 94:
+        return []
+    out = []
+    for k, cat in enumerate((0x20, 0x10, 0x08, 0x80, 0x40)):
+        items = d.candidates(rec[10], rec[3], cat) if rec[18 + k] == battle.RANDOM else []
+        if len(items) > 2:
+            out += [(k, i) for i in items if i in never]
+    return out
+
+
+def drawn_with(d, rec):
+    """UnitDef.learned of a unit whose abilities are drawn: DRAWN less its job's JP over 100, in
+    fifties (fft.c DEF_DRAW_JP). The JP are those of its level in that job (main_unit_calculate_
+    abilities): the record's for the job it unlocks, what that one asks for elsewhere, else 1."""
+    own = rec[10] - 0x4A if rec[10] >= 0x4A else 0      # a story character's: the base job's
+    top = rec[8]
+    if top == own:
+        level = rec[9] & 15
+    else:
+        need = d.at(JOB_NEEDS + 10 * (top - 1), 10)[own // 2] if top else 0
+        level = need & 15 if own & 1 else need >> 4
+    jp = struct.unpack('<9H', d.at(JP_LEVELS, 18))[max(level, 1)]
+    step, rest = divmod(jp - 100, 50)
+    assert not rest and step < 64
+    return DRAWN - step
+
+
 def unit(d, rec, names, place, never=()):
     """A guest's or an enemy's 28-byte UnitDef from its ENTD record."""
     job, monster = rec[10], rec[10] >= 94
@@ -227,11 +258,14 @@ def unit(d, rec, names, place, never=()):
     job_set = d.job(job)['set'] if rec[0x1d] in (0, battle.NONE) else rec[0x1d]
     known = sum(1 << k for k, a in enumerate(d.skillset(job_set)) if a)
     # a monster knows its own techniques (the first three of its set), nothing is drawn
-    learned, draw = (known & 7, 0) if monster else (DRAWN, known)
+    learned, draw = (known & 7, 0) if monster else (drawn_with(d, rec), known)
+    if not monster and rec[0x1d] not in (0, battle.NONE):
+        learned, draw = known, 0    # a set of its own (Wiegraf): known whole (main_unit_calculate_abilities)
+        assert known <= DRAWN - 64
     x, z, face = place or (rec[25], rec[26], rec[27] & 3)
     team = battle.TEAM_ENEMY if (rec[24] >> 4 & 3) == 1 else battle.TEAM_GUEST
     kind = TYPE_MONSTER if monster else battle.T_MALE if rec[1] & 0x80 else battle.T_FEMALE
-    level = 1 if rec[3] == 254 else rec[3]          # 254: the party's; a guest restored has his own
+    level = 1 if rec[3] == 254 else rec[3]          # 254: the party's (unit_extra.inc)
     out = bytes((body_of(rec, names), job, kind, level, drawn(rec[6]), drawn(rec[7]))) + struct.pack('>H', day)
     out += bytes((x, z, battle.FACE[face], team)) + candidates(d, rec, level, never) + bytes((job_set, battle.reaction_code(rec)))
     return out + struct.pack('>2H', learned, draw)
@@ -312,9 +346,12 @@ def descriptor(e, raw, d, limit, turns=(), skies=()):
     put('GEN_BASE', bytes(body[get('GEN_BASE'):][:15]) + bytes(base))
     put('GEN_VAR', bytes(body[get('GEN_VAR'):][:15]) + bytes(var))
     put('UNIT_DEFS', b''.join(defs) + behind)
-    put('UNIT_REWARDS', b''.join(spoils))
+    extra = b'' if 'formations' in e else unit_draws.block(
+        d, [r for _, r in source] + [None] * limit, ramza_at, [records[s] for s in e.get('left', ())],
+        [(i, k, item) for i, (_, r) in enumerate(source) for k, item in third(d, r, e.get('never', ()))])
+    put('UNIT_REWARDS', b''.join(spoils) + extra)
     put('MAP_SCRIPT', script(e, turns, skies) if 'script' in e else 0)
-    for name, value in dict(UNIT_COUNT=len(defs), RAMZA=ramza_at, PARTY=1 | 2 | 4 | (8 if behind else 0), WON=e.get('won', 0),
+    for name, value in dict(UNIT_COUNT=len(defs), RAMZA=ramza_at, PARTY=1 | 2 | 4 | (8 if behind else 0) | (16 if extra else 0), WON=e.get('won', 0),
                             LOCATION=e['location'], START=0, UNIT_RAW=0, UNIT_NAMES=0).items():
         put(name, value)
     return bytes(body)

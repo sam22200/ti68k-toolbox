@@ -22,7 +22,8 @@ static const char *const automatic[3] = { "Manual", "This unit", "All allies" };
     u8 k = W->win_n - 2, n = 0, m = W->win_k[0], c = C_BLACK;
     const Unit *u = &st.unit[W->win_k[2]];
     if (m == M_QUIT) {
-        n = put_s(s, 0, k == 0 ? "Quit?" : k == 1 ? "Yes" : "No");
+        if (st.back == M_PICK) n = put_s(s, 0, k == 0 ? "Take what?" : k == 1 ? "HP MP full" : "Abilities");
+        else n = put_s(s, 0, k == 0 ? "Quit?" : k == 1 ? "Yes" : "No");
     } else if (m == M_ORDER) {                     // the next turns, the active unit first,
         u8 e = (u8)(k + (u8)W->win_k[1]), code = st.turns[k];   // numbered as the source numbers
         const Unit *t = &st.unit[code & 0x7F];     // them; enemies in dark grey, and marked
@@ -82,7 +83,7 @@ static const char *const automatic[3] = { "Manual", "This unit", "All allies" };
         }else if(st.pick==254&&(u16)(st.abil-493)<4U){n=put_s(s,0,st.abil==493?"HP+":st.abil==494?"MP+":st.abil==495?"EXP+":"JP+");n=put_n(s,n,st.dmg);}
         else
 #endif
-        if (st.pick == PICK_TAUGHT) n = put_s(s, 0, "HP MP full, learned");
+        if (st.pick == PICK_TAUGHT) n = put_s(s, 0, "Abilities learned");
         else if (st.pick == 0xFF) n = put_s(s, 0, "HP MP full");
         else { n = put_s(s, 0, "Got "); n = put_s(s, n, items[st.pick].name); }
     }

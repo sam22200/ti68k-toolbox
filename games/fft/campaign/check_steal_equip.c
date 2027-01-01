@@ -88,12 +88,27 @@ static u8 plan(u8 who)
     while(!ai_think()&&++steps<2048){}
     return steps<2048;
 }
+// The AI's rank of a steal (255: none) against a target wearing gear row g with that many HP.
+static u8 steal_rank(AbId ab,u8 g,u16 hp,s16 *pri,u8 *hit)
+{
+    u8 k;Unit *t;
+    prepare_steal(ab);t=&st.unit[10];wear(t,g);t->hp=hp;CHECK(plan(U_RAMZA),1);
+    for(k=0;k<W->ai_n;k++)if(W->ai_rank[k].ab==ab){*pri=W->ai_rank[k].pri;*hit=W->ai_rank[k].hit;return k;}
+    return 255;
+}
 static void steal_ai(void)
 {
-    u8 k,found=0;
-    prepare_steal(0x71);wear(&st.unit[10],0);CHECK(plan(U_RAMZA),1);
-    for(k=0;k<W->ai_n;k++)if(W->ai_rank[k].ab==0x71)found=1;
-    CHECK(found,0);   // conservative AI policy for steals
+    AbId ab;s16 pri;u8 hit,k;
+    for(ab=0x6e;ab<=0x72;ab++){
+        // An item worn is worth 51 (source), whatever its bonuses; the hit chance is the forecast's.
+        k=steal_rank(ab,0,999,&pri,&hit);CHECK(k!=255,1);
+        if(k==255)continue;
+        CHECK(pri,AI_WORN+W->ai_gain[W->ai_rank[k].o]);CHECK(hit>0&&hit<=100,1);
+        CHECK(steal_rank(ab,1,999,&pri,&hit),255);               // nothing worn there
+        st.support[10]=0;
+    }
+    // Gil and EXP have no "usable by the AI" flag in the source: still never chosen.
+    for(ab=0x6c;ab<=0x73;ab+=7)CHECK(steal_rank(ab,0,999,&pri,&hit),255);
 }
 static void steal_trials(void){profiles();steal_production();steal_ai();}
 #ifndef __m68k__

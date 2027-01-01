@@ -108,9 +108,10 @@ static void eligibility_and_ai(void)
         CHECK(st.unit[U_RAMZA].mp,0);
         prepare_buff(ab);change(U_RAMZA,SID_SILENCE);CHECK(cast_order(U_RAMZA,10,ab,1),0);
         prepare_buff(ab);st.moved=1;W->ai_k=0;steps=0;
+        st.unit[10].hp=400;           // (most of them are for a unit already hurt)
         while(!ai_think()&&++steps<2048){}CHECK(steps<2048,1);found=0;
         for(k=0;k<W->ai_n;k++)if(W->ai_rank[k].ab==ab)found=1;
-        CHECK(found,1);CHECK(st.unit[U_RAMZA].mp,999);CHECK(st.unit[10].hp,999);
+        CHECK(found,1);CHECK(st.unit[U_RAMZA].mp,999);CHECK(st.unit[10].hp,400);
     }
 }
 static void reflected_status(void)

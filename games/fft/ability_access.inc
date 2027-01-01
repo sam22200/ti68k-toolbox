@@ -16,8 +16,6 @@ u8 can_use(u8 who, AbId ab)
     }
     if(ab>=512)return throw_available(who,ab);
     if(st.unit[who].set==21||st.unit[who].set2==21)return math_available(who,ab);
-    // Other dual weapon-skill families still require their own source fixtures.
-    if(hand_count(who)==2&&(abilities[ab].flags&AF_WEAPON)&&!(abilities[ab].flags&AF_CHARGE))return 0;
     if((abilities[ab].formula==0x24||draw_out_formula(abilities[ab].formula))&&magic_heal(who,who,ab,4)!=ab)return 0;
 #endif
     return !(abilities[ab].flags & AF_ITEM) ||

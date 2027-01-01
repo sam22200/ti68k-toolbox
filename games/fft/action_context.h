@@ -58,6 +58,7 @@ static u8 core_action_return(CoreAction *c)
 static u8 core_action_close(CoreAction *c)
 {
     if((c->phase!=CTX_IMPACT&&c->phase!=CTX_DRAIN)||c->pending||c->left)return 0;
+    memset(c->reaction,0,sizeof c->reaction);      // nobody has answered the next one
     c->phase=CTX_IDLE;return 1;
 }
 // Source PREVENT_REACTION set, built by main_status_init_check_data. Don't Act

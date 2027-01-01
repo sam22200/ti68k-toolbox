@@ -340,6 +340,47 @@ static void check_away_compaction(void)
     remove("ffsave.sav");
 }
 
+static void kill_knight(Unit *o)        // a Knight knowing his eight breaks, turned to a crystal
+{
+    u8 i=(u8)(o-st.unit);
+    o->hp=0;o->dc=DC_CRYSTAL;o->x=3;o->job=0x4C;o->set=job_sets[0x4C];o->set2=o->sq_learned=0;o->learned=0xFF;
+    o->gfx=255;st.reaction[i]=st.support[i]=st.movement[i]=0;
+}
+// A crystal: full HP and MP, or what the dead unit knew that passes its learn rate (crystal.inc).
+static void check_crystals(void)
+{
+    Unit *u=&st.unit[U_RAMZA],*o=st.unit,*m;
+    SaveUnit *r=(SaveUnit *)&battle_save.view->unit[u->slot];
+    Save s;u8 k,n,gear,inv;
+    while(o->team!=TEAM_ENEMY)o++;
+    st.ai=AI_OFF;st.act=U_RAMZA;
+    r->tjp[0][0]=0;r->tjp[0][1]=100;                        // Knight still locked: nothing but the HP
+    kill_knight(o);u->hp=1;u->mp=0;pick_up(U_RAMZA,(u8)(o-st.unit));
+    assert(st.mode==M_PICK&&st.pick==0xFF&&u->hp==u->max_hp&&u->mp==u->max_mp&&o->dc==DC_GONE);
+    r->tjp[0][0]=2;                                         // Squire level 2 opens it
+    do{kill_knight(o);u->hp=1;u->mp=0;pick_up(U_RAMZA,(u8)(o-st.unit));}while(st.mode==M_PICK);
+    assert(st.mode==M_QUIT&&st.back==M_PICK&&u->hp==1&&battle_save.offered==1&&!battle_save.ncrystal);
+    st.quit=1;crystal_answer();
+    assert(st.mode==M_PICK&&st.pick==PICK_TAUGHT&&u->hp==1&&!u->mp&&battle_save.ncrystal==1&&!battle_save.offered);
+    assert(battle_save.crystal[0][0]==U_RAMZA&&battle_save.crystal[0][1]==2&&battle_save.crystal[0][2]&&!battle_save.crystal[0][3]);
+    for(k=0;k<40;k++) {                                     // never twice the same ability, and the HP are the other answer
+        kill_knight(o);pick_up(U_RAMZA,(u8)(o-st.unit));
+        if(st.mode!=M_QUIT)continue;
+        assert(!(battle_save.crystal[1][2]&battle_save.crystal[0][2]));
+        u->hp=1;st.quit=0;crystal_answer();assert(st.pick==0xFF&&u->hp==u->max_hp&&battle_save.ncrystal==1);
+    }
+    kill_knight(o);st.ai=AI_MOVE;u->hp=1;pick_up(U_RAMZA,(u8)(o-st.unit));st.ai=AI_OFF;   // the AI only heals
+    assert(st.mode==M_PICK&&st.pick==0xFF&&u->hp==u->max_hp);
+    kill_knight(o);o->job=94;pick_up(U_RAMZA,(u8)(o-st.unit));assert(st.mode==M_PICK&&st.pick==0xFF);      // people only
+    // the victory writes it; and a member lost as a crystal leaves his gear, as a chest nothing
+    for(m=st.unit;m->team!=TEAM_PLAYER||m==u||m->eq[EQ_WEAPON]==0xFF;m++);
+    gear=m->eq[EQ_WEAPON];assert(rt_load(SAVE_NAME,&s,sizeof s));n=s.n;inv=battle_save.inv[gear];
+    m->hp=0;m->dc=DC_CRYSTAL;save_campaign();assert(rt_load(SAVE_NAME,&s,sizeof s));
+    assert(s.n==n-1&&s.inv[gear]==inv+1&&s.unit[0].learned[2][0]);
+    for(m=st.unit;m->team!=TEAM_PLAYER||m==u||m->slot>=s.n||m->eq[EQ_WEAPON]!=gear;m++)assert(m<st.unit+NUNIT);
+    m->hp=0;m->dc=DC_CHEST;save_campaign();assert(rt_load(SAVE_NAME,&s,sizeof s));assert(s.n==n-2&&s.inv[gear]==inv+1);
+}
+
 int main(void)
 {
     u8 i,before,id;Save s;
@@ -353,30 +394,6 @@ int main(void)
     check_recruits();
     check_dismissals();
     remove("ffsave.sav");
-    // A crystal teaches EVERY ability it lists, not only the one picked, and only
-    // for a skill set the taker has held: a set it never unlocked is the job FFT
-    // refuses to teach from. It restores HP and MP either way (loot.inc).
-    {
-        Unit *a,*b;LearnBits had;u8 set0;
-        sw_init(61);assert(sw_step(0));
-        a=&st.unit[U_RAMZA];b=&st.unit[1];
-        set0=a->set;
-        b->hp=0;b->dc=DC_CRYSTAL;b->set=set0;b->learned=(LearnBits)~a->learned;
-        had=a->learned;a->hp=1;a->mp=0;
-        pick_up(U_RAMZA,1);
-        assert(st.pick==PICK_TAUGHT);
-        assert(a->learned==(LearnBits)(had|(LearnBits)~had));   // all of them at once
-        assert(a->hp==a->max_hp&&a->mp==a->max_mp);
-        b->hp=0;b->dc=DC_CRYSTAL;b->set=(u8)(set0+1);           // a set never held
-        b->learned=(LearnBits)~a->learned;had=a->learned;a->hp=1;
-        pick_up(U_RAMZA,1);
-        assert(st.pick==0xFF&&a->learned==had&&a->hp==a->max_hp);
-        // "only humans can transfer abilities via crystal" (guide [6.1])
-        b->hp=0;b->dc=DC_CRYSTAL;b->set=set0;b->job=94;          // the first monster job
-        b->learned=(LearnBits)~a->learned;had=a->learned;a->hp=1;
-        pick_up(U_RAMZA,1);
-        assert(st.pick==0xFF&&a->learned==had&&a->hp==a->max_hp);
-    }
     remove("ffsave.sav");
     sw_init(61);assert(sw_step(0));
     st.unit[1].hp=0;st.unit[1].dc=DC_CHEST;
@@ -418,6 +435,7 @@ int main(void)
         {Save s1,s2;assert(rt_load(SAVE_NAME,&s1,sizeof s1));
          st.unit[U_RAMZA].level++;save_campaign();assert(rt_load(SAVE_NAME,&s2,sizeof s2));
          assert(s2.n==s1.n&&s2.unit[0].level==s1.unit[0].level+1&&!memcmp(s2.unit[1].jp,s1.unit[1].jp,sizeof s1.unit[1].jp));}
+        check_crystals();
     }
     remove("ffsave.sav");
     puts("Gariland: KO counters 3..0 survive both save paths; crystals teach their abilities;\n          crystals/chests/gone leave; undeployed records and stats survive;\n          Brave/Faith warn and send away on both save paths");

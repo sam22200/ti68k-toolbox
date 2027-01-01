@@ -48,7 +48,7 @@ call (the previous note here incorrectly inferred evasion from that call).
   Dead is inflicted (return 3: the Brave +1 below 10 is skipped). Undead only
   loses the status and continues the upkeep. The timer is set at infliction
   from the status rules and an existing counter is kept (`core_status_timer_set`).
-- Native: `status_upkeep` (FORMULA15, end of turn, before Brave +1) runs the
+- Native: `status_turn_upkeep` (STATUS 14, as the turn opens, with Brave +1; 2027-01-01) runs the
   same countdown; expiry uses the ordinary HP KO lifecycle (`status_knockout`,
   Dead's cancellation row). No resident bytes; FORMULA image 8142.
 - Observed: the source upkeep draws one `rand()` per living unit's turn; the

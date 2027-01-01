@@ -7,8 +7,8 @@
 // candidate never evicts its executing overlay. RNG stays in the caller.
 #ifdef FFT_CHAPTER
 #include "charge_math.inc"
-#if !defined(FFT_MODULE) || MOD_PART(MOD_FORMULA) || MOD_PART(MOD_NUMBERS) || MOD_PART(MOD_COMMAND) || MOD_PART(MOD_COMBAT)
-#include "equip_break.inc"    // forecasts and COMMAND only: ACTION commits, the AI never chooses breaks
+#if !defined(FFT_MODULE) || MOD_PART(MOD_FORMULA) || MOD_PART(MOD_NUMBERS) || MOD_PART(MOD_COMMAND) || MOD_PART(MOD_COMBAT) || MOD_PART(MOD_AI)
+#include "equip_break.inc"    // ACTION commits; the AI chooses steals, never breaks
 #endif
 #endif
 FFT_FORMULA_FN u16 skill_amount(u8 a, u8 t, AbId ab, u16 r);   // Steal Exp: nothing to steal, no hit
@@ -17,25 +17,25 @@ FFT_FORMULA_FN u16 skill_amount(u8 a, u8 t, AbId ab, u16 r);   // Steal Exp: not
 static u8 skill_effect_hit(u8 a, u8 t, AbId ab)
 {
 #ifdef FFT_CHAPTER
-    if (ab >= NABIL || abilities[ab].kind == 255 || !unit_can_act(&st.unit[a]) || status_blocks_skill(st.unit[a].status,ab,st.unit[a].set)) return 0;
+    if (ab >= NABIL || abilities[ab].kind == 255 || !unit_can_act(&st.unit[a]) || ((st.unit[a].status&ST_SILENCE)&&skill_cost(a,ab|SKILL_SILENT))) return 0;
 #endif
     const Ability *b = &abilities[ab];
     const Unit *ut = &st.unit[t];
 #ifdef FFT_CHAPTER
     if(b->kind==AB_THROW_SELECTOR)return 0;
     if(unit_airborne(ut))return 0;
-    if(jump_ability(ab))return magic_target(t)==MAGIC_VALID?100:0;
+    if(jump_ability(ab))return magic_target(t)==MAGIC_VALID?magic_hit(a,t,ab,0):0;
     if(restore_ability(ab))return restore_applicable(t,ab)?100:0;
     if(b->kind==AB_CLEANSE&&b->formula==0x38)return magic_applicable(t,ab)&&magic_heal(a,t,ab,0)?100:0;
     if(b->formula==14&&!(core_status_current(&ut->statuses,0)&16)&&!magic_heal(a,t,ab,3))return 0;
     if(magic_formula(b->formula)||(b->formula==0x31&&b->element))return magic_applicable(t,ab)&&skill_kind(a,t,ab)!=AB_NULL&&
         (!magic_status_formula(b->formula)||magic_heal(a,t,ab,0))?magic_hit(a,t,ab,0):0;
 #endif
-#if defined(FFT_BATTLE) && (!defined(FFT_MODULE) || MOD_PART(MOD_FORMULA) || MOD_PART(MOD_NUMBERS))   // forecasts only
+#if defined(FFT_BATTLE) && (!defined(FFT_MODULE) || MOD_PART(MOD_FORMULA) || MOD_PART(MOD_NUMBERS) || MOD_PART(MOD_AI))   // forecasts and the AI
     if ((u8)(b->formula - 0x25) <= 1) { // equipment: nothing to break, the Attack's (nothing to
         u16 c, h = magic_hit(a,t,ab,0);     // steal: 0); Maintenance: 0
         if (equip_break_slot(ut, ab) == 255) return b->formula == 0x25 ? (u8)h : 0;
-        if (st.support[t] == SUPPORT_MAINTENANCE) return 0;
+        if (unit_support(t,SUPPORT_MAINTENANCE)) return 0;
         c = equip_break_percent(a, t, ab);
         return (u8)(c >= 100 ? h : h * c / 100);
     }

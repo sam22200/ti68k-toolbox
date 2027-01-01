@@ -1,7 +1,7 @@
 // Cold result capture, before presentation hides the enemies.
 static void prepare_rewards(void)
 {
-    u8 i;u16 levels=0,modifiers=0;
+    u8 i;u16 levels=(u16)st.reward_base,modifiers=0;   // (the enemies an event removed: unit_extra.inc)
     if(st.reward_ready||!flow_bank)return;
     st.reward_n=0;st.reward_base=st.reward_bonus=0;
     // Result fields are captured before presentation hides enemies. A KO body, a crystal or a

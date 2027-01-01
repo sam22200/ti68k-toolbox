@@ -136,6 +136,7 @@ first heading is its entry here, so make it say what the file is for.
 - [MONSTER_KO.md](campaign/MONSTER_KO.md) -- Source-specific monster KO poses (2026-11-13)
 - [MONSTER_STATUS_STRIKES.md](campaign/MONSTER_STATUS_STRIKES.md) -- Monster status strikes (formula 0x50, evadeable)
 - [OBJECTIVES.md](campaign/OBJECTIVES.md) -- Named-target and protection objectives
+- [ORIGINAL_RULES.md](campaign/ORIGINAL_RULES.md) -- The original's rules, read against the decompilation (2027-01-01)
 - [PACK1_INVENTORY.md](campaign/PACK1_INVENTORY.md) -- Chapter I as one pack: the measured inventory (2026-11-25)
 - [PORT_LIMITS.md](campaign/PORT_LIMITS.md) -- Accepted reduced TI core envelope
 - [PROPOSITIONS.md](campaign/PROPOSITIONS.md) -- Propositions: source study and worker-picker review

@@ -111,8 +111,8 @@ What that changed, and what it still asks for:
   Faith, level and sign; Hire is the only answer that spends the gil. The name
   comes from `ffcp`, the campaign's own generic-name bank. **Ask name again**
   is the menu's fourth row and draws another, never one the party already
-  wears, and **Change name** opens a picker over the party and does the same
-  for a member who is not Ramza.
+  wears, and **Change name** opens a picker over the party's monsters and does the
+  same: the source's office lists them alone (`world_formation_rebuild_unit_list`).
 
   What is *not* built is entry letter by letter. `SaveUnit` carries a generic
   name **index**, not a string: free text would need a name per slot in the

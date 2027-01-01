@@ -10,9 +10,9 @@ one at a time, exactly as `MOD_SAVE_READER` (28) already did:
 
 | image | bytes |
 |---|---|
-| `MOD_COMPANION` 27, maths + `window_blit` | 9,412 |
+| `MOD_COMPANION` 27, maths (with `weapon_amount`, op 247) + `window_blit` | 9,294 |
 | `MOD_BODY` 17, the wide monster bodies + `window_blit` | 7,928 |
-| `MOD_SAVE_READER` 28, cold Save reads | 3,576 |
+| `MOD_SAVE_READER` 28, cold Save reads, the push (`knockback`, op 246) | 4,890 |
 
 `FFT_CORE_COMPANION_MAX` is the LARGER and no longer the sum: 12,816 -> 9,512
 (9,512 and not 9,412 because the block is also the combat effects' pool block 0,

@@ -1186,6 +1186,10 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   units (3: a 1.5-level rise), not 2 x Jump. With these the two ranges are exact (0 tiles off of
   150 each) and the AI's turns end on the original's tile 125 times in 136 (73 with the old
   rule: canals, trees and chimneys blocked).
+- TRIED AND REFUSED (2027-01-01): a walked step charged for the tile entered (2 into water, 1
+  out), as the same functions read at first sight. 3 tiles off on the two ranges, and the AI
+  makes the original's choice 127 times in 136 instead of 129: the measure stands, whatever the
+  reading. `test_fft.c` (`test_reach`, `test_ai`) holds both.
 - TARGET (`edges`, `spread_start`, `spread_go`, `compute_reach`, `make_path`): those rules for the
   player's units and the AI; the AI's spread from its focus uses the code's cost (the tile it
   spreads from: from the focus outwards, so a step out of water costs 2), which matched more of

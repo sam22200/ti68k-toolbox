@@ -1,6 +1,9 @@
 #if defined(FFT_CHAPTER) && !defined(FFT_MODULE)
 #include "direct_skill.h"
 #endif
+#ifdef FFT_CHAPTER
+#include "break_roll.inc"
+#endif
 static u8 command_effect(u8 a,u8 t,AbId ab)
 {
     const Ability *b=&abilities[ab];
@@ -52,7 +55,7 @@ static u8 command_effect(u8 a,u8 t,AbId ab)
         return 1;
     }
     if(jump_ability(ab)){
-        st.hit=magic_target(t)==MAGIC_VALID;
+        st.hit=magic_target(t)==MAGIC_VALID&&magic_hit(a,t,ab,1);   // Blade Grasp, as an Attack
         if(st.hit)st.dmg=skill_amount(a,t,ab,0);
         return 1;
     }
@@ -66,14 +69,8 @@ static u8 command_effect(u8 a,u8 t,AbId ab)
     if(b->kind==AB_CLEANSE)st.effect_kind=AB_CLEANSE;
     if(b->formula==0x26&&equip_break_slot(&st.unit[t],ab)==255){st.hit=0;st.push_cell=3;return 1;}   // nothing to steal: forced failure
     if((u8)(b->formula-0x25)<=3||(u8)(b->formula-0x2b)<=1){
-        // Steal Exp, breaks: physical evasion, then the percent roll (none at 100), then the effect.
-        u16 c;st.hit=magic_hit(a,t,ab,1);if(!st.hit)return 1;
-        c=b->formula<=0x26?equip_break_percent(a,t,ab):charge_query(a,t,ab,0,0);
-        if(c<100&&(u16)((u32)rand15()*100>>15)>=c){st.hit=0;return 1;}
-        if(b->formula==0x2b){st.dmg=b->y;return 1;}            // a break: the stat loss (commit)
-        if(b->formula==0x2c){st.dmg=skill_amount(a,t,ab,0);return 1;}   // Magic Break: the MP lost
-        if(b->formula<=0x26){st.hit=st.support[t]!=SUPPORT_MAINTENANCE;st.dmg=equip_break_slot(&st.unit[t],ab);return 1;}
-        st.dmg=skill_amount(a,t,ab,0);st.hit=st.dmg!=0;return 1;
+        if(b->formula==0x25||b->formula>=0x2b){st.action.left=hand_count(a)-1;st.action.cell=UNIT_CELL(&st.unit[t]);}   // a break: once a hand
+        break_roll(a,t,ab);return 1;
     }
     if((u8)(b->formula-0x31)<=1){
         // Punch Art strikes: physical evasion, a 4% critical with knockback, then

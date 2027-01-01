@@ -90,12 +90,23 @@ static u8 plan(u8 who)
     while(!ai_think()&&++steps<2048){}
     return steps<2048;
 }
+// The AI's rank of a break (255: none) against a target wearing gear row g.
+static u8 break_rank(AbId ab,u8 g,s16 *pri)
+{
+    u8 k;prepare_gear_break(ab);wear(&st.unit[10],g);CHECK(plan(U_RAMZA),1);
+    for(k=0;k<W->ai_n;k++)if(W->ai_rank[k].ab==ab){*pri=W->ai_rank[k].pri;return k;}
+    return 255;
+}
 static void gear_ai(void)
 {
-    u8 k,found=0;
-    prepare_gear_break(0x8d);wear(&st.unit[10],0);CHECK(plan(U_RAMZA),1);
-    for(k=0;k<W->ai_n;k++)if(W->ai_rank[k].ab==0x8d)found=1;
-    CHECK(found,0);   // conservative AI policy for breaks
+    AbId ab;s16 pri;u8 k;
+    for(ab=0x8a;ab<=0x8d;ab++){
+        k=break_rank(ab,0,&pri);CHECK(k!=255,1);if(k==255)continue;      // an item worn: 51 (source)
+        CHECK(pri,AI_WORN+W->ai_gain[W->ai_rank[k].o]);
+        prepare_gear_break(ab);wear(&st.unit[10],0);st.support[10]=SUPPORT_MAINTENANCE;CHECK(plan(U_RAMZA),1);
+        for(k=0;k<W->ai_n;k++)CHECK(W->ai_rank[k].ab!=ab,1);             // Maintenance: no chance, not tried
+        st.support[10]=0;
+    }
 }
 static void gear_trials(void){profiles();gear_production();gear_ai();}
 #ifndef __m68k__

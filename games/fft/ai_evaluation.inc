@@ -43,6 +43,10 @@ static u8 ai_better(s16 pri, u8 hit, u8 o, const AiAct *e)
     return W->ai_prox[o] < W->ai_prox[e->o];
 }
 
+#ifdef FFT_CHAPTER
+// Praise, Accumulate, Yell: one time in two the source finds no use for them.
+static u8 __attribute__((unused)) ai_coin(AbId ab){return (ab==0x76||ab==0x92||ab==0x96)&&(rand15()&1);}
+#endif
 static void ai_insert(const AiAct *c)
 {
     AiAct *r = W->ai_rank;

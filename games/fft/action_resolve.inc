@@ -135,7 +135,7 @@ static u8 action_commit(void)
     }
 #ifdef FFT_CHAPTER
     if(kind==AB_DAMAGE&&st.action.phase==CTX_IMPACT&&st.golem[ut->team&1]&&
-       (st.abil==NO_ABIL||MONSTER_ATTACK(st.abil)||(abilities[st.abil].flags&AF_CHARGE))){
+       (st.abil==NO_ABIL||st.abil>=512||jump_ability(st.abil)||(abilities[st.abil].flags&AF_CHARGE))){
         u16 *g=&st.golem[ut->team&1];*g=st.dmg>=*g?0:*g-st.dmg;
         st.effect_kind=AB_GOLEM;st.push=0;return 0;   // whole hit absorbed: no HP, status or push
     }
@@ -150,7 +150,8 @@ static u8 action_commit(void)
         if(!redirected)ut->hp = action_hp(kind,ut->hp,ut->max_hp,st.dmg);
         if (st.push) {
 #ifdef FFT_CHAPTER
-            unit_place(ut,st.push_cell);
+            unit_place(ut,st.push_cell);           // pushed: its Charge is lost, a spell is kept
+            if(st.pending[st.tgt].state==DEFER_CHARGING){st.pending[st.tgt].state=DEFER_NONE;unit_status_action(ut,0);}
 #else
             ut->x=st.kx;ut->z=st.kz;
 #endif

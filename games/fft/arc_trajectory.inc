@@ -75,17 +75,15 @@ static u8 arc_target(u8 a,u8 t)
 }
 // One eligible projectile pair/update; cursor is origin*16+slot. Direct and arc
 // weapons accept only their intended recipient, never an intercepted shot.
-#include "weapon_reflect_origin.inc"
 static u8 projectile_cache(u8 flags)
 {
     u8 a=st.act,home=UNIT_CELL(&st.unit[a]),scans=64;u16 c;u8 t;
     while(W->ai_melee_at<(MAP_N<<4)&&scans--){
         c=W->ai_melee_at>>4;t=W->ai_melee_at++&15;
-        if(!t){W->ai_melee_mask[c]=0;memset(W->ai_reflect[c],0,7);}
+        if(!t)W->ai_melee_mask[c]=0;
         if((!W->ai_m[c]&&c!=home)||t>=NUNIT||t==a||!st.unit[t].hp||!unit_on_field(&st.unit[t])||
             !ranged_reach(a,(u8)c,UNIT_CELL(&st.unit[t])))continue;
         unit_place(&st.unit[a],(u8)c);
-        weapon_reflect_pair(a,t,(u8)c);
         if(flags&16?arc_target(a,t)==t:direct_target(a,t)==t)W->ai_melee_mask[c]|=(u16)1<<t;
         unit_place(&st.unit[a],home);break;
     }

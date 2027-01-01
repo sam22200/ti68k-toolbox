@@ -10,7 +10,7 @@ legitimately draws once; pure scalar/forecast queries must not draw.
 their own first/second weapon without swapping live equipment. The enabled
 subset is unarmed strikes and verified plain knives, ninja blades and swords.
 Special formulas, elements and weapon procs are not enabled by this checkpoint.
-Charge/weapon skills with two strikes remain unavailable to player and AI until
+Until 2027-01-01 (`ORIGINAL_RULES.md`), Charge/weapon skills with two strikes remained unavailable to player and AI until
 their own hand-specific source cases are implemented.
 
 ## Storage and source contract

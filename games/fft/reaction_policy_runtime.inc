@@ -4,13 +4,13 @@ static u8 reaction_counter_flags(void)
 {
     AbId ab=st.abil;const u8 *r;
     if(ab==ABIL_DEFEND||(st.unit[st.atk].set==21&&ab<60&&math_spell(ab)))return 0;
-    if(ab==NO_ABIL||(ab>=512&&ab<NABIL)||(ab<512&&(abilities[ab].flags&AF_CHARGE)))ab=0;
+    if(ab==NO_ABIL||(ab>=512&&ab<NABIL)||jump_ability(ab)||(ab<512&&(abilities[ab].flags&AF_CHARGE)))ab=0;
     r=cj_range(common,ab);return r?r[6]:0;
 }
 static u8 reaction_test(u8 who,u16 kind)
 {
     CoreAction *c=&st.action;
-    if(c->phase!=CTX_IMPACT||st.reaction[who]!=kind||(c->pending&((u16)1<<who))||!reaction_live(who))return 0;
+    if(c->phase!=CTX_IMPACT||st.reaction[who]!=kind||c->reaction[who]||!reaction_live(who))return 0;
     if(st.abil<NABIL&&abilities[st.abil].formula==7)return 0;
     return reaction_chance(st.unit[who].brave,rand15());
 }
@@ -37,7 +37,7 @@ static u8 reaction_resources(u8 who,u8 kind,u16 amount)
     Unit *u=&st.unit[who];u16 id=st.reaction[who],n;
     if(kind==AB_DAMAGE&&(s16)amount>0){
         if(id==REACTION_MP_SWITCH&&u->mp&&reaction_test(who,id)){
-            n=amount>999?999:amount;u->mp=n>=u->mp?0:u->mp-n;return 1;
+            n=amount>999?999:amount;u->mp=n>=u->mp?0:u->mp-n;st.action.reaction[who]=id;return 1;   // once an action
         }
         if(id==REACTION_SPLIT){n=((amount>999?999:amount)+1)>>1;reaction_offer(who,id,0x2000U|n);}
     }

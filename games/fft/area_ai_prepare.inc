@@ -26,19 +26,13 @@ static u8 area_ai_supported(AbId ab)
         !(p[5]&~0x75)&&!p[6]&&(p[7]&0x80)&&!(p[7]&~0xe0);
     return p[4]==0x82&&!(p[5]&~0x55)&&p[6]==2&&(p[7]&~0x20)==0x80;
 }
-// MP denial matters for a caster; keep its utility below immediate HP/KO values.
-static u8 area_magic_user(u8 t)
-{
-    const Unit *u=&st.unit[t];u8 k;
-    for(k=0;k<SET_N;k++)if((u->learned&((LearnBits)1<<k))&&
-        (abilities[SET_ABILITY(u->set,k)].flags&AF_CAST))return 1;
-    return 0;
-}
 static void area_ai_victim_mode(u8 t,u8 returned)
 {
     u8 a=st.act,same=(st.unit[a].team==TEAM_ENEMY)==(st.unit[t].team==TEAM_ENEMY);
     const Unit *u=&st.unit[t];CastVictim v;s16 gain;u8 kind;
     AreaAi *q=&W->area_ai;u16 bit=(u16)1<<t;
+    const AiUnit *p=&W->ai_unit[t];u8 f=cj_primary(common,W->ab)[4];
+    u8 mine=f&3?f&(same?1:2):1,st4=core_status_current(&u->statuses,4);   // mine: of the side the ability is for
     magic_forecast_mode(a,t,W->ab,&v,returned);kind=skill_kind(a,t,W->ab);
     q->hit[t]=v.hit;q->gain[t]=0;q->useful&=(u16)~bit;
     if(unit_hidden_enemy(&st.unit[a],u))return;
@@ -50,47 +44,60 @@ static void area_ai_victim_mode(u8 t,u8 returned)
         if(v.hit){q->gain[t]=cleanse_ai_gain(t,W->ab,v.amount,same);if(q->gain[t]>0)q->useful|=bit;}
         return;
     }
-    if(stat_loss_formula(abilities[W->ab].formula)&&(kind==AB_SPEED||kind==AB_BREAK)){
-        u8 value=kind==AB_SPEED?u->sp:stat_loss_pa(W->ab)?u->pa:u->ma,max=kind==AB_SPEED?50:99;
-        if(v.hit&&((same&&(s8)v.amount<0&&value<max)||(!same&&(s8)v.amount>0&&value>1))){q->gain[t]=12;q->useful|=bit;}
+    if(kind==AB_GOLEM){        // +3 a unit guarded, and the golem's HP as a unit's share of the average
+        if(v.hit&&same&&!st.golem[u->team&1]){
+            q->gain[t]=3;q->useful|=bit;
+            if(t==a){
+                u32 sum=0;u8 k,n=0;
+                for(k=0;k<NUNIT;k++)if(unit_on_field(&st.unit[k])){sum+=st.unit[k].max_hp;n++;}
+                q->gain[t]+=(s16)(((u32)u->max_hp*n<<7)/sum);
+            }
+        }
         return;
     }
-    if(kind==AB_QUICK){
-        if(W->ab==99){if(v.hit&&!same&&u->ct){q->gain[t]=u->ct>>1;q->useful|=bit;}return;}
-        if(v.hit&&same&&t!=a&&u->ct<100){q->gain[t]=(100-u->ct)>>1;q->useful|=bit;}
-        return;
-    }
-    if(kind==AB_GOLEM){
-        if(v.hit&&same&&!st.golem[u->team&1]){q->gain[t]=48;q->useful|=bit;}
-        return;
-    }
-    if(kind==AB_BRAVE){   // immediate value: only a hostile drop below Chicken's 10
-        if(v.hit&&!same&&u->brave>=10&&u->brave<10+v.amount){q->gain[t]=24;q->useful|=bit;}
+    if(f&8){                   // a stat moves: +3 on its side, -4 on the other (battle_ai_simulate_strikes)
+        if(v.hit){
+            if(f&3)q->gain[t]=mine?3:-4;
+            if(mine&&!ai_coin(W->ab))q->useful|=bit;
+        }
         return;
     }
     if(kind==AB_STATUS){
-        if(v.hit){q->gain[t]=status_ai_gain(t,v.amount,same);if(q->gain[t]>0)q->useful|=bit;}
+        u8 use;
+        if(v.hit){q->gain[t]=status_ai_gain(t,v.amount,same,&use);if(use&&mine)q->useful|=bit;}
         return;
     }
     if(kind==AB_HP_MP_HEAL)kind=AB_HEAL;   // Chakra: immediate HP value only
     if(magic_applicable(t,W->ab)&&!(!returned&&t==a&&(cj_range(common,W->ab)[4]&1))&&
-       ((!same&&(effect_damage(kind)||((abilities[W->ab].formula==0x21||performance_formula(abilities[W->ab].formula))&&area_magic_user(t))))||
+       ((!same&&((effect_damage(kind)&&!(st4&1))||((f&0x40)&&p->mp&&u->mp>p->low)))||
         (same&&(abilities[W->ab].formula!=8||!(q->flags&32))&&
-         (kind==AB_REVIVE||(kind==AB_MP_HEAL&&area_magic_user(t)&&u->mp<u->max_mp)||(kind==AB_HEAL&&(u16)(u->hp*2)<u->max_hp)))))q->useful|=bit;
+         (kind==AB_REVIVE||(kind==AB_MP_HEAL&&p->mp&&(u->mp*2<u->max_mp||(u->team==TEAM_ENEMY&&u->mp<p->high)))||
+          (kind==AB_HEAL&&!(st4&1)&&(u16)(u->hp*2)<u->max_hp)))||
+        (same&&t!=a&&effect_damage(kind)&&p->wake>0)))q->useful|=bit;        // (a blow brings its senses back)
     if(!v.hit)return;
-    if(kind==AB_MP_HEAL)gain=(s16)((v.amount>u->max_mp-u->mp?u->max_mp-u->mp:v.amount)>>3);
-    else if(kind==AB_MP_DAMAGE)gain=area_magic_user(t)?-(s16)((v.amount>u->mp?u->mp:v.amount)>>3):0;
-    else gain=worth(u,magic_hp(kind,u->hp,u->max_hp,v.amount),u->status)-worth(u,u->hp,u->status);
+    if(kind==AB_MP_HEAL)gain=mp_worth(t,v.amount>u->max_mp-u->mp?u->max_mp:u->mp+v.amount)-mp_worth(t,u->mp);
+    else if(kind==AB_MP_DAMAGE)gain=mp_worth(t,v.amount>u->mp?0:u->mp-v.amount)-mp_worth(t,u->mp);
+    else gain=worth(t,magic_hp(kind,u->hp,u->max_hp,v.amount),u->status)-worth(t,u->hp,u->status);
     if(!same)gain=-gain;
     // Original hostile-HP hit accounting penalizes an allied target, even absorption.
     if(magic_transfer_formula(abilities[W->ab].formula)){
         const Unit *caster=&st.unit[a];s16 returned;
-        if(kind==AB_MP_DAMAGE){u16 space=caster->max_mp-caster->mp;returned=(s16)((v.amount>space?space:v.amount)>>3);}
-        else returned=worth(caster,magic_hp(kind==AB_DAMAGE?AB_HEAL:AB_DAMAGE,caster->hp,caster->max_hp,v.amount),caster->status)-worth(caster,caster->hp,caster->status);
+        if(kind==AB_MP_DAMAGE)returned=mp_worth(a,v.amount>caster->max_mp-caster->mp?caster->max_mp:caster->mp+v.amount)-mp_worth(a,caster->mp);
+        else returned=worth(a,magic_hp(kind==AB_DAMAGE?AB_HEAL:AB_DAMAGE,caster->hp,caster->max_hp,v.amount),caster->status)-worth(a,caster->hp,caster->status);
         gain+=returned;
         if(!same&&gain>0)q->useful|=bit;
     }
-    q->gain[t]=gain-(same&&magic_damage_formula(abilities[W->ab].formula)?1:0);
+    q->gain[t]=gain-!mine;
+}
+// The units that act before the spell lands: no longer where it falls (battle_ai_simulate_strikes).
+static u16 area_ai_before(u8 a)
+{
+    const u8 *r=cj_range(common,W->ab);u8 t,ticks;u16 out=0;
+    if(!(abilities[W->ab].flags&AF_CAST)||(cj_primary(common,W->ab)[4]&1))return 0;
+    ticks=core_cast_ticks(r[12],r[5]&4,unit_support(a,SUPPORT_SHORT_CHARGE),unit_support(a,SUPPORT_NON_CHARGE));
+    if(ticks)for(t=0;t<NUNIT;t++)
+        if(t!=a&&W->ai_turn_ticks[t]<=ticks&&!(core_status_current(&st.unit[t].statuses,4)&8))out|=(u16)1<<t;
+    return out;
 }
 static void area_ai_victim(u8 t){area_ai_victim_mode(t,0);}
 #include "math_ai.inc"
@@ -116,7 +123,8 @@ static u8 area_ai_prepare(void)
             if(magic_applicable(t,W->ab)&&magic_reflects_from(a,t,W->ab))q->reflect|=bit;
         }
         if(q->next<NUNIT)return 0;q->next=0;q->useful|=q->reflect;
-        if(W->ai_self)q->useful&=(u16)1<<a;
+        if(W->ai_self)q->useful&=(u16)1<<(W->ai_self==2?W->ai_focus:a);
+        q->before=area_ai_before(a);
         if(!q->useful)return 1;
         // 5 builds candidate centres; 6 evaluates resumable origin/centre pairs.
         W->ai_k=5;return 0;

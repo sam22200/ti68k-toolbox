@@ -20,7 +20,7 @@ static u8 path_link_cost(u8 id,u8 next,u8 leap)
     if(out&CORE_NAV_CUSTOM)return (u8)(1+((W->hw[next]>>4)&3)+(kind&1));
     if(out&CORE_NAV_WIDE)return (u8)((kind&32)?3+((kind&1)?1+((kind>>3)&3):0):
                                     costs[wet?((out&CORE_NAV_OUT)?2:1):0][kind&3]+((kind>>3)&3));
-    return costs[wet?(out?2:1):0][kind&3];
+    return costs[wet?((out&CORE_NAV_OUT)?2:1):0][kind&3];
 }
 // FFT traces a path back from its target trying the adjacent tiles first, a horizontal jump
 // only when none fits (battle_move_build_path_to_tile): a one-gap leap over a tile it can walk
@@ -52,7 +52,7 @@ u8 make_path_cell(u8 who,u8 c)
         if(!kept)bfs(who,bfs_from);
         if(st.reach[c]==255||c==s||unit_at_cell(c)||map_tiles[c].walk==2||(W->hw[c]&64)){st.path_n=0;return 0;}
         st.path[0]=s;st.path[1]=c;st.path_n=2;W->from_who=0;
-        if(W->move_kind==2){
+        if(W->move_kind==2&&!(move_config.flags[1]&4)){   // Teleport 2 never fails
             s16 dx=(s16)TILE_X[c]-TILE_X[s],dz=(s16)TILE_Z[c]-TILE_Z[s];
             u8 chance=core_teleport_chance((u8)((dx<0?-dx:dx)+(dz<0?-dz:dz)),st.unit[who].move);
             if((u16)(muls16((s16)rand15(),100)>>15)<100-chance)st.path[1]=s;

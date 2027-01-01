@@ -81,7 +81,7 @@ tier 2 opens with the citadel of Igros (0x01D, story flag 7, 2026-12-26), 3 with
 under the cellar (0x02B, flag 14), 4 with Lenalia Plateau (0x043, flag 22) (`TIER_FLAG`, 2026-12-31).
 
 INTERPRETATION (Final Fantasy Wiki, *Warriors' Guild*): a recruit costs 1,500
-gil, 100 less for a woman. We have not found that price on the disc.
+gil, 100 less for a woman: 1,000 and what the recruit wears.
 
 ## What the runtime does
 

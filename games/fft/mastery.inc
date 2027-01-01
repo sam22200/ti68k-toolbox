@@ -37,26 +37,34 @@ static const u8 *jm_mg;                 // ffmg, read in place (the battle's sta
 #define JM_SAVE battle_save.view       // the campaign save, read in place (funds_load)
 enum { MASTERY_TOP = 52, MASTERY_ROWS = 5 };   // management's list under its floating plate
 
-// The unit's saved careers, with the battle's own JP for the one it fights in (what
-// save_unit_progress writes at the end), or 0: no bank, a monster, an enemy, no record.
-static u8 mastery_unit(SaveUnit *out)
+// Unit i's record in the campaign save, or 0: no bank, a monster, an enemy, no record.
+static const SaveUnit *unit_record(u8 i)
 {
-    const Unit *u = &st.unit[st.sel];
+    const Unit *u = &st.unit[i];
     const SaveUnit *r;
-    u8 g = (u8)(u->slot - PARTY_MAX), c;
+    u8 g = (u8)(u->slot - PARTY_MAX);
     if (!jm_mg) {
         jm_mg = flow_ui ? flow_ui : rt_file("ffmg", RT_NULL);
         if (jm_mg && memcmp(jm_mg, "FMG5", 4)) jm_mg = RT_NULL;
     }
-    if (!jm_mg || unit_monster(u) || unit_home_team(u) == TEAM_ENEMY) return 0;
-    if (!battle_save.view) return 0;    // no campaign save: no record to show
-    if (W->guest_key[st.sel]) {
-        if (g >= GUEST_MAX || (u16)(JM_SAVE->guest_id[g][0] << 8 | JM_SAVE->guest_id[g][1]) != W->guest_key[st.sel])
-            return 0;
+    if (!jm_mg || unit_monster(u) || unit_home_team(u) == TEAM_ENEMY) return RT_NULL;
+    if (!battle_save.view) return RT_NULL;    // no campaign save: no record to show
+    if (W->guest_key[i]) {
+        if (g >= GUEST_MAX || (u16)(JM_SAVE->guest_id[g][0] << 8 | JM_SAVE->guest_id[g][1]) != W->guest_key[i])
+            return RT_NULL;
         r = &JM_SAVE->guest[g];
     } else if (st.party_in && u->slot < JM_SAVE->n && u->slot < PARTY_MAX) r = &JM_SAVE->unit[u->slot];
-    else return 0;
-    if (r->type == 3) return 0;
+    else return RT_NULL;
+    return r->type == 3 ? RT_NULL : r;
+}
+// The selected unit's saved careers, with the battle's own JP for the one it fights in (what
+// save_unit_progress writes at the end), or 0.
+static u8 mastery_unit(SaveUnit *out)
+{
+    const Unit *u = &st.unit[st.sel];
+    const SaveUnit *r = unit_record(st.sel);
+    u8 c;
+    if (!r) return 0;
     memcpy(out, r, sizeof *out);
     c = jm_career(out);
     out->jp[c][0] = (u8)(u->jp >> 8); out->jp[c][1] = (u8)u->jp;
@@ -64,6 +72,7 @@ static u8 mastery_unit(SaveUnit *out)
     share_apply(out, st.sel);           // and what it received in the other jobs
     return 1;
 }
+#include "crystal.inc"
 // The rows of the page: the jobs shown, or the open job's abilities of the open kind.
 static u8 mastery_count(const SaveUnit *s)
 {

@@ -32,10 +32,10 @@ static u16 __attribute__((unused)) special(u8 a,u8 t,AbId ab,u8 query){return co
 #include "magic_math.inc"
 #include "reaction_live.h"
 #include "magic_evasion.inc"
+#undef weapon_amount
+#include "weapon_amount.inc"
 #undef punch_strike
 #include "punch_strike.inc"
-#undef knockback
-#include "knockback.inc"
 #endif
 u16 mod_entry(u8 op,u8 a)
 {
@@ -47,7 +47,7 @@ u16 mod_entry(u8 op,u8 a)
     if(op==243)return magic_hit(M.cast_actor,M.cast_ref,M.cast_ability,a);
     if(op==244)return magic_target(M.cast_ref);
     if(op==245)return punch_strike(M.cast_actor,M.cast_ref,M.cast_ability,M.math_r);
-    if(op==246){knockback(M.cast_actor,M.cast_ref);return 0;}
+    if(op==247)return weapon_amount(M.cast_actor,M.cast_ref,(u8)(M.cast_ability>>8),a&32,M.math_r,a&31,(u8)M.cast_ability,M.math_base);
 #endif
     if(op==CMP_WINDOW){window_blit(M.cast_ref);return window_note();}
     return companion_query(M.cast_actor,M.cast_ref,M.cast_ability,op);
@@ -88,5 +88,16 @@ u16 mod_entry(u8 op,u8 a)
 #endif
 #if !MOD_CORE && MOD_PART(MOD_SAVE_READER)
 #include "campaign/save.h"
-u16 mod_entry(u8 op,u8 a){(void)a;return op==254?save_load(M.save_out):0;}
+#ifdef FFT_CHAPTER
+#undef knockback
+#include "knockback.inc"
+#endif
+u16 mod_entry(u8 op,u8 a)
+{
+    (void)a;
+#ifdef FFT_CHAPTER
+    if(op==246){knockback(M.cast_actor,M.cast_ref);return 0;}
+#endif
+    return op==254?save_load(M.save_out):0;
+}
 #endif

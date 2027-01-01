@@ -104,7 +104,7 @@ static void ai(void)
     for(k=0;k<W->ai_n;k++)if(W->ai_rank[k].ab==65)found=1;CHECK(found,1);
     prepare_protect(65);st.golem[0]=100;CHECK(plan(U_RAMZA),1);found=0;
     for(k=0;k<W->ai_n;k++)if(W->ai_rank[k].ab==65)found=1;CHECK(found,0);
-    prepare_protect(7);st.unit[U_RAMZA].ma=99;CHECK(plan(U_RAMZA),1);found=0;
+    prepare_protect(7);st.unit[U_RAMZA].ma=99;st.unit[10].hp=st.unit[10].max_hp>>2;CHECK(plan(U_RAMZA),1);found=0;
     for(k=0;k<W->ai_n;k++)if(W->ai_rank[k].ab==7)found=1;CHECK(found,1);
 }
 static void protect_trials(void){profiles();reraise_upkeep();protect_production();ai();}

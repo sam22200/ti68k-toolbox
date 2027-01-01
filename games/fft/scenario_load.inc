@@ -132,27 +132,30 @@ static u8 scen_chapter(u8 c)
 }
 
 #include "job_bodies.inc"
+#include "unit_traits.inc"
+#include "campaign/save.h"
+#include "field_battle.inc"
+#include "unit_extra.inc"
 // the chapter's guests and objective (objective_bind; the opening's too): 0 when it has none
 static u8 scen_objective(void)
 {
     u8 ok=(u8)mod_call(MOD_RESOURCES,16,(u8)(chapter_now-1));
     if(ok&2)mod_call(MOD_PARTY,15,0);
-    job_bodies();
+    st.weather=(u8)(CD(SOURCE_MAP)>>8);    // rain, storm: Fire, Lightning, bows, marshes (weather_rules.h)
+    unit_extra();job_bodies();battle_traits();
     if(ok)ok=(u8)mod_call(MOD_RESOURCES,15,(u8)(chapter_now-1));
     if(!ok){W=RT_NULL;igfx=RT_NULL;}
     return ok;
 }
 
 // the door's party (PARTY 13: 1 when the player places the units), its monsters, its objective
-#include "campaign/save.h"
-#include "field_battle.inc"
 static u8 scen_party(u8 n)
 {
     const UnitDef *source=unit_defs;UnitDef defs[UNIT_CAPACITY];const u8 *who[FIELD_SLOTS];
-    u8 manual,road=ROAD_BATTLE!=0;
-    if(road){mod_call(MOD_PARTY,11,0);field_draw(defs,who);unit_defs=defs;mod_id=0;}   // (11: the save read)
+    u8 manual,road=ROAD_BATTLE!=0,drawn=road||(CD(PARTY)&16);
+    if(drawn){mod_call(MOD_PARTY,11,0);if(road)field_draw(defs,who);else party_levels(defs);unit_defs=defs;mod_id=0;}   // (11: the save read)
     manual=(u8)mod_call(MOD_PARTY,13,n);
-    if(road){unit_defs=source;mod_id=0;field_done(who);}
+    if(drawn){unit_defs=source;mod_id=0;if(road)field_done(who);}
     if(W->nature_units)mod_call(MOD_NATURE,1,0);
     return scen_objective()?manual:0xFF;
 }

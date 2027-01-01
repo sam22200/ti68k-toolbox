@@ -865,6 +865,13 @@ encounter-reactions-test: probe-gar
 	cd data && $(RUN_LOCK) ../x/qa/encounter-reactions
 	$(PY) -m unittest discover -s ../tools -p test_battle_reactions.py
 test: encounter-reactions-test
+.PHONY: permanent-states-test
+# What a job or an item gives for good (Undead monsters, immunities), loaded as a battle loads
+# it (unit_traits.inc): check_permanent_states.c; every row against the disc: test_battle_reactions.py.
+permanent-states-test: probe-gar
+	$(call probe_cc,gar,x/qa/permanent-states,check_permanent_states.c) -w
+	cd data && $(RUN_LOCK) ../x/qa/permanent-states
+test: permanent-states-test
 .PHONY: status-frames-test
 # The reference hash is the one a build that redraws everything produces
 # (-DFFT_NO_SETTLE); the two must stay equal.
@@ -1602,7 +1609,7 @@ $(FLOW_STATE):
 # frozen in the manifest: the extractor reads only the disc. `make flow-fixture`
 # re-freezes them from the emulator's Gariland door (STUDIO_PLAN.md P1).
 FLOW_FIXTURE := ../manifest/flow-roster.json
-$(STORY_BANKS:%=data/%.bin) &: ../tools/story_encounter.py ../manifest/encounters.json ../tools/battle.py ../tools/chapter_desc.py ../tools/sky_openings.py ../tools/units.py ../tools/surface_data.py $(STORY_MAPS)
+$(STORY_BANKS:%=data/%.bin) &: ../tools/story_encounter.py ../tools/unit_draws.py ../manifest/encounters.json ../tools/battle.py ../tools/chapter_desc.py ../tools/sky_openings.py ../tools/units.py ../tools/surface_data.py $(STORY_MAPS)
 	$(PY) ../tools/story_encounter.py "$(DISC)"
 data/ffgo.bin: ../tools/objective_bank.py ../tools/banner.py ../manifest/objectives.json
 	$(PY) ../tools/objective_bank.py ../manifest/objectives.json $@
@@ -1841,7 +1848,7 @@ x/core-restoration/oracle/source.h: ../tools/restoration_oracle.py ../tools/stat
 	$(PY) ../tools/restoration_oracle.py
 core-restoration-check: $(CORE_BANKS) data/ffcj.89y data/ffgd.89y x/core-restoration/oracle/source.h
 	$(PY) check_restoration.py
-data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../item_restore.h ../restoration_ai.h ../menu_input.inc
+data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../item_restore.h ../menu_input.inc
 x/core-cleanse/oracle/source.h: ../tools/cleanse_oracle.py ../tools/status_state_oracle.py
 	$(PY) ../tools/cleanse_oracle.py
 core-cleanse-check: $(CORE_BANKS) data/ffcj.89y data/ffgd.89y x/core-cleanse/oracle/source.h
@@ -1944,7 +1951,7 @@ core-banks-check: $(TI_FILES)
 data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../chapter_validate.h
 .PHONY: core-headroom-check
 data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../magic_quantity.inc ../batch_forecast.inc
-data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../area_ai.h ../area_ui.h ../area_ai.inc ../area_ai_reduce.inc ../ai_evaluation.inc ../magic_forecast.inc
+data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../area_ai.h ../area_ui.h ../area_ai.inc ../area_ai_reduce.inc ../ai_evaluation.inc ../ai_profile.inc ../ai_peril.inc ../ai_usable.inc ../ai_worth.h ../area_ai_prepare.inc ../status_ai.h ../incantation.inc ../magic_forecast.inc
 .PHONY: core-area-ai-check
 core-area-ai-check: $(TI_FILES) x/core-area-ai/oracle/fai00.bin
 	$(PY) check_area_ai.py

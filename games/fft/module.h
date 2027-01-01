@@ -76,6 +76,7 @@ typedef struct {
         const FxArgs *fx_args;           // FX250: the shapes and the program player
     };
     u16 math_r;                        // second halfword for the companion's maths ops
+    u16 math_base;                     // ...and the third (weapon_amount's base roll)
     u8 map_w, map_h;
     u16 map_n;                         // the chapter's sizes, as they are at load (fft.h)
     u8 unit_count;                      // validated encounter count, storage remains13 slots
@@ -102,7 +103,7 @@ typedef struct {
     u8 (*skill_kind)(u8 a,u8 t,AbId ab);
     u8 (*magic_hit)(u8 a,u8 t,AbId ab,u8 execute);
     u16 (*special)(u8 a,u8 t,AbId ab,u8 query); // the companion image (MOD_COMPANION), any caller
-    u16 (*target_query)(u8 who,u16 criterion); // bit15: ability applicability;255/254/253/252: validity/reaction/critical/Jump
+    u16 (*target_query)(u8 who,u16 criterion); // bit15: ability applicability;255/254/253/252: validity/reaction/critical/Jump; who 251: the unit at that offset in deep water
     u16 (*weapon_amount)(u8 a,u8 t,u8 weapon,u8 critical,u16 roll,u8 awake,u8 charge,u16 base_roll);
     // The three the damage maths reach back for, now that they live in the
     // companion image rather than the resident (fft.c, "THE DAMAGE MATHS").

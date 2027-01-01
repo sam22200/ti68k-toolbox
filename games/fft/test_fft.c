@@ -860,6 +860,7 @@ static void test_end(void)
 {
     u16 i, k, n, jp[NUNIT], cr[2] = { 0 };
     Unit *ra, *u;
+    u8 worn[5];
     for (i = 0; i < ORACLE_REWARDS; i++) {
         sw_init(0);
         ra = &st.unit[U_RAMZA];
@@ -910,38 +911,29 @@ static void test_end(void)
         sw_init(10);
         ra = &st.unit[U_RAMZA]; u = &st.unit[1];
         u->x = 4; u->z = 9; u->hp = 0; u->dc = k ? DC_CHEST : DC_CRYSTAL;
-        ra->hp = 10;
+        ra->hp = 10; memcpy(worn, u->eq, sizeof worn);
         CHECKV(unit_at(4, 9), 0);
         press(K_A); CHECKV(st.mode, M_TARGET);
         CHECK(st.reach[9 * MAP_W + 4] != 0xFF);
         st.cx = 4; st.cz = 9; press(K_A);
         for (i = 0; i < 100 && st.mode == M_WALK; i++) sw_step(0);
         CHECKV(st.mode, M_PICK); CHECKV(u->dc, DC_GONE);
-        if (k) CHECK(st.pick == u->eq[EQ_HEAD] || st.pick == u->eq[EQ_BODY] || st.pick == u->eq[EQ_ACC]
-                     || st.pick == u->eq[EQ_WEAPON] || st.pick == u->eq[EQ_SHIELD]);
-        else CHECK((st.pick == 0xFF || st.pick == PICK_TAUGHT) && ra->hp == ra->max_hp);
+        if (k) CHECK(st.pick != 0xFF && memchr(worn, st.pick, sizeof worn));
+        else CHECK(st.pick == 0xFF && ra->hp == ra->max_hp);
         steps(0, PICK_FRAMES);
         CHECKV(st.mode, M_MENU);
         press(K_B);
         CHECK(ra->x == 4 && ra->z == 9 && st.mode == M_BROWSE);
     }
-    // A crystal teaches every ability it lists, for a set the taker has held: FFT
-    // gives them all, not only the one picked, and refuses a job never unlocked.
+    // No saved career here (the demo's party): the HP and MP alone, whatever the dead unit
+    // knew. What a crystal teaches a saved party: campaign/test_save.c, check_crystals().
     {
         Unit *a = &st.unit[0], *b = &st.unit[1];
-        LearnBits had;
-        u8 set0 = a->set;
-        b->dc = DC_CRYSTAL; b->hp = 0;
-        b->set = set0; b->learned = (LearnBits)~a->learned;   // everything the taker lacks
-        had = a->learned; a->hp = 1;
+        LearnBits had = a->learned;
+        b->dc = DC_CRYSTAL; b->hp = 0; b->set = a->set; b->learned = (LearnBits)~had;
+        a->hp = 1;
         pick_up(0, 1);
-        CHECK(st.pick == PICK_TAUGHT);
-        CHECK(a->learned == (LearnBits)(had | (LearnBits)~had));   // all of them, not one
-        CHECK(a->hp == a->max_hp);                            // and the HP and MP as before
-        b->dc = DC_CRYSTAL; b->set = (u8)(set0 + 1);          // a set the taker never held
-        b->learned = (LearnBits)~a->learned; had = a->learned;
-        pick_up(0, 1);
-        CHECK(st.pick == 0xFF && a->learned == had);
+        CHECK(st.pick == 0xFF && a->learned == had && a->hp == a->max_hp);
     }
     // won by keys (fft(14): the last enemy at 1 HP): the results, then a new battle
     sw_init(14);

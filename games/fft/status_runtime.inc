@@ -38,9 +38,8 @@ static u8 status_cleanse(u8 t,AbId ab,u16 packed)
     unit_status_refresh(u);status_clock_update(t);if(changed)status_changed();
     return changed!=0;
 }
-// Successful HP-damage-type impacts wake mutable Sleep and clear mutable
-// Confusion, even at zero damage. Misses, healing, Poison upkeep and self-cost
-// never call this primary hook.
+// Successful HP-damage-type impacts, Poison's too, wake mutable Sleep and clear mutable
+// Confusion, even at zero damage. Misses, healing and self-cost never call this hook.
 static void status_damage(u8 id)
 {
     Unit *u=&st.unit[id];
@@ -64,6 +63,7 @@ static u8 status_brave(u8 id,u8 delta)
     u->brave=(u8)(v<0?0:v>100?100:v);
     memset(&d,0,sizeof d);if(u->brave<10)d.add[2]=4;else d.remove[2]=4;
     core_status_apply(&u->statuses,&d,u->status_flags,0,cj_status_rules(common),u->status_ct);
+    if(u->brave<10&&st.pending[id].state==DEFER_CHARGING)st.pending[id].state=DEFER_NONE;  // Chicken: no Charge
     unit_status_refresh(u);status_clock_update(id);status_changed();
     return old!=u->brave;
 }
@@ -93,10 +93,11 @@ static void status_knockout(u8 id)
     st.pending[id].state=DEFER_NONE;u->dc=3;
     unit_status_refresh(u);status_clock_update(id);
 }
-static u8 status_upkeep(u8 id)
+// As its turn opens (battle_status_build_upkeep_action): 1 when the unit dies of it.
+static u8 status_turn_upkeep(u8 id)
 {
-    Unit *u=&st.unit[id];u8 kind;u16 hp=u->hp;
-    if(!hp||u->x>=MAP_W||u->z>=MAP_H||UNIT_CELL(u)>=MAP_N||DC_OBJ(u->dc))return 0;
+    Unit *u=&st.unit[id];
+    if(!u->hp)return 0;
     // Source upkeep: Death Sentence counts this unit's turns (timer slot 15). At 0
     // it is removed; a non-Undead unit dies and skips the rest of the upkeep.
     if((core_status_current(&u->statuses,4)&1)&&!--u->status_ct[15]){
@@ -106,8 +107,15 @@ static u8 status_upkeep(u8 id)
         unit_status_refresh(u);status_clock_update(id);status_changed();
     }
     if(u->brave<10)status_brave(id,1);    // source upkeep: Brave +1 below 10
+    return 0;
+}
+// As its turn ends (battle_status_apply_poison_and_regen).
+static u8 status_upkeep(u8 id)
+{
+    Unit *u=&st.unit[id];u8 kind;u16 hp=u->hp;
+    if(!hp||u->x>=MAP_W||u->z>=MAP_H||UNIT_CELL(u)>=MAP_N||DC_OBJ(u->dc))return 0;
     kind=core_status_upkeep_kind(&u->statuses,1);
-    if(kind==STATUS_UPKEEP_DAMAGE)u->hp=action_hp(AB_DAMAGE,hp,u->max_hp,u->max_hp>>3);
+    if(kind==STATUS_UPKEEP_DAMAGE){u->hp=action_hp(AB_DAMAGE,hp,u->max_hp,u->max_hp>>3);status_damage(id);}
     else if(kind==STATUS_UPKEEP_HEAL)u->hp=action_hp(AB_HEAL,hp,u->max_hp,u->max_hp>>3);
     if(hp==u->hp)return 0;
     status_changed();
@@ -120,7 +128,6 @@ static u8 status_upkeep(u8 id)
 static u8 status_dead_turn(u8 id)
 {
     Unit *u=&st.unit[id];u8 undead=core_status_current(&u->statuses,0)&16;u16 roll;
-    if(u->team==TEAM_GUEST||(u->status_flags&STATUS_IMMORTAL))return 0;
     // Source upkeep (one draw): Reraise (not Undead) revives with max HP/10 instead
     // of a counter tick; at 0 HP it is spent and the unit stays KO, counter kept.
     if(!undead&&(core_status_current(&u->statuses,2)&0x20)){
@@ -128,6 +135,7 @@ static u8 status_dead_turn(u8 id)
         if(u->hp){u->statuses.inflicted[0]&=0xdf;u->dc=3;}
         unit_status_refresh(u);status_clock_update(id);status_changed();return u->hp!=0;
     }
+    if(u->team==TEAM_GUEST||(u->status_flags&STATUS_IMMORTAL))return 0;
     if(u->dc){u->dc--;if(undead)rand15();return 0;}
     roll=rand15();
     if(undead&&(roll&1)&&!(u->statuses.innate[0]&32)){
@@ -135,7 +143,7 @@ static u8 status_dead_turn(u8 id)
         u->statuses.inflicted[0]&=0xdf;u->dc=3;
         unit_status_refresh(u);status_clock_update(id);status_changed();return 1;
     }
-    u->dc=roll&(u->team==TEAM_PLAYER?0x110:0x10)?DC_CRYSTAL:DC_CHEST;
+    u->dc=roll&(u->team==TEAM_PLAYER&&!(u->allegiance&ALLEGIANCE_INVITED)?0x110:0x10)?DC_CRYSTAL:DC_CHEST;
     st.morph_mask|=(u16)1<<id;return 0;
 }
 

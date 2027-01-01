@@ -393,8 +393,10 @@ static void journal_screen(void)                     /* the program, then its ow
     static const char *const name[P_N] = { "", "titre", "scène", "déploiement", "carte du monde", "formation" };
     static const char *const place[13] = { "carte", "ville", "magasin", "achat ou vente", "essayage", "bureau", "recrutement", "renommer", "fourreur", "bar", "rumeurs", "rumeur", "combat aléatoire" };
     static const char *const sheet[13] = { "équipe", "menu", "statut", "équipement", "capacités", "apprendre", "jobs", "choix d'un objet", "objet", "inventaire", "ordre", "tableau des jobs", "" };
-    static int was, screen, last, still;
+    static int was, screen, last, still, seen, held_for;
     int sc = prog == P_MAP ? N(Map__screen) : prog == P_MANAGE ? N(Manage__screen) : prog == P_TITLE ? N(Title__screen) : 0;
+    held_for = prog == seen ? held_for + 1 : 0; seen = prog;
+    if (prog == P_SCENE && held_for < 72) return;    /* a scene's leftovers, until the next program runs (48 frames, the formation) */
     if (prog != was) { if (prog) jot("écran : %s", name[prog]); was = prog; screen = 0; }
     still = sc == last ? still + 1 : 0; last = sc;   /* the map's fade draws both screens in turn */
     if (sc != screen && still >= 6) {

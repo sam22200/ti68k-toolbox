@@ -73,6 +73,7 @@ static void ai_formula(void)
     for(level=0;level<2;level++){
         holy_prepare();st.unit[U_RAMZA].learned=0xffff;st.unit[U_RAMZA].faith=level?80:40;
         st.unit[U_RAMZA].defend=0;st.acted=0;st.moved=1;W->ai_k=0;
+        st.unit[U_RAMZA].max_mp=999;             // (the MP spent counts: here next to nothing)
         seed=rng32;rand15();after=rng32;rng32=seed;
         steps=0;while(!ai_think()&&++steps<1024){}CHECK(steps<1024,1);found=0;
         for(k=0;k<W->ai_n;k++)if(W->ai_rank[k].ab==0xf){found=1;rank[level]=W->ai_rank[k].pri;}

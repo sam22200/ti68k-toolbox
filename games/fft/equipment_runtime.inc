@@ -1,10 +1,17 @@
 #include "discovery_move.inc"
+#include "unit_traits.inc"
 // Cold shared progression and battle inventory. No file writes or heap allocation.
 static void equipment_rebuild(u8 who)
 {
     Unit *u=&st.unit[who];u16 hp=u->hp,mp=u->mp;
     unit_stats(u);u->hp=hp<u->max_hp?hp:u->max_hp;u->mp=mp<u->max_mp?mp:u->max_mp;
+    unit_traits(u,0);
     W->fc_key=W->move_kind=0;W->ej=255;W->ai_k=0;
+}
+static void equipment_traits(void)
+{
+    u8 i;
+    for(i=0;i<NUNIT;i++){unit_traits(&st.unit[i],0);cj_affinity(common,st.unit[i].job,st.unit[i].eq,st.affinity[i]);}
 }
 static void equipment_rebuild_pending(void)
 {

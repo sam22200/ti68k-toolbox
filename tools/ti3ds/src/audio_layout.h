@@ -1,5 +1,5 @@
 /* written by audio_layout.py from audio_layout.c: do not edit */
-#define L_BattleBag 594
+#define L_BattleBag 636
 #define L_CD_PARTY 86
 #define L_CD_SOURCE_MAP 104
 #define L_CD_UNIT_NAMES 46
@@ -52,14 +52,14 @@
 #define L_Map__trow 33
 #define L_Map__who 58
 #define L_Map__wrow 59
-#define L_ModCtx__cdesc 48
-#define L_ModCtx__common 398
-#define L_ModCtx__igfx 406
-#define L_ModCtx__items 200
-#define L_ModCtx__map_tiles 40
-#define L_ModCtx__pgfx 272
-#define L_ModCtx__state 28
-#define L_ModCtx__w 32
+#define L_ModCtx__cdesc 50
+#define L_ModCtx__common 400
+#define L_ModCtx__igfx 408
+#define L_ModCtx__items 202
+#define L_ModCtx__map_tiles 42
+#define L_ModCtx__pgfx 274
+#define L_ModCtx__state 30
+#define L_ModCtx__w 34
 #define L_Pending 8
 #define L_Pending__state 2
 #define L_Save 4684
@@ -140,8 +140,8 @@
 #define L_Unit__team 3
 #define L_Unit__x 0
 #define L_Unit__z 1
-#define L_Work__charge 26379
+#define L_Work__charge 26393
 #define L_Work__dialog 51
 #define L_Work__dialog_key 346
-#define L_Work__gest 26372
-#define L_Work__path_step 26351
+#define L_Work__gest 26386
+#define L_Work__path_step 26365

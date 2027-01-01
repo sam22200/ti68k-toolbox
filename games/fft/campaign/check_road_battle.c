@@ -7,7 +7,7 @@
 #include <stdio.h>
 typedef struct { u8 x, y, first, odds1, second, odds2; } Stand;      // odds in quarters
 // ENTD 157, 161, 165 at Mandalia, 25 and 29 at Sweegy: 94 Chocobo, 97 Goblin, 98 Black Goblin, 100 Bomb,
-// 103 Red Panther, 109 Skeleton, 127 the treant; always 4, one time in two 2
+// 103 Red Panther, 109 Skeleton, 127 Bull Demon; always 4, one time in two 2
 static const u16 door_of[5] = { 1101, 1102, 1103, 1301, 1302 };
 static const Stand tile[5][6] = {
     { { 0, 8, 103, 2, 97, 2 }, { 0, 4, 97, 2, 103, 2 }, { 1, 10, 103, 2, 94, 1 }, { 1, 2, 94, 2, 97, 1 }, { 2, 11, 97, 2, 103, 1 } },

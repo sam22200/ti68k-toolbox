@@ -18,7 +18,7 @@ Full L2, general reactions and content-production gates remain open.
   not multiply twice. Apply this before zodiac compatibility and criticals.
   Physical preview, actual damage and AI use the same canonical-state rule.
 - Successful HP-damage-type impacts wake mutable Sleep at ACT_HIT, even when
-  damage is zero. Misses, healing, stat effects, Poison upkeep and self-cost do
+  damage is zero. Misses, healing, stat effects and self-cost do
   not use that primary wake hook. Existing cross-splash victims use it too.
   KO follows the existing source-cancellation cleanup. Innate Sleep remains
   protected. The impact is committed once; forecasts never wake their target.

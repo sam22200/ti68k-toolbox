@@ -53,17 +53,18 @@ static void profiles(void)
         else{CHECK(kind,AB_DAMAGE);CHECK(amount,source_sword[i].damage);}
     }
 }
-// Production: the sword gate, a real cast at range, the status set at 100% on a hit.
+// Production: the sword gate, a real cast at range, the status rolled at 24% on a hit (a
+// "separate" set: battle_formula_apply_status_to_action).
 static void sword_production(void)
 {
     static const AbId skills[]={0x9C,0x9D,0x9E};   // Death Sentence, Dead, Silence
     static const u8 status_byte[]={4,0,1},status_bit[]={1,0x20,8};
-    u8 i,s,hits;
+    u8 i,s,hits,landed;
     prepare_sword(0x9C,255);CHECK(can_use(U_RAMZA,0x9C),0);       // no sword: refused
     prepare_sword(0x9C,40);CHECK(can_use(U_RAMZA,0x9C),0);        // item type 5: not a sword
     for(i=0;i<3;i++){
-        hits=0;
-        for(s=1;s<40&&hits<3;s++){
+        hits=landed=0;
+        for(s=1;s<61;s++){
             Unit *t;u16 hp;prepare_sword(skills[i],33);t=&st.unit[10];
             CHECK(can_use(U_RAMZA,skills[i]),1);
             memset(&t->statuses,0,sizeof t->statuses);unit_status_refresh(t);t->hp=t->max_hp=999;hp=t->hp;
@@ -71,10 +72,10 @@ static void sword_production(void)
             CHECK(cast_order(U_RAMZA,10,skills[i],1),1);impact();
             CHECK(t->hp!=hp,1);                                      // never evaded
             hits++;
-            if(skills[i]==0x9D){CHECK(t->hp,0);continue;}           // Crush Punch: Dead
-            CHECK((core_status_current(&t->statuses,status_byte[i])&status_bit[i])!=0,1);
+            if(skills[i]==0x9D){if(!t->hp)landed++;continue;}       // Crush Punch: Dead
+            if(core_status_current(&t->statuses,status_byte[i])&status_bit[i])landed++;
         }
-        CHECK(hits>0,1);
+        CHECK(hits,60);CHECK(landed>=6&&landed<=26,1);
     }
 }
 // The record's one status (set type 0x20), read from the status table.
@@ -85,26 +86,26 @@ static u8 sword_status_byte(AbId ab,u8 *bit)
     *bit=0;return 0;
 }
 // Holy Explosion: Earth Slash's cardinal line (CORE_LINE.md), caster excluded, physical
-// evasion, the status on a hit; a critical pushes a sole line victim; a fall adds its damage.
+// evasion, the status at 24%; the arena is water: a critical pushes nobody.
 static void explosion_production(void)
 {
-    u8 s,hits=0,pushes=0,byte,bit;u16 mask;
+    u8 s,hits=0,landed=0,pushes=0,byte,bit;u16 mask;
     prepare_sword(0x9F,33);byte=sword_status_byte(0x9F,&bit);CHECK(bit!=0,1);
     CHECK(abilities[0x9F].flags,AF_CAST|AF_AREA|AF_WEAPON);CHECK(abilities[0x9F].kind,AB_DAMAGE);
     CHECK(can_use(U_RAMZA,0x9F),1);
     mask=(u16)cast_targets(U_RAMZA,third,0x9F,0);
     CHECK(!!(mask&((u16)1<<10)),1);CHECK(!!(mask&((u16)1<<U_RAMZA)),0);
     CHECK(cast_order(U_RAMZA,first,0x9F,0),0);                     // as Earth Slash: not a line
-    for(s=1;s<250&&!(hits>=3&&pushes);s++){
+    for(s=1;s<61;s++){
         Unit *t;u8 x,z;prepare_sword(0x9F,33);t=&st.unit[10];x=t->x;z=t->z;
         memset(&t->statuses,0,sizeof t->statuses);unit_status_refresh(t);t->hp=t->max_hp=999;
         rng32=seed_of(s);st.unit[U_RAMZA].mp=999;
         CHECK(cast_order(U_RAMZA,third,0x9F,0),1);impact();
         CHECK(t->hp!=999,1);                                          // never evaded
-        hits++;CHECK((core_status_current(&t->statuses,byte)&bit)!=0,1);
+        hits++;if(core_status_current(&t->statuses,byte)&bit)landed++;
         if(t->x!=x||t->z!=z)pushes++;
     }
-    CHECK(hits>=3,1);CHECK(pushes>0,1);
+    CHECK(hits,60);CHECK(landed>=6&&landed<=26,1);CHECK(pushes,0);
 }
 static void sword_trials(void){profiles();sword_production();explosion_production();}
 #else

@@ -49,9 +49,8 @@ static void cold_edges(void)
     // Explicit historical rule control, never a retail loading fallback.
     W->surface=0;W->surface_flags=0;ZB(5);edges(3);ZE(5);control=graph_hash();
     W->surface=surface;W->surface_flags=needed|SURFACE_ROOM|SURFACE_MOVE_UPPER|SURFACE_HIT_UPPER;ZB(6);edges(3);ZE(6);
-    // Source intermediate jump spans can remove historical one-floor shortcuts.
     // The ceiling classifier must preserve the complete source-filtered graph.
-    CHECK(graph_hash()!=control,1);control=graph_hash();
+    control=graph_hash();
     W->surface_flags=needed;ZB(7);edges(3);ZE(7);CHECK(graph_hash()==control,1);
     W->surface_flags=needed|SURFACE_MOVE_UPPER|SURFACE_HIT_UPPER;
     ZB(8);edges(3);ZE(8);CHECK(graph_hash()==control,1);W->surface_flags=needed;

@@ -28,6 +28,9 @@ static void knockback(u8 a, u8 t)
     const Tile *s = &map_tiles[UNIT_CELL(ut)], *n;
     u16 cell,drop=0;u8 source_bound=0;
     if (st.dmg >= ut->hp || (!dx && !dz)) return;
+#ifdef FFT_CHAPTER
+    if (t == U_RAMZA || (ut->status_flags & STATUS_IMMORTAL)) return;   // never pushed
+#endif
     if ((dx < 0 ? -dx : dx) > (dz < 0 ? -dz : dz)) kx += dx > 0 ? 1 : -1;
     else kz += dz > 0 ? 1 : -1;
 #ifdef FFT_CHAPTER
@@ -38,7 +41,7 @@ static void knockback(u8 a, u8 t)
         src=W->surface+((u16)(W->grid_row[ut->z]+ut->x)<<3)+4*node_layer(UNIT_CELL(ut));
         dst=W->surface+((u16)(W->grid_row[kz]+kx)<<3);
         selected=W->surface_flags&(SURFACE_ROOM|SURFACE_GRID_UPPER)?knock_layer(src,dst,side,&drop):knock_lower(src,dst,side,&drop);
-        if(!selected)return;
+        if(!selected||dst[4*selected-3]>2)return;   // water (its high bits) or a slope of 3
         cell=node_at(kx,kz,(u8)(selected-1));source_bound=1;
     } else
 #endif

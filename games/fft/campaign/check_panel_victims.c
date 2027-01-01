@@ -86,7 +86,7 @@ static void responses_and_late_guards(void)
  end_anim();CHECK(st.tgt,10);impact();CHECK(st.unit[10].hp<998,1);CHECK(st.unit[U_RAMZA].mp,stock);panel_finish();panel_restore();
  // Frozen targets finish the hand after reversed drain kills the actor. A
  // later positive drain cannot resurrect that actor without a revive action.
- panel_arena(1);st.unit[U_RAMZA].eq[EQ_WEAPON]=61;st.unit[U_RAMZA].hp=1;status(8,3);rng32=1;
+ panel_arena(1);st.unit[U_RAMZA].eq[EQ_WEAPON]=23;st.unit[U_RAMZA].hp=1;status(8,3);rng32=1;
  attack(U_RAMZA,10);panel_no_push();impact();CHECK(st.unit[U_RAMZA].hp,0);
  end_anim();CHECK(st.tgt,10);amount=st.unit[10].hp;impact();CHECK(st.unit[10].hp<amount,1);CHECK(st.unit[U_RAMZA].hp,0);panel_finish();panel_restore();
  (void)i;
