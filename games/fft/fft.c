@@ -1613,7 +1613,6 @@ static u16 rand15(void)                                   // 0..32767, as the PS
 #ifdef FFT_CHAPTER                      // rules.inc
 static void fixed_units(void);
 static u8 ranged_reach(u8 a, u8 o, u8 c);
-static void weapon_effect(void);
 static u8 pending_next(void);
 static u8 charge_resolve(void);
 #endif
@@ -9584,9 +9583,6 @@ void game_render(void)
         draw_end();ZE(5);FRAME_END();return;
     }
     if(OVER_ON()&&!st.morph_mask){ZE(5);FRAME_END();return;}
-#endif
-#ifdef FFT_CHAPTER
-    weapon_effect();
 #endif
     // the cursor, above everything (blinking), dashed behind the scenery
     dst_screen(st.camx, st.camy);

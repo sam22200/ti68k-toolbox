@@ -55,8 +55,8 @@ int main(void)
             if (abilities[ab].kind == AB_DAMAGE) assert(!(oracle_skills[i].amount % lo));
         }
     }
-    // A command sentinel must never index the ability bank, including its effects renderer.
-    sw_init(61); defend(U_RAMZA); weapon_effect();
+    // A command sentinel must never index the ability bank.
+    sw_init(61); defend(U_RAMZA);
     assert(st.abil == ABIL_DEFEND);
     puts("Abilities: source IDs, action bits 13/15, save/load, unavailable formulas, Defend and 13 original previews");
     return 0;

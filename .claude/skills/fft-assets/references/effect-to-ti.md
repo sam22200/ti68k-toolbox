@@ -1096,35 +1096,22 @@ from the FIRST slice, and on those frames the PC ended holding the clean scene
 and the 68000 the half-baked one. The guard is now `fx_keep_on || fx_keep_slice`.
 That was the divergence behind two days of wrong hypotheses.
 
-### The "stray bars" were the engine's own placeholder, not the effect
+### The vertical rod beside an effect was a placeholder: removed 2027-01-01
 
-Two white vertical strips show up beside the effect and were blamed three times
-on the wrong thing: twice on the baked bank, once on the focused unit kept
-bright by `fx_apply`. All three were wrong. They are `weapon_effect()` in
-`rules.inc`:
+A six-pixel vertical bar, light sides and a dark-grey core, growing four pixels a frame out
+of the target as the damage lands: `weapon_effect()` in `rules.inc`, drawn for every
+`AF_WEAPON` ability (the sword arts, the monsters' attacks) while none had a picture. A
+guard hid it under a decoded effect, but the guard asked for the wash's length, which is
+zero once the bank is returned: the bar came back on the effect's last ticks (Choco Attack,
+seen by the user). The function is gone. **No generic shape is ever drawn for an ability
+without its own effect**: it plays as a plain blow (flash, hit pose, number). Only Wish and
+Phoenix Down still use the first `fx_table` primitives, until their rows of EFFECT_PLAN.md
+(Cure 2, Raise). Anything left on the film that the disc's effect does not hold is a bug of the engine to remove,
+never to hide.
 
-```c
-}else if(...&&(abilities[st.abil].flags&AF_WEAPON)&&t>=ACT_HIT-5&&t<ACT_HIT+6){
-    u8 h=(u8)(6+(t%5)*4);
-    draw_rect(x-3,y-h,6,h,C_WHITE);draw_rect(x-1,y-h,2,h,C_DGRAY);
-}
-```
-
-Six pixels wide, a dark-grey core, rising four pixels a frame and resetting
-every five, standing on the target's feet -- a placeholder drawn because a
-weapon skill had no picture of its own. **Every sword art is `AF_WEAPON`**, so
-it fired on exactly the abilities whose effect had just been decoded, and the
-two drawings landed on the same tile. It now stands down for any ability the
-effect layer plays (`FX_STAGES` or a bank).
-
-**The method that found it, after three wrong readings of the code**: film the
-same action in four builds and diff the same frame. The bars were present with
-`FFT_COMBAT_FX` alone, present with `fx_play()` stubbed to `return`, and still
-present with `fx_apply()`'s focused-unit redraw removed -- which leaves exactly
-one thing drawn after the dimming. Each build is a minute; the readings were a
-day. **A film whose build flags you cannot name proves nothing**: the four films
-that started this were from a build whose flags had been lost, and two of the
-wrong hypotheses came from comparing them.
+**The method that found it the first time, after three wrong readings of the code**: film
+the same action in several builds (`fx_play()` stubbed, the focused redraw removed) and diff
+the same frame. **A film whose build flags you cannot name proves nothing.**
 
 ### The camera has to make room before the effect plays
 
