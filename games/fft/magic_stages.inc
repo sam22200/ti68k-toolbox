@@ -46,15 +46,15 @@ static s16 magic_xa(u8 a,u8 t,u8 element,u8 hostile,u8 f)
     const Unit *ua=&st.unit[a],*ut=&st.unit[t];u8 punch=punch_formula(f)||(u8)(f-0x31)<=1,physical=punch||f==0x50||f==0x4F||f==99;
     s16 xa=f==99?ua->sp:punch?ua->pa:ua->ma;
     if(f!=99&&(st.affinity[a][4]&element))xa=(s16)(((u16)xa*5)>>2);   // Earth Slash carries Earth; the other Punch Art passes no element
-    if(f!=99&&(u8)(f-0x29)>1&&st.support[a]==(physical?SUPPORT_ATTACK_UP:SUPPORT_MAGIC_ATTACK_UP))xa=magic_third(xa<<2);   // Talk/Steal Heart: plain MA
-    if(f!=99&&physical&&st.support[a]==SUPPORT_MARTIAL_ARTS)xa+=xa>>1;
+    if(f!=99&&(u8)(f-0x29)>1&&unit_support(a,physical?SUPPORT_ATTACK_UP:SUPPORT_MAGIC_ATTACK_UP))xa=magic_third(xa<<2);   // Talk/Steal Heart: plain MA
+    if(f!=99&&physical&&unit_support(a,SUPPORT_MARTIAL_ARTS))xa+=xa>>1;
     if(hostile){
-        if(st.support[t]==(physical?SUPPORT_DEFENSE_UP:SUPPORT_MAGIC_DEFENSE_UP))xa=magic_third(xa<<1);
+        if(unit_support(t,physical?SUPPORT_DEFENSE_UP:SUPPORT_MAGIC_DEFENSE_UP))xa=magic_third(xa<<1);
         if(core_status_current(&ut->statuses,3)&(physical?32:16))xa=magic_third(xa<<1);
         if(physical&&((core_status_current(&ut->statuses,0)&8)||(core_status_current(&ut->statuses,4)&16)))xa+=xa>>1;
         if(core_status_current(&ut->statuses,2)&6)xa+=xa>>1;
     }
-    return ua->zodiac!=12&&ut->zodiac!=12?zodiac_xa(ua,ut,xa):xa;
+    return zodiac_xa(ua,ut,xa);
 }
 // The target's Half then Weak affinities (source modify_damage_for_element), all formulas.
 static s16 magic_half_weak(u8 t,u8 element,s16 raw)

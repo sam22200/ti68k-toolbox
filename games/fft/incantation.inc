@@ -19,8 +19,8 @@ static u8 command_cast(u8 a,u8 ref,AbId ab,u8 follow)
 {
     const u8 *r=cj_range(common,ab);u8 ticks,result;
     if(!cast_can_order(a,ref,ab,follow))return 0;
-    ticks=follow==MATH_BIND?0:core_cast_ticks(r[12],r[5]&4,st.support[a]==SUPPORT_SHORT_CHARGE,
-                          st.support[a]==SUPPORT_NON_CHARGE);
+    ticks=follow==MATH_BIND?0:core_cast_ticks(r[12],r[5]&4,unit_support(a,SUPPORT_SHORT_CHARGE),
+                          unit_support(a,SUPPORT_NON_CHARGE));
     st.pending[a].state=DEFER_NONE;unit_status_action(&st.unit[a],0);
     st.acted=1;
     if(ticks){

@@ -224,12 +224,8 @@ static void save_party(void)
         share_apply(s,i);
     }
     for (k = 0; k < BAG_MAX; k++) save.inv[0xF0 + k] = st.bag[k];
-    for (k = 0; k < st.nfound; k++) {
-        u8 *n = &save.inv[items[st.found[k]].id];
-        if (*n < 99) ++*n;
-    }
-    for (k = 0; k < st.nstolen; k++) {      // steals: at 99 owned (worn included), price / 4 gil
-        u8 item = items[st.stolen[k]].id; u16 count = save_owned_count(&save,item);
+    for (k = 0; k < st.nfound + st.nstolen; k++) {  // chests and steals: at 99 owned (worn included), price / 4 gil
+        u8 item = items[k < st.nfound ? st.found[k] : st.stolen[k - st.nfound]].id; u16 count = save_owned_count(&save,item);
         if (count < 99) save.inv[item]++;
         else if (flow_bank) {
             u32 m = qlong(save.money) + (qword(qpart(flow_bank, Q_PRICES) + 2 * item) >> 2);

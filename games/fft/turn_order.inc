@@ -41,7 +41,7 @@ static u8 order_ticks(u8 a, AbId ab)
     if (abilities[ab].flags & AF_CHARGE) return charge_ticks[ab - 0x196];
     r = cj_range(common, ab);
     return (abilities[ab].flags & AF_CAST) && r ? core_cast_ticks(r[12], r[5] & 4,
-        st.support[a] == SUPPORT_SHORT_CHARGE, st.support[a] == SUPPORT_NON_CHARGE) : 0;
+        unit_support(a,SUPPORT_SHORT_CHARGE), unit_support(a,SUPPORT_NON_CHARGE)) : 0;
 }
 // A performance repeats (performance_pending: the same period again after each pulse).
 static u8 order_every(AbId ab)
@@ -107,7 +107,6 @@ u8 turn_forecast(u8 *out, u8 depth)
         } else if (st.pending[i].state && pending_live(i))
             n = order_action(out, tk, n, lo, depth, (u16)(tick + st.pending[i].ticks + st.open_ct_phase),
                              st.pending[i].state == DEFER_PERFORMING ? order_every(st.pending[i].ability) : 0, i);
-        if(unit_airborne(u))continue;
         {
             u8 rate=core_status_current(&u->statuses,3),innate=u->statuses.innate[3];
             if(rate&8){haste=innate&8?512:u->status_ct[SID_HASTE-SID_POISON];haste=haste>tick?haste-tick:0;}

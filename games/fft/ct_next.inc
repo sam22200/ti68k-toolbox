@@ -40,7 +40,7 @@ u8 ct_next(void)
             for (i = 0, u = st.unit; i < NUNIT; i++, u++)
                 if (!DC_OBJ(u->dc)
 #ifdef FFT_CHAPTER
-                    && !(u->status_flags&(STATUS_CT_FROZEN|STATUS_AIRBORNE))
+                    && !(u->status_flags&STATUS_CT_FROZEN)
 #endif
                 ) {
 #ifdef FFT_CHAPTER
@@ -49,7 +49,11 @@ u8 ct_next(void)
 #else
                     u8 gain=u->sp;
 #endif
-                    u16 c=u->ct+gain;u->ct=(u8)(c>254?254:c);
+                    u16 c=u->ct+gain,top=254;
+#ifdef FFT_CHAPTER
+                    if(unit_airborne(u))top=99;         // in the air the clock runs, up to 99
+#endif
+                    u->ct=(u8)(c>top?top:c);
                 }
 #ifdef FFT_CHAPTER
             ticks++;

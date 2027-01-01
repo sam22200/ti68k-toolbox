@@ -8,12 +8,12 @@ static void weapon_roll_one(u8 a,u8 t)
     st.hit=charge?magic_hit(a,t,st.abil,1):roll_hit(a,t);if(!st.hit)return;
     if(f==4)tier=rand15();
     else if(weapon!=255&&weapon_variable(cj_equipment_item(common,weapon)[0]))base=rand15();
-    if(f!=4&&f!=6){st.crit=(u16)(muls16((s16)rand15(),100)>>15)<4;}
+    if(f!=4&&f!=7){st.crit=(u16)(muls16((s16)rand15(),100)>>15)<4;}
     st.dmg=weapon_value(a,t,weapon,charge,0,st.crit,st.crit?rand15():0,base,tier);
     if(st.crit)knockback(a,t);
     if(st.effect_kind==AB_NULL){st.hit=0;st.push=0;st.dmg=0;return;}
     if(f==4&&(w[6]&128)&&(core_status_removable(&st.unit[t].statuses,2)&128))st.effect_kind|=EFFECT_OIL;
-    if(f==7)st.self=(u16)(16384|(st.effect_kind==AB_HEAL?32768:0));
+    if(f==6)st.self=(u16)(16384|(st.effect_kind==AB_HEAL?32768:0));
     if((f==1||f==2)&&weapon_order(st.abil)&&((u16)(muls16((s16)rand15(),100)>>15)<19)){
         if(f==2){st.self=w[7];st.push=0;}
         else if(w[7]){

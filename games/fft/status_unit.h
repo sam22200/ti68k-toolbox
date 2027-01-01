@@ -51,6 +51,9 @@ static __attribute__((noinline)) void unit_status_refresh(Unit *u)
 static inline u8 unit_can_move(const Unit *u){return !(u->status_flags&(STATUS_CT_FROZEN|STATUS_NO_MOVE|STATUS_AIRBORNE));}
 static inline u8 unit_can_act(const Unit *u){return !(u->status_flags&(STATUS_CT_FROZEN|STATUS_NO_ACT|STATUS_AIRBORNE));}
 // Source target XA vulnerability is applied once, before zodiac compatibility.
+// A support equipped or innate to the job (a Monk's Martial Arts): the source tests both alike.
+static u8 __attribute__((noinline,unused)) unit_support(u8 who,u16 id)
+{return cj_support(common,st.unit[who].job,st.support[who],id);}
 static inline s16 unit_protect_xa(const Unit *u,s16 xa)
 {
     return core_status_current(&u->statuses,3)&32?(s16)(muls16(xa<<1,21846)>>16):xa;

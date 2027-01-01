@@ -105,7 +105,7 @@ u16 magic_heal(u8 a,u8 t,AbId ab,u8 query)
             b->formula==10||(u8)(b->formula-97)<=1||b->formula==0x50||b->formula==0x4F||b->formula==0x3D||b->formula==0x55||(u8)(b->formula-0x1A)<=1||(b->formula==14&&!(core_status_current(&ut->statuses,0)&16))||magic_percent_formula(b->formula),b->formula);
         if(b->formula==13||b->formula==14||b->formula==0x35||b->formula==0x1B||b->formula==0x4F||magic_status_formula(b->formula)||magic_percent_formula(b->formula)){
             const u8 *r=cj_range(common,ab);x=r[b->formula==0x1A?10:9];   // Ruin 0x1A: MA + Y
-            if(ua->zodiac!=12&&ut->zodiac!=12)x=zodiac_xa(ua,ut,x);
+            x=zodiac_xa(ua,ut,x);
             n=(u16)divs32_16(muls16(xa+x,faith),10000);
             return n>100?100:n;
         }

@@ -17,7 +17,7 @@ FFT_FORMULA_FN u16 skill_amount(u8 a, u8 t, AbId ab, u16 r);   // Steal Exp: not
 static u8 skill_effect_hit(u8 a, u8 t, AbId ab)
 {
 #ifdef FFT_CHAPTER
-    if (ab >= NABIL || abilities[ab].kind == 255 || !unit_can_act(&st.unit[a]) || status_blocks_skill(st.unit[a].status,ab,st.unit[a].set)) return 0;
+    if (ab >= NABIL || abilities[ab].kind == 255 || !unit_can_act(&st.unit[a]) || ((st.unit[a].status&ST_SILENCE)&&skill_cost(a,ab|SKILL_SILENT))) return 0;
 #endif
     const Ability *b = &abilities[ab];
     const Unit *ut = &st.unit[t];
@@ -35,7 +35,7 @@ static u8 skill_effect_hit(u8 a, u8 t, AbId ab)
     if ((u8)(b->formula - 0x25) <= 1) { // equipment: nothing to break, the Attack's (nothing to
         u16 c, h = magic_hit(a,t,ab,0);     // steal: 0); Maintenance: 0
         if (equip_break_slot(ut, ab) == 255) return b->formula == 0x25 ? (u8)h : 0;
-        if (st.support[t] == SUPPORT_MAINTENANCE) return 0;
+        if (unit_support(t,SUPPORT_MAINTENANCE)) return 0;
         c = equip_break_percent(a, t, ab);
         return (u8)(c >= 100 ? h : h * c / 100);
     }

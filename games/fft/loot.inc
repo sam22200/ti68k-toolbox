@@ -35,13 +35,17 @@ void pick_up(u8 who, u8 obj)
     st.abil=NO_ABIL; // a loot message supersedes any movement-benefit resource label
     if (o->dc == DC_CRYSTAL) {
         u->hp = u->max_hp; u->mp = u->max_mp;
-        st.pick = crystal_abilities(u, o) ? PICK_TAUGHT : 0xFF;
+        st.pick = unit_home_team(u) != TEAM_ENEMY && crystal_abilities(u, o) ? PICK_TAUGHT : 0xFF;
     } else {
         u8 k, n = 0, eq[EQ_N];
         for (k = 0; k < EQ_N; k++) if (o->eq[k] != 0xFF) eq[n++] = o->eq[k];
+        if (!n) {                       // worn nothing (a monster): a Potion to a Phoenix Down,
+            n = (u8)(240 + ((u32)rand15() * 13 >> 15));         // never an Elixir (245)
+            eq[0] = n >= 245 ? (u8)(n + 1) : n; n = 1;
+        }
         st.pick = eq[(u32)rand15() * n >> 15];
 #ifdef FFT_CHAPTER
-        if (st.nfound < NUNIT) st.found[st.nfound++] = st.pick;   // the party's (save.inc)
+        if (unit_home_team(u) != TEAM_ENEMY && st.nfound < NUNIT) st.found[st.nfound++] = st.pick;   // the party's (save.inc)
 #endif
     }
     o->dc = DC_GONE; o->x = 0xFF;

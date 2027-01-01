@@ -58,7 +58,7 @@ static s16 weapon_plan_bonus(u8 a,u8 t,AbId ab)
         if(kind==AB_DAMAGE&&st.golem[u->team&1])continue;
         amount=weapon_forecast(a,t,ab,hand,awake);
         hp=magic_hp(kind,hp,u->max_hp,amount);
-        if(w[2]==7)self=action_hp(kind==AB_HEAL?AB_DAMAGE:AB_HEAL,self,actor->max_hp,amount);
+        if(w[2]==6)self=action_hp(kind==AB_HEAL?AB_DAMAGE:AB_HEAL,self,actor->max_hp,amount);
         if(!self)break;
         if(hp&&(w[2]==1||w[2]==2)){
             s16 proc=w[2]==1?weapon_status_bonus(a,t,w):weapon_proc_bonus(a,t,w,hp);

@@ -76,6 +76,7 @@ typedef struct {
         const FxArgs *fx_args;           // FX250: the shapes and the program player
     };
     u16 math_r;                        // second halfword for the companion's maths ops
+    u16 math_base;                     // ...and the third (weapon_amount's base roll)
     u8 map_w, map_h;
     u16 map_n;                         // the chapter's sizes, as they are at load (fft.h)
     u8 unit_count;                      // validated encounter count, storage remains13 slots

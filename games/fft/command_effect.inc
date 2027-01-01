@@ -72,7 +72,7 @@ static u8 command_effect(u8 a,u8 t,AbId ab)
         if(c<100&&(u16)((u32)rand15()*100>>15)>=c){st.hit=0;return 1;}
         if(b->formula==0x2b){st.dmg=b->y;return 1;}            // a break: the stat loss (commit)
         if(b->formula==0x2c){st.dmg=skill_amount(a,t,ab,0);return 1;}   // Magic Break: the MP lost
-        if(b->formula<=0x26){st.hit=st.support[t]!=SUPPORT_MAINTENANCE;st.dmg=equip_break_slot(&st.unit[t],ab);return 1;}
+        if(b->formula<=0x26){st.hit=!unit_support(t,SUPPORT_MAINTENANCE);st.dmg=equip_break_slot(&st.unit[t],ab);return 1;}
         st.dmg=skill_amount(a,t,ab,0);st.hit=st.dmg!=0;return 1;
     }
     if((u8)(b->formula-0x31)<=1){

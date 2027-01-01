@@ -1172,7 +1172,6 @@ static u16 status_apply_request(void)
 #include "ct_next.inc"
 #include "facing_arrows.inc"
 #include "banners.inc"            // turn/objective banners: moved from NUMBERS (never with numbers)
-// Turn-end status runtime (moved from FORMULA: the turn order follows it anyway).
 u16 mod_entry(u8 op,u8 a)
 {
     if(op==17)return ct_next();
@@ -1187,13 +1186,11 @@ u16 mod_entry(u8 op,u8 a)
         st.menu=MN_MOVE;st.moved=st.acted=0;return 0;
     }
     if(op==14)return status_dead_turn(a);
-    if(op==15){Unit *u=&st.unit[a];u->ct=core_status_end_ct(&u->statuses,u->ct,st.formula.roll&1,st.formula.roll&2);if(st.formula.roll&2)status_turn_action(a);return status_upkeep(a);}
     if(op==3)return turn_page(a);
     if(op==20)return order_open(a);
     if(op==21)return order_keys();
     if(op==19)return unit_cycle(a);
     if(op==4){status_tick();return 0;}
-    if(op==5)return status_upkeep(a);
     turn_order();return 0;
 }
 #endif
@@ -1415,6 +1412,8 @@ u16 mod_entry(u8 op,u8 a)
 {
     if(op==2)return weapon_proc_commit();
     if(op==3)return status_apply_request();
+    if(op==14)return status_turn_upkeep(a);                 // the two ends of a turn
+    if(op==15){Unit *u=&st.unit[a];u->ct=core_status_end_ct(&u->statuses,u->ct,st.formula.roll&1,st.formula.roll&2);if(st.formula.roll&2)status_turn_action(a);return status_upkeep(a);}
     if(op==12)return a?batch_status_commit(M.cast_batch_out):(batch_status_commit(&W->cast)&2);
     return status_scalar_commit();
 }
@@ -1633,13 +1632,13 @@ u8 ct_next(void){return (u8)mod_call(MOD_ORDER,17,0);}
 #include "ct_next.inc"
 #endif
 
-// ORDER15 (the turn order follows): CT credit, then the source
+// STATUS15: CT credit, then the source
 // upkeep (Poison/Regen, Brave +1 below 10); a no-op upkeep changes nothing.
 u8 ct_end(u8 who, u8 moved, u8 acted)
 {
 #ifdef FFT_CHAPTER
 #ifdef FFT_MODULES
-    st.formula.roll=(moved?1:0)|(acted?2:0);return (u8)mod_call(MOD_ORDER,15,who);
+    st.formula.roll=(moved?1:0)|(acted?2:0);return (u8)mod_call(MOD_STATUS,15,who);
 #else
     Unit *u=&st.unit[who];u->ct=core_status_end_ct(&u->statuses,u->ct,moved,acted);
     if(acted)status_turn_action(who);
@@ -1705,8 +1704,11 @@ static void turn_start(void)
     st.act = ct_next();
 #endif
 #ifdef FFT_MODULES
-    {u8 end=(u8)mod_call(MOD_ORDER,16,st.act);if(end){end_battle(end);return;}}
+    {u8 end;if(mod_call(MOD_STATUS,14,st.act)){turn_start();return;}if((end=(u8)mod_call(MOD_ORDER,16,st.act))!=0){end_battle(end);return;}}
 #else
+#ifdef FFT_CHAPTER
+    if(status_turn_upkeep(st.act)){turn_start();return;}
+#endif
     if(st.act==U_RAMZA)st.rounds++;
     st.pick_t=0;
 #ifdef FFT_CHAPTER
@@ -2843,7 +2845,7 @@ u8 attack_side(u8 a, u8 t)
     if(ut->face<2){if(ax<az)return SIDE_SIDE;d=dx;}
     else{if(az<ax)return SIDE_SIDE;d=dz;}
     if(ut->face&1)d=-d;
-    return d>0?SIDE_FRONT:SIDE_BACK;
+    return d>0?SIDE_FRONT:ax==az?SIDE_SIDE:SIDE_BACK;       // (a diagonal is never the back)
 }
 
 // from the front the target evades with its class evade, from the front or a side with its
@@ -2875,12 +2877,13 @@ u8 hit_chance(u8 a,u8 t)
 #endif
 }
 
-// XA = x changed by the signs' compatibility (at least 1)
+// XA = x changed by the signs' compatibility (at least 1); Serpentarius (12) has none
 static s16 zodiac_xa(const Unit *ua, const Unit *ut, s16 xa)
 {
-    u8 c = zodiac_compat[ua->zodiac > ut->zodiac ? ua->zodiac - ut->zodiac : ut->zodiac - ua->zodiac];
+    u8 c = ua->zodiac == 12 || ut->zodiac == 12 ? 0 :
+        zodiac_compat[ua->zodiac > ut->zodiac ? ua->zodiac - ut->zodiac : ut->zodiac - ua->zodiac];
     u16 p = (u16)(xa * 25);
-    if (c == 3) c = ua->female == ut->female ? 4 : 5;       // opposite signs: worst, best
+    if (c == 3) c = unit_monster(ua) || unit_monster(ut) ? 1 : ua->female == ut->female ? 4 : 5;   // opposite signs: bad with a monster, worst, best
     if (c == 1) xa -= p / 100;
     else if (c == 2) xa += p / 100;
     else if (c == 4) xa -= p / 50;
@@ -2888,44 +2891,9 @@ static s16 zodiac_xa(const Unit *ua, const Unit *ut, s16 xa)
     return xa < 1 ? 1 : xa;
 }
 
-static u16 weapon_amount(u8 a,u8 t,u8 weapon,u8 crit,u16 r,u8 awake,u8 charge,u16 base_roll)
-{
-    const Unit *ua=&st.unit[a],*ut=&st.unit[t];
-    const Item *w=weapon!=255?&items[weapon]:RT_NULL;
-    u8 jump=charge==255;
-    s16 xa,ya;
-#ifdef FFT_CHAPTER
-    // Holy/Dark Sword (awake bit 2): raw PA whatever the sword (source store_pa_and_weapon_power).
-    xa=jump||(awake&4)?ua->pa:weapon_plain_gun(weapon)?w->wp:
-        weapon_base_xa(weapon==255?0:cj_equipment_item(common,weapon)[0],ua,base_roll&32767);
-#else
-    xa=w&&w->knife&&!jump?(ua->pa+ua->sp)>>1:ua->pa;
+#ifndef FFT_MODULES
+#include "weapon_amount.inc"
 #endif
-    u16 d;
-    if(jump){if((u8)(weapon-99)<8)xa+=xa>>1;}else{if(awake&2)xa=zodiac_xa(ua,ut,xa);if(!(awake&4))xa+=charge;if(base_roll&32768)xa=(s16)(muls16(xa,5)>>2);}
-#ifdef FFT_CHAPTER
-    // Source support stage, before Berserk/Frog and target status/zodiac.
-    if(!jump){
-        if(core_two_hands(common,ua->job,st.support[a],ua->eq,weapon))xa<<=1;
-        if(st.support[a]==SUPPORT_ATTACK_UP)xa=(s16)(muls16(xa<<2,21846)>>16);
-        if(weapon==255&&st.support[a]==SUPPORT_MARTIAL_ARTS)xa+=xa>>1;
-    }
-    if(core_status_current(&ua->statuses,2)&8)xa+=xa>>1;
-    if(UNIT_FROG(ua))xa=1;
-    if(st.support[t]==SUPPORT_DEFENSE_UP)xa=(s16)(muls16(xa<<1,21846)>>16);
-    xa=unit_protect_xa(ut,xa);
-    if((core_status_current(&ut->statuses,0)&8)||
-       ((core_status_current(&ut->statuses,4)&0x10)&&(!(awake&1)||(ut->statuses.innate[4]&0x10))))xa+=xa>>1;
-    if(core_status_current(&ut->statuses,2)&6)xa+=xa>>1;   // Chicken or Frog
-#endif
-    if(!jump||(ua->zodiac!=12&&ut->zodiac!=12))xa=zodiac_xa(ua,ut,xa);
-    if (crit) xa += (s16)(muls16((s16)r,xa)>>15);
-    ya = w ? w->wp : (s16)((u16)(ua->pa * ua->brave) / 100);
-    if (ya < 1) ya = 1;
-    if (awake & 4) ya += charge;            // Holy Sword: PA x (WP + Y)
-    d = (u16)(xa * ya);
-    return d;
-}
 
 static u16 __attribute__((noinline)) attack_weapon_damage(u8 a,u8 t,u8 weapon,u8 crit,u16 r,u8 awake,u8 charge)
 {
@@ -4641,7 +4609,23 @@ u8 magic_target(u8 t){return (u8)comp_math(CMP_MAGIC_TARGET,0,t,0,0);}
 // ...and the knockback with them: 349 instructions of resident for what a 4 %
 // critical asks for, and it already reached the maths through the context.
 #define CMP_KNOCKBACK 246
-void knockback(u8 a,u8 t){comp_math(CMP_KNOCKBACK,a,t,0,0);}
+// It is the SAVE_READER peer's tenant: a push is rare, and its 900 bytes are weapon_amount's.
+void knockback(u8 a,u8 t)
+{
+    ModCtx *c;
+    if(!comp_block)return;
+    c=comp_bind(MOD_SAVE_READER);c->cast_actor=a;c->cast_ref=t;
+    ((u16 (*)(u8,u8))((u8 *)comp_block+RD16(mod_images[MOD_SAVE_READER],2)))(CMP_KNOCKBACK,0);
+}
+#define CMP_WEAPON_AMOUNT 247
+static u16 weapon_amount(u8 a,u8 t,u8 weapon,u8 crit,u16 r,u8 awake,u8 charge,u16 base_roll)
+{
+    ModCtx *c;
+    if(!comp_block)return 0;
+    c=comp_bind(MOD_COMPANION);
+    c->math_r=r;c->math_base=base_roll;
+    return comp_math(CMP_WEAPON_AMOUNT,a,t,((u16)weapon<<8)|charge,(u8)(awake|(crit?32:0)));
+}
 
 #define CMP_PUNCH_STRIKE 245
 u16 punch_strike(u8 a,u8 t,AbId ab,u16 r)

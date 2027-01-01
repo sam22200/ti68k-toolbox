@@ -47,7 +47,7 @@ u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute)
     if(b&&!returned&&magic_reflects_from(a,t,ab))return 0;
     if(b&&b->formula==0x29){
         base=magic_accuracy(a,t,ab,execute?1:100,execute);
-        return st.unit[a].female!=u->female?base:0;
+        return st.unit[a].female!=u->female||unit_monster(u)?base:0;
     }
     if(b&&performance_formula(b->formula)){
         if(core_status_current(&u->statuses,4)&16)return 0;
@@ -55,7 +55,7 @@ u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute)
         return execute?(u16)(muls16((s16)rand15(),100)>>15)<base:base;
     }
     if(b&&b->formula==0x2a){
-        if((core_status_current(&u->statuses,4)&0x10)||(unit_monster(u)&&!cj_support(common,st.unit[a].job,st.support[a],473)))return 0;
+        if((core_status_current(&u->statuses,4)&0x10)||(unit_monster(u)&&!unit_support(a,473)))return 0;
         if(st.reaction[t]==448&&!returned&&st.action.phase<CTX_SECONDARY&&reaction_live(t)&&!(st.action.pending&((u16)1<<t))){
             u8 n=100-u->brave;
             if(!execute)return magic_accuracy(a,t,ab,n,0);
@@ -79,7 +79,7 @@ u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute)
         }
     }
     // Ordinary guns bypass the four evade stages, after pre-formula guards.
-    if(!b||(b->flags&AF_CHARGE)){u8 f=cj_weapon(common,current_weapon(a))[2];if(f<8&&((0x58U>>f)&1))return execute?1:chance;}
+    if(!b||(b->flags&AF_CHARGE)){u8 f=cj_weapon(common,current_weapon(a))[2];if(f<8&&((0x98U>>f)&1))return execute?1:chance;}
     for(k=0;k<3;k++){
         id=u->eq[k==0?EQ_ACC:k==1?EQ_WEAPON:EQ_SHIELD];tag=id==255?0:items[id].pad;
         ev[k]=physical?(id!=255&&(k==0||(tag&ITEM_MAGIC_SHIELD)||
@@ -90,7 +90,7 @@ u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute)
     if(physical){
         u8 side=attack_side(a,t);ev[3]=side==SIDE_FRONT?jobs[u->job].cev:0;
         if(side==SIDE_BACK)ev[1]=ev[2]=0;
-        if(cj_support(common,st.unit[a].job,st.support[a],469))ev[0]=ev[1]=ev[2]=ev[3]=0;
+        if(unit_support(a,469))ev[0]=ev[1]=ev[2]=ev[3]=0;
         if((st.unit[a].status&ST_DARK)||(core_status_current(&st.unit[a].statuses,1)&16))base>>=1;
     }
     if(st.reaction[t]==REACTION_ABANDON&&!combat_restricted(t)){base>>=1;scale<<=1;}

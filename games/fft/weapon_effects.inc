@@ -4,7 +4,7 @@
 static u8 weapon_kind_hand(u8 a,u8 t,u8 hand)
 {
     const u8 *w=cj_weapon(common,hand_weapon(&st.unit[a],hand));u8 f=w[2],e=w[6];
-    if(f==6||f==7)return core_status_current(&st.unit[t].statuses,0)&16?(f==6?AB_DAMAGE:AB_HEAL):(f==6?AB_HEAL:AB_DAMAGE);
+    if(f==6||f==7)return core_status_current(&st.unit[t].statuses,0)&16?(f==7?AB_DAMAGE:AB_HEAL):(f==7?AB_HEAL:AB_DAMAGE);   // 6 drains, 7 heals
     if(f==3)e=0;
     if((st.affinity[t][1]&e)||((e&8)&&(core_status_current(&st.unit[t].statuses,2)&64)))return AB_NULL;
     return st.affinity[t][0]&e?AB_HEAL:AB_DAMAGE;
@@ -37,15 +37,15 @@ static u16 weapon_value(u8 a,u8 t,u8 weapon,u8 charge,u8 awake,u8 critical,u16 a
         s16 xa=w[4]+charge;
         spell+=pct<10?2:pct<40?1:0;
         if(st.affinity[a][4]&e)xa=(s16)((u16)(xa*5)>>2);
-        if(cj_support(common,u->job,st.support[a],SUPPORT_MAGIC_ATTACK_UP))xa=weapon_third(xa<<2);
-        if(cj_support(common,v->job,st.support[t],SUPPORT_MAGIC_DEFENSE_UP))xa=weapon_third(xa<<1);
+        if(unit_support(a,SUPPORT_MAGIC_ATTACK_UP))xa=weapon_third(xa<<2);
+        if(unit_support(t,SUPPORT_MAGIC_DEFENSE_UP))xa=weapon_third(xa<<1);
         if(core_status_current(&v->statuses,3)&16)xa=weapon_third(xa<<1);
         if(core_status_current(&v->statuses,2)&6)xa+=xa>>1;
-        if(u->zodiac!=12&&v->zodiac!=12)xa=zodiac_xa(u,v,xa);
+        xa=zodiac_xa(u,v,xa);
         n=weapon_element(t,e,(s16)muls16(xa,abilities[spell].y),1);
         n=(s16)divs32_16(muls16(n,(s16)((u16)weapon_faith(u)*weapon_faith(v))),10000);
     }else{
-        u8 mode=awake|(f==6?2:0);
+        u8 mode=awake|(f==7?2:0);
         if((f==1||f==2)&&(st.affinity[a][4]&e))base|=32768;
         n=(s16)weapon_amount(a,t,weapon,critical,amplitude,mode,charge,base);
         if(f==1||f==2)n=weapon_element(t,e,n,0);
