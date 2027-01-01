@@ -4,7 +4,7 @@
 059, Chapter I's last scene: the burning fort, EVENT/END1.BIN (256x240, 15-bit colour, no header). The user's pick
 of fifteen (2026-12-31): number 9, the medium frame, in grain, the ruins two greys down; the rows under the text
 go dark. It comes through white, as the PS1's does after the last blast, and leaves to black. Its flames move (the user,
-2027-01-01), drawn live: two masks and two tiles of noise in the picture's spare planes (scene.c draw_flames).
+2027-01-01), up and to the right as its streaks go, drawn live: two masks and two tiles of noise behind the picture (scene.c draw_flames).
 
 usage: still_picture.py SCENE OUT.png      (local output, never committed)"""
 import sys
@@ -15,7 +15,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parents[1]
 CAPTION, WHITE, FLAMES = 2, 8, 16                  # scene.c: the text under the picture; in through white; the flames move
 TEXT_ROWS = 74                                     # scene.c CAPTION_Y
-FLAME_H, FLAME_ROWS = 72, 220                      # scene.c's
+FLAME_H, FLAME_PLANE, FLAME_TILE = 72, 2960, 218   # scene.c's: 148 rows of 20 bytes, for the room
 STILLS = {'059': dict(file='EVENT/END1.BIN', size=(256, 240), frame=(20, 16, 212, 136), event=90, message=4,
                       ruins=(71, 64, 101.5, 84, 80.5, 78.5))}     # the walls: x, y, right, then left of 84 down to 80.5, else 78.5
 
@@ -69,16 +69,29 @@ def picture(sid):
     bright = nd.gaussian_filter(lum, 2.2)
     lab, n = nd.label(burning)
     burning = np.isin(lab, 1 + np.flatnonzero(nd.sum(burning, lab, range(1, n + 1)) >= 40))
+    burning &= (out > 0) | (yy < 50) | (xx > 84)   # the hill's black
+    lit = burning.copy()
     lab, n = nd.label(burning & (bright > .5 * bright.max()) & (yy < 62))
     blaze = lab == np.bincount(lab[lab > 0]).argmax()
+    # what the wind brings there burns too: no wall, no hill smeared over the fire
+    for dx, dy in ((2, 1), (4, 2)):
+        burning[:-dy, dx:] &= lit[dy:, :-dx]
+    burning[:, :4] = False
     return 3 - out, burning, blaze
 
 
-def noise(seed, high, wide, share):
-    """A tile of clumps, 32 x 64, `share` of it set; FLAME_ROWS rows of it, 4 bytes each."""
-    from scipy import ndimage as nd
-    a = nd.gaussian_filter(np.random.default_rng(seed).random((64, 32)), (high, wide), mode='wrap')
-    return np.packbits((a > np.quantile(a, 1 - share))[np.arange(FLAME_ROWS) % 64], axis=1).tobytes()
+def noise(seed, along, across, share):
+    """A tile of clumps lying along the wind, 32 x 64, `share` of it set: it repeats 64 rows down, and 32 pixels on
+    and 13 rows up. FLAME_TILE rows of it, 4 bytes each."""
+    from scipy import signal
+    white = np.random.default_rng(seed).random((64, 32))
+    y, x = np.mgrid[0:256, 0:160]
+    white = white[(y + 13 * (x // 32)) % 64, x % 32]
+    v, u = np.mgrid[-16:17, -16:17]
+    a, c = (2 * u - v) / 5 ** .5, (u + 2 * v) / 5 ** .5
+    soft = signal.fftconvolve(white - .5, np.exp(-(a / along) ** 2 / 2 - (c / across) ** 2 / 2), 'same')
+    tile = soft[38:102, 64:96]                     # column 2's, 26 rows up: row 0 of the tile
+    return np.packbits((tile > np.quantile(tile, 1 - share))[np.arange(FLAME_TILE) % 64], axis=1).tobytes()
 
 
 def step(sid):
@@ -90,13 +103,14 @@ def step(sid):
     import scenes
     import scenestudio
     (g, burning, blaze), s = picture(sid), STILLS[sid]
-    planes = b''.join(np.packbits(p, axis=1).tobytes() for p in (g & 1, g >> 1, burning, blaze))
-    planes = (planes + noise(5, 2.2, 1., .42) + noise(6, 2.6, .75, .32)).ljust(12000, b'\0')
+    plane = [np.packbits(p, axis=1).tobytes() for p in (g & 1, g >> 1, burning[:FLAME_H], blaze[:FLAME_H])]
+    plane = [plane[0], plane[1], plane[2] + plane[3], b'', b'', noise(5, 2.2, .9, .42) + noise(6, 3.4, .8, .32)]
+    planes = b''.join(p.ljust(FLAME_PLANE, b'\0') for p in plane)
     adv = (HERE / 'campaign/data/ffcu.bin').read_bytes()[:95]
     text = scenestudio.line_text(s['event'], s['message'])[1]
     rows = [r for part in text.replace('. ', '.\n').split('\n') for r in prologue.wrap(part, adv)]
     beat = bytes(4) + b'\0' + '\n'.join(rows).encode('ascii') + b'\0'
-    return [(scenes.NARRATE, CAPTION | WHITE | FLAMES, [extract.zx0pack.pack(planes), 20, scenes.beat_block([beat])])]
+    return [(scenes.NARRATE, CAPTION | WHITE | FLAMES, [extract.zx0pack.pack(planes), 20 | 6 << 8, scenes.beat_block([beat])])]
 
 
 if __name__ == '__main__':
