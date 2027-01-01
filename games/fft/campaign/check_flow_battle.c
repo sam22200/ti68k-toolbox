@@ -285,8 +285,8 @@ static void trials(void)
     prepare_rewards();PRECHECK(st.reward_n==3&&st.reward_bonus==2000);
     st.unit[2].dc=DC_CRYSTAL;st.unit[3].dc=DC_GONE;st.unit[3].x=255;
     st.unit[7].hp=0;st.unit[7].dc=2;
-    st.reward_ready=0;st.unit[1].money_modifier=0;prepare_rewards();PRECHECK(st.reward_bonus==0);
-    st.unit[1].money_modifier=20;st.reward_ready=0;
+    st.reward_ready=0;st.reward_base=0;st.unit[1].money_modifier=0;prepare_rewards();PRECHECK(st.reward_bonus==0);
+    st.unit[1].money_modifier=20;st.reward_ready=0;st.reward_base=0;
 #ifndef FLOW_GARILAND_ONLY
     {
         u32 before;u8 j;

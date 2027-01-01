@@ -246,7 +246,7 @@ def main():
     results = []
     for name, party, enemy, seed in (('ordinary', 3, 3, 0x9e3779b1),
                                      ('ordinary-second-seed', 3, 3, 0x3c6ef363),
-                                     ('outmatched', 1, 12, 0x6)):   # 0xdaa66d15 until monsters countered (2026-12-22): its 0x110 went
+                                     ('outmatched', 1, 12, 0xA)):   # a seed whose battle shows the three abilities: 0x6 until the AI's rules of 2027-01-01
         if args.case and args.case != name:
             continue
         folder = out/name
