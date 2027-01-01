@@ -8,6 +8,9 @@ disc's ability table (action_anims.py). This converts them with the same scale, 
 approved look. A picture the family's body already ships is a reference into its bank
 (ffmb..ffmd, so build those first); a new one is stored once, as an LZSA1 stream. Of the new
 ones only those worth their bytes are kept (`thin`): the others show the family's closest picture.
+Before any technique the original also plays its charge set's start
+(battle_state_enter_pre_attack_animation, SEQ 0x2a: the Chocobo's wing beat). PREPARE gives it
+back to a family from frames its gestures already ship, so it costs slots and no picture.
 
 Read from the disc besides the ordinary sheet:
   - frames past the SHP header's second start come from the family's SP2 file
@@ -49,6 +52,10 @@ SIZE, FEET = (96, 80), (48, 56)
 TILE, RISE = 28, 36                             # source units; the rise: -0x24000 in 20.12
 AHEAD, HOME = (2, 4, 6, 13), (3, 5, 7)          # the slides to the target, and back (battle_unit_dispatch_distortion_animation)
 WORTH = 10                                      # thin(): the user's pick, 2026-12-25 (53 KB to 35; 0 keeps all)
+PREPARE = {94: (((32, 2), (91, 3), (32, 1), (93, 4)),     # job: (front, back), (SHP frame, game ticks)
+                ((35, 2), (97, 3), (35, 1), (36, 4)))}
+MUST = {94: (93, 36)}                           # kept whatever they weigh: the wing's blow ends at the
+                                                # bottom (the user saw it missing, 2027-01-01)
 SHOWN = 24                                      # source ticks a loop only the effect ends is played before it
 OPERANDS = {0xc0: 1, 0xc1: 2, 0xc4: 2, 0xc6: 1, 0xc7: 2, 0xc8: 2, 0xc9: 2, 0xca: 1, 0xd3: 1, 0xd4: 1,
             0xd6: 1, 0xd7: 1, 0xd8: 1, 0xd9: 2, 0xdb: 1, 0xdd: 1, 0xe2: 1, 0xe3: 1, 0xe4: 1, 0xe5: 2,
@@ -207,6 +214,22 @@ class Family:
         return thumbnail(canvas, self.spr, self.palette, scale_milli=self.scale, width=SIZE[0], height=SIZE[1],
                          feet=FEET, outline=False, look=self.look, heads=self.heads)[0]
 
+    def encoded(self, frame, out):
+        """A frame's picture as thin() compares it: its bytes without the feet."""
+        body.png(self.picture(frame, 0), out/f'{self.job}-must-{frame}.png')
+        p = bank.encode(*bank.body(Image.open(out/f'{self.job}-must-{frame}.png'), FEET))
+        return p[:2]+p[4:]
+
+    def prepare(self, side, out, stem):
+        """The family's preparation (PREPARE) as gesture() gives its slots: [] without one."""
+        slots = []
+        for frame, wait in PREPARE[self.job][side] if self.job in PREPARE else ():
+            name = f'{stem}-{frame}-0.png'
+            if not (out/name).exists():
+                body.png(self.picture(frame, 0), out/name)
+            slots.append([name, 0, 0, wait])
+        return slots
+
     def gesture(self, index, out, stem):
         """One facing: [(PNG name, feet row and column shifts, wait)] and the strike, in game ticks."""
         steps, _, strike = timeline(self.seq, index, SHOWN)
@@ -235,9 +258,9 @@ class Family:
 
 
 def techniques():
-    """{ability: animation} of the monsters' techniques that do not strike with 0x3e."""
-    return {r['id']: r['action'][0] for r in action_anims.abilities()
-            if FIRST <= r['id'] <= LAST and len(r['action']) == 1 and r['action'][0] != ATTACK}
+    """{ability: animation} of the monsters' techniques."""
+    return {r['id']: r['action'][0] if len(r['action']) == 1 else ATTACK
+            for r in action_anims.abilities() if FIRST <= r['id'] <= LAST}
 
 
 def shipped(folder):
@@ -268,22 +291,25 @@ def pixels(p):
     return out
 
 
-def thin(gestures, uses, have):
+def thin(gestures, uses, have, ready=0, must=()):
     """A family's gestures with the new pictures that are worth it. A picture's gain is the share
     of the body it corrects, times the ticks it shows (and the root of the techniques that share
     the gesture), over what the pictures already there show in its place; the best gain a KB is
     kept until it falls under WORTH. A facing that moves in the original keeps two pictures.
-    gestures: (front, back, strike) as pack() takes them; uses: techniques a gesture."""
+    gestures: (front, back, strike) as pack() takes them; uses: techniques a gesture;
+    ready: each facing's first slots, the preparation, which ask for no picture of their own; must: pictures kept first."""
     raws = {('body', o): p for o, p in have.values()}
     body_keys, weight, size = list(raws), {}, {}
     def key(slot):
         return ('body', slot[0]) if slot[0] is not None else ('new', slot[1][:2]+slot[1][4:])
     sides = [(side, n) for g, n in zip(gestures, uses) for side in g[:2]]
     for side, n in sides:
-        for slot in side:
+        for i, slot in enumerate(side):
             k = key(slot)
             if k[0] == 'new':
                 raws.setdefault(k, slot[1])
+                if i < ready:
+                    continue
                 weight[k] = weight.get(k, 0)+slot[2]*n**.5
                 size.setdefault(k, len(extract.lzsa1pack(slot[1]))/1000)
     view = {k: pixels(p) for k, p in raws.items()}
@@ -293,12 +319,12 @@ def thin(gestures, uses, have):
         if (p, q) not in memo:
             memo[p, q] = int((view[p] != view[q]).sum())/area[p]
         return memo[p, q]
-    kept = []
-    best = {p: min(off(p, b) for b in body_keys) for p in weight}
+    kept = [k for k in weight if k[1] in must]
+    best = {p: min(off(p, b) for b in body_keys+kept) for p in weight}
     def frozen():
         out = set()
         for side, _ in sides:
-            shown = {key(s) for s in side}
+            shown = {key(s) for s in side[ready:]}
             if len(shown) > 1 and len({min(body_keys+kept, key=lambda a: off(p, a)) for p in shown}) < 2:
                 out |= {p for p in shown if p in weight and p not in kept}
         return out
@@ -403,12 +429,16 @@ def build(args):
         seen, first = {}, len(gestures)
         for ab in (a for k in range(3*f, 3*f+3) for a in sets[action_anims.HUMAN_SET_COUNT+k] if a in own):
             anim = own[ab]
+            if anim == ATTACK and job not in PREPARE:
+                continue                         # the family's attack, as its body bank plays it
             if anim not in seen:
                 sides = []
                 for side in (0, 1):
                     check(oracle, fam.seq, 2*anim+side, fam.sheet)
                     slots, tick = fam.gesture(2*anim+side, args.poses, f'{job}-{side}')
-                    strike = strike if side else tick
+                    ready = fam.prepare(side, args.poses, f'{job}-{side}')
+                    slots = ready+slots
+                    strike = strike if side else tick+sum(s[3] for s in ready)
                     row = []
                     for name, up, ahead, wait in slots:
                         p = bank.encode(*bank.body(Image.open(args.poses/name), FEET))
@@ -421,7 +451,9 @@ def build(args):
             if index.setdefault(ab, seen[anim]) != seen[anim]:
                 raise ValueError('ability %x: two families, two gestures' % ab)
         count = list(index.values())
-        gestures[first:] = thin(gestures[first:], [count.count(g+1) for g in range(first, len(gestures))], have[job])
+        gestures[first:] = thin(gestures[first:], [count.count(g+1) for g in range(first, len(gestures))], have[job],
+                                len(PREPARE[job][0]) if job in PREPARE else 0,
+                                [fam.encoded(n, args.poses) for n in MUST.get(job, ())])
     raw, info = pack(index, lands, strikes, gestures)
     args.out.write_bytes(raw)
     (args.poses/'gestures.json').write_text(json.dumps(dict(
