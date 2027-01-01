@@ -378,7 +378,7 @@ typedef struct {
     u8 wrot, wdepth;
 #ifndef FFT_COMPACT_UI
     u8 blade_k[3];                      // one unique frame + 1 per swing phase; zero invalid
-#ifndef FFT_PACKED_PANELS               // packed: with ai_reflect below, reset at each swing
+#ifndef FFT_PACKED_PANELS               // packed: below, reset at each swing
     u32 blade[3][3][WEAPON_SH];         // three decoded blades, big-endian bytes on both hosts
 #endif
 #endif
@@ -530,12 +530,11 @@ typedef struct {
             u8 ai_n,ai_nab,ai_k,ai_a,ai_self,ai_focus,ai_c0,ai_c1,ai_retreat;
             u8 ai_er,ai_ar,ai_ranged,ai_weapon;u16 ai_use;s16 ai_base;
             s16 ai_panel_bonus[9][UNIT_CAPACITY];
-            u16 ai_panel_left;u8 ai_panel_at,ai_reflect_hands;
-            // The blades of the swing being drawn (weapon_frame): only AI weapon planning
-            // writes ai_reflect and Status/equipment/beats the panels, none of them during
-            // a swing, and action_pose_start empties blade_k (1,296 bytes of Work).
-            union {u8 ai_reflect[MAP_NMAX][7];u32 blade[3][3][WEAPON_SH];};
-            s16 ai_proc_gain[2][UNIT_CAPACITY];
+            u16 ai_panel_left;u8 ai_panel_at;
+            // The blades of the swing being drawn (weapon_frame): Status, equipment and beats
+            // write the panels, none of them during a swing, and action_pose_start empties
+            // blade_k (1,296 bytes of Work).
+            u32 blade[3][3][WEAPON_SH];
             u8 ab_j,ab_self,ab_walk;
         };
     };
@@ -664,9 +663,7 @@ typedef struct {
     u8 direct_from,direct_to,direct_hit;  // a direct-targeting cast's or action's recipient (255: terrain)
 #ifndef FFT_PACKED_PANELS
     s16 ai_panel_bonus[9][UNIT_CAPACITY];
-    u16 ai_panel_left;u8 ai_panel_at,ai_reflect_hands;
-    u8 ai_reflect[MAP_NMAX][7];           // two receiver+1 nibbles per origin row
-    s16 ai_proc_gain[2][UNIT_CAPACITY];   // expected spell utility after a reflected weapon hit
+    u16 ai_panel_left;u8 ai_panel_at;
 #endif
     u16 edge_at;u8 edge_phase,edge_jump; // resumable graph construction before AI search
     u32 edge_sig;                      // what the built graph was built from (edge_signature)
@@ -2941,7 +2938,8 @@ u8 magic_target(u8 t);
 #include "reaction_live.h"
 static u16 target_query(u8 who,u16 criterion){
     if(criterion&32768U)return criterion<32768U+NABIL?magic_applicable(who,criterion&32767U):0;
-    return criterion==255?magic_target(who):criterion==254?reaction_live(who):criterion==253?reaction_critical_ready(who):criterion==252?jump_limits(who):criterion==251?unit_deep(&st.unit[who]):(u16)TARGETS_INVALID;
+    if(who==251)return unit_deep((const Unit *)((const u8 *)st.unit+criterion));
+    return criterion==255?magic_target(who):criterion==254?reaction_live(who):criterion==253?reaction_critical_ready(who):criterion==252?jump_limits(who):(u16)TARGETS_INVALID;
 }
 #endif
 #endif
@@ -3741,7 +3739,6 @@ static u8 ai_usable(u8 a, AbId ab)
     if (ab>=NABIL || abilities[ab].kind==255 || !unit_can_act(u) || skill_blocked(a,ab)) return 0;
 #endif
 #ifdef FFT_CHAPTER
-    if(hand_count(a)==2&&(abilities[ab].flags&AF_WEAPON)&&!(abilities[ab].flags&AF_CHARGE))return 0;
 #endif
 #ifdef FFT_CHAPTER
     if(ab>=512){
@@ -3899,9 +3896,6 @@ static u8 ai_select_or_nearest(u8 bit, s16 maxd)
 // blocked inside a tile's column (to its height) or another standing unit's 16 x 16 x 36 box
 // (world units: a tile 28, a height level 12)
 #include "direct_trajectory.inc"
-#ifdef FFT_CHAPTER
-#include "weapon_reflect_score.inc"
-#endif
 
 // FFT's score of actor a standing on o (already there) using ab on t: the worth changed, the
 // pickup at o; its hit chance (AI_BAD: no use)
@@ -3974,7 +3968,7 @@ static s16 __attribute__((noinline)) ai_score(u8 a, AbId ab, u8 t, u8 o, u8 *hit
         && W->ai_turn_ticks[t]<=charge_ticks[ab-0x196]) d >>= 1;
 #endif
 #ifdef FFT_CHAPTER
-    if(isweapon){u8 row=ab==NO_ABIL?0:ab-0x195;d+=W->ai_panel_bonus[row][t]+weapon_reflect_score(t,row,o);}
+    if(isweapon){u8 row=ab==NO_ABIL?0:ab-0x195;d+=W->ai_panel_bonus[row][t];}
 #endif
     if (kind == AB_WISH) {
         m = ua->max_hp / 5;
@@ -4686,8 +4680,8 @@ static u16 mod_call(u8 id, u8 op, u8 a)
     if(op==255)return 0;                // reserve255 for preload without execution
     {u16 result=((u16 (*)(u8,u8))((u8 *)mod_zone+RD16(m,2)))(op,a);
      if(W){
-         static const struct {u8 mask,id,op;} requests[5]={{4,MOD_PLANNER,1},{3,MOD_NATURE,1},{8,MOD_STATUS,2},{16,MOD_NUMBERS,6},{32,MOD_FORMULA,14}};
-         const typeof(requests[0]) *p=requests;u8 n=5;
+         static const struct {u8 mask,id,op;} requests[6]={{4,MOD_PLANNER,1},{3,MOD_NATURE,1},{8,MOD_STATUS,2},{16,MOD_NUMBERS,6},{32,MOD_FORMULA,14},{64,MOD_EQUIPMENT,8}};
+         const typeof(requests[0]) *p=requests;u8 n=6;
          do{u8 request=W->nature_pending&p->mask;
              if(request&&(p->mask!=3||id!=MOD_NATURE)){
                  u16 value;W->nature_pending&=(u16)~p->mask;
@@ -9616,6 +9610,7 @@ u16 mod_entry(u8 op,u8 a)
     if(op==5)return equipment_commit(a,W->ai_tt);
     if(op==6){combat_response_launch();return 0;}
     if(op==7){reaction_self_launch(6);return 0;}
+    if(op==8){equipment_traits();return 0;}
     equipment_local_control(op);return 0;
 }
 #endif

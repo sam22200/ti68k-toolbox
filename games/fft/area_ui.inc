@@ -91,13 +91,12 @@ static void area_draw(u8 header)
     }
     s[n]=0;ui_text(2,1,s,C_WHITE,158);if(header||!q->ready)return;
     if(!q->confirm){
-        static const ChoiceLayout layouts[4]={
-            {61,11,98,22,3,CHOICE_TAB,3,1,0,7,10,8,157,-16,7},
-            {61,11,98,30,3,CHOICE_TAB,3,1,0,7,10,8,157,-16,7},
-            {61,11,98,38,3,CHOICE_TAB,3,1,0,7,10,8,157,-16,7},
-            {61,11,98,46,3,CHOICE_TAB,3,1,0,7,10,8,157,-16,7}};
+        static const ChoiceLayout layout={61,11,98,14,3,CHOICE_TAB,3,1,0,7,10,8,157,-16,7};
         u8 shown=q->count>AREA_UI_ROWS?AREA_UI_ROWS:q->count;
-        const ChoiceLayout *p=&layouts[(shown?shown:1)-1];choice_frame(p,"Targets");
+        ChoiceLayout l;const ChoiceLayout *p=&l;
+        for(k=0;k<sizeof l;k++)((u8 *)&l)[k]=((const u8 *)&layout)[k];   // (an image has no memcpy)
+        l.height+=(shown?shown:1)<<3;              // 8 pixels a line
+        choice_frame(p,"Targets");
         if(!q->count)choice_row(p,0,"No targets",C_BLACK);
         for(k=0;k<shown;k++){
             u8 t=q->ids[q->top+k];s16 y=p->y+p->row_y+k*p->pitch;

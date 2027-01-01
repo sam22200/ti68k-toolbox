@@ -37,7 +37,7 @@ static u8 melee_cache(void)
      // returns the same masks without it (campaign/CORE_ARCS.md, planner cost).
      near=cj_equipment_item(common,w)[2]&192;}
     while(W->ai_melee_at<MAP_N&&work&&scans--){
-        c=W->ai_melee_at++;W->ai_melee_mask[c]=0;memset(W->ai_reflect[c],0,7);
+        c=W->ai_melee_at++;W->ai_melee_mask[c]=0;
         if(!W->ai_m[c]&&c!=home)continue;
         unit_place(&st.unit[a],(u8)c);
         for(t=0;t<NUNIT;t++)if(t!=a&&st.unit[t].hp&&unit_on_field(&st.unit[t])){
@@ -47,7 +47,6 @@ static u8 melee_cache(void)
                dx=(s16)TILE_X[tc]-TILE_X[c];dz=(s16)TILE_Z[tc]-TILE_Z[c];
                if((dx&&dz)||!(dx|dz)||dx>2||dx<-2||dz>2||dz<-2)continue;}
            if(!ranged_reach(a,(u8)c,tc))continue;
-           weapon_reflect_pair(a,t,(u8)c);
            if(melee_target(a,t)==t)W->ai_melee_mask[c]|=(u16)1<<t;
         }
         work--;

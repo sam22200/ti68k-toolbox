@@ -172,14 +172,15 @@ static void fx_ai_cache(void)
   }
  }
 }
+// A weapon's free spell is never reflected (battle_action_check_reflect...: reaction_id set).
 static void fx_reflect_charge(void)
 {
  u8 i;u16 hp,amount,mp;u32 seed=fx_proc_seed(53);Unit *a,*t,*other;
  for(i=0;i<2;i++){
   combat_arena();a=&st.unit[U_RAMZA];t=&st.unit[10];other=&st.unit[8];status(10,SID_REFLECT);
   if(i){*other=*a;other->slot=255;unit_place(other,third);status(8,SID_REFLECT);}
-  fx_root(53,seed);CHECK(st.self&255,16);hp=t->hp;amount=st.dmg;impact();CHECK(t->hp,hp-amount);
-  CHECK(st.tgt,10);CHECK(st.abil,NO_ABIL);if(i)CHECK(other->hp<999,1);complete();
+  fx_root(53,seed);CHECK(st.self&255,16);hp=t->hp;amount=st.dmg;impact();CHECK(t->hp<hp-amount,1);
+  CHECK(st.tgt,10);CHECK(st.abil,NO_ABIL);if(i)CHECK(other->hp,999);complete();
  }
  for(i=0;i<4;i++){
   static const u8 weapons[]={23,61,75,53};combat_arena();a=&st.unit[U_RAMZA];t=&st.unit[10];

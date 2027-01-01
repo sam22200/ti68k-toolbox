@@ -32,7 +32,7 @@ u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute)
     // 3 class or a guarding reaction, 255 nothing. A miss pushes nobody: push_cell is free.
     if(execute)st.push_cell=255;
     const Unit *u=&st.unit[t];const Ability *b=ab<NABIL?&abilities[ab]:RT_NULL;
-    const u8 *raw=cj_range(common,ab>=512||ab==NO_ABIL?0:ab);
+    const u8 *raw=cj_range(common,ab>=512||ab==NO_ABIL||jump_ability(ab)?0:ab);
     u8 ev[4],k,base=100,scale=1,id,tag,guard=0,physical=!b||b->formula==99||b->formula==0x37||b->formula==0x50||b->formula==0x4F||
         (u8)(b->formula-0x25)<=7U||(u8)(b->formula-0x31)<=1U||(b->flags&AF_WEAPON),chance=100;
     u8 accurate=b&&(b->formula==0x50||b->formula==0x4F);   // monster strikes: physical evasion, then the (MA+X)% roll
@@ -50,16 +50,16 @@ u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute)
     }
     if(b&&b->formula==0x2a){
         if((core_status_current(&u->statuses,4)&0x10)||(unit_monster(u)&&!unit_support(a,473)))return 0;
-        if(st.reaction[t]==448&&!returned&&st.action.phase<CTX_SECONDARY&&reaction_live(t)&&!(st.action.pending&((u16)1<<t))){
+        if(st.reaction[t]==448&&!returned&&st.action.phase<CTX_SECONDARY&&reaction_live(t)&&!st.action.reaction[t]){
             u8 n=100-u->brave;
             if(!execute)return magic_accuracy(a,t,ab,n,0);
             if(!n||reaction_chance(u->brave,rand15()))return 0;
         }
     }
     if(b&&(b->formula==12||draw_out_formula(b->formula)||guts_formula(b->formula)))return execute?1:100;
-    if(b&&(!(b->flags&AF_EVADE)||(b->formula==14&&(core_status_current(&u->statuses,0)&16))))
+    if(b&&!jump_ability(ab)&&(!(b->flags&AF_EVADE)||(b->formula==14&&(core_status_current(&u->statuses,0)&16))))
         return magic_accuracy(a,t,ab,execute?1:100,execute);
-    if(!returned&&st.action.phase<CTX_SECONDARY&&reaction_live(t)&&!(st.action.pending&((u16)1<<t))){
+    if(!returned&&st.action.phase<CTX_SECONDARY&&reaction_live(t)&&!st.action.reaction[t]){
         if(st.reaction[t]==REACTION_BLADE_GRASP&&raw&&(raw[6]&16))guard=1;
         if(st.reaction[t]==REACTION_ARROW_GUARD&&raw&&(raw[3]&32)){
             id=hand_weapon(&st.unit[a],0);
@@ -69,9 +69,10 @@ u8 magic_hit(u8 a,u8 t,AbId ab,u8 execute)
         if(b&&b->formula==99&&st.reaction[t]==REACTION_CATCH&&st.unit[a].job!=SOURCE_JOB_MIME)guard=2;
         if(guard){
             chance=100-u->brave;
-            if(execute&&((guard==2&&!chance)||reaction_chance(u->brave,rand15()))){st.push_cell=3;return guard==2?2:0;}
+            if(execute&&((guard==2&&!chance)||reaction_chance(u->brave,rand15()))){st.action.reaction[t]=st.reaction[t];st.push_cell=3;return guard==2?2:0;}   // once an action
         }
     }
+    if(b&&jump_ability(ab))return execute?1:chance;
     // Ordinary guns bypass the four evade stages, after pre-formula guards.
     if(!b||(b->flags&AF_CHARGE)){u8 f=cj_weapon(common,current_weapon(a))[2];if(f<8&&((0x98U>>f)&1))return execute?1:chance;}
     for(k=0;k<3;k++){

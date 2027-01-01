@@ -24,7 +24,7 @@ static u8 skill_effect_hit(u8 a, u8 t, AbId ab)
 #ifdef FFT_CHAPTER
     if(b->kind==AB_THROW_SELECTOR)return 0;
     if(unit_airborne(ut))return 0;
-    if(jump_ability(ab))return magic_target(t)==MAGIC_VALID?100:0;
+    if(jump_ability(ab))return magic_target(t)==MAGIC_VALID?magic_hit(a,t,ab,0):0;
     if(restore_ability(ab))return restore_applicable(t,ab)?100:0;
     if(b->kind==AB_CLEANSE&&b->formula==0x38)return magic_applicable(t,ab)&&magic_heal(a,t,ab,0)?100:0;
     if(b->formula==14&&!(core_status_current(&ut->statuses,0)&16)&&!magic_heal(a,t,ab,3))return 0;

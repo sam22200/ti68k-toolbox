@@ -62,7 +62,7 @@ static u8 __attribute__((noinline,unused)) unit_deep(const Unit *u)
     return !(f[2]&200);
 }
 #else
-#define unit_deep(u) ((u8)M.target_query((u8)((u)-st.unit),251))
+#define unit_deep(u) ((u8)M.target_query(251,(u16)((const u8 *)(u)-(const u8 *)st.unit)))   // (its offset: no division)
 #endif
 static inline u8 unit_can_act(const Unit *u)
 {return !(u->status_flags&(STATUS_CT_FROZEN|STATUS_NO_ACT|STATUS_AIRBORNE))&&!unit_deep(u);}

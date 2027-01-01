@@ -121,9 +121,9 @@ static void integration(void)
     reset();u=&st.unit[12];change(12,SID_STOP,1);change(12,SID_SLEEP,1);
     CHECK(change(12,SID_SLEEP,0)!=0,1);CHECK(u->status_flags&STATUS_CT_FROZEN,STATUS_CT_FROZEN);
     CHECK(change(12,SID_STOP,0)!=0,1);CHECK(u->status_flags&STATUS_CT_FROZEN,0);CHECK(st.status_clock&0x1000,0);
-    // Poison upkeep is not an HP-damage action. It must not wake Sleep.
+    // Poison's loss is HP damage: it wakes Sleep (battle_action_finalize_attack_and_flag_reactions).
     reset();u=&st.unit[U_RAMZA];change(U_RAMZA,SID_SLEEP,1);change(U_RAMZA,SID_POISON,1);
-    hp=u->hp;st.unit[0].ct=100;turn_end(1,1);CHECK(u->hp,hp-(u->max_hp>>3));CHECK(core_status_current(&u->statuses,4)&0x10,0x10);
+    hp=u->hp;st.unit[0].ct=100;turn_end(1,1);CHECK(u->hp,hp-(u->max_hp>>3));CHECK(core_status_current(&u->statuses,4)&0x10,0);
     // AI may evaluate a sleeping target without waking it, spending stock or cancelling its state.
     reset();t=&st.unit[10];change(10,SID_SLEEP,1);hp=t->hp;W->ai_k=0;steps=0;
     while(!ai_think()&&++steps<1024){}

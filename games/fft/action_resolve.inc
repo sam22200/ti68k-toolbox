@@ -135,7 +135,7 @@ static u8 action_commit(void)
     }
 #ifdef FFT_CHAPTER
     if(kind==AB_DAMAGE&&st.action.phase==CTX_IMPACT&&st.golem[ut->team&1]&&
-       (st.abil==NO_ABIL||MONSTER_ATTACK(st.abil)||(abilities[st.abil].flags&AF_CHARGE))){
+       (st.abil==NO_ABIL||st.abil>=512||jump_ability(st.abil)||(abilities[st.abil].flags&AF_CHARGE))){
         u16 *g=&st.golem[ut->team&1];*g=st.dmg>=*g?0:*g-st.dmg;
         st.effect_kind=AB_GOLEM;st.push=0;return 0;   // whole hit absorbed: no HP, status or push
     }

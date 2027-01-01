@@ -109,7 +109,7 @@ static void floods(void)
         for(i=0;i<2;i++){u8 t=i?8:U_RAMZA;CHECK(st.unit[t].hp,ab==137&&(W->cast.victim[t].effect&EFFECT_STATUS)?0:880);}
         once=st;impact();CHECK(memcmp(&once,&st,sizeof st)==0,1);finish_status();CHECK(st.abil,NO_ABIL);CHECK(st.atk,U_RAMZA);CHECK(st.tgt,10);CHECK(W->cast.phase,CAST_BATCH_EMPTY);
     }
-    free(counter_surface);counter_surface=RT_NULL;
+    free(counter_surface);counter_surface=RT_NULL;W->surface=RT_NULL;
 }
 static void gates(void)
 {

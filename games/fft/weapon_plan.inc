@@ -35,19 +35,17 @@ static s16 weapon_status_bonus(u8 a,u8 t,const u8 *w)
     if((r[0]&64)&&count)gain/=count;
     return (u->team==TEAM_ENEMY)==(st.unit[a].team==TEAM_ENEMY)?gain:-gain;
 }
-static s16 weapon_proc_bonus_mode(u8 a,u8 t,const u8 *w,u16 hp,u8 returned)
+static s16 weapon_proc_bonus(u8 a,u8 t,const u8 *w,u16 hp)   // (never reflected)
 {
     AbId ab=w[7];const Unit *u=&st.unit[t];u8 kind,hit;u16 amount; s16 gain;
-    if(!ab||!hp||magic_target(t)!=MAGIC_VALID||(!returned&&magic_reflects_from(a,t,ab)))return 0;
+    if(!ab||!hp||magic_target(t)!=MAGIC_VALID)return 0;
     kind=skill_kind(a,t,ab);if(kind==AB_NULL)return 0;
-    hit=magic_hit(a,t,ab,returned?2:0);if(!hit)return 0;
+    hit=magic_hit(a,t,ab,2);if(!hit)return 0;
     amount=magic_amount(a,t,((u16)abilities[ab].element<<8)|abilities[ab].y);
     gain=worth(u,magic_hp(kind,hp,u->max_hp,amount),u->status)-worth(u,hp,u->status);
     if((u->team==TEAM_ENEMY)!=(st.unit[a].team==TEAM_ENEMY))gain=-gain;
     return (s16)divs32_16(muls16(gain,hit),100);
 }
-static s16 weapon_proc_bonus(u8 a,u8 t,const u8 *w,u16 hp)
-{return weapon_proc_bonus_mode(a,t,w,hp,0);}
 static s16 weapon_plan_bonus(u8 a,u8 t,AbId ab)
 {
     const Unit *u=&st.unit[t],*actor=&st.unit[a];u16 hp=u->hp,self=actor->hp;u8 hand,awake=0; s16 gain=0;
@@ -74,21 +72,7 @@ static u8 weapon_ai_prepare(void)
     if(!W->ai_weapon_left)return 1;
     while(!(W->ai_weapon_left&bit)){bit<<=1;row++;}
     ab=row?0x195+row:NO_ABIL;
-    if(!row&&!t){
-        u8 hand;W->ai_reflect_hands=0;
-        for(hand=0;hand<hand_count(a);hand++){
-            const u8 *w=cj_weapon(common,hand_weapon(&st.unit[a],hand));
-            if(w[2]==2&&w[7]&&(cj_range(common,w[7])[5]&128))W->ai_reflect_hands|=1<<hand;
-        }
-    }
     do{
-        if(!row){
-            u8 hand;for(hand=0;hand<2;hand++){
-                const u8 *w=cj_weapon(common,hand_weapon(&st.unit[a],hand));s16 value=0;
-                if(hand<hand_count(a)&&w[2]==2)value=weapon_proc_bonus_mode(a,t,w,st.unit[t].hp,1);
-                W->ai_proc_gain[hand][t]=(s16)divs32_16(muls16(value,19),100);
-            }
-        }
         W->ai_weapon_kind[t]=weapon_kind(a,t,NO_ABIL);
         W->ai_weapon_value[row][t]=st.unit[t].hp?weapon_total(a,t,ab):0;
         W->ai_weapon_bonus[row][t]=weapon_plan_bonus(a,t,ab);
