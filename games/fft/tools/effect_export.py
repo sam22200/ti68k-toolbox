@@ -246,6 +246,15 @@ def main():
     ap.add_argument('--shift', default='0,0', metavar='X,Y',
                     help="move the whole effect, TI pixels right and down: the engine draws it from a point "
                          "6 rows above the sprite's last one (Choco Attack burst on the victim's head)")
+    ap.add_argument('--still', action='store_true',
+                    help="the effect's own camera is not played: for a fall the original follows by "
+                         "scrolling, where the calculator's map stays put (Choco Meteor)")
+    ap.add_argument('--top', type=int, default=0, metavar='PX',
+                    help="drop the pixels more than PX rows above the anchor: 100, a whole screen, "
+                         "never shows and stops an object that falls from the sky filling the pool")
+    ap.add_argument('--fall', type=int, default=0, metavar='N',
+                    help="the first N images cross the screen in a straight line, from its top edge "
+                         "(--cap + 14 rows up) to the anchor: a fall whose real path is off the screen")
     ap.add_argument('--map-centre', dest='centre', default=None)
     ap.add_argument('--out', type=Path, default=None)
     a = ap.parse_args()
@@ -281,7 +290,7 @@ def main():
         """
         feet = feet0
         ims, ink = drawn_ims(a, raw, fr, seqs, cs, (A.TI_W, CANVAS_H), feet, scale, sec, True,
-                             effect_id=a.id, eye=True, centre=centre, keep=A.parse_keep(a.keep))
+                             effect_id=a.id, eye=not a.still, centre=centre, keep=A.parse_keep(a.keep))
         if not ims:
             return None
         first, last, _ = A.ti_window(ims, a.halo, a.step)
@@ -295,7 +304,7 @@ def main():
                 vals.append(np.percentile(v, 65))
         core = max(a.halo + 4, int(np.mean(vals) * a.factor)) if vals else a.halo + 6
         boxes, blobs, widest, tallest = [], [], 0, 0
-        for im in shown:
+        for n, im in enumerate(shown):
             l = tone(a, luminance(im).astype(float), core)
             hm = l > a.halo
             level = np.full(hm.shape, BLACK, np.uint8)
@@ -308,6 +317,12 @@ def main():
                 body = l > core
                 level[rim] = WHITE
                 rim = np.zeros_like(hm)
+            down = 0
+            if n < a.fall and drawn.any():
+                down = (a.cap + 14) * (n + 1) // a.fall - a.cap - 14 \
+                    - (int(np.nonzero(drawn.any(1))[0].max()) + 1 - feet[1])
+            if a.top:
+                drawn[:max(0, feet[1] - a.top - down)] = False
             if not drawn.any():
                 boxes.append((0, 0, 0, 0)); blobs.append(b''); continue
             ys, xs = np.nonzero(drawn)
@@ -316,7 +331,7 @@ def main():
             x0 &= ~7                           # aligne l'octet : le blit part sur un octet
             w, h = x1 - x0, y1 - y0
             widest, tallest = max(widest, w), max(tallest, h)
-            boxes.append((x0 - feet[0], y0 - feet[1], w, h))
+            boxes.append((x0 - feet[0], y0 - feet[1] + down, w, h))
             blobs.append(rows_of(level, drawn, rim, x0, y0, w, h, body))
         # A GROUND-ANCHORED effect ends at the tile surface. The decoder's origin
         # is the unit's own screen point, not the ground, so the lowest drawn row
