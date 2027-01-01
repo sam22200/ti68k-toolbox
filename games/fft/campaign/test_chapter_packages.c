@@ -93,6 +93,7 @@ static unsigned short child(unsigned char program,unsigned short arg)
     if(program==FP_SCENE&&arg==29)saved[6]|=4;
     if(program==FP_SCENE&&arg==30)saved[6]|=8;
     if(program==FP_SCENE&&arg==31)saved[6]|=16;
+    if(program==FP_SCENE&&arg==33)saved[7]|=1;
     if(program==FP_SCENE&&arg==1)saved[3114]=1;
     if(program==FP_SCENE&&arg==16)saved[4]|=8;
     if(program==FP_SCENE&&arg==17)saved[4]|=16;
@@ -173,7 +174,7 @@ static void trials(void)
     start=fp_word(pack+38);
     for(i=0;i<fp_word(pack+32);i++){
         const unsigned char *s=pack+start+i*FP_STEP_BYTES;
-        CHECK(s[1]==((s[0]==FP_SCENE&&fp_word(s+2)==1)?FP_SAVE_PROMPT:
+        CHECK(s[1]==((s[0]==FP_SCENE&&(fp_word(s+2)==1||fp_word(s+2)==33))?FP_SAVE_PROMPT:
             ((s[0]==FP_DEPLOY&&(fp_word(s+2)==1000||fp_word(s+2)==1200||fp_word(s+2)==1400||fp_word(s+2)==1700||fp_word(s+2)==1800||fp_word(s+2)==2000))||(s[0]==FP_SCENE&&(fp_word(s+2)==16||fp_word(s+2)==18||fp_word(s+2)==23||fp_word(s+2)==26||fp_word(s+2)==29||fp_word(s+2)==31||fp_word(s+2)==32)))?FP_FROM_MAP:0));
     }
     for(i=1;i<=10;i++){
@@ -288,10 +289,15 @@ static void trials(void)
     CHECK(calls==6&&programs[1]==FP_SCENE&&arguments[1]==23&&programs[2]==FP_DEPLOY&&arguments[2]==1600);
     CHECK(programs[3]==FP_BATTLE&&arguments[3]==1600&&programs[4]==FP_SCENE&&arguments[4]==24);
     CHECK(programs[5]==FP_MAP&&arguments[5]==map_arg(saved+4,0));CHECK(saved[4]==255&&saved[5]==255&&saved[6]==63);
-    /* Fort Zeakden: the scene before it (event 04F, which sets nothing), its deployment, its battle, then the map says the chapter is over. */
+    /* Fort Zeakden: the scene before it (event 04F, which sets nothing), its deployment, its battle, the chapter's last
+       scene (event 05A), the Save screen, then the map says the chapter is over. */
     prepare(255,4);saved[5]=255;saved[6]=63;map_door=FP_SCENE_DOOR+32;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
-    CHECK(calls==5&&programs[1]==FP_SCENE&&arguments[1]==32&&programs[2]==FP_DEPLOY&&arguments[2]==2200&&programs[3]==FP_BATTLE&&arguments[3]==2200);
-    CHECK(programs[4]==FP_MAP&&arguments[4]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[6]==127);
+    CHECK(calls==7&&programs[1]==FP_SCENE&&arguments[1]==32&&programs[2]==FP_DEPLOY&&arguments[2]==2200&&programs[3]==FP_BATTLE&&arguments[3]==2200);
+    CHECK(programs[4]==FP_SCENE&&arguments[4]==33&&programs[5]==FP_TITLE&&arguments[5]==3);
+    CHECK(programs[6]==FP_MAP&&arguments[6]==map_arg(saved+4,FP_MAP_HANDOFF));CHECK(saved[6]==127&&saved[7]==1);
+    /* A save made once Fort Zeakden was won, before its last scene was in the game: it plays first. */
+    prepare(255,4);saved[5]=255;saved[6]=127;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    CHECK(calls==3&&programs[0]==FP_SCENE&&arguments[0]==33&&programs[1]==FP_TITLE&&programs[2]==FP_MAP&&saved[7]==1);
     /* A save made once Dorter was won, before the hut was in the game: it plays first. */
     prepare(255,4);saved[5]=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==2&&programs[0]==FP_SCENE&&arguments[0]==21&&programs[1]==FP_MAP);CHECK(saved[5]==3);
@@ -319,7 +325,7 @@ static void trials(void)
     prepare(1,3);lose_once=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(calls==1);
     prepare(3,4);map_returns=1;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);CHECK(programs[1]==FP_MANAGE);
-    prepare(255,4);saved[5]=255;saved[6]=127;map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
+    prepare(255,4);saved[5]=255;saved[6]=127;saved[7]=1;map_returns=2;CHECK(fp_story(read_file,child,progress,reset,2,&notice)==FP_OK);
     CHECK(programs[1]==FP_TITLE&&arguments[1]==3);
     /* Already complete when it opened, so no announcement -- but the chapter number
        still rides the call, for the marker the map keeps. */

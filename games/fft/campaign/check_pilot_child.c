@@ -191,9 +191,10 @@ int main(int argc,char **argv)
     assert(wm.chapter==2);
     argument=(u16)(argument%FP_MAP_CHAPTER);
     if(argument==FP_MAP_HANDOFF){
-        assert(wm.handoff);tap(K_ENTER);assert(!wm.handoff&&running);
+        assert(wm.handoff==1);tap(K_ENTER);for(i=0;i<20;i++)sw_step(0);assert(wm.handoff==2);
+        tap(K_ENTER);for(i=0;i<20;i++)sw_step(0);assert(!wm.handoff&&running);
         tap(K_F1);assert(wm.handoff);                 // and it can be read again
-        tap(K_ESC);assert(!wm.handoff&&running);
+        tap(K_ESC);for(i=0;i<20;i++)sw_step(0);assert(!wm.handoff&&running);
         argument=0;                                   // then behave as an ordinary arrival
     }
     assert(!wm.handoff);

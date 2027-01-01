@@ -136,6 +136,7 @@ static u8 map_menu_width(const char *s)
 #define WF_WIDTH(s) map_menu_width(s)
 #include "../war_funds.inc"
 #include "../fade.inc"
+#include "chapter_end.inc"
 
 static u8 flag(u8 k) { return (u8)(save.flags[k >> 3] >> (k & 7) & 1); }
 
@@ -754,10 +755,10 @@ void game_init(void)
 
 // A story guest leaves with the event that takes him away (battle_script_dismiss_unit_event_
 // instruction), and his gear comes back to the bag: Algus after the terrace (event 03A, flag 20),
-// Delita with Fort Zeakden (05A: 23, its battle won).
+// Delita with the chapter's last scene (05A, flag 25).
 static void guests_leave(void)
 {
-    static const u8 gone[2][2] = { { 20, 7 }, { 23, 4 } };
+    static const u8 gone[2][2] = { { 20, 7 }, { 25, 4 } };
     u8 i, k, g;
     for (i = 0; i < 2; i++) {
         u8 f = (u8)(gone[i][0] - 1);
@@ -771,7 +772,7 @@ void game_scenario(u16 n)                 // the save's location (n: test doors,
     if (bank) guests_leave();
     wm.chapter = (u8)(n / FP_MAP_CHAPTER);            // the story driver's handover code
     n = (u16)(n % FP_MAP_CHAPTER);
-    wm.handoff = (u8)(n == FP_MAP_HANDOFF);
+    chapter_end_open((u8)(n == FP_MAP_HANDOFF));
     wm.at = save.loc ? (u8)(save.loc - 1) : 6;        // a save before any: Gariland
     wm.sel = wm.at; wm.moving = 0; wm.note = n==1?NOTE_SAVED:0; wm.result = 0;
     if (bank) { wm.x = loc_x(wm.at); wm.y = loc_y(wm.at); }
@@ -1021,6 +1022,8 @@ u8 game_update(void)
     }
     if (wm.moving) return travel();
     if (wm.note) { if (key & (K_ENTER | K_A | K_B | K_ESC)) wm.note = 0; return 1; }
+    if (wm.handoff && wm.chapter) { chapter_end_update(key); return 1; }
+    if (ce_leave && ++ce_leave > 2 * CE_FADE) ce_leave = 0;
     if (wm.handoff) { if (key & (K_ENTER | K_A | K_B | K_ESC)) wm.handoff = 0; return 1; }
     // [MODE]'s help: up and down move under it; [MODE], [shift] or [ESC] close it and do
     // nothing else, any other key closes it and acts as usual.
@@ -1033,7 +1036,7 @@ u8 game_update(void)
             { fade = 1; fade_screen = was; fade_trow = row; }
         return 1;
     }
-    if ((key & K_F1) && wm.chapter) { wm.handoff = 1; return 1; }   // read the handover again
+    if ((key & K_F1) && wm.chapter) { chapter_end_open(2); return 1; }   // read the handover again
     if (key & K_ESC) {if(wm.menu){wm.menu=0;return 1;}return leave(0);}
     if (key & (K_C | K_D)) { wm.menu^=1;wm.row=0;return 1; }
     if (wm.menu) {
@@ -1382,28 +1385,13 @@ static void chapter_plate(void)
     const char *s = "Done F1";
     plate((s16)(160 - map_menu_width(s) - 12), s);
 }
-// What the player has to do between two chapters, said where they are standing
-// rather than by ending the program.
+// A destination of another pack.
 static void handoff_panel(void)
 {
-    char file[15];
     panel(6, 16, 148, 70);
-    if (!wm.chapter) {                                   // a destination of another pack
-        black(12, 21, "Another chapter");
-        black(12, 33, "That place is not in the");
-        black(12, 41, "chapter installed here.");
-    } else {
-        black(12, 21, "Chapter complete");
-        black(12, 33, "Your save is marked and");
-        black(12, 41, "kept. Keep the core and");
-        if (wm.chapter == FP_MAP_LAST) black(12, 49, "the saves: no chapter follows.");
-        else {
-            memcpy(file, "chapter-00.89g", 15);
-            file[8] = (char)('0' + wm.chapter / 10); file[9] = (char)('0' + wm.chapter % 10);
-            black(12, 49, "the saves, then send");
-            black(12, 57, file);
-        }
-    }
+    black(12, 21, "Another chapter");
+    black(12, 33, "That place is not in the");
+    black(12, 41, "chapter installed here.");
     black(12, 69, "You can keep playing here.");
     black(12, 78, "ENTER or SHIFT");
 }
@@ -1869,12 +1857,14 @@ static void world_render(void)
 void game_render(void)
 {
     if (enc_door) { encounter_draw(); return; }
+    if (wm.handoff && wm.chapter && bank && mgb) { chapter_end_render(rt_file("ffflow", RT_NULL)); return; }
     if (fade && fade < 9) {             // the screen that was left, fading out
         u8 s = wm.screen, r = wm.trow;
         wm.screen = fade_screen; wm.trow = fade_trow; world_render(); wm.screen = s; wm.trow = r;
     } else world_render();
     if (wm.help && !fade) { const char *t = menu_help_text(); if (t) help_strip(t); }
     if (fade) fade_draw(fade);
+    if (ce_leave) scene_fade(ce_leave);
 }
 
 u16 map_result(void) { return wm.result; }

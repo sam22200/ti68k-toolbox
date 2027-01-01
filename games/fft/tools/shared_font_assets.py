@@ -11,7 +11,8 @@ HERE=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(HERE.parents[1]/'lib'))
 import bitmap_font
 
-TEXTS=TITLES+[('FINAL FANTASY TACTICS',11),('68k',15),('Orbonne Monastery',11)]
+TEXTS=TITLES+[('FINAL FANTASY TACTICS',11),('68k',15),('Orbonne Monastery',11),
+              ('CHAPTER 2',10),('THE MANIPULATOR',12),('& THE SUBSERVIENT',12),('END OF CHAPTER 1',10)]    # campaign/chapter_end.inc CE_*
 SIZES=(8,9,10,11,12,15)
 
 def font_parts():
