@@ -126,7 +126,7 @@ static void bonuses_and_save(void)
 #ifdef __m68k__
  save_write();
 #endif
- party_load();CHECK(st.movement[U_RAMZA],21);CHECK(st.unit[U_RAMZA].statuses.innate[2]&64,64);
+ party_load();battle_traits();CHECK(st.movement[U_RAMZA],21);CHECK(st.unit[U_RAMZA].statuses.innate[2]&64,64);
  CHECK(skill_kind(U_RAMZA,U_RAMZA,0x40),AB_NULL);
  {CoreStatusDelta d;memset(&d,0,sizeof d);d.remove[2]=64;battle_status_apply(U_RAMZA,&d,0);CHECK(core_status_current(&st.unit[U_RAMZA].statuses,2)&64,64);}
  CHECK(sizeof(Save),SAVE_V3_BYTES+SAVE_DISCOVERY_BYTES);CHECK(sizeof(SaveUnit),176);

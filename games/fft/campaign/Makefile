@@ -865,6 +865,13 @@ encounter-reactions-test: probe-gar
 	cd data && $(RUN_LOCK) ../x/qa/encounter-reactions
 	$(PY) -m unittest discover -s ../tools -p test_battle_reactions.py
 test: encounter-reactions-test
+.PHONY: permanent-states-test
+# What a job or an item gives for good (Undead monsters, immunities), loaded as a battle loads
+# it (unit_traits.inc): check_permanent_states.c; every row against the disc: test_battle_reactions.py.
+permanent-states-test: probe-gar
+	$(call probe_cc,gar,x/qa/permanent-states,check_permanent_states.c) -w
+	cd data && $(RUN_LOCK) ../x/qa/permanent-states
+test: permanent-states-test
 .PHONY: status-frames-test
 # The reference hash is the one a build that redraws everything produces
 # (-DFFT_NO_SETTLE); the two must stay equal.

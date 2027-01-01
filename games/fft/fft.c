@@ -5826,7 +5826,9 @@ static const u16 *unit_picto(u8 i)
     if (st.scenery & SCENERY_NO_PICTO) return RT_NULL;   // turned off in CATALOG
     if (!st.unit[i].hp) return RT_NULL;             // a KO unit shows its counter instead, or stars
     for (b = 0; b < 5 && n < 8; b++, cs++) {
-        v = (u8)(cs[0] | cs[sizeof ((CoreStatus *)0)->inflicted]);   // inflicted | innate
+        v = cs[sizeof ((CoreStatus *)0)->inflicted];    // innate: Undead by nature shows nothing, as
+        if (!b) v &= (u8)~0x10;                         // the original; the skull is an inflicted one's
+        v |= cs[0];
         while (v) {                                 // a clear byte costs one test, the usual case
             for (j = 0; !(v & (u8)(0x80 >> j)); j++) ;
             v &= (u8)~(0x80 >> j);
@@ -6701,11 +6703,12 @@ static u8 aim(AbId ab)
 #include "objective_load.inc"
 #include "guest_load.inc"
 #include "job_bodies.inc"
+#include "unit_traits.inc"
 static u8 objective_bind(void)
 {
     u8 ok=guest_load((u8)(chapter_now-1));
     if(ok&2)guests_restore();
-    job_bodies();
+    job_bodies();battle_traits();
     if(ok)ok=objective_load((u8)(chapter_now-1));
     if(!ok){W=RT_NULL;igfx=RT_NULL;return 0;}
     return 1;

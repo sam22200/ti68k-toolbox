@@ -132,12 +132,13 @@ static u8 scen_chapter(u8 c)
 }
 
 #include "job_bodies.inc"
+#include "unit_traits.inc"
 // the chapter's guests and objective (objective_bind; the opening's too): 0 when it has none
 static u8 scen_objective(void)
 {
     u8 ok=(u8)mod_call(MOD_RESOURCES,16,(u8)(chapter_now-1));
     if(ok&2)mod_call(MOD_PARTY,15,0);
-    job_bodies();
+    job_bodies();battle_traits();
     if(ok)ok=(u8)mod_call(MOD_RESOURCES,15,(u8)(chapter_now-1));
     if(!ok){W=RT_NULL;igfx=RT_NULL;}
     return ok;

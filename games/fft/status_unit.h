@@ -63,18 +63,11 @@ static inline s16 unit_status_xa(const Unit *u,s16 xa)
 }
 static inline void unit_status_seed(Unit *u,u8 compact)
 {
-    u8 i,f[3];compact&=15;
+    compact&=15;
     memset(&u->statuses,0,sizeof u->statuses);u->status_flags=0;u->allegiance=0;
     memset(u->status_ct,0,sizeof u->status_ct);
     if(compact&ST_POISON)u->status_ct[0]=cj_status_rules(common)[(SID_POISON<<4)+3];
     core_status_compact_mask(u->statuses.inflicted,compact);u->status=compact;
-    // Original status initialization promotes equipped Float to an innate
-    // status: it also grants Earth immunity and survives ordinary removal.
-    for(i=0;i<NUNIT;i++)if(u==&st.unit[i]){
-        cj_movement(common,u->job,st.movement[i],f);
-        if(f[2]&8)u->statuses.innate[2]|=64;
-        break;
-    }
 }
 static inline u8 status_curable(const Unit *u,u8 mask)
 {

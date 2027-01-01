@@ -45,7 +45,7 @@ static void fixed_units(void)
         u->zodiac=unit_zodiac[i];u->set=d->set;u->learned=DEF_LEARN(d);u->dc=3;
         for(k=0;k<5;k++){u->eq[k]=d->eq[k][0];u->raw[k]=RD32(igfx+CD(UNIT_RAW),(u16)(i*10+2*k));}
         unit_stats(u);
-        unit_status_seed(u,0); // fixed encounters need innate Float just like generated units
+        unit_status_seed(u,0);
         st.reaction[i]=unit_reaction(u,d->reaction,0); // (no R/S/M learned: nothing drawn)
     }
     unit_reward_fields();monster_refresh();
@@ -89,9 +89,6 @@ void battle_units(void)
         const UnitDef *d = &unit_defs[i];
         Unit *u = &st.unit[i];
         u->set = d->set; unit_status_seed(u,0); u->learned = DEF_LEARN(d);
-#ifdef FFT_CHAPTER
-        if (u->gfx == UG_ALGUS && u->team == TEAM_ENEMY) u->statuses.immune[1] |= 64;   // Fort Zeakden: a Knight on the disc, never invited
-#endif
 #ifdef FFT_BATTLE
         u->set2 = 0; u->learned2 = 0;         // a drawn unit takes no second command
 #endif
