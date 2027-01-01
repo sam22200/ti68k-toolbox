@@ -39,7 +39,7 @@ typedef struct {
     u16 ticks;              /* ticks in the whole wash */
     u16 for_;               /* the ability the fields above were resolved for */
     u8 resolved;            /* ...and whether they were (`for_` 0 is an ability) */
-    u8 peak, tail;          /* the table's two markers */
+    u8 peak, tail;          /* the table's two markers; a bank's `tail`: its flight */
     u8 parts;
     u8 borrowed;            /* the pool is taken: it has to go back */
     u8 prim;                /* a NATIVE primitive instead of a bank */

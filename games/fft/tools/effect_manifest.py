@@ -120,7 +120,7 @@ def cmd_build(a):
 def cmd_index(a):
     """The argument list `effect_index.py` is called with, from one source.
 
-    A bank entry is `abil:bank:head`, a native one `abil:@prim:head:ticks:file`,
+    A bank entry is `abil:bank:head[:flight]`, a native one `abil:@prim:head:ticks:file`,
     and the head is the CAMERA's, capped: an effect taller than the camera's
     reach keeps its size and runs off the top of the screen.
     """
@@ -128,7 +128,8 @@ def cmd_index(a):
     out = []
     for e in man['effects']:
         if e['kind'] in ('bank', 'shared'):     # shared: another ability playing a shipped bank
-            out.append('%s:%s:%d' % (e['ability'], e['bank'], e['head']))
+            out.append('%s:%s:%d%s' % (e['ability'], e['bank'], e['head'],
+                                       ':%d' % e['flight'] if 'flight' in e else ''))
         else:
             out.append('%s:%s:%d%s:%d:data/%s.bin'
                        % (e['ability'], e['entry'], e['head'],

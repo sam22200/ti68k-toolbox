@@ -411,18 +411,19 @@
         "--halo",
         "26",
         "--factor",
-        "0.83"
+        "0.83",
+        "--shift=-5,8"
       ],
       "pool": "fx",
-      "head": 39,
-      "why": "version 6, verdict de l'utilisateur 2027-01-01: les trois calques du disque (etoiles d'impact, flammes, etincelles), contraste fort, 30 images/s",
-      "sha256": "05f228c1d3c36029c9b7de06ac44f0960fa907523b910e6eb5170a082d07ae8d",
+      "head": 31,
+      "why": "version 6, verdict de l'utilisateur 2027-01-01: les trois calques du disque (etoiles d'impact, flammes, etincelles), contraste fort, 30 images/s; recentré sur le milieu du corps à sa demande (le premier éclat tombait sur la tête)",
+      "sha256": "ea10bf2f662ea9e803a734d2a94e4c9bb966f4255fe73479eafee671e81a4905",
       "bytes": 2722,
       "images": 19,
       "images_total": 19,
       "ticks": 19,
       "box": "57x53",
-      "real_head": 39,
+      "real_head": 31,
       "lead": 12
     },
     {
@@ -444,19 +445,21 @@
         "--halo",
         "26",
         "--factor",
-        "0.83"
+        "0.83",
+        "--shift=0,8"
       ],
       "pool": "fx",
-      "head": 49,
-      "why": "version 4, verdict de l'utilisateur 2027-01-01: halo, trois boules en éventail et retour, explosion; sans les croissants, les étincelles et la flamme rose; contraste fort, 15 images/s",
-      "sha256": "6286071fd6bba0fe48f7f7e9a729624444e3ceb2235cd56016ad0f3e276f6337",
+      "head": 41,
+      "flight": 25,
+      "why": "version 4, verdict de l'utilisateur 2027-01-01: halo, trois boules en éventail et retour, explosion; sans les croissants, les étincelles et la flamme rose; contraste fort, 15 images/s; recentré comme Choco Attack; les boules partent du lanceur comme l'original (mesh0 et em6: origine lanceur 0x400, attraction cible 0x80, vie 25 images)",
+      "sha256": "7c7a67da719c7671021d42c1caa812c17b6fb4a8c315b887262c206e4ce18fce",
       "bytes": 4880,
       "images": 21,
       "images_total": 21,
       "ticks": 42,
       "lead": 24,
       "box": "69x48",
-      "real_head": 49
+      "real_head": 41
     },
     {
       "ability": "0x170",

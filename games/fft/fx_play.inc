@@ -2472,7 +2472,22 @@ static u8 fx_bank_blit(const u8 *base, u16 frame, s16 fx, s16 fy)
 static void fx_image(const FxArgs *A)
 {
 #ifdef FFT_FX_BANKS
-    if (A->bank) { fx_bank_blit(A->bank, A->bframe, A->bx, A->by); return; }
+    if (A->bank) {
+        s16 x = A->bx, y = A->by;
+        u16 u = (u16)(A->wash_t - 1);
+        // IT LEAVES THE CASTER: the original spawns these particles on the attacker and a
+        // cosine over their life draws them onto the target, head = flight + w(t) * (target -
+        // flight). The same pictures slid by (1 - w) of the way between the two are that very
+        // formula; w is its 3u2 - 2u3 in 32nds (Choco Ball: a flight of 25 ticks).
+        if (u < A->dt) {
+            u = (u16)(32 * u / A->dt);
+            u = (u16)((32768U - (u16)(u * u) * (u16)(96 - 2 * u)) >> 9);
+            x = (s16)(x + ((s16)(A->ax - x) * (s16)u >> 6));
+            y = (s16)(y + ((s16)(A->ay - y) * (s16)u >> 6));
+        }
+        fx_bank_blit(A->bank, A->bframe, x, y);
+        return;
+    }
 #endif
     if (A->prog) {
         // A GLOBAL effect is anchored to the SCREEN, and the packer stored its
@@ -2582,7 +2597,8 @@ static void fx_play(const Feet *f, const u8 *vis)
                 A.prog = RT_NULL;
                 A.bank = fxb_part[pt];
                 A.bframe = (u16)(frame - fxb_first[pt]);
-                A.bx = bx; A.by = by;
+                A.ax = ax; A.ay = ay; A.bx = bx; A.by = by;
+                A.wash_t = fx_wash_t; A.dt = fxb_tail;
                 FX_IMAGE(&A);
             }
         }

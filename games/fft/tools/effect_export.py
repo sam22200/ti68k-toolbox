@@ -243,6 +243,9 @@ def main():
                     help="the Effects Studio's layers: every emitter rendered alone at the"
                          " export's scale and thresholds (layers.npz, sheet.png); the bank"
                          " is unchanged")
+    ap.add_argument('--shift', default='0,0', metavar='X,Y',
+                    help="move the whole effect, TI pixels right and down: the engine draws it from a point "
+                         "6 rows above the sprite's last one (Choco Attack burst on the victim's head)")
     ap.add_argument('--map-centre', dest='centre', default=None)
     ap.add_argument('--out', type=Path, default=None)
     a = ap.parse_args()
@@ -335,6 +338,8 @@ def main():
             drop = bottoms[len(bottoms) // 2] if bottoms else 0
             if drop:
                 boxes = [(dx, dy - drop, w, h) for dx, dy, w, h in boxes]
+        sx, sy = map(int, a.shift.split(','))
+        boxes = [(dx + sx, dy + sy, w, h) if h else (dx, dy, w, h) for dx, dy, w, h in boxes]
         head = max([-dy for _dx, dy, _w, h in boxes if h] or [0])
         return dict(shown=shown, boxes=boxes, blobs=blobs, widest=widest,
                     tallest=tallest, head=head, drop=drop, core=core, first=first, last=last)
