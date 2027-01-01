@@ -39,6 +39,7 @@ import sky_openings
 import story_text
 import chapter_census
 import surface_data
+import unit_draws
 import units
 
 HERE = Path(__file__).resolve().parents[1]
@@ -252,7 +253,7 @@ def unit(d, rec, names, place, never=()):
     x, z, face = place or (rec[25], rec[26], rec[27] & 3)
     team = battle.TEAM_ENEMY if (rec[24] >> 4 & 3) == 1 else battle.TEAM_GUEST
     kind = TYPE_MONSTER if monster else battle.T_MALE if rec[1] & 0x80 else battle.T_FEMALE
-    level = 1 if rec[3] == 254 else rec[3]          # 254: the party's; a guest restored has his own
+    level = 1 if rec[3] == 254 else rec[3]          # 254: the party's (unit_extra.inc)
     out = bytes((body_of(rec, names), job, kind, level, drawn(rec[6]), drawn(rec[7]))) + struct.pack('>H', day)
     out += bytes((x, z, battle.FACE[face], team)) + candidates(d, rec, level, never) + bytes((job_set, battle.reaction_code(rec)))
     return out + struct.pack('>2H', learned, draw)
@@ -333,9 +334,10 @@ def descriptor(e, raw, d, limit, turns=(), skies=()):
     put('GEN_BASE', bytes(body[get('GEN_BASE'):][:15]) + bytes(base))
     put('GEN_VAR', bytes(body[get('GEN_VAR'):][:15]) + bytes(var))
     put('UNIT_DEFS', b''.join(defs) + behind)
-    put('UNIT_REWARDS', b''.join(spoils))
+    extra = b'' if 'formations' in e else unit_draws.block(d, [r for _, r in source] + [None] * limit, ramza_at)
+    put('UNIT_REWARDS', b''.join(spoils) + extra)
     put('MAP_SCRIPT', script(e, turns, skies) if 'script' in e else 0)
-    for name, value in dict(UNIT_COUNT=len(defs), RAMZA=ramza_at, PARTY=1 | 2 | 4 | (8 if behind else 0), WON=e.get('won', 0),
+    for name, value in dict(UNIT_COUNT=len(defs), RAMZA=ramza_at, PARTY=1 | 2 | 4 | (8 if behind else 0) | (16 if extra else 0), WON=e.get('won', 0),
                             LOCATION=e['location'], START=0, UNIT_RAW=0, UNIT_NAMES=0).items():
         put(name, value)
     return bytes(body)

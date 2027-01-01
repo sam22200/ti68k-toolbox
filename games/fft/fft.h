@@ -199,6 +199,11 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
                                            // framing, its menus -- BEATS alone set the zone's size
 #define MOD_COUNT 36
 #define AI_BAD (-0x7FFF)
+// The units' extra records (unit_extra.inc, field_battle.inc; PARTY bit 16)
+#define UNIT_EXTRA 5                     // bytes a unit: flags, who it looks for, support, movement, lists
+enum { UX_IMMORTAL=1, UX_PARTY_LEVEL=2, UX_FOCUS=4, UX_FIRST=8 };
+#define UNIT_EXTRAS (cdesc+CD(UNIT_REWARDS)+2*NUNIT)
+#define AI_ORDER_FIRST 16                      // W->ai_orders: the unit looked for (index + 1) is struck first
 #define AI_WORN 51                             // the AI's worth of one item worn (battle_ai_simulate_action_and_score)
 #ifdef FFT_MODULE
 #define MOD_CORE 0

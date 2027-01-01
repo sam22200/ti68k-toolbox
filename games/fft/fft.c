@@ -658,6 +658,8 @@ typedef struct {
 #endif
 #ifdef FFT_CHAPTER
     MimeState mime;                      // cold imitation queue; no separate allocation
+    u8 ai_orders[UNIT_CAPACITY];         // the unit each one looks for (ENTD's orders, unit_extra.inc):
+                                        // its index + 1, AI_ORDER_FIRST: struck before anyone else; 0 none
     WeaponPanel weapon_panel;           // frozen occupants of one selected weapon panel
     u8 preview_target,preview_count;     // pure recipient/card output; no unit-state cache
     u8 direct_from,direct_to,direct_hit;  // a direct-targeting cast's or action's recipient (255: terrain)
@@ -6709,11 +6711,12 @@ static u8 aim(AbId ab)
 #include "guest_load.inc"
 #include "job_bodies.inc"
 #include "unit_traits.inc"
+#include "unit_extra.inc"
 static u8 objective_bind(void)
 {
     u8 ok=guest_load((u8)(chapter_now-1));
     if(ok&2)guests_restore();
-    job_bodies();battle_traits();
+    unit_extra();job_bodies();battle_traits();
     if(ok)ok=objective_load((u8)(chapter_now-1));
     if(!ok){W=RT_NULL;igfx=RT_NULL;return 0;}
     return 1;

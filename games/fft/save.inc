@@ -189,6 +189,10 @@ static void save_new_unit(SaveUnit *s,Unit *u,u8 i,u8 slot)
     for (k = 0; k < NRSM_PRE; k++) if (u->rsm & (1 << k)) learn(s->learned[0], rsm[k]);
     if (u->rsm & 0x80) learn(s->learned[0], rsm[NRSM_PRE]);
     if(!W->guest_key[i])learn(s->learned[1], (u8)CD(EQUIP_CHANGE_POS));
+    if(u->set2)for(c=0;c<CAREER_N;c++)if(job_sets[0x4A+c]==u->set2) {   // the Secondary command he was drawn with
+        s->secondary=u->set2;
+        for(k=0;k<SET_N;k++)if(u->learned2&(1U<<k))learn(s->learned[c],k);
+    }
 }
 static void guests_update(void)
 {
@@ -321,13 +325,12 @@ static void saved_unit_load(u8 i,const SaveUnit *s,u8 slot)
     u->set2 = 0; u->learned2 = 0;
     {
         u8 want = s->secondary, c2;
-        if (want && want != u->set) for (c2 = 0; c2 < CAREER_N; c2++)
-            if (job_sets[0x4A + c2] == want) {
-                u->set2 = want;
-                for (k = 0; k < SET_N; k++)
-                    if (s->learned[c2][k >> 3] & (0x80 >> (k & 7))) u->learned2 |= (LearnBits)(1U << k);
-                break;
-            }
+        if (want && want != u->set) {
+            for (c2 = CAREER_N; --c2 && job_sets[0x4A + c2] != want;);   // 0: the Squire's, Ramza's own Guts too
+            u->set2 = want;
+            for (k = 0; k < SET_N; k++)
+                if (s->learned[c2][k >> 3] & (0x80 >> (k & 7))) u->learned2 |= (LearnBits)(1U << k);
+        }
     }
     u->defend = (u16)(s->support[0] << 8 | s->support[1]) == CD(DEFEND_ID);
     st.reaction[i]=(u16)(s->reaction[0]<<8|s->reaction[1]);
@@ -414,10 +417,11 @@ static u8 scenario_prepare(u8 n)
 #ifndef FFT_MODULE                             // (modules: scenario_load.inc scen_party)
     const UnitDef *source=unit_defs;UnitDef defs[UNIT_CAPACITY];const u8 *who[FIELD_SLOTS];
     if(ROAD_BATTLE){save_view_load();field_draw(defs,who);unit_defs=defs;}
+    else if(CD(PARTY)&16){save_view_load();party_levels(defs);unit_defs=defs;}
 #endif
     battle_units();
 #ifndef FFT_MODULE
-    if(ROAD_BATTLE){unit_defs=source;field_done(who);}
+    unit_defs=source;if(ROAD_BATTLE)field_done(who);
 #endif
     for(i=0;i<NBAG;i++)st.bag[BAG_SLOT(i)]=bag_init[i];
     funds_load();

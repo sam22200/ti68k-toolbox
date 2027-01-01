@@ -1609,7 +1609,7 @@ $(FLOW_STATE):
 # frozen in the manifest: the extractor reads only the disc. `make flow-fixture`
 # re-freezes them from the emulator's Gariland door (STUDIO_PLAN.md P1).
 FLOW_FIXTURE := ../manifest/flow-roster.json
-$(STORY_BANKS:%=data/%.bin) &: ../tools/story_encounter.py ../manifest/encounters.json ../tools/battle.py ../tools/chapter_desc.py ../tools/sky_openings.py ../tools/units.py ../tools/surface_data.py $(STORY_MAPS)
+$(STORY_BANKS:%=data/%.bin) &: ../tools/story_encounter.py ../tools/unit_draws.py ../manifest/encounters.json ../tools/battle.py ../tools/chapter_desc.py ../tools/sky_openings.py ../tools/units.py ../tools/surface_data.py $(STORY_MAPS)
 	$(PY) ../tools/story_encounter.py "$(DISC)"
 data/ffgo.bin: ../tools/objective_bank.py ../tools/banner.py ../manifest/objectives.json
 	$(PY) ../tools/objective_bank.py ../manifest/objectives.json $@
