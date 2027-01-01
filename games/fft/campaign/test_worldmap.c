@@ -254,15 +254,16 @@ int main(void)
         }
         // Event 0x00C writes 0x6f = 1 before the map ever opens, so tier 1 needs no flag; event
         // 0x01D, Igros's citadel (flag 7), opens tier 2; 0x02B, the room under the cellar (flag 14), tier 3;
-        // 0x043, the end of Lenalia Plateau's battle (flag 22), tier 4; the later ones wait for scenes this
-        // build does not have.
-        assert(!sh_tierflag[1] && sh_tierflag[2] == 7 && sh_tierflag[3] == 14 && sh_tierflag[4] == 22);
-        for (i = 5; i < 16; i++) assert(sh_tierflag[i] == 255);
+        // 0x043, the end of Lenalia Plateau's battle (flag 22), tier 4; 0x05A, the
+        // chapter's last scene (flag 25), tier 5; the later ones wait for scenes this build does not have.
+        assert(!sh_tierflag[1] && sh_tierflag[2] == 7 && sh_tierflag[3] == 14 && sh_tierflag[4] == 22 && sh_tierflag[5] == 25);
+        for (i = 6; i < 16; i++) assert(sh_tierflag[i] == 255);
         {   u8 flags[32] = { 63 };
             assert(shop_stock_level(sh_tierflag, flags) == 1);
             flags[0] = 127; assert(shop_stock_level(sh_tierflag, flags) == 2);
             flags[1] = 32; assert(shop_stock_level(sh_tierflag, flags) == 3);
             flags[2] = 32; assert(shop_stock_level(sh_tierflag, flags) == 4);
+            flags[3] = 1; assert(shop_stock_level(sh_tierflag, flags) == 5);
         }
     }
     assert(sw_step(K_ENTER) && wm.screen == SC_TOWN);        // its services, not its won battle
@@ -461,6 +462,24 @@ int main(void)
     // The five fields have the disc's battles, none by their place; the others' formations by their door.
     { static const u8 fields[5] = {24, 25, 26, 28, 29}; u8 i; for (i = 0; i < 5; i++) { wm.at = fields[i]; assert(place_rolls(wm.at) && !encounter()); } }
     assert(!place_rolls(27));
+    {   // The chapter's end (chapter_end.inc): its title, then the next chapter to install, two black screens
+        // instead of the map; the map fades in after them, [F1] opens the second one again, alone.
+        u8 k, pages;
+        sw_init(FP_MAP_HANDOFF + FP_MAP_CHAPTER * 2); assert(wm.chapter == 2 && wm.handoff == 1);
+        for (pages = 1; pages <= 2; pages++) {
+            for (k = 0; k < 90; k++) assert(sw_step(0) && wm.handoff == pages && sw_level(0, 99) == 3 && sw_level(159, 0) == 3);
+            for (k = 0; sw_level(pages == 1 ? 80 : 52, pages == 1 ? 30 : 60) != 0 && k < 5; k++) assert(sw_step(0));
+            assert(k < 5 && sw_step(K_ENTER) && wm.handoff == pages);                 // it fades out first
+            for (k = 0; k < 20 && wm.handoff == pages; k++) assert(sw_step(0));
+            assert(k < 12);
+        }
+        assert(!wm.handoff && ce_leave); for (k = 0; k < 12; k++) assert(sw_step(0));
+        assert(!ce_leave && !wm.moving && !wm.screen);
+        assert(sw_step(K_F1) && wm.handoff == 2 && sw_step(0) && sw_step(K_ESC));
+        for (k = 0; k < 20; k++) assert(sw_step(0));
+        assert(!wm.handoff);
+        sw_init(FP_MAP_HANDOFF); assert(!wm.chapter && wm.handoff && sw_step(0) && sw_step(K_ENTER) && !wm.handoff);   // another pack's place
+    }
     remove("ffsave.sav");
     puts("World map: shown locations, routes, travel to Mandalia, its field battle, the save, menus, a battle door,\n           every town's stock from the disc, Gariland's shop (10 items, buying\n           by quantity, selling back) and its Soldier Office");
     return 0;

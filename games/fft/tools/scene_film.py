@@ -46,7 +46,7 @@ def play(number, out):
         after = [k for k in keys if k > at]
         if len(after) > 7:
             break
-        keys.append(after[-1] + 16 if after else at + max(24, len(text) // 2 + 20))
+        keys.append(after[-1] + 16 if after else at + (max(24, len(text) // 2 + 20) if said[-1][2].strip() else len(text) + 96))
     raw = (out / 'film.raw').resolve()
     log = run(keys, raw)
     px = np.fromfile(raw, np.uint8).reshape(-1, 100, 40)

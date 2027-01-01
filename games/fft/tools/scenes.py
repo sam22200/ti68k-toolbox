@@ -12,7 +12,8 @@ then the chapel (PLAY) from its stage record, tools/scene_stage.py. Layout, big-
            colour, colour, depth/mask, depth/mask), c = its beats (u16 count, u16 offsets
            from there; each beat as in ffost: event, actors, hold, pan, actors, speaker, text)
     NARRATE a STORY whose text is white over the shaded picture; arg bit 1: under the picture
-           (tools/prologue.py), its lines cut here by '\\n'
+           (tools/prologue.py), its lines cut here by '\\n'; bit 3: it comes through white, not black;
+           bit 4: its flames move (tools/still_picture.py)
     CARD   a = lines (u8 count; per line x, y, colour, text NUL)
   a step's arg bit 0 on a CARD or a NARRATE: it fades in (the end of the previous program's fade out).
     CHOICE a = FCX1 record; b/c = next step for its first/second answer.
@@ -33,6 +34,8 @@ then the chapel (PLAY) from its stage record, tools/scene_stage.py. Layout, big-
            OVERLAYs with arg bit 2 stay over that picture, its people drawn in (their a, b: unused).
     TURN   arg = the first beat of the next PLAY (on a VIEW) that shows its map turning, one picture a beat, drawn live
            (campaign/scene_turn.inc: the fields); the PLAY after it opens without a fade. Before all else that goes with its PLAY.
+    BLAST  a = the explosions over the next PLAY, when everything shakes, when the scenery darkens
+           (tools/blast_assets.py); before its RAIN and its VIEW.
     PLAY   a STORY packed (tools/scene_pack.py): a = its picture by columns, c = its script,
            with its own pose table and poses (no table: the set's). Not before a CHOICE.
 All branch destinations move forward; step count denotes the end. Records,
@@ -45,7 +48,7 @@ import re
 import struct
 
 HERE = Path(__file__).resolve().parents[1]
-TITLE, STORY, CARD, NARRATE, OVERLAY, CHOICE, BRANCH, WATER, PLAY, FLAG, RAIN, VIEW, SPLIT, TURN = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
+TITLE, STORY, CARD, NARRATE, OVERLAY, CHOICE, BRANCH, WATER, PLAY, FLAG, RAIN, VIEW, SPLIT, TURN, BLAST = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
 
 
 def beats(story):
@@ -187,18 +190,20 @@ def card():
 # for all: AMS keeps a folder's entries by tens, 140 bytes a battle would lose (2026-12-26).
 CHAPTER = [('00d', 14, 4), ('018', 25, 5), ('01a', 27, 6), ('01c', 29, 7), ('021', 34, 0), ('025', 38, 10), ('003@6', 6, 0),
            ('044', 69, 0), ('04c', 77, 12), ('02a', 43, 14), ('02c', 45, 15), ('033', 52, 17),
-           ('035', 54, 18), ('037', 56, 19), ('039', 58, 20), ('03b', 60, 21), ('04e@79', 79, 0)]
+           ('035', 54, 18), ('037', 56, 19), ('039', 58, 20), ('03b', 60, 21), ('04e@79', 79, 0), ('059', 90, 25)]
 
 
 def chapter():
     """ffsa, ffsb and ffsr: the story scenes between the battles (tools/scene_stage.py)."""
     import sys
+    import blast_assets
     import scene_stage
     sys.path.insert(0, str(HERE / 'studio'))
     import chapter_census
     import core_audit
     import scene_pack
     import scenestudio
+    import still_picture
     pool = scene_pack.PoseBank({sid: scene_stage.poses(sid)[0] for sid in ['007'] + [s for c in CHAPTER for s in scene_stage.shots(c[0])]})
     sets, pictures = [], {}
     weather = {e: s['weather'] for e, s in chapter_census.Census(str(core_audit.DEFAULT_DISC)).rows.items()}
@@ -207,6 +212,7 @@ def chapter():
         for shot in scene_stage.shots(sid):
             ids = {b[5][0] for b in scene_stage.record(shot)['beats'] if b[5]}
             pan, fields, poses, water = scene_stage.compiled(shot, event, {m: scenestudio.line_text(event, m) for m in ids}, 'ffsr', pool)
+            blast = blast_assets.step(shot)
             rain, view = scene_stage.record(shot).get('rain'), scene_stage.battle_view(shot)
             if not view:                        # one map, one view: one picture (the user, 2026-12-28)
                 where = scenestudio.scene(scene_stage.whole(shot))['map'], scene_stage.record(shot)['view']
@@ -214,8 +220,8 @@ def chapter():
                 assert picture == fields[0], ('scenes %s and %s store two pictures of map %d, view %d: give them the same trim, '
                                               'outline and window (fft-scenes owned %s)' % (other, shot, *where, shot))
             steps += (scene_stage.turn(shot) + scene_stage.split(shot) + ([(WATER, 0, [water])] if water else []) +
-                      ([(RAIN, scene_stage.record(shot).get('snow', 0), [rain])] if rain is not None else []) + ([(VIEW, view[0], view[1:])] if view else []) + [(PLAY, pan, fields)])
-        sets.append(steps + ([(FLAG, weather[event], [flag])] if flag else []))
+                      ([(BLAST, 0, [blast])] if blast else []) + ([(RAIN, scene_stage.record(shot).get('snow', 0), [rain])] if rain is not None else []) + ([(VIEW, view[0], view[1:])] if view else []) + [(PLAY, pan, fields)])
+        sets.append(steps + still_picture.step(sid) + ([(FLAG, weather[event], [flag])] if flag else []))
     academy(pool)
     for v, few in zip('ab', (sets[:16], sets[16:])):       # sixteen a variable: a TI variable ends at 65,517 bytes
         few, at = linked(few)

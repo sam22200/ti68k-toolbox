@@ -33,9 +33,11 @@ import scenepilot as sp
 
 FFT = sc.FFT
 sys.path.insert(0, str(FFT / 'tools'))
+import blast_assets  # noqa: E402
 import scene_pack  # noqa: E402
 import scene_stage  # noqa: E402
 import scenes  # noqa: E402
+import still_picture  # noqa: E402
 from scene_stage import ascii_text, battle_frames  # noqa: E402
 
 TI_HZ = 32
@@ -658,7 +660,10 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     opened = {t: st.line_at(t) is not None for t in times}
     mortal = sp.CUT.get(st.part, sp.CUT.get(st.sid, {})).get('flash', ())
     shot_at = {t: who for t, *who in sp.CUT.get(st.part, {}).get('bolt', ())}       # (seconds, who shoots, at whom: cast ids)
-    flashes = tuple(mortal) + tuple(shot_at) + tuple(t + BOLT / TI_HZ for t in shot_at)      # (beats of their own)
+    cut = sp.CUT.get(st.sid, {})
+    during = [(16, t, u) for t, u in cut.get('quake', ())] + [(32, t, u) for t, u in cut.get('dark', ())]     # (beat flags: tools/blast_assets.py)
+    bursts = cut.get('blast', {})                          # {seconds: an explosion}
+    flashes = tuple(bursts) + tuple(cut.get('gone', {}).values()) + tuple(x for _, *tu in during for x in tu if x < st.end) + tuple(mortal) + tuple(shot_at) + tuple(t + BOLT / TI_HZ for t in shot_at)      # (beats of their own)
     times = sorted(set(times) | {tc for tc, _, _ in st.ps1_cam if times[0] < tc < st.end} | set(flashes))
     for t in times:
         if t not in states:
@@ -883,6 +888,8 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             run += b['hold']
             b['win'] = (x, y0 + int(rows * run / ticks) // 8 * 8)
             b['event'] = EVENT | 0x80
+        if any(abs(t - go) < .1 for t in mortal):      # the climb opens on a flash: the last blast goes out in it (059)
+            tail[0]['event'] |= FLASH
         beats += tail
         lo, hi = min(b['win'][1] for b in beats), max(b['win'][1] for b in beats)
         oy, ph = lo, hi - lo + 100
@@ -895,6 +902,11 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
             b['hold'] = min(250, max(b['hold'], far // 2 + 4))     # scene.c: 8 px every 4 ticks
     if ph - sky > ROWS_MAX:
         raise ValueError('%s: a picture of %d rows (scene.c: %d at most)' % (sid, ph - sky, ROWS_MAX))
+    for b in beats:                         # the explosions' flags, by the PS1's clock where the beat starts
+        t = b['t']
+        b['more'] = sum({f for f, t0, t1 in during if t0 - .02 <= t < t1 - .02})
+    for t in bursts:
+        min((b for b in beats if b['hold']), key=lambda b: abs(b['tc'] - b['hold'] / TI_HZ - t))['more'] |= 8
     for b in beats:
         # a beat's 8-row step from the sky's top: its low 3 bits in the pan byte, its high 4
         # in the actor count's high nibble (scene.c beat_vpan)
@@ -917,13 +929,14 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
                  poses=[p for _, p in sorted([(k, [int(p[0]), ss.idle_pose(p[0]) if p[:2] in st.missing else p[1], bool(p[2])])
                                              for p, k in logical.items()] +
                                              [(k, ['half', p[3], int(p[0]), p[1], bool(p[2])]) for p, k in strips.items()] + list(group_pose.items()))],
-                 beats=[[b['hold'], b['event'] >> 7 | (b['event'] & FLASH) >> 5 | bool(b.get('bolt')) << 2, b['pan'] & ~7, b['vstep'], [list(map(int, a)) for a in b['actors']],
+                 beats=[[b['hold'], b['event'] >> 7 | (b['event'] & FLASH) >> 5 | bool(b.get('bolt')) << 2 | b['more'], b['pan'] & ~7, b['vstep'], [list(map(int, a)) for a in b['actors']],
                          [b['line'], *b['page']] if b['text'] else None] for b in beats])
     rain = sp.CUT.get(st.sid, {}).get('rain')               # the first beat under the rain
     snow = sp.CUT.get(st.sid, {}).get('snow', 0)            # ...or the snow (1 calm, 2 blown aside)
     stage.update({} if rain is None else {'rain': rain})
     stage.update({'snow': snow} if snow else {})
     stage.update({'bolts': bolts} if bolts else {})
+    stage.update({'blasts': [bursts[t] for t in sorted(bursts)]} if bursts else {})
     (out / 'stage.json').write_text(json.dumps(stage))
     # the beats' bank (opening_assets.dialogue's layout), one STORY step: its walkers on the battle's walk, as the package's
     walk = scene_stage.walking(stage)
@@ -933,7 +946,7 @@ def build(sid='00d', rows=3, st=None, bud=None, log=print):
     for b, (hold, _, _, _, actors, _) in zip(beats, scene_stage.shooting(walk)):
         b['hold'] = hold
         blob.append(scene_stage.beat(b['event'], hold, b['pan'] & ~7, b['vstep'], actors, b['speaker'], b['text']))
-    parts = dict(rain=rain, snow=snow, planes=planes, stride=stride, cols=pw // 8, rows=ph - sky, pan=beats[0]['pan'],
+    parts = dict(still=still_picture.step(st.sid), blast=blast_assets.step(stage), rain=rain, snow=snow, planes=planes, stride=stride, cols=pw // 8, rows=ph - sky, pan=beats[0]['pan'],
                  block=scenes.beat_block(blob), table=table, old=len(old), new=new)
     (out / 'parts.pickle').write_bytes(pickle.dumps(parts))
     pool = scene_pack.PoseBank({sid: new})
@@ -1015,7 +1028,7 @@ def thin(r):
                 seq[k][0] = seq[k + 1][0]
     out = []
     for b in beats:
-        if out and not b[5] and not out[-1][5] and b[1:5] == out[-1][1:5] and not b[1] & 4 and b[0] + out[-1][0] <= 250:
+        if out and not b[5] and not out[-1][5] and b[1:5] == out[-1][1:5] and not b[1] & 12 and b[0] + out[-1][0] <= 250:
             out[-1][0] += b[0]
         else:
             out.append(b)
@@ -1144,7 +1157,8 @@ def packed(parts, pool):
     picture = scene_pack.picture(parts['planes'], parts['cols'], parts['rows'])
     script = scene_pack.script(parts['block'], keys, BANK, chunks, len(parts['planes']))
     rain = [] if parts.get('rain') is None else [(scenes.RAIN, parts.get('snow', 0), [parts['rain']])]
-    return scenes.scene_set('', rain + [(scenes.PLAY, parts['pan'], [picture, parts['stride'], script])]), keys, picture
+    rain = ([(scenes.BLAST, 0, [parts['blast']])] if parts.get('blast') else []) + rain
+    return scenes.scene_set('', rain + [(scenes.PLAY, parts['pan'], [picture, parts['stride'], script])] + parts.get('still', [])), keys, picture
 
 
 def pooled(sids):
@@ -1209,14 +1223,14 @@ def play(sid='00d', limit=6000, log=print):
     keys = []
     for _ in range(120):
         err = run(keys)
-        opens = [(int(m[1]), int(m[2])) for m in re.finditer(r'tilog: dlg (\d+) (\d+) ', err)]
+        opens = [(int(m[1]), int(m[2]), len(m[4]) + 96 if not m[3] else 0) for m in re.finditer(r'tilog: dlg (\d+) (\d+) ([^|]*)\|(.*)', err)]
         if 'scene done' in err or not opens:
             break
-        last, beat = opens[-1]
+        last, beat, read = opens[-1]                   # (a narration under its still: a letter a tick, then 3 s)
         after = [k for k in keys if k > last]
         if len(after) >= 8:
             break
-        keys.append(after[-1] + 16 if after else last + max(16, trace[beat]['dwell'] or 16))
+        keys.append(after[-1] + 16 if after else last + (read or max(16, trace[beat]['dwell'] or 16)))
     film = out / 'film.raw'
     err = run(keys, film)
     (out / 'player.log').write_text(err)
@@ -1314,7 +1328,7 @@ def measure(sid='00d', log=print):
         zone.setdefault(int(m[1]), {}).update(max=int(m[2]), at=int(m[3]))
     mallocs = re.search(r'rom a2\s+malloc\s+(\d+)', txt)
     same = []
-    for n in (500, 1000, 1500, 2000, 2430, 3000):
+    for n in (500, 1000, 1500, 2000, 2430, 3000, frames - 90, frames - 45):   # (and its end: a still under a narration)
         if n >= frames - 20:
             continue
         pc = subprocess.run([str(FFT / 'campaign/fftscn_pc'), '--scenario', SET[3], '--headless', '--keys',

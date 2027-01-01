@@ -2,7 +2,7 @@
 #ifndef FFT_LEGACY_SERIF
 #define FFT_SHARED_SERIF
 #endif
-enum { Q_ROSTER,Q_DEPLOY,Q_REWARDS,Q_TITLES,Q_PRICES,Q_GARILAND,Q_STAGED,Q_FONT };
+enum { Q_ROSTER,Q_DEPLOY,Q_REWARDS,Q_TITLES,Q_PRICES,Q_GARILAND,Q_STAGED,Q_FONT,Q_FACES };   // Q_FACES: the chapter's end, two faces of 32 x 48 (chapter_end.inc)
 static u16 qword(const u8 *p){return (u16)((u16)p[0]<<8|p[1]);}
 static u32 qlong(const u8 *p){return (u32)qword(p)<<16|qword(p+2);}
 static void qput(u8 *p,u32 v){p[0]=(u8)(v>>24);p[1]=(u8)(v>>16);p[2]=(u8)(v>>8);p[3]=(u8)v;}

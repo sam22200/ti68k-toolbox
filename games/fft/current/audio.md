@@ -77,7 +77,8 @@ program's code is a leftover (the formation kept the map's tune, 2026-12-25).
 
 **Scenes**: the message on screen, hashed (its first 24 letters), names the original event and how
 far it has got. The script's cues placed after that message play when the player leaves it, a wait of
-at most 90 frames kept; a noise whose moment is gone is dropped, a tune or an ambience never is.
+at most 90 frames kept (three quarters of the wait for event 90, the chapter's last scene, which
+keeps the original's pace: its blasts are seen); a noise whose moment is gone is dropped, a tune or an ambience never is.
 Checked on Orbonne and the Academy: every message found, in order. A scene ripped later needs
 nothing as long as it keeps the original's text.
 
@@ -109,7 +110,8 @@ two music guides (32355, 24181) refuse automatic reading and are **not** checked
 
 Chapter I's battles, opening tune then battle tune: Orbonne 52, 12; Gariland 3; Mandalia 6 (40
 once it is won); Sweegy 2; Dorter 59, 7 (its hut after the victory 57); Sand Mouse's cellar 8; Thieves' Fort 10; Lenalia 36;
-Windmill 11 (its scenes: 63 before, 68 after); Fort Zeakden 6, 12 (its opening scene: 6, then 12 as the fight nears). Lines played during a battle (`MS_CUE`) keep its battle tune. The guide gives no battle tune for Mandalia, the cellar, the Fort
+Windmill 11 (its scenes: 63 before, 68 after); Fort Zeakden 6, 12 (its opening scene: 6, then 12 as the
+fight nears; the chapter's last scene: no tune, then 79 from its second blast to the map, the Save screen's 41 between). Lines played during a battle (`MS_CUE`) keep its battle tune. The guide gives no battle tune for Mandalia, the cellar, the Fort
 or Zeakden: those four rest on the disc alone.
 
 A map is not a battle. Until 2026-12-25 the first scenario of a map gave its tune, even a mere scene:

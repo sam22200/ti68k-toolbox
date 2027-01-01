@@ -33,7 +33,7 @@
 #define ZE(n)
 #endif
 
-enum { STEP_TITLE = 1, STEP_STORY, STEP_CARD, STEP_NARRATE, STEP_OVERLAY, STEP_CHOICE, STEP_BRANCH, STEP_WATER, STEP_PLAY, STEP_FLAG, STEP_RAIN, STEP_VIEW, STEP_SPLIT, STEP_TURN };
+enum { STEP_TITLE = 1, STEP_STORY, STEP_CARD, STEP_NARRATE, STEP_OVERLAY, STEP_CHOICE, STEP_BRANCH, STEP_WATER, STEP_PLAY, STEP_FLAG, STEP_RAIN, STEP_VIEW, STEP_SPLIT, STEP_TURN, STEP_BLAST };
 enum { OPEN_PLAY, OPEN_TITLE, OPEN_CHAPEL, OPEN_GATE, OPEN_AFTER, OPEN_DONE, OPEN_BANTER, OPEN_CHOICE };
 #define NUNIT FFT_CORE_UNIT_MAX         // scripted role capacity; beats carry their own counts
 #define COVER_H UNIT_SH
@@ -98,6 +98,16 @@ static s16 split_cam[4];                // x on a byte column (outside State: it
 // the battle's rotation draws them, towards the next PLAY's view, which then opens without a fade.
 // RT_NULL: none. turn_view: the PLAY's VIEW step, the route whose tiles turn.
 static const u8 *turn_step, *turn_view;
+// Explosions over the next PLAY (a BLAST step, tools/blast_assets.py): u8 quakes, darks, pictures, rows of the
+// tallest; (from, to excluded) beats of each quake, then of each darkening; per picture u8 beat, ticks after
+// that beat's start, 1 over the people / 0 behind them, rows (0: nothing from there on), s16 its top row in the
+// PLAY's picture, u16 its LZSA1 stream from here (draw_fire's two planes, 20 bytes a row). RT_NULL: none.
+static const u8 *blast_step, *fire_now;
+static u8 *fire;                        // the picture on screen, unpacked
+static u16 fire_bytes;
+static u8 fire_beat, fire_clock;
+static u8 flame_ready;                  // a still's blown pictures (draw_flames) made so far, of 4, then tiles, of 3: one a frame, as it fades in
+static u8 fade_white;                   // this fade goes through white (a NARRATE step's arg bit 3), not black
 static u8 at_once;                      // beats.inc BEATS_AT_ONCE: this frame's people enter together
 static u8 water_ph;                     // the rope phase last written into the picture (255: none)
 #define PIC_STRIDE_MAX 40                // a picture is 320 pixels wide at most
@@ -168,8 +178,11 @@ static u8 scene_text_width(const char *s){u8 n=0;while(*s)n+=UI_SHARED(ADV)[(u8)
 #include "../surface_data.h"
 #define SURF_SC_ROW(y) ((u16)(y) * RT_PBYTES)
 typedef struct { u16 off; u8 x0, w; } DepthRow;
-#define DEPTH_ROW(y, t, x0, w) do { u16 r_ = (u16)((y) + st.open_vpan); t = vbuf + 2UL * pic_plane + r_ * pic_stride; x0 = 0; w = r_ < pic_rows ? pic_stride : 0; } while (0)
-#define DEPTH_STRIDE pic_plane
+static const u8 snow_all[PIC_STRIDE_MAX] = { 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
+    255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255 };
+static u8 snow_dark;                    // the scenery darkened (a BLAST step): a flake is white in the void too
+#define DEPTH_ROW(y, t, x0, w) if (snow_dark) { t = snow_all; x0 = 0; w = pic_stride; } else do { u16 r_ = (u16)((y) + st.open_vpan); t = vbuf + 2UL * pic_plane + r_ * pic_stride; x0 = 0; w = r_ < pic_rows ? pic_stride : 0; } while (0)
+#define DEPTH_STRIDE (snow_dark ? 0 : pic_plane)
 #define FLAKE_ROWS
 #include "../snow.inc"
 static void snow_draw(void)
@@ -179,7 +192,9 @@ static void snow_draw(void)
     s16 y = st.open_vpan;
     u16 i;
     for (i = 0; i <= RT_H; i++, y++) { rows[i].off = (u16)(y * pic_stride); rows[i].x0 = 0; rows[i].w = (u16)y < pic_rows ? (u8)pic_stride : 0; }
+    if (snow_dark) for (i = 0; i <= RT_H; i++) { rows[i].off = 0; rows[i].w = (u8)pic_stride; }
     job.line = (const u8 *)rows; job.mask = vbuf + 3UL * pic_plane; job.mask2 = vbuf + 5UL * pic_plane;
+    if (snow_dark) job.mask = job.mask2 = snow_all;
     job.cx = (u16)(st.open_pan + 1); job.cy = 1; job.h = RT_H + 1;
     snow_fall(&job, st.tick, snow_on > 1, st.open_pan, st.open_vpan);
 }
@@ -336,7 +351,7 @@ static u8 battle_picture(const u8 *s, u16 sky)
 // A step begins (the battle engine's opening_stage for the chapel).
 static void step_start(void)
 {
-    const u8 *s, *water = RT_NULL, *view = RT_NULL, *split = RT_NULL, *turn = RT_NULL;
+    const u8 *s, *water = RT_NULL, *view = RT_NULL, *split = RT_NULL, *turn = RT_NULL, *blast = RT_NULL;
     u16 rain = 65535;
     for (;;) {
         if (st.step >= RD16(set, 5)) { st.done = 1;scene_progress();tilog("scene done");return; }
@@ -372,6 +387,7 @@ static void step_start(void)
         if (s[0] == STEP_VIEW) { view = s; st.step++; continue; }
         if (s[0] == STEP_SPLIT) { split = s; st.step++; continue; }
         if (s[0] == STEP_TURN) { turn = s; st.step++; continue; }
+        if (s[0] == STEP_BLAST) { blast = scene_assets + RD16(s, 1); st.step++; continue; }
         if (s[0] == STEP_WATER) { water = scene_assets + RD16(s, 1); st.step++; continue; }
         st.open_clock = 0; st.open_seen = 0;
         memset(W->actor_key, 255, sizeof W->actor_key);
@@ -394,6 +410,7 @@ static void step_start(void)
                 picture_source=scene_assets+RD16(s,1);
             }
             scene_water = water; rain_from = rain; split_step = split; split_on = 0; turn_step = turn; turn_view = view;
+            blast_step = blast; fire_now = RT_NULL; fire_beat = 255; flame_ready = 0;
             water_ph = 255;
             st.open_stage = OPEN_CHAPEL;
             if(s[0]!=STEP_OVERLAY){opening_find(opening_story[RD16(opening_story, 1)]);st.open_top=opening_beat()[0]>>7;}
@@ -423,6 +440,9 @@ static void caption_layout(void)
         else if(row<6&&col<47){W->dialog[row][col++]=*s;W->dialog_total++;}
     }
     W->dialog_n=(u8)(row+1);W->dialog_drawn=0xFFFF;W->dialog_key=st.open_beat;
+#if !defined(__m68k__) && defined(TILOG_H)
+    tilog("dlg %u %u |%s",(unsigned)rt_frame,(unsigned)st.open_beat,opening_text());   // (the films' presses)
+#endif
 }
 static void text_layout(void){if(CAPTION)caption_layout();else opening_layout();}
 static void next_step(void) { st.step++; step_start(); }
@@ -433,6 +453,7 @@ static void transition(void)
     u8 from=CAPTION;
     if(st.step+1>=RD16(set,5)){next_step();return;}    // the last one: the program's own fade (rt_ti.c)
     st.open_fade=1;
+    {const u8 *n=step_at((u8)(st.step+1));fade_white=n[0]==STEP_NARRATE&&n[1]&8;}
     if(from&&st.step+1<RD16(set,5)&&step_at((u8)(st.step+1))[0]==STEP_NARRATE){next_step();st.open_fade=DISSOLVE;}
 }
 
@@ -482,9 +503,10 @@ static void release(void)
     if (acache) free(acache);
     if (vbuf) free(vbuf);
     if (play) free(play);
+    if (fire) free(fire);
     if (W) free(W);
-    acache = RT_NULL; vbuf = RT_NULL; play = RT_NULL; W = RT_NULL;
-    picture_bytes = play_bytes = 0;
+    acache = RT_NULL; vbuf = RT_NULL; play = RT_NULL; fire = RT_NULL; W = RT_NULL;
+    picture_bytes = play_bytes = fire_bytes = 0;
 }
 
 void game_init(void)
@@ -493,8 +515,8 @@ void game_init(void)
 #ifndef __m68k__
     release();
 #endif
-    W = RT_NULL; vbuf = RT_NULL; play = RT_NULL; acache = RT_NULL;   // statics survive between runs
-    picture_bytes = play_bytes = 0;
+    W = RT_NULL; vbuf = RT_NULL; play = RT_NULL; fire = RT_NULL; acache = RT_NULL;   // statics survive between runs
+    picture_bytes = play_bytes = fire_bytes = 0;
     scene_save_loaded=scene_save_dirty=0;picture_source=RT_NULL;
     cgfx = rt_file("ffcu", &identity_size);
     contour_gfx=archive_art_tail(cgfx,identity_size);
@@ -522,10 +544,10 @@ void game_init(void)
 void game_scenario(u16 n)
 {
     char name[6] = "ffs0";
-    u16 size,asset_size,i,required=0,rebuilt=0;
+    u16 size,asset_size,i,required=0,rebuilt=0,burnt=0;
     memset(&st, 0, sizeof st); st.set_id = (u8)n;
     if(!scene_save_dirty)scene_save_loaded=0;
-    picture_source=RT_NULL;scene_water=RT_NULL;split_step=turn_step=RT_NULL;
+    picture_source=RT_NULL;scene_water=RT_NULL;split_step=turn_step=blast_step=RT_NULL;fade_white=0;
     // 16 and more: story number n & 15 of ffsa, ffsb... ("FSCN", u16 count, count + 1 u16 offsets)
     name[3] = (char)(n < 16 ? '0' + n : 'a' - 1 + (n >> 4));
     set = resource_file(name, &size);
@@ -602,6 +624,16 @@ void game_scenario(u16 n)
             if(!s[1]||beats!=s[1]+(s[3]&32?2:1)){set=RT_NULL;return;}
             continue;
         }
+        if(s[0]==STEP_BLAST){            // before the rain and the view of its PLAY; its pictures inside the pool
+            const u8 *b;u16 at=RD16(s,1),k,left;u8 j=(u8)(i+1);
+            while(j<RD16(set,5)&&(step_at(j)[0]==STEP_WATER||step_at(j)[0]==STEP_RAIN||step_at(j)[0]==STEP_VIEW))j++;
+            if(j>=RD16(set,5)||step_at(j)[0]!=STEP_PLAY||(at&1)||at>asset_size-4){set=RT_NULL;return;}
+            b=scene_assets+at;left=(u16)(asset_size-at);k=(u16)(4+2*(b[0]+b[1]));
+            if(b[3]>100||k+8U*b[2]>left){set=RT_NULL;return;}
+            for(j=0;j<b[2];j++,k+=8)if(b[k+3]>b[3]||RD16(b+k,3)>=left){set=RT_NULL;return;}
+            if(b[3]*40U>burnt)burnt=(u16)(b[3]*40U);
+            continue;
+        }
         if(s[0]==STEP_WATER){            // falls inside the next picture's colour plane, glints on it
             const u8 *w;u16 at=RD16(s,1),k,plane,rows;u8 ph,next,j=(u8)(i+1);
             while(j<RD16(set,5)&&(step_at(j)[0]==STEP_RAIN||step_at(j)[0]==STEP_VIEW))j++;
@@ -666,6 +698,11 @@ void game_scenario(u16 n)
         play=RT_NULL;play_bytes=0;
         if(rebuilt){play=malloc(rebuilt);if(!play){set=RT_NULL;return;}play_bytes=rebuilt;}
     }
+    if(burnt!=fire_bytes){
+        if(fire)free(fire);
+        fire=RT_NULL;fire_bytes=0;
+        if(burnt){fire=malloc(burnt);if(!fire){set=RT_NULL;return;}fire_bytes=burnt;}
+    }
     memset(W, 0, sizeof *W);
     actor_reset(); W->dialog_key = 0xFFFF;
     tilog("scene %u start: %u steps", n, RD16(set, 5));
@@ -725,6 +762,22 @@ static void split_move(void)
     }
     if(!on&&!apart)split_on=0;
 }
+// The explosion's clock, from the first frame of its beat, and the picture it has reached.
+#define BLAST_QUAKES (blast_step+4)
+#define BLAST_DARKS (BLAST_QUAKES+2*blast_step[0])
+static u8 blast_on(const u8 *p,u8 n){for(;n;n--,p+=2)if(st.open_beat>=p[0]&&st.open_beat<p[1])return 1;return 0;}
+static void fire_tick(void)
+{
+    const u8 *p=BLAST_DARKS+2*blast_step[1],*now=RT_NULL;u8 n=blast_step[2];
+    if(fire_clock<255)fire_clock++;
+    for(;n;n--,p+=8){
+        if(p[0]==st.open_beat&&fire_beat!=p[0]){fire_beat=p[0];fire_clock=0;}
+        if(p[0]==fire_beat&&p[1]<=fire_clock)now=p;
+    }
+    if(now==fire_now)return;
+    fire_now=now;
+    if(now[3])lzsa1_asm(blast_step+RD16(now,3),fire);
+}
 u8 game_update(void)
 {
     if(st.done) {
@@ -767,6 +820,7 @@ u8 game_update(void)
         return !input_pressed(K_ESC);
     }
     opening_positions(); split_move();
+    if(blast_step)fire_tick();
     if (input_pressed(K_CATALOG)) { st.open_white ^= 1; W->dialog_key = 0xFFFF; }
     if (input_pressed(DLG_TOP_KEY)) { st.open_top ^= 1; W->dialog_key = 0xFFFF; }
     if (input_pressed(K_B)) { transition(); return !st.done; }
@@ -1018,6 +1072,145 @@ static void draw_narration(void)
     }
 }
 
+// The explosion's picture, a full row wide. Two bits a pixel, a and b: white 00, light grey 10, black 11, the scene 01
+// (so its mask is b & ~a, its light plane a, its dark one a & b): a third less to store and to unpack than three
+// planes. 100 rows: 67k cycles.
+static void draw_fire(u8 over)
+{
+    s16 y,n;u16 skip=0;const u8 *a,*b;u8 *l,*d;
+    if(!fire_now||!fire_now[3]||fire_now[2]!=over)return;
+    y=(s16)RD16(fire_now,2)-st.open_vpan;n=fire_now[3];
+    b=fire+(u16)n*20;
+    if(y<0){skip=(u16)(-y*20);n+=y;y=0;}
+    if(y+n>100)n=100-y;
+    if(n<=0)return;
+    a=fire+skip;b+=skip;l=(u8 *)rt_light+(u16)y*RT_PBYTES;d=(u8 *)rt_dark+(u16)y*RT_PBYTES;
+#ifdef __m68k__
+    {
+        register const u8 *a0 asm("%a0")=a;
+        register const u8 *a1 asm("%a1")=b;
+        register u8 *a2 asm("%a2")=l;
+        register u8 *a3 asm("%a3")=d;
+        register u16 d4 asm("%d4")=(u16)(n-1);
+#define FIRE_L "\tmove.l\t(%%a0)+,%%d0\n\tmove.l\t(%%a1)+,%%d1\n\tmove.l\t%%d0,%%d2\n\tnot.l\t%%d2\n\tand.l\t%%d1,%%d2\n\tand.l\t%%d0,%%d1\n" \
+    "\tmove.l\t(%%a2),%%d3\n\tand.l\t%%d2,%%d3\n\tor.l\t%%d0,%%d3\n\tmove.l\t%%d3,(%%a2)+\n" \
+    "\tmove.l\t(%%a3),%%d3\n\tand.l\t%%d2,%%d3\n\tor.l\t%%d1,%%d3\n\tmove.l\t%%d3,(%%a3)+\n"
+        asm volatile("0:\n" FIRE_L FIRE_L FIRE_L FIRE_L FIRE_L "\tlea\t10(%%a2),%%a2\n\tlea\t10(%%a3),%%a3\n\tdbra\t%%d4,0b\n"
+            : "+a"(a0), "+a"(a1), "+a"(a2), "+a"(a3), "+d"(d4) : : "d0", "d1", "d2", "d3", "cc", "memory");
+#undef FIRE_L
+    }
+#else
+    for(;n;n--,l+=RT_PBYTES,d+=RT_PBYTES){
+        u8 k;
+        for(k=0;k<20;k++,a++,b++){u8 m=(u8)(*b&~*a);l[k]=(u8)((l[k]&m)|*a);d[k]=(u8)((d[k]&m)|(*a&*b));}
+    }
+#endif
+}
+
+// A still's flames (a NARRATE step's arg bit 4, tools/still_picture.py), blown up and to the right, 2 pixels a row (the
+// user, 2027-01-01). The picture is declared FLAME_PLANE bytes a plane for the room behind it: the burning sky and the
+// blaze, masks; the picture 1 and 2 steps downwind, made here; two tiles of noise, 32 pixels by 64 rows, which also repeat
+// 32 pixels on and 13 rows up, so a column of 32 pixels reads 13 rows further than the one before it. In the burning
+// sky a pixel takes the one 1 or 2 steps upwind where the noise says so; in the blaze tongues a grey lighter drift
+// twice as fast, darker ones between them. Where the flames end in points, at the right (a mask 96 pixels wide after the
+// picture's 100 rows), the wind drops: a third tile, small tongues that climb 2 rows a pixel.
+#define FLAME_H 72
+#define FLAME_PLANE 2960
+#define FLAME_TILE 218                   // a tile's rows with the overrun
+#define FLAME_ROWS 141                   // the rows a frame reads of one: FLAME_H + 4 * 13 + 17
+// A tile where the wind has it: pixels across, rows up
+static void flame_tile(u32 *out, const u8 *tile, u16 at, u16 up)
+{
+    u16 s = at & 31, n = FLAME_ROWS - 1;
+    tile += 4 * ((u16)(up - 13 * (at >> 5) - 13) & 63);
+#ifdef __m68k__
+    {
+        register const u8 *a0 asm("%a0") = tile;
+        register u32 *a1 asm("%a1") = out;
+        register u16 d2 asm("%d2") = s, d3 asm("%d3") = (u16)(32 - s), d4 asm("%d4") = n;
+        asm volatile("0:\tmove.l\t52(%%a0),%%d0\n\tmove.l\t(%%a0)+,%%d1\n\tlsr.l\t%%d2,%%d0\n\tlsl.l\t%%d3,%%d1\n\tor.l\t%%d1,%%d0\n"
+                     "\tmove.l\t%%d0,(%%a1)+\n\tdbra\t%%d4,0b\n" : "+a"(a0), "+a"(a1), "+d"(d4) : "d"(d2), "d"(d3) : "d0", "d1", "cc", "memory");
+    }
+#else
+    {
+        u8 *o = (u8 *)out;
+        for (n++; n; n--, tile += 4, o += 4) {
+            u32 v = RD32(tile, 26) >> s | (s ? RD32(tile, 0) << (32 - s) : 0);
+            o[0] = (u8)(v >> 24); o[1] = (u8)(v >> 16); o[2] = (u8)(v >> 8); o[3] = (u8)v;
+        }
+    }
+#endif
+}
+static void draw_flames(void)
+{
+    static u32 blown[3][FLAME_ROWS];
+    u16 t = (u16)(st.tick >> 2);
+    const u8 *noise = vbuf + 5U * FLAME_PLANE;
+    if (pic_plane != FLAME_PLANE) return;
+    if (flame_ready < 4) {                  // (light, dark, one step on: 73 rows; then the second step from the first)
+        u8 two = flame_ready >> 1, y, x;
+        u8 *o = vbuf + (two ? 4U : 3U) * FLAME_PLANE + (flame_ready & 1) * 1460U;
+        const u8 *q = two ? o - FLAME_PLANE : vbuf + (flame_ready & 1) * FLAME_PLANE;
+        for (y = (u8)(73 - two), q += 20; y; y--) { u8 left = 0; for (x = 20; x; x--) { *o++ = (u8)(left | *q >> 2); left = (u8)(*q++ << 6); } }
+    }
+    if (flame_ready == 4 || (flame_ready == 7 && !(st.tick & 3))) flame_tile(blown[0], noise, (u16)(2 * t), t);
+    if (flame_ready == 5 || (flame_ready == 7 && (st.tick & 3) == 2)) flame_tile(blown[1], noise + 4 * FLAME_TILE, (u16)(4 * t), (u16)(2 * t));
+    if (flame_ready == 6 || (flame_ready == 7 && (st.tick & 3) == 1)) flame_tile(blown[2], noise + 8 * FLAME_TILE, t, (u16)(2 * t));
+    if (flame_ready < 7) { flame_ready++; return; }
+#ifdef __m68k__
+    {
+        register const u8 *a0 asm("%a0") = vbuf, *a1 asm("%a1") = (u8 *)blown[0], *a2 asm("%a2") = vbuf + 2000, *a3 asm("%a3") = (u8 *)blown[1];
+        register u8 *a4 asm("%a4") = (u8 *)rt_light;
+        register s32 d7 asm("%d7") = (u8 *)rt_dark - (u8 *)rt_light;
+        register u16 d6 asm("%d6") = FLAME_H - 1;
+#define TAKE(plane, o) /* light d1 and dark d2 where d3: the picture a step or two upwind */ \
+    "\tmove.l\t" #plane "*2960+" o "(%%a0),%%d4\n\teor.l\t%%d1,%%d4\n\tand.l\t%%d3,%%d4\n\teor.l\t%%d4,%%d1\n" \
+    "\tmove.l\t" #plane "*2960+1460+" o "(%%a0),%%d4\n\teor.l\t%%d2,%%d4\n\tand.l\t%%d3,%%d4\n\teor.l\t%%d4,%%d2\n"
+#define WIND(o, n) FLAME(o, n, "\tmove.l\t2*2960+" o "(%%a0),%%d0\n\tbeq.w\t9f\n", "\tmove.l\t2*2960+1440+" o "(%%a0),%%d0\n", \
+    "\tmove.l\t%%d0,%%d3\n\tand.l\t" n "(%%a3),%%d3\n", "\tand.l\t68+" n "(%%a3),%%d0\n")
+#define TIPS(o, n, p) FLAME(o, n, "\tmove.l\t" p "(%%a2),%%d5\n\tmove.l\t2*2960+" o "(%%a0),%%d0\n\tbne.s\t7f\n\ttst.l\t%%d5\n\tbeq.w\t9f\n7:\n", \
+    "\tmove.l\t2*2960+1440+" o "(%%a0),%%d0\n\tor.l\t%%d5,%%d0\n", \
+    "\tmove.l\t2*2960+1440+" o "(%%a0),%%d3\n\tand.l\t" n "(%%a3),%%d3\n\tand.l\t564+" n "(%%a3),%%d5\n\tor.l\t%%d5,%%d3\n", \
+    "\tmove.l\t2*2960+1440+" o "(%%a0),%%d0\n\tand.l\t68+" n "(%%a3),%%d0\n\tmove.l\t" p "(%%a2),%%d5\n\tand.l\t564+68+" n "(%%a3),%%d5\n\tor.l\t%%d5,%%d0\n")
+#define FLAME(o, n, SKY, BLAZE, LIGHTER, DARKER) \
+    SKY "\tmove.l\t" o "(%%a0),%%d1\n\tmove.l\t2960+" o "(%%a0),%%d2\n" \
+    "\tmove.l\t%%d0,%%d3\n\tand.l\t" n "(%%a1),%%d3\n" TAKE(3, o) \
+    "\tmove.l\t%%d0,%%d3\n\tand.l\t68+" n "(%%a1),%%d3\n" TAKE(4, o) \
+    BLAZE "\tbeq.w\t8f\n" LIGHTER                                                            /* a grey lighter */ \
+    "\tmove.l\t%%d1,%%d4\n\tor.l\t%%d2,%%d4\n\tand.l\t%%d3,%%d4\n\tmove.l\t%%d1,%%d5\n\tnot.l\t%%d5\n\tand.l\t%%d2,%%d5\n\tand.l\t%%d3,%%d5\n" \
+    "\teor.l\t%%d4,%%d1\n\teor.l\t%%d5,%%d2\n" \
+    DARKER "\tand.l\t36+" n "(%%a1),%%d0\n\tnot.l\t%%d3\n\tand.l\t%%d3,%%d0\n"   /* darker, dark grey at most */ \
+    "\tmove.l\t%%d2,%%d4\n\tnot.l\t%%d4\n\tand.l\t%%d0,%%d4\n\tmove.l\t%%d4,%%d5\n\tand.l\t%%d1,%%d5\n\teor.l\t%%d5,%%d2\n\teor.l\t%%d4,%%d1\n" \
+    "8:\tmove.l\t%%d1," o "(%%a4)\n\tmove.l\t%%d2," o "(%%a4,%%d7.l)\n9:\n"
+        asm volatile("0:\n" WIND("0", "0") WIND("4", "52") TIPS("8", "104", "0") TIPS("12", "156", "4") TIPS("16", "208", "8")
+            "\tlea\t20(%%a0),%%a0\n\taddq.l\t#4,%%a1\n\tlea\t12(%%a2),%%a2\n\taddq.l\t#4,%%a3\n\tlea\t30(%%a4),%%a4\n\tdbra\t%%d6,0b\n"
+            : "+a"(a0), "+a"(a1), "+a"(a2), "+a"(a3), "+a"(a4), "+d"(d6) : "d"(d7) : "d0", "d1", "d2", "d3", "d4", "d5", "cc", "memory");
+#undef FLAME
+#undef WIND
+#undef TIPS
+#undef TAKE
+    }
+#else
+    {
+        const u8 *grain = (const u8 *)blown[0], *tongue = (const u8 *)blown[1], *tips = (const u8 *)blown[2];
+        u8 y, x;
+        for (y = 0; y < FLAME_H; y++) for (x = 0; x < 20; x++) {
+            const u8 *p = vbuf + (u16)y * 20 + x, *one = p + 3U * FLAME_PLANE, *two = p + 4U * FLAME_PLANE;
+            u16 n = (u16)(4 * y + 52 * (x >> 2) + (x & 3));
+            u8 l = p[0], d = p[FLAME_PLANE], sky = p[2 * FLAME_PLANE], blaze = p[2 * FLAME_PLANE + 1440], tip = x < 8 ? 0 : vbuf[2000 + 12 * y + x - 8], m = (u8)(sky & grain[n]), a;
+            l ^= (u8)((l ^ one[0]) & m); d ^= (u8)((d ^ one[1460]) & m);
+            m = (u8)(sky & grain[n + 68]);
+            l ^= (u8)((l ^ two[0]) & m); d ^= (u8)((d ^ two[1460]) & m);
+            m = (u8)((blaze & tongue[n]) | (tip & tips[n]));
+            a = (u8)((l | d) & m); d ^= (u8)(d & ~l & m); l ^= a;
+            m = (u8)(((blaze & tongue[n + 68]) | (tip & tips[n + 68])) & grain[n + 36] & ~m);
+            a = (u8)(~d & m); d ^= (u8)(a & l); l ^= a;
+            ((u8 *)rt_light)[(u16)y * RT_PBYTES + x] = l; ((u8 *)rt_dark)[(u16)y * RT_PBYTES + x] = d;
+        }
+    }
+#endif
+}
+
 // A mortal blow's flash (a beat's bit 6; the user, 2026-12-28), an eighth of a second as on the PS1:
 // the picture two levels lighter, then one.
 static void scene_flash(u8 most)
@@ -1031,6 +1224,13 @@ static void scene_flash(u8 most)
             *d = most ? 0 : a & b;
         }
     }
+}
+
+// A fade through white: scene_fade's, the other way (1..8 out, 9..16 in).
+static void scene_whiten(u8 f)
+{
+    u8 k=(u8)(f<9?f:17-f);
+    if(k>6)draw_rect(0,0,160,100,C_WHITE);else scene_flash(k>3);
 }
 
 void game_render(void)
@@ -1060,7 +1260,11 @@ void game_render(void)
         u8 pan = st.open_pan, half = split_on; s16 vpan = st.open_vpan;
         ZB(23); if (scene_water) water_falls(); ZE(23);
         ZB(21);
+        // an explosion: everything one pixel lower every other 2 ticks, the box aside; the scenery one grey darker
+        if (blast_step && (st.tick & 2) && blast_on(BLAST_QUAKES, blast_step[0])) st.open_vpan--;
         ZB(27); if (half) draw_split(); else draw_picture(); ZE(27);
+        snow_dark = blast_step && blast_on(BLAST_DARKS, blast_step[1]);
+        if (blast_step) { ZB(28); if (snow_dark) scene_fade(1); draw_fire(0); ZE(28); }
         do {                                // once, or a half at a time, each at its own camera
         if (half) { opening_clip = half; st.open_pan = (u8)split_cam[2 * half - 2]; st.open_vpan = split_cam[2 * half - 1]; }
         ZB(24); if (scene_water) water_glints(); ZE(24);
@@ -1089,6 +1293,7 @@ void game_render(void)
 #endif
         }
         } while (half && ++half < 3);
+        if (blast_step) draw_fire(1);
         opening_clip = 0; st.open_pan = pan; st.open_vpan = vpan;
 #if !defined(__m68k__) && defined(TILOG_H)
         if(!b[2])tilog("box %u %u %u %u",(unsigned)rt_frame,(unsigned)st.open_top,(unsigned)W->dialog_h,(unsigned)W->dialog_w);
@@ -1097,6 +1302,7 @@ void game_render(void)
         if (st.open_beat >= rain_from) { ZB(26); if (snow_on) snow_draw(); else rain_draw(st.tick); ZE(26); }
         if(step_at(st.step)[0]==STEP_NARRATE){
             if(PACKED(step_at(st.step))&&st.open_vpan>=0&&!W->actor_misses)keep_people();
+            if(step_at(st.step)[1]&16){ZB(28);draw_flames();ZE(28);}
             if(!CAPTION)qshade();if(PACKED(step_at(st.step)))qshade();   // twice over people: their white outlines go dark
             draw_narration();
         }
@@ -1109,7 +1315,7 @@ void game_render(void)
         }
         else if ((b[0] & 0x40) && st.open_clock < 4) scene_flash(st.open_clock < 2);
     }
-    if (st.open_fade && st.open_fade < DISSOLVE) scene_fade(st.open_fade);
+    if (st.open_fade && st.open_fade < DISSOLVE) { if (fade_white) scene_whiten(st.open_fade); else scene_fade(st.open_fade); }
     if(st.skip_ask)scene_skip_draw(st.skip_ask,rt_frame);
     if(st.open_stage==OPEN_CHOICE)scene_choice_draw(choice_record(),st.choice_row,st.choice_error,rt_frame);
 }

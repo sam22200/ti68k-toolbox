@@ -11,7 +11,8 @@ HERE=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(HERE.parents[1]/'lib'))
 import bitmap_font
 
-TEXTS=TITLES+[('FINAL FANTASY TACTICS',11),('68k',15),('Orbonne Monastery',11)]
+TEXTS=TITLES+[('FINAL FANTASY TACTICS',11),('68k',15),('Orbonne Monastery',11),
+              ('CHAPTER 2',10),('THE MANIPULATOR',12),('& THE SUBSERVIENT',12),('END OF CHAPTER 1',10)]    # campaign/chapter_end.inc CE_*
 SIZES=(8,9,10,11,12,15)
 
 def font_parts():
@@ -28,9 +29,9 @@ def font_parts():
 def build(out):
     titles,font,faces,strings=font_parts()
     active=(HERE/'campaign/data/ffflow.bin').read_bytes();assert active[:4]in(b'FQF1',b'FQF2')
-    count=7 if active[:4]==b'FQF1' else 8
+    count=7 if active[:4]==b'FQF1' else 9
     offsets=list(struct.unpack_from('>'+str(count)+'H',active,4))+[len(active)]
-    parts=[active[a:b] for a,b in zip(offsets,offsets[1:])][:7]
+    parts=[active[a:b] for a,b in zip(offsets,offsets[1:])];faces32=parts[8:];parts=parts[:7]
     parts[3]=legacy_titles()
     source=bytearray(b'FQF1'+bytes(14))
     for i,part in enumerate(parts):
@@ -38,8 +39,8 @@ def build(out):
         struct.pack_into('>H',source,4+2*i,len(source));source+=part
     old_title_bytes=len(parts[3])
     parts[3]=titles
-    parts.append(font)
-    bank=bytearray(b'FQF2'+bytes(16))
+    parts.append(font);parts+=faces32
+    bank=bytearray(b'FQF2'+bytes(2*len(parts)))
     for i,part in enumerate(parts):
         if len(bank)&1:bank.append(0)
         struct.pack_into('>H',bank,4+2*i,len(bank));bank+=part

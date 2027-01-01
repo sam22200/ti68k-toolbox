@@ -952,7 +952,7 @@ WON_SAVE := x/check/ffsave_won.sav
 $(WON_SAVE): | $(TI_FILES)
 	$(PY) check.py --won-only
 .PHONY: map-test
-map-test: data/ffwm.bin data/ffmg.bin data/ffwb.bin data/ffsh.bin data/ffsk.bin data/ffid.bin $(WON_SAVE)
+map-test: data/ffflow.bin data/ffwm.bin data/ffmg.bin data/ffwb.bin data/ffsh.bin data/ffsk.bin data/ffid.bin $(WON_SAVE)
 	$(CC) $(PC_CFLAGS) -o fftmap_test test_worldmap.c $(RT_CORE) $(RT_SW)
 	$(RUN_LOCK) ./fftmap_test
 .PHONY: manage-test
@@ -992,7 +992,7 @@ assets: data/ffcj.bin data/ffcp.bin data/slot_icons.h data/now_loading.h ../crea
 # The Academy bank alone, which the opening's scene sets read: the opening is built
 # between it and the rest of the campaign (common_actors.py pools both chapters' frames)
 SPRITE_LOOKS := $(wildcard ../manifest/sprites/*.json)
-data/ffac.bin data/academy.h &: ../tools/campaign_assets.py $(SPRITE_LOOKS) ../ffti.bin ../x/opening/choreography/scene-06.json
+data/ffac.bin data/academy.h &: ../tools/campaign_assets.py ../tools/units.py $(SPRITE_LOOKS) ../ffti.bin ../x/opening/choreography/scene-06.json
 	$(PY) ../tools/campaign_assets.py "$(DISC)" --academy-only
 ../opening/data/ffoa.bin:
 	$(MAKE) -C ../opening assets
@@ -1039,6 +1039,7 @@ fftdep_pc: deploy.c manage.c deployment.inc save.h flow.h
 	$(CC) $(PC_CFLAGS) $(SDL_CFLAGS) -o $@ deploy.c $(RT_CORE) $(RT_SW) pc_entry.c $(SDL_LIBS)
 fftmap_pc: worldmap.c save.h
 	$(CC) $(PC_CFLAGS) $(SDL_CFLAGS) -o $@ worldmap.c $(RT_CORE) $(RT_SW) pc_map_entry.c $(SDL_LIBS)
+fftmap_pc: chapter_end.inc flow.h flow_draw.inc ../scene_fade.inc
 fftmap_pc: bar_bank.h ../bar_reader.inc ../dialogue_box.inc ../choice_menu.inc ../item_detail.inc
 fftmap_pc: data/ffbr.bin data/ffru.bin
 fftbatflow_pc: $(wildcard ../*.inc *.inc *.h) ../opening/opening.inc
@@ -1628,7 +1629,7 @@ $(STORY_BANKS:%=data/%.bin) &: ../tools/story_encounter.py ../tools/unit_draws.p
 data/ffgo.bin: ../tools/objective_bank.py ../tools/banner.py ../manifest/objectives.json
 	$(PY) ../tools/objective_bank.py ../manifest/objectives.json $@
 data/ffflow.bin: ../tools/story_encounter.py ../manifest/encounters.json data/ffdd.bin data/ffkd.bin data/ffld.bin data/ffud.bin data/ffnd.bin data/ffqd.bin data/ffvd.bin data/ff1d.bin data/ffhd.bin data/ffjd.bin
-data/ffflow.bin: ../tools/flow_assets.py ../tools/scene_staging.py $(wildcard ../manifest/scenes/*.json) ../tools/shared_font_assets.py $(ROOT)/lib/bitmap_font.py $(FLOW_FIXTURE)
+data/ffflow.bin: ../tools/flow_assets.py ../tools/common_portraits.py ../tools/scene_staging.py $(wildcard ../manifest/scenes/*.json) ../tools/shared_font_assets.py $(ROOT)/lib/bitmap_font.py $(FLOW_FIXTURE)
 	$(PY) ../tools/flow_assets.py "$(DISC)" --fixture $(FLOW_FIXTURE)
 .PHONY: flow-fixture
 flow-fixture: $(FLOW_STATE)
@@ -1646,7 +1647,7 @@ data/ffs2.bin: ../tools/scenes.py
 # records, the looks of their people, and the common banks they borrow poses from; a scene on a map
 # that is fought on reads that battle's views (scene_stage.battle_view)
 STAGES := $(filter-out ../manifest/scenes/stages/001.json,$(wildcard ../manifest/scenes/stages/*.json))   # (001: the opening's)
-data/ffsa.bin data/ffsb.bin data/ffsr.bin data/ffs1.bin &: ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../tools/band_views.py packages/shipped.json $(STORY_MAPS) ../studio/look.py $(STAGES) ../tools/igros_scene.py $(SPRITE_LOOKS) ../opening/data/assets.stamp
+data/ffsa.bin data/ffsb.bin data/ffsr.bin data/ffs1.bin &: ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../tools/band_views.py ../tools/still_picture.py ../tools/blast_assets.py ../tools/effect_anim.py packages/shipped.json $(STORY_MAPS) ../studio/look.py $(STAGES) ../tools/igros_scene.py $(SPRITE_LOOKS) ../opening/data/assets.stamp
 	$(PY) ../tools/scenes.py chapter
 # ffs9, Alazlam's introduction, before Orbonne (tools/prologue.py)
 data/ffs9.bin: ../tools/prologue.py ../tools/scenes.py ../manifest/prologue_words.json data/ffcu.bin

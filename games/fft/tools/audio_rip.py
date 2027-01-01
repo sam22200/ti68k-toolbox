@@ -338,7 +338,7 @@ def script_cues(c):
                 elif op == 0x7C:
                     cue = OFF_, 0xFFFF, 0
                 if cue:
-                    cues.append((e, n, min(wait, 600)) + cue)
+                    cues.append((e, n, min(wait, 900)) + cue)
     says = [s for s in says if s[0] != text_key('')]
     return (struct.pack('<2I', len(says), len(cues)) + b''.join(struct.pack('<I2H', *s) for s in says)
             + b''.join(struct.pack('<6H', *q) for q in cues))

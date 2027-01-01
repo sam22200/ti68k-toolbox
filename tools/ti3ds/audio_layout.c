@@ -35,7 +35,7 @@ F(Deploy,Deployment,note) F(Deploy,Deployment,done) F(Deploy,Deployment,placed) 
 S(Map, sizeof wm)
 F(Map,Wm,at) F(Map,Wm,moving) F(Map,Wm,menu) F(Map,Wm,row) F(Map,Wm,screen) F(Map,Wm,trow) F(Map,Wm,buy) F(Map,Wm,cat)
 F(Map,Wm,detail) F(Map,Wm,ask) F(Map,Wm,qty) F(Map,Wm,digit) F(Map,Wm,no) F(Map,Wm,card) F(Map,Wm,rpage) F(Map,Wm,note)
-F(Map,Wm,handoff) F(Map,Wm,help) F(Map,Wm,result) F(Map,Wm,who) F(Map,Wm,wrow) F(Map,Wm,fur) S(Save, sizeof(Save)) F(Save,Save,n) F(Save,Save,money)
+F(Map,Wm,chapter) F(Map,Wm,handoff) F(Map,Wm,help) F(Map,Wm,result) F(Map,Wm,who) F(Map,Wm,wrow) F(Map,Wm,fur) S(Save, sizeof(Save)) F(Save,Save,n) F(Save,Save,money)
 #elif SCREEN == 4
 S(Manage, sizeof mg)
 F(Manage,Mg,screen) F(Manage,Mg,unit) F(Manage,Mg,row) F(Manage,Mg,top) F(Manage,Mg,confirm) F(Manage,Mg,note) F(Manage,Mg,detail)
