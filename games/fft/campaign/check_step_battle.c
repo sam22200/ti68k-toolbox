@@ -49,7 +49,7 @@ static void trials(void)
         if(variant==9){bank[16]=0;bank[20]=3;bank[23]=0;target=4;}
         if(variant==10){bank[8]=0;bank[9]=64;bank[16]=4;jump=3;expected=255;}
         if(variant==11){bank[8]=0;bank[16]=0;bank[17]=64;jump=1;expected=255;}
-        if(variant==12){bank[8]=0;bank[16]=0;bank[17]=32;jump=1;expected=2;}
+        if(variant==12){bank[8]=0;bank[16]=0;bank[17]=32;jump=1;expected=1;}
         if(variant>=13){dst=24;target=2;bank[19]=128;bank[27]=0;bank[8]=3;bank[24]=1;expected=2;}
         if(variant==14){bank[8]=1;bank[24]=2;expected=255;}
         if(variant==15){bank[8]=bank[24]=2;jump=1;expected=255;}

@@ -81,9 +81,9 @@ static void oracle(u8 origin,u8 limit,u8 out,u8 *result)
         visited[best]=1;
         for(i=0;i<f->en[best];i+=2) {
             u8 to=f->edge[best][i],kind=f->edge[best][i+1],wet=f->terrain[best]&2;
-            u16 distance=minimum+((kind&32)?3+((kind&1)?1+((kind>>3)&3):0):1+(kind&1)+(out?wet!=0:(kind&2)!=0)+((kind>>3)&3));
+            u16 distance=minimum+((kind&32)?3+((kind&1)?1+((kind>>3)&3):0):1+(kind&1)+(wet&&(out||(kind&3)))+((kind>>3)&3));
             if(f->blocked[to]||((kind&1)&&!(kind&4)&&f->blocked[f->via[best][i>>1]])||
-               distance>limit)continue;
+               distance>limit||((kind&2)&&!wet&&distance==limit))continue;
             if(distance<result[to])result[to]=(u8)distance;
         }
     }

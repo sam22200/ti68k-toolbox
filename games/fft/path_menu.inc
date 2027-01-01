@@ -11,16 +11,16 @@ static void path_profile(void)
 // 255 when id has no such link.
 static u8 path_link_cost(u8 id,u8 next,u8 leap)
 {
-    static const u8 costs[4]={1,2,2,3};
+    static const u8 costs[3][4]={{1,2,1,2},{1,3,2,3},{2,3,2,3}};
     const u8 *e=EDGE_ROW(id),*end=e+W->en[id];
-    u8 out=W->nav.out,mask=out&CORE_NAV_FLOAT?221:255,kind;
+    u8 out=W->nav.out,mask=out&CORE_NAV_FLOAT?221:255,wet=W->hw[id]&mask&2,kind;
     for(;e<end;e+=2)if(e[0]==next&&(e[1]&1)==leap)break;
     if(e>=end)return 255;
     kind=e[1]&mask;
     if(out&CORE_NAV_CUSTOM)return (u8)(1+((W->hw[next]>>4)&3)+(kind&1));
     if(out&CORE_NAV_WIDE)return (u8)((kind&32)?3+((kind&1)?1+((kind>>3)&3):0):
-                                    costs[kind&3]+((kind>>3)&3));
-    return costs[kind&3];
+                                    costs[wet?((out&CORE_NAV_OUT)?2:1):0][kind&3]+((kind>>3)&3));
+    return costs[wet?((out&CORE_NAV_OUT)?2:1):0][kind&3];
 }
 // FFT traces a path back from its target trying the adjacent tiles first, a horizontal jump
 // only when none fits (battle_move_build_path_to_tile): a one-gap leap over a tile it can walk

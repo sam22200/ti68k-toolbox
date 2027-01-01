@@ -103,10 +103,10 @@ static void range_and_costs(void)
   prepare(a?507:486);for(i=0;i<4;i++)f->tiles[(i<<3)+3].walk=f->tiles[(i<<3)+4].walk=2;
   u->move=7;compute_reach(U_RAMZA);CHECK(st.reach[6],a?6:255);CHECK(st.reach[3],255);
  }
- // Water costs what its tile costs, whichever way: in 2, out 1; a marsh 1 in fair weather.
+ // Water as measured on the original (RE_NOTES.md): in 1, out 1, never with the last point; a marsh 1 in fair weather.
  for(a=0;a<2;a++){
   prepare(0);for(i=0;i<4;i++)terrain((u8)((i<<3)+1),a?9:14,1);
-  u->move=7;compute_reach(U_RAMZA);CHECK(st.reach[1],a?1:2);CHECK(st.reach[2],a?2:3);
+  u->move=7;compute_reach(U_RAMZA);CHECK(st.reach[1],1);CHECK(st.reach[2],2);
  }
  // A Red Panther (trait 497) never enters water; a KO'd enemy or a jumper blocks nobody.
  prepare(0);u->job=103;terrain(1,14,1);compute_reach(U_RAMZA);CHECK(st.reach[1],255);

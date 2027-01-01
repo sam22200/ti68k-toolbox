@@ -36,9 +36,10 @@ otherwise, this one is right.** Riding a chocobo is the one gap the user wants.
 
 ## Moving
 
-- A step costs the tile **entered**. Trees and rocks are crossed by Fly alone, some monsters never
-  enter water, depth is the layer's own. A KO'd unit or a jumper in the air blocks nobody.
-  Teleport 2 never fails.
+- Water keeps the cost measured on the original (1 in, 2 from water to water, never with the last
+  point: `RE_NOTES.md`). Trees and rocks are crossed by Fly alone, some monsters never enter
+  water, depth is the layer's own. A KO'd unit or a jumper in the air blocks nobody. Teleport 2
+  never fails.
 
 ## Units of a story battle (`tools/unit_draws.py`, `unit_extra.inc`)
 
