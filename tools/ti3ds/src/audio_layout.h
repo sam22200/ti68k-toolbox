@@ -140,8 +140,8 @@
 #define L_Unit__team 3
 #define L_Unit__x 0
 #define L_Unit__z 1
-#define L_Work__charge 26393
+#define L_Work__charge 26395
 #define L_Work__dialog 51
 #define L_Work__dialog_key 346
-#define L_Work__gest 26386
-#define L_Work__path_step 26365
+#define L_Work__gest 26388
+#define L_Work__path_step 26367
