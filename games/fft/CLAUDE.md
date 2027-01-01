@@ -43,6 +43,8 @@ first heading is its entry here, so make it say what the file is for.
 
 ## Skills
 
+- [fft-abilities](../../.claude/skills/fft-abilities/SKILL.md) -- FFT techniques: what the core plays, what is left
+  - [missing.md](../../.claude/skills/fft-abilities/references/missing.md) -- Techniques the core does not play yet
 - [fft-assets](../../.claude/skills/fft-assets/SKILL.md) -- FFT assets: where they are, how to convert them
   - [disc-map.md](../../.claude/skills/fft-assets/references/disc-map.md) -- The FFT disc, file by file
   - [effect-catalog.md](../../.claude/skills/fft-assets/references/effect-catalog.md) -- The disc's effects: which are pictures and which are generators

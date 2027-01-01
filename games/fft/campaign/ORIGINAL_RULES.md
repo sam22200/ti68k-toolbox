@@ -40,6 +40,8 @@ otherwise, this one is right.** Riding a chocobo is the one gap the user wants.
   point: `RE_NOTES.md`). Trees and rocks are crossed by Fly alone, some monsters never enter
   water, depth is the layer's own. A KO'd unit or a jumper in the air blocks nobody. Teleport 2
   never fails.
+- A very steep tile is crossed, never stopped on (`movement_steep`).
+- Jump and a Charge may be aimed at an empty tile: the blow falls on whoever is there then, or misses.
 
 ## Units of a story battle (`tools/unit_draws.py`, `unit_extra.inc`)
 
@@ -57,6 +59,10 @@ A record's own primary set (Wiegraf) is known whole.
   to who is hurt or in danger, a healer walks towards the ally in need, a Secondary is used.
 - An area spell keeps its target when it moves. Breaks and steals are worth 51 an item.
 - A unit with orders looks for its target first.
+- **It remembers** (`ai_keep.inc`): a trap once sprung is avoided, a spell or a Charge under way is
+  kept while it still has someone to hit, a fallen unit is raised before its counter ends.
+- **Auto-battle's four orders**: Fight for life, Protect allies, Save fading life, Run like a rabbit
+  (`../AUTO_BATTLE.md`). `campaign/check_ai_rules.c` holds all of this.
 
 ## Progression
 
@@ -72,16 +78,25 @@ A record's own primary set (Wiegraf) is known whole.
 - The Soldier Office renames **monsters only**. The fitting room lists the people who are there,
   guests too, and proposes weapon (WP), shield (evasion), head then body (HP).
 
+## Random battles (`field_battle.inc`, `tools/story_encounter.py`, `TOWN_SERVICES.md`)
+
+- Five fields, by the disc's own table: Mandalia, Sweegy, Fovoham, Zeklaus, Lenalia. Once the shops
+  reach the stock level of the source's tier (Lenalia won, for most roads), a road has a second
+  group, one battle in three, with people among the monsters.
+- Those people are made at the party's level: in each slot one of the items of the highest required
+  level their job may hold (`field_gear`), their second command, reaction, support and movement drawn.
+- **Weather**: a random battle starts from what the last event or battle left and moves by one draw of the
+  season's ten (`calendar_weather`, the save's `SAVE_RAW_WEATHER`). Dry, the picture draws no rain,
+  storm nor snow. Night stays the picture's own draw (one battle in four, the user's).
+
+`campaign/check_road_battle.py` draws each group 200 times and eight dates against the disc.
+
 ## Still different
 
 | What | Why |
 |---|---|
 | Riding a chocobo | wanted |
-| Auto-battle's four orders | ours has one |
-| Late random battles of Mandalia and Sweegy (after Lenalia), and those of Fovoham, Zeklaus and Lenalia's roads | content: people among monsters, more units than a field holds |
-| Weather and night of random battles drawn from the calendar | content |
-| Techniques of later chapters' monsters | content, listed in `ABILITIES.md` |
+| The rules of 127 techniques, later chapters' monsters, bosses and uniques | none is fought in Chapter I; listed by skill `fft-abilities` |
 | Horizontal jumps of up to half the Jump, three tiles at most | `CORE_LONG_JUMPS.md` |
-| Upper floors (Zeakden's bridge, one tile of the Thieves' Fort) | one layer a tile there |
-| Fly tile by tile, Jump on an empty or upper tile, no stop on very steep tiles | small, seen on few maps |
-| AI: a trap once sprung remembered, a Charge kept rather than replaced, Raise against a counter that ends | small |
+| Upper floors (Zeakden's bridge, one tile of the Thieves' Fort), a Jump onto one | one layer a tile there |
+| Fly goes straight, not round a blocked tile | no landing differs on Chapter I's fields (counted 2027-01-01) |

@@ -1,10 +1,13 @@
 # Auto-battle — 2026-10-18
 
-The turn menu now has a fifth entry, **Auto-battle**:
+The turn menu has a fifth entry, **Auto-battle**. Its list shows five rows of seven; [MODE] there
+says what the order under the glove does:
 
 - **Manual**: remove automatic control from all player units.
 - **This unit**: delegate the active player's unit, including subsequent turns.
 - **All allies**: delegate every player-controlled unit, including KO units if revived.
+- **Fight for life**, **Protect allies**, **Save fading life**, **Run like a rabbit** (2027-01-01): the
+  original's four orders, for the active unit: strike, stay by an ally, heal who is low, flee.
 
 ENTER/2nd confirms; Shift/ESC closes the selector without changing the policy.
 During AI turns, [MODE] (the 3DS's Select) cancels all player-unit automation and does
@@ -17,15 +20,15 @@ exactly once. New battles reset to manual. CATALOG keeps its view settings.
 
 ## Scope
 
-The original game's orders include Manual, Fight for Life, Protect Allies, Save Fading
+(2026-10-18; the four orders followed on 2027-01-01.) The original game's orders include Manual, Fight for Life, Protect Allies, Save Fading
 Life and Run Like a Rabbit. Reference: [PlayStation manual, Battle commands](https://manuals.plus/m/7c36efdfcdba17704ecdad21e92662edc18dda3837db9bcb534a5998d65b0a72).
 Read-only local decompilation references are `battle_menu_store_auto_battle_main_target_id.c`
 and `battle_ai_init_target_consideration.c` in `sources/fft_decomp/src/battle/`: automatic
 behavior is separate from team. No new original-game runtime oracle was added here.
 
 The TI adaptation exposes the existing measured general-purpose AI: legal movement,
-attacks, usable abilities, healing/revival/retreat choices, waiting and facing. It does
-**not** implement the four original specialized orders or their target selectors.
+attacks, usable abilities, healing/revival/retreat choices, waiting and facing. The four
+orders weigh the same AI's choices (`campaign/check_ai_rules.c`).
 Teams, inventory limits, CT, one Move/Act, damage and EXP/JP remain unchanged. Held
 2nd/ENTER speeds up every turn nobody plays by hand (enemies, guests, automated allies) with
 the existing budgeted acceleration, and never cancels the automation (`auto-battle-test`:
