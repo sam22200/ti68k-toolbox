@@ -724,6 +724,7 @@ enum { BN_NONE, BN_START, BN_VICTORY, BN_DEFEAT };
 // and the save itself read in place from the archive, or a copy when it cannot be (an old
 // format, a RAM variable). 4,684 bytes of Save no longer sit in the battle's RAM.
 // The JP shares and the poached items, added to the save by the victory, fill 256 bytes together.
+#define CRYSTAL_N 8                    // careers crystals may teach in one battle
 #define SHARE_JOBS 8                   // jobs the blue side's units act in, in one battle
 typedef struct {
     u8 inv[256];                       // items owned, live (bag, Throw, Catch, Find Item)
@@ -732,6 +733,8 @@ typedef struct {
     u16 share[UNIT_CAPACITY][SHARE_JOBS];  // JP each unit received in jobs it does not fight in,
     u8 share_job[SHARE_JOBS];          // whose career each column is, + 1 (job_share.inc)
     u8 npoached, poached[255-SHARE_JOBS-2*UNIT_CAPACITY*SHARE_JOBS];   // items for the Fur Shop
+    u8 ncrystal, offered;              // learned from crystals (crystal.inc): the unit, the career, its
+    u8 crystal[CRYSTAL_N][5];          // three bytes of abilities; then what the open question offers
     u8 live;                           // these came from a save: a victory writes them back
     const Save *view;                  // the campaign save the battle reads (party, guests)
     Save *copy;                        // this battle's copy when the archive cannot be read

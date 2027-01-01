@@ -3416,7 +3416,7 @@ u8 outcome(void)
 // a crystal gives back all HP and MP (FFT also offers its abilities: not kept); a chest one of
 // the dead unit's equipment, drawn (shown: there is no inventory); then the object is gone
 #ifdef FFT_MODULES
-void pick_up(u8 who,u8 obj){st.formula.actor=who;mod_call(MOD_PARTY,6,obj);}
+void pick_up(u8 who,u8 obj){st.formula.actor=who;mod_call(st.unit[obj].dc==DC_CRYSTAL?MOD_MASTERY:MOD_PARTY,6,obj);}
 #else
 #include "loot.inc"
 #endif
@@ -8849,7 +8849,8 @@ u16 mod_entry(u8 op, u8 a)
 {
     (void)a;
     if (op == 2) return mastery_keys();
-    mastery_draw(); return 0;
+    if (op == 6) crystal_take(a); else mastery_draw();
+    return 0;
 }
 #else
 u16 mod_entry(u8 op, u8 a) { (void)op; (void)a; return 0; }

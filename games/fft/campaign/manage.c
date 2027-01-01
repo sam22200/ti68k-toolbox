@@ -231,12 +231,28 @@ u8 learn(SaveUnit *u, u8 c, u8 k)
 static u8 kind(u16 a) { return jm_kind(a); }
 static u8 *slot_of(SaveUnit *u, u8 k) { return k == 1 ? u->reaction : k == 2 ? u->support : u->movement; }
 
+// Growth is the job's at each level (main_unit_apply_level_growth): a record still holding its
+// level-1 values, grown anew from the job held, takes today's ones before that job changes.
+static void raw_keep(SaveUnit *u)
+{
+    u8 i, k;
+    const u8 *j = mg_job_of(u);
+    for (i = 0; i < PARTY_MAX + GUEST_MAX; i++) if (u == (i < PARTY_MAX ? &save.unit[i] : &save.guest[i - PARTY_MAX])) {
+        if (save_raw_current(&save, i)) return;
+        for (k = 0; k < 5; k++) {
+            u32 v = core_raw_grown((u32)u->raw[k][0] << 16 | b16(u->raw[k] + 1), j[J_GROWTH + k], u->level);
+            u->raw[k][0] = (u8)(v >> 16); set16(u->raw[k] + 1, (u16)v);
+        }
+        save_raw_set(&save, i, 1);
+    }
+}
 void change_job(SaveUnit *u, u8 c)
 {
     if(u->type==3||c>=CAREERS)return;
-    u->job = (u8)(c == 0 && u->type == 2 ? 0x01 : 0x4A + c);
-    // the battle's sprite (units.h) when it has one for the job
-    u->gfx = u->type == 2 ? UG_RAMZA : c == 0 ? (u->type ? UG_SQUIRE_F : UG_SQUIRE_M)
+    raw_keep(u);
+    u->job = job_rec(record(u, c))[J_ID];
+    // the battle's sprite (units.h) when it has one for the job; a story guest keeps his own
+    if (u->type == 2 || (u->gfx != UG_DELITA && u->gfx != UG_ALGUS)) u->gfx = u->type == 2 ? UG_RAMZA : c == 0 ? (u->type ? UG_SQUIRE_F : UG_SQUIRE_M)
            : c == 1 ? (u->type ? UG_CHEMIST_F : UG_CHEMIST_M) : 0xFF;
     validate_equipment(u);
     if (u->secondary == job_rec(record(u, c))[J_SET]) u->secondary = 0;
@@ -291,14 +307,17 @@ static u8 card_width(const char *s)
 static void heading(const char *s) { draw_rect(0, 0, 160, 7, C_BLACK); text(5, 1, s, C_WHITE, 153); }
 static void foot(const char *s) { draw_rect(0, 93, 160, 1, C_BLACK); black(2, 95, s); }
 
-// A story guest the bank draws as himself (GUESTS.md: key 4 is Delita, the only one bound):
+// A story guest the bank draws as himself (GUESTS.md), 1 Delita, 2 Algus, 0 anyone else:
 // FFT's Formation keeps a guest's own name and sprite (world_formation_build_unit_record).
-static u8 guest_delita(const SaveUnit *u)
-{ return u >= save.guest && u < save.guest + GUEST_MAX && save_guest_id(&save, (u8)(u - save.guest)) == 4; }
+static u8 guest_story(const SaveUnit *u)
+{
+    u16 id = u >= save.guest && u < save.guest + GUEST_MAX ? save_guest_id(&save, (u8)(u - save.guest)) : 0;
+    return (u8)(id == 4 ? 1 : id == 7 ? 2 : 0);
+}
 // still pictures of the bank: per career and sex (2 c + 1 for a woman), Ramza's at 40 (FFT draws
-// him alike in every job), Delita's at 41
+// him alike in every job), then the story guests'
 static u8 picture(const SaveUnit *u, u8 c)
-{ return u->type==3?255:u->type == 2 ? 40 : guest_delita(u) ? 41 : (u8)(2 * c + (u->type == 1)); }
+{ return u->type==3?255:u->type == 2 ? 40 : guest_story(u) ? 40 + guest_story(u) : (u8)(2 * c + (u->type == 1)); }
 static void actor(s16 x, s16 y, u8 k)
 {
     const u8 *p; if(k==255)return; p = section(5) + (u16)k * 156;
@@ -377,7 +396,7 @@ static const char *unit_name(const SaveUnit *u)
 {
     if(u->type==3){const char *name=monster_formation_name(monster_bank,u->name);return name?name:(const char *)(cj_section(common,CJ_JOB_NAMES)+14U*u->job);}
     if (u->type == 2) return "Ramza";
-    if (guest_delita(u)) return "Delita";
+    if (guest_story(u)) return guest_story(u) == 1 ? "Delita" : "Algus";
     return identity_name(identity,(u16)u->name+(u->type==1?255:0));
 }
 static const char *job_name(const SaveUnit *u, u8 c) { return u->type==3?(const char *)(cj_section(common,CJ_JOB_NAMES)+14U*u->job):str(b16(job_rec(record(u, c)))); }

@@ -202,7 +202,7 @@ def body_of(rec, names):
 
 def candidates(d, rec, level, never=()):
     """Per UnitDef slot, its item, or the two the draw chooses between (255: none);
-    `never`: the encounter's "never", the items left out where the source draws from three."""
+    `never`: the encounter's "never", which of three candidates goes to the extras (third())."""
     if rec[10] >= 94:                               # a monster wears nothing
         return bytes((255,)) * 10
     out = bytearray()
@@ -216,6 +216,18 @@ def candidates(d, rec, level, never=()):
             if len(items) > 2:
                 raise ValueError(f'{len(items)} candidates for one slot: the draw holds two')
         out += bytes((items + [255, 255])[:2])
+    return out
+
+
+def third(d, rec, never):
+    """(slot, item) of the third candidate of the slots the source draws among three."""
+    if rec[10] >= 94:
+        return []
+    out = []
+    for k, cat in enumerate((0x20, 0x10, 0x08, 0x80, 0x40)):
+        items = d.candidates(rec[10], rec[3], cat) if rec[18 + k] == battle.RANDOM else []
+        if len(items) > 2:
+            out += [(k, i) for i in items if i in never]
     return out
 
 
@@ -334,7 +346,9 @@ def descriptor(e, raw, d, limit, turns=(), skies=()):
     put('GEN_BASE', bytes(body[get('GEN_BASE'):][:15]) + bytes(base))
     put('GEN_VAR', bytes(body[get('GEN_VAR'):][:15]) + bytes(var))
     put('UNIT_DEFS', b''.join(defs) + behind)
-    extra = b'' if 'formations' in e else unit_draws.block(d, [r for _, r in source] + [None] * limit, ramza_at)
+    extra = b'' if 'formations' in e else unit_draws.block(
+        d, [r for _, r in source] + [None] * limit, ramza_at, [records[s] for s in e.get('left', ())],
+        [(i, k, item) for i, (_, r) in enumerate(source) for k, item in third(d, r, e.get('never', ()))])
     put('UNIT_REWARDS', b''.join(spoils) + extra)
     put('MAP_SCRIPT', script(e, turns, skies) if 'script' in e else 0)
     for name, value in dict(UNIT_COUNT=len(defs), RAMZA=ramza_at, PARTY=1 | 2 | 4 | (8 if behind else 0) | (16 if extra else 0), WON=e.get('won', 0),

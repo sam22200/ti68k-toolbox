@@ -28,12 +28,17 @@ static u8 party_level(u8 top)
     return k>99?99:k;
 }
 #if MOD_CORE || MOD_PART(MOD_SCENARIO)
-// A story battle's units at that level (unit_extra.inc's flag).
+// A story battle's units at that level (unit_extra.inc's flag), a third candidate for their gear
+// one time in three.
 static void party_levels(UnitDef *defs)
 {
     const u8 *row=UNIT_EXTRAS;u8 i,top=party_top();
     memcpy(defs,unit_defs,NUNIT*sizeof *defs);
     for(i=0;i<NUNIT;i++,row+=UNIT_EXTRA)if(row[0]&UX_PARTY_LEVEL)defs[i].level=party_level(top);
+    for(i=row[2],row+=3;i;i--,row+=2)if((3UL*rand15())>>15==0){
+        u8 *eq=defs[row[0]>>3].eq[row[0]&7];
+        eq[0]=row[1];eq[1]=0xFF;
+    }
 }
 #endif
 // The descriptor's units with the FIELD_SLOTS first ones drawn (tools/story_encounter.py field()):

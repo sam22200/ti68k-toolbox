@@ -79,17 +79,24 @@ static void learn(u8 *bits, u8 p) { bits[p >> 3] |= (u8)(0x80 >> (p & 7)); }
 #include "reward_prepare.inc"
 #endif
 
+// One more of an item for the bag; at 99 owned (worn included), a quarter of its price.
+static void bag_gain(u8 item)
+{
+    u32 m;
+    if(save_owned_count(&save,item)<99){save.inv[item]++;return;}
+    if(!flow_bank)return;
+    m=qlong(save.money)+(qword(qpart(flow_bank,Q_PRICES)+2*item)>>2);
+    qput(save.money,m>99999999UL?99999999UL:m);
+}
+
 static void save_rewards(void)
 {
     u32 money=qlong(save.money)+st.reward_base+st.reward_bonus;
     u8 i;
-    for(i=0;i<st.reward_n;i++) {
-        u8 item=st.reward_items[i];u16 count=save_owned_count(&save,item);
-        if(count>=99)money+=qword(qpart(flow_bank,Q_PRICES)+2*item);
-        else save.inv[item]++;
-    }
     if(money>99999999UL)money=99999999UL;
-    qput(save.money,money);save.flow=4;save.deploy_n=0;
+    qput(save.money,money);
+    for(i=0;i<st.reward_n;i++)bag_gain(st.reward_items[i]);
+    save.flow=4;save.deploy_n=0;
     memset(save.deploy_battle,0,sizeof save.deploy_battle);
 }
 
@@ -134,7 +141,13 @@ static void party_update(void)
             if(u->allegiance&ALLEGIANCE_INVITED)*l=1;
             continue;
         }
-        if(slot>=save.n||DC_OBJ(u->dc))*l=1;
+        if(slot>=save.n||DC_OBJ(u->dc)) {
+            // a crystal, taken or not, leaves its gear to the party; a chest and a deserter
+            // (bf_send_away: still on the field) nothing
+            if(slot<save.n&&(u->dc==DC_CRYSTAL||(u->dc==DC_GONE&&u->x==0xFF)))
+                for(k=0;k<EQ_N;k++)if(u->eq[k]!=0xFF&&u->eq[k])bag_gain(u->eq[k]);
+            *l=1;
+        }
         else {save_unit_progress(&save.unit[slot],u,i,slot);share_apply(&save.unit[slot],i);}
     }
     for (k = 0; k < save.n; k++) {
@@ -228,14 +241,8 @@ static void save_party(void)
         share_apply(s,i);
     }
     for (k = 0; k < BAG_MAX; k++) save.inv[0xF0 + k] = st.bag[k];
-    for (k = 0; k < st.nfound + st.nstolen; k++) {  // chests and steals: at 99 owned (worn included), price / 4 gil
-        u8 item = items[k < st.nfound ? st.found[k] : st.stolen[k - st.nfound]].id; u16 count = save_owned_count(&save,item);
-        if (count < 99) save.inv[item]++;
-        else if (flow_bank) {
-            u32 m = qlong(save.money) + (qword(qpart(flow_bank, Q_PRICES) + 2 * item) >> 2);
-            qput(save.money, m > 99999999UL ? 99999999UL : m);
-        }
-    }
+    for (k = 0; k < st.nfound + st.nstolen; k++)    // chests and steals
+        bag_gain(items[k < st.nfound ? st.found[k] : st.stolen[k - st.nfound]].id);
 }
 
 static void save_campaign(void)

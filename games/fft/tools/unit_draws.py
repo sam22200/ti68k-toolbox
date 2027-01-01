@@ -10,6 +10,9 @@ block(): behind UNIT_REWARDS (PARTY bit 16), 5 bytes a unit:
   flags (1: never pushed and refuses the statuses of IMMORTAL; 2: the party's level; 4: orders on
   the unit that follows; 8: strikes it first), the unit it looks for, its support (id - 0x1C5, 0
   none), its movement (id - 0x1E5, 0 none), its lists' place in the block / 2 (0 none);
+then the battle's own: the enemies an event removes before it, which the spoils count all the same
+(how many at the party's level, the others' levels added up), and the count of its third pieces of
+gear, each (unit << 3 | slot, item): a slot the source draws among three, UnitDef holding two;
 then the lists: a count and (command, JP) pairs, one a job it may draw (command 0: none; JP:
 (jp - 100) / 50; a fixed command: alone), then for its reaction, support and movement a count (0:
 not drawn) and (chance, code) pairs, chances of 256 added up (code: id - the row's base, 0 none).
@@ -135,9 +138,15 @@ def unit(d, r):
     return bytes((flags, 0xFF, fixed(support, 0x1C5), fixed(movement, 0x1E5), 0)), look, lists
 
 
-def block(d, records, ramza=None):
-    """The block of these units, None a slot with no record (the party's); ramza: his slot."""
+def block(d, records, ramza=None, left=(), thirds=()):
+    """The block of these units, None a slot with no record (the party's); ramza: his slot; left:
+    the records an event removes; thirds: (slot of the unit, slot of the gear, item)."""
     rows, lists = [], b''
+    reds = [r[3] for r in left if r[24] >> 4 & 3 == 1]
+    own_level = [v for v in reds if v not in (0, RANDOM)]
+    battle_row = bytes((len(reds) - len(own_level), sum(own_level), len(thirds))) + b''.join(
+        bytes((u << 3 | slot, item)) for u, slot, item in thirds)
+    first = WIDTH * len(records) + len(battle_row)
     places = {1: ramza} if ramza is not None else {}           # (unit id 1)
     places |= {r[32]: i for i, r in reversed(list(enumerate(records))) if r}
     for r in records:
@@ -149,12 +158,12 @@ def block(d, records, ramza=None):
             else:
                 row[0] &= ~(FOCUS | FIRST)
         if own:
-            at = (WIDTH * len(records) + len(records) % 2 + len(lists)) // 2
+            at = (first + first % 2 + len(lists)) // 2
             assert at < 256
             row[4] = at
             lists += own
         rows.append(bytes(row))
-    return b''.join(rows) + bytes(len(records) % 2) + lists
+    return b''.join(rows) + battle_row + bytes(first % 2) + lists
 
 
 def main():

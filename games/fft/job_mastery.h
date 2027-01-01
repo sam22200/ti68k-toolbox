@@ -12,8 +12,13 @@ enum { JM_CAREERS = 20, JM_RAMZA_JOB = 20, JM_NONE = 22 };
 static u16 jm_b16(const u8 *p) { return (u16)((u16)p[0] << 8 | p[1]); }
 // The career a job id stands for: a special job's is the Squire's.
 static u8 jm_career(const SaveUnit *u) { u8 c = (u8)(u->job - 0x4A); return c < JM_CAREERS ? c : 0; }
-// A career's job record: Ramza's own Squire for his first one.
-static u8 jm_record(const SaveUnit *u, u8 c) { return c == 0 && u->type == 2 ? JM_RAMZA_JOB : c; }
+// A career's job record: for the first one, the base job of who has his own (world_job_get_base):
+// Ramza, then the guests Delita and Algus, known by their sprite whatever job they hold.
+static u8 jm_record(const SaveUnit *u, u8 c)
+{
+    return c ? c : u->type == 2 ? JM_RAMZA_JOB : u->gfx == UG_DELITA ? JM_RAMZA_JOB + 1
+         : u->gfx == UG_ALGUS ? JM_RAMZA_JOB + 2 : 0;
+}
 static u16 jm_jp(const SaveUnit *u, u8 c) { return jm_b16(u->jp[c]); }
 static u16 jm_tjp(const SaveUnit *u, u8 c) { return jm_b16(u->tjp[c]); }
 static const u16 jm_need[7] = { 200, 350, 550, 800, 1150, 1550, 2100 };

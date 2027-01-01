@@ -67,6 +67,7 @@ typedef struct {
 } Wm;
 Wm wm;
 Save save;
+static const u8 *monster_bank;     // ffma: the monsters' names
 static const u8 *bank, *mgb,*breed_rules;
 static const u8 *shop,*sh_price,*sh_tier,*sh_kind,*sh_avail,*sh_shop,*sh_tierflag;
 static u8 sh_level;                      // story variable 0x6f, read when the bank is bound
@@ -107,6 +108,7 @@ void rt_clamp_cam(const RtTilemap *m, s16 *cx, s16 *cy);   // (rt_core.c: draw_t
 
 static u16 b16(const u8 *p) { return (u16)((u16)p[0] << 8 | p[1]); }
 #include "bar_bank.h"
+#include "../monster_formation.h"
 static s16 s16v(const u8 *p) { return (s16)b16(p); }
 static const u8 *part(u8 k) { return bank + b16(bank + 4 + 2 * k); }
 static const u8 *loc(u8 i) { return part(2) + 8 * i; }
@@ -359,12 +361,15 @@ static void item_icon(s16 x, s16 y, u8 id)
 // How many of the party can wear it: the job's equipment categories, as management rules it.
 #define MG_JOB_SIZE 32
 #define MJ_CATS 16
+// The job record of a unit's job: the twenty generic careers, then Ramza's own, Delita's, Algus's.
+static const u8 *unit_job(const SaveUnit *u)
+{
+    u8 k = (u8)(u->job >= 0x4A && u->job <= 0x5D ? u->job - 0x4A : u->job == 1 ? 20 : u->job == 4 ? 21 : u->job == 7 ? 22 : 0);
+    return mgb + b16(mgb + 4) + (u16)k * MG_JOB_SIZE;
+}
 static u8 item_fits(const SaveUnit *u, u8 id)
 {
-    // Ramza's own Squire is not one of the twenty generic careers; management reads it as the
-    // generic Squire's record, and so does this.
-    u8 career = (u8)(u->job >= 0x4A && u->job <= 0x5D ? u->job - 0x4A : 0);
-    const u8 *j = mgb + b16(mgb + 4) + (u16)career * MG_JOB_SIZE;
+    const u8 *j = unit_job(u);
     u8 type = item_rec(id)[MI_TYPE];
     if (type >= 32) return 0;
     return (u8)((j[MJ_CATS + (type >> 3)] >> (7 - (type & 7))) & 1);
@@ -436,20 +441,30 @@ static u8 shop_nth(u8 n)
 // The fitting bench. The source's *Best fit* puts the best the store carries on a unit and
 // *Try it on* shows what it would make of them; the bench does both at once. The statistics
 // come from the campaign's one derivation (unit_stats.inc), the same management shows.
-static const u8 *fit_job(const SaveUnit *u)
-{
-    u8 career = (u8)(u->job >= 0x4A && u->job <= 0x5D ? u->job - 0x4A : 0);
-    return mgb + b16(mgb + 4) + (u16)career * MG_JOB_SIZE;
-}
 static u8 fit_current(const SaveUnit *u)
 {
     u8 k;
     for (k = 0; k < save.n; k++) if (u == &save.unit[k]) return save_raw_current(&save, k);
+    for (k = 0; k < GUEST_MAX; k++) if (u == &save.guest[k]) return save_raw_current(&save, (u8)(PARTY_MAX + k));
     return 0;
 }
+// The units a town's screen lists (world_formation_rebuild_unit_list), eggs never: the Soldier
+// Office the monsters, the only ones it renames; a shop the people who are there, guests too.
+static SaveUnit *list_unit(u8 n)
+{
+    u8 k;
+    for (k = 0; k < PARTY_MAX + GUEST_MAX; k++) {
+        SaveUnit *u = k < PARTY_MAX ? &save.unit[k] : &save.guest[k - PARTY_MAX];
+        if (k < PARTY_MAX ? k >= save.n || save_egg(&save, k) : !save_guest_id(&save, (u8)(k - PARTY_MAX))) continue;
+        if (wm.screen == SC_RENAME ? u->type != 3 : u->type == 3 || (k < PARTY_MAX && prop_away(&save.missions.dispatches, k))) continue;
+        if (!n--) return u;
+    }
+    return RT_NULL;
+}
+static u8 list_n(void) { u8 n = 0; while (list_unit(n)) n++; return n; }
 // The world map carries no ffcj, so a movement ability's bonus is not added here. The bench
 // shows HP, MP, PA, MA and Speed only, which that bonus never touches.
-#define UST_JOB(u) fit_job(u)
+#define UST_JOB(u) unit_job(u)
 #define UST_ITEM(id) item_rec(id)
 #define UST_CURRENT(u) fit_current(u)
 #define UST_MOVE(u,m,j) ((void)(u),(void)(m),(void)(j))
@@ -462,56 +477,35 @@ static u8 fit_slot(u8 id)
     for (i = 0; i < 5; i++) if (f & flag_of[i]) return i;
     return 255;
 }
-// What a unit is worth to the bench: the figures a player reads, weighted so a point of PA is
-// not traded for a point of HP. A weapon's power is counted too, being why one is worn.
-static u16 fit_score(const Stats *s, u8 power)
+// What the source ranks a slot's items by (world_shop_build_fitting_room_best_fit_equipment): a
+// weapon's power, a shield's evasion, the HP of a hat or an armour. It leaves the accessory alone.
+static u8 fit_rank(u8 slot, u8 id)
 {
-    return (u16)(s->hp + s->mp + 10U * (s->pa + s->ma + s->sp) + 8U * power);
+    const u8 *r = item_rec(id);
+    return slot == 3 ? r[MI_WP] : slot == 4 ? r[MI_PEV] : slot < 2 ? r[MI_HP] : 0;
 }
-// The best stock item unit `u` could wear: the one that makes the most of it, measured with
-// the campaign's own derivation rather than a rule of thumb. 0 when the store has none.
+// The store's next improvement for unit `u`, weapon, shield, head then body: the slot's best item
+// it can wear, when that beats what it wears. 0 when the store has none.
 static u8 best_fit(const SaveUnit *u)
 {
-    SaveUnit worn;
-    Stats now;
-    u16 i, score;
-    u8 best = 0, slot;
-    worn = *u;
-    now = unit_stats(u);
-    score = fit_score(&now, 0);
-    {
-        u8 k;
-        for (k = 0; k < 5; k++) if (u->eq[k]) {
-            u8 p = item_rec(u->eq[k])[MI_WP];
-            if (p) score = (u16)(score + 8U * p);
-        }
-    }
-    for (i = 1; i < 256; i++) {
-        u8 id = (u8)i;
-        Stats then;
-        u16 s2;
-        if (!on_sale(id) || !item_fits(u, id)) continue;
-        slot = fit_slot(id);
-        if (slot >= 5) continue;                    // not a thing one wears
-        worn = *u; worn.eq[slot] = id;
-        then = unit_stats(&worn);
-        s2 = fit_score(&then, item_rec(id)[MI_WP]);
-        {
-            u8 k;
-            for (k = 0; k < 5; k++) if (k != slot && worn.eq[k]) {
-                u8 p = item_rec(worn.eq[k])[MI_WP];
-                if (p) s2 = (u16)(s2 + 8U * p);
+    static const u8 order[4] = { 3, 4, 0, 1 };
+    u8 k, slot, rank, best;
+    u16 id;
+    for (k = 0; k < 4; k++) {
+        slot = order[k]; best = 0;
+        rank = u->eq[slot] ? fit_rank(slot, u->eq[slot]) : 0;
+        for (id = 1; id < 256; id++)
+            if (on_sale((u8)id) && fit_slot((u8)id) == slot && fit_rank(slot, (u8)id) > rank && item_fits(u, (u8)id)) {
+                best = (u8)id; rank = fit_rank(slot, best);
             }
-        }
-        if (s2 > score) { score = s2; best = id; }
+        if (best) return best;
     }
-    return best;
+    return 0;
 }
 static void fit_buy(void)
 {
-    SaveUnit *u = &save.unit[wm.trow];
+    SaveUnit *u = list_unit(wm.trow);
     u8 id = best_fit(u), slot;
-    if(prop_away(&save.missions.dispatches,wm.trow)){wm.note=NOTE_UNAVAILABLE;return;}
     u16 price;
     if (!id) { wm.note = NOTE_LATER; return; }
     slot = fit_slot(id);
@@ -526,12 +520,7 @@ static void fit_buy(void)
 
 // The source's purchase (world_shop_run_item_purchase_quantity_menu): what the party holds
 // counts what it wears too, and the count runs 1..min(gil / price, 99 - held).
-static u8 held(u8 id)
-{
-    u8 n = save.inv[id], i, k;
-    for (i = 0; i < save.n; i++) for (k = 0; k < 5; k++) if (save.unit[i].eq[k] == id) n++;
-    return n;
-}
+static u8 held(u8 id) { return item_owned(id); }      // guests' gear too
 static u8 buy_limit(u8 id)
 {
     u8 have = held(id);
@@ -656,6 +645,12 @@ static void office_take(u8 row)
 static const char *unit_label(const SaveUnit *u)
 {
     if (u->type == 2) return "Ramza";
+    if (u->type == 3) {
+        const char *name = monster_formation_name(monster_bank, u->name);
+        return name ? name : service_common ? (const char *)(cj_section(service_common, CJ_JOB_NAMES) + 14U * u->job) : "";
+    }
+    if (u >= save.guest && u < save.guest + GUEST_MAX)
+        return save_guest_id(&save, (u8)(u - save.guest)) == 4 ? "Delita" : "Algus";
     return identity ? identity_name(identity, (u16)u->name + (u->type == 1 ? 255 : 0)) : "";
 }
 static const char *candidate_name(void)
@@ -730,6 +725,7 @@ void game_init(void)
     help = rt_file("ffid", &size);
     if (help && (memcmp(help, "FID3", 4) || b16(help + 4) != 256 || b16(help + 6) != 512))
         help = RT_NULL;
+    monster_bank=rt_file("ffma",&size);if(!monster_formation_valid(monster_bank,size))monster_bank=RT_NULL;
     bar_art=rt_file("ffbr",&size);if(!bar_art_valid(bar_art,size))bar_art=RT_NULL;
     bar_text=rt_file("ffru",&size);if(!bar_text_valid(bar_text,size))bar_text=RT_NULL;
     breed_rules=rt_file("ffwb",&size);
@@ -751,8 +747,23 @@ void game_init(void)
     rt_state = &wm; rt_state_size = sizeof wm;
 }
 
+// A story guest leaves with the event that takes him away (battle_script_dismiss_unit_event_
+// instruction), and his gear comes back to the bag: Algus after the terrace (event 03A, flag 20),
+// Delita with Fort Zeakden (05A: 23, its battle won).
+static void guests_leave(void)
+{
+    static const u8 gone[2][2] = { { 20, 7 }, { 23, 4 } };
+    u8 i, k, g;
+    for (i = 0; i < 2; i++) {
+        u8 f = (u8)(gone[i][0] - 1);
+        if (!(save.flags[f >> 3] >> (f & 7) & 1) || (g = save_guest_find(&save, gone[i][1])) == 255) continue;
+        for (k = 0; k < 5; k++) if (save.guest[g].eq[k] && save.inv[save.guest[g].eq[k]] < 99) save.inv[save.guest[g].eq[k]]++;
+        save_guest_remove(&save, gone[i][1]); wm.changed = 1;
+    }
+}
 void game_scenario(u16 n)                 // the save's location (n: test doors, Gariland + n)
 {
+    if (bank) guests_leave();
     wm.chapter = (u8)(n / FP_MAP_CHAPTER);            // the story driver's handover code
     n = (u16)(n % FP_MAP_CHAPTER);
     wm.handoff = (u8)(n == FP_MAP_HANDOFF);
@@ -864,8 +875,9 @@ static u8 town_update(u32 key)
         return 1;
     }
     if (wm.screen == SC_FIT) {         // the source's Best fit, on one bench
-        if (save.n) {
-            wm.trow = choice_move(wm.trow, save.n, key);
+        u8 n = list_n();
+        if (n) {
+            wm.trow = choice_move(wm.trow, n, key);
             if (key & (K_ENTER | K_A)) fit_buy();
         }
         if (wm.trow < wm.ttop) wm.ttop = wm.trow;
@@ -877,7 +889,7 @@ static u8 town_update(u32 key)
         if (key & (K_ENTER | K_A)) {
             if (wm.trow == 3) { wm.screen = SC_TOWN; wm.trow = wm.ttop = 0; }
             else if (wm.trow < 2) { wm.cand = wm.trow; office_make(wm.trow); }
-            else if (save.n) { wm.screen = SC_RENAME; wm.trow = wm.ttop = 0; }
+            else { wm.screen = SC_RENAME; wm.trow = wm.ttop = 0; }
         }
         return 1;
     }
@@ -892,13 +904,11 @@ static u8 town_update(u32 key)
         }
         return 1;
     }
-    if (wm.screen == SC_RENAME) {     // Change name, on the party the source lets you rename
-        if (save.n) {
-            wm.trow = choice_move(wm.trow, save.n, key);
-            if (key & (K_ENTER | K_A)) {
-                if (save.unit[wm.trow].type == 2 || prop_away(&save.missions.dispatches,wm.trow)) wm.note = NOTE_LATER;   // not Ramza
-                else { reroll_name(&save.unit[wm.trow]); wm.changed = 1; }
-            }
+    if (wm.screen == SC_RENAME) {     // Change name: the monsters
+        u8 n = list_n();
+        if (n) {
+            wm.trow = choice_move(wm.trow, n, key);
+            if (key & (K_ENTER | K_A)) { reroll_name(list_unit(wm.trow)); wm.changed = 1; }
         }
         if (wm.trow < wm.ttop) wm.ttop = wm.trow;
         if (wm.trow >= wm.ttop + FIT_ROWS) wm.ttop = (u8)(wm.trow - FIT_ROWS + 1);
@@ -913,12 +923,12 @@ static u8 town_update(u32 key)
         // make of that unit. Read only here; [diamond], [shift] or [ESC] go back to the list.
         if (wm.who) {
             if (key & (K_C | K_B | K_ESC)) { wm.who = 0; return 1; }
-            wm.wrow = choice_move(wm.wrow, save.n, key);
+            wm.wrow = choice_move(wm.wrow, list_n(), key);
             if (wm.wrow < wm.wtop) wm.wtop = wm.wrow;
             if (wm.wrow >= wm.wtop + FIT_ROWS) wm.wtop = (u8)(wm.wrow - FIT_ROWS + 1);
             return 1;
         }
-        if ((key & K_C) && wm.buy && !wm.fur && shop_n && save.n && fit_slot(shop_nth(wm.trow)) < 5) {
+        if ((key & K_C) && wm.buy && !wm.fur && shop_n && list_n() && fit_slot(shop_nth(wm.trow)) < 5) {
             wm.who = 1; wm.wrow = wm.wtop = 0; return 1;
         }
         if (key & (K_F1 | K_F5)) {      // the source's L1/R1: the next tab, wrapping
@@ -962,7 +972,7 @@ static const char *menu_help_text(void)
                r == 4 ? "Save or load the campaign." : "Game settings. Not available yet.";
     case SC_TOWN:
         return r == 0 ? "Buy and sell weapons, armor and items." :
-               r == 1 ? "Hire new soldiers or rename the party's." :
+               r == 1 ? "Hire new soldiers or rename monsters." :
                r == 2 ? "Trade the hides of poached monsters." :
                r == 3 ? "Hear rumors and take on propositions." : "Return to the world map.";
     case SC_STORE:
@@ -973,7 +983,7 @@ static const char *menu_help_text(void)
     case SC_FUR:
         return r == 0 ? "Buy the rare goods made from hides." :
                r == 1 ? "Sell the hides of poached monsters." : "Return to the town.";
-    case SC_FIT: return save.n ? "Buy and equip the best piece this shop sells for this unit." : RT_NULL;
+    case SC_FIT: return list_n() ? "Buy and equip the best piece this shop sells for this unit." : RT_NULL;
     case SC_OFFICE:
         return r == 0 ? "Hire a new male soldier." : r == 1 ? "Hire a new female soldier." :
                r == 2 ? "Give a unit of the party a new name." : "Return to the town.";
@@ -981,7 +991,7 @@ static const char *menu_help_text(void)
         return r == 0 ? "Take this soldier into the party." : r == 1 ? "Turn this soldier away." :
                r == 2 ? "See this soldier's job, Brave, Faith and sign." :
                         "Ask the soldier for another name.";
-    case SC_RENAME: return save.n ? "Give this unit a new name. Ramza keeps his own." : RT_NULL;
+    case SC_RENAME: return list_n() ? "Give this monster a new name." : RT_NULL;
     case SC_BAR:
         if (service_open(&save, service_gates, 0) && r == 1) return "Take on propositions: jobs for idle units.";
         return r == 0 ? "Listen to the rumors going around." : "Return to the town.";
@@ -1654,26 +1664,27 @@ static u8 who_dims(const SaveUnit *u, u8 who)
 static void fit_rows(u8 who, u8 row, u8 top)
 {
     ChoiceLayout *p = &fit_box;
-    u8 r, shown = save.n - top > FIT_ROWS ? FIT_ROWS : (u8)(save.n - top);
-    u8 id = !save.n ? 0 : who ? who : best_fit(&save.unit[row]);
-    if (!save.n) shown = 1;
+    u8 r, n = list_n(), shown = n - top > FIT_ROWS ? FIT_ROWS : (u8)(n - top);
+    const SaveUnit *at = list_unit(row);
+    u8 id = !n ? 0 : who ? who : best_fit(at);
+    if (!n) shown = 1;
     p->height = (u8)(13 + 9 * shown);
     choice_frame(p, who ? "Who can equip" : "Best fit");
-    if (!save.n) black((s16)(p->x + p->text_x), (s16)(p->y + p->row_y), "No one to fit");
-    for (r = 0; r < shown; r++) {
-        const SaveUnit *u = &save.unit[top + r];
+    if (!n) black((s16)(p->x + p->text_x), (s16)(p->y + p->row_y), "No one to fit");
+    for (r = 0; n && r < shown; r++) {
+        const SaveUnit *u = list_unit((u8)(top + r));
         s16 y = (s16)(p->y + p->row_y + (u16)r * p->pitch);
         u8 ink = who_dims(u, who) ? C_DGRAY : C_BLACK;
         text((s16)(p->x + p->text_x), y, identity ? unit_label(u) : job_name(u->job), ink, 158);
         text((s16)(p->x + 62), y, job_name(u->job), ink, 158);
     }
-    if (save.n) scroll_marks(p, save.n, shown);
+    if (n) scroll_marks(p, n, shown);
     draw_rect(20, 64, 124, 18, C_BLACK);
-    if (!save.n) return;
-    if (who && who_dims(&save.unit[row], who)) {
+    if (!n) return;
+    if (who && who_dims(at, who)) {
         item_icon(23, 66, id);
         text(34, 67, item_name(id), C_WHITE, 110);
-        text(24, 75, item_fits(&save.unit[row], who) ? "Already equipped" : "Cannot equip", C_LGRAY, 142);
+        text(24, 75, item_fits(at, who) ? "Already equipped" : "Cannot equip", C_LGRAY, 142);
         return;
     }
     if (id) {
@@ -1684,8 +1695,8 @@ static void fit_rows(u8 who, u8 row, u8 top)
     } else text(24, 67, "Nothing in stock would help", C_DGRAY, 142);
     // Try it on: the unit as it stands, and as it would stand wearing this.
     {
-        SaveUnit worn = save.unit[row];
-        Stats now = unit_stats(&save.unit[row]), then;
+        SaveUnit worn = *at;
+        Stats now = unit_stats(at), then;
         u8 slot = id ? fit_slot(id) : 255;
         s16 x = 24;
         if (slot < 5) worn.eq[slot] = id;
@@ -1698,22 +1709,22 @@ static void fit_rows(u8 who, u8 row, u8 top)
     }
 }
 
-// Change name: the party, each with the name it would be given again.
+// Change name: the monsters, each with the name it would be given again.
 static void rename_rows(void)
 {
     ChoiceLayout *p = &fit_box;
-    u8 r, shown = save.n - wm.ttop > FIT_ROWS ? FIT_ROWS : (u8)(save.n - wm.ttop);
-    if (!save.n) shown = 1;
+    u8 r, n = list_n(), shown = n - wm.ttop > FIT_ROWS ? FIT_ROWS : (u8)(n - wm.ttop);
+    if (!n) shown = 1;
     p->height = (u8)(13 + 9 * shown);
     choice_frame(p, "Change name");
-    if (!save.n) black((s16)(p->x + p->text_x), (s16)(p->y + p->row_y), "No one to name");
-    for (r = 0; r < shown; r++) {
-        const SaveUnit *u = &save.unit[wm.ttop + r];
+    if (!n) black((s16)(p->x + p->text_x), (s16)(p->y + p->row_y), "No one to name");
+    for (r = 0; n && r < shown; r++) {
+        const SaveUnit *u = list_unit((u8)(wm.ttop + r));
         s16 y = (s16)(p->y + p->row_y + (u16)r * p->pitch);
         black((s16)(p->x + p->text_x), y, unit_label(u));
-        black((s16)(p->x + 62), y, job_name(u->job));
+        black((s16)(p->x + 62), y, service_common ? (const char *)(cj_section(service_common, CJ_JOB_NAMES) + 14U * u->job) : "");
     }
-    if (save.n) scroll_marks(p, save.n, shown);
+    if (n) scroll_marks(p, n, shown);
     draw_rect(20, 64, 124, 11, C_BLACK);
     text(24, 67, "ENTER draws another name", C_WHITE, 142);
 }
@@ -1786,8 +1797,8 @@ static void town_page(void)
         choice_cursor_animated(&qty_box, (u8)(wm.ask == 1 ? 0 : 2 + wm.no), rt_frame);
     else if (wm.screen == SC_SHOP && wm.who) choice_cursor_animated(&fit_box, (u8)(wm.wrow - wm.wtop), rt_frame);
     else if (wm.screen == SC_SHOP) { if (shop_n) choice_cursor_animated(&shop_box, (u8)(wm.trow - wm.ttop), rt_frame); }
-    else if (wm.screen == SC_FIT) { if (save.n) choice_cursor_animated(&fit_box, (u8)(wm.trow - wm.ttop), rt_frame); }
-    else if (wm.screen == SC_RENAME) { if (save.n) choice_cursor_animated(&fit_box, (u8)(wm.trow - wm.ttop), rt_frame); }
+    else if (wm.screen == SC_FIT) { if (list_n()) choice_cursor_animated(&fit_box, (u8)(wm.trow - wm.ttop), rt_frame); }
+    else if (wm.screen == SC_RENAME) { if (list_n()) choice_cursor_animated(&fit_box, (u8)(wm.trow - wm.ttop), rt_frame); }
     else choice_cursor_animated(wm.screen == SC_OFFICE || wm.screen == SC_HIRE ? &office_box : &store_box,
                                 wm.trow, rt_frame);
 }

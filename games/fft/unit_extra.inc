@@ -10,12 +10,17 @@ static const u8 *extra_draw(const u8 *p,u8 *code)
     for(;n;n--,p+=2)if(r<p[0]||n==1){*code=p[1];break;}
     return p+2*n;
 }
+static u8 party_top(void),party_level(u8 top);     // field_battle.inc
 static void unit_extra(void)
 {
     const u8 *b=UNIT_EXTRAS,*row=b,*p;u8 i,k,code;
     memset(W->ai_orders,0,sizeof W->ai_orders);
     for(i=0;i<NUNIT;i++)if(unit_monster(&st.unit[i]))st.unit[i].defend=0;   // (drawn for people only)
     if(!(CD(PARTY)&16))return;
+    // The levels of the enemies an event takes away before the battle: the spoils still count them
+    // (battle_unit_load_entd_units). They wait in reward_base for reward_prepare.inc.
+    p=b+NUNIT*UNIT_EXTRA;st.reward_base=p[1];
+    for(i=p[0];i;i--)st.reward_base+=party_level(party_top());
     for(i=0;i<NUNIT;i++,row+=UNIT_EXTRA){
         Unit *u=&st.unit[i];
         if(row[0]&UX_IMMORTAL)u->status_flags|=STATUS_IMMORTAL;

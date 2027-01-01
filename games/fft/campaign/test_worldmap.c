@@ -344,22 +344,19 @@ int main(void)
     assert(sw_step(K_ENTER) && wm.screen == SC_FIT && wm.trow == 0);
     {
         u8 who = 255, id = 0, i;
-        for (i = 0; i < save.n; i++) if ((id = best_fit(&save.unit[i]))) { who = i; break; }
+        for (i = 0; i < list_n(); i++) if ((id = best_fit(list_unit(i)))) { who = i; break; }
         assert(who != 255);                                   // the store helps someone
-        assert(on_sale(id) && item_fits(&save.unit[who], id) && fit_slot(id) < 5);
-        {   // and wearing it is an improvement by the bench's own measure
-            SaveUnit worn = save.unit[who];
-            Stats now = unit_stats(&save.unit[who]), then;
-            worn.eq[fit_slot(id)] = id; then = unit_stats(&worn);
-            assert(fit_score(&then, item_rec(id)[MI_WP]) > fit_score(&now, 0) ||
-                   now.hp != then.hp || now.pa != then.pa);
-        }
+        assert(on_sale(id) && item_fits(list_unit(who), id) && fit_slot(id) < 5);
+        // it beats what the unit wears there, and nothing on sale that it can wear beats it
+        assert(fit_rank(fit_slot(id), id) > (list_unit(who)->eq[fit_slot(id)] ? fit_rank(fit_slot(id), list_unit(who)->eq[fit_slot(id)]) : 0));
+        for (i = 255; i; i--) assert(!on_sale(i) || fit_slot(i) != fit_slot(id) || !item_fits(list_unit(who), i) ||
+                                     fit_rank(fit_slot(id), i) <= fit_rank(fit_slot(id), id));
         while (wm.trow != who) { assert(sw_step(0) && sw_step(K_DOWN)); }
         {
             u8 slot = fit_slot(id); u32 before = gil();
             gil_set(item_price(id));
             assert(sw_step(0) && sw_step(K_ENTER) && !wm.note);
-            assert(save.unit[who].eq[slot] == id && gil() == 0);
+            assert(list_unit(who)->eq[slot] == id && gil() == 0);
             gil_set(before);
         }
         while (wm.trow) { assert(sw_step(0) && sw_step(K_UP)); }
@@ -408,17 +405,21 @@ int main(void)
         assert(u->eq[0] && u->eq[1] && !u->eq[2] && u->eq[3] && !u->eq[4]);  // hat, clothes, sword
         assert(u->eq[3] == shop_nth(1 - 1) || item_price(u->eq[3]) == 200);  // a Broad Sword
     }
-    // Change name: the guildmaster draws another for a party member who is not Ramza.
+    // Change name: the monsters alone (world_formation_rebuild_unit_list), eggs left out.
     assert(sw_step(0) && sw_step(K_DOWN) && sw_step(0) && sw_step(K_DOWN) && sw_step(0));
-    assert(sw_step(K_ENTER) && wm.screen == SC_RENAME && wm.trow == 0);
-    assert(sw_step(0) && sw_step(K_ENTER) && wm.note == NOTE_LATER);   // Ramza keeps his
-    assert(sw_step(K_B) && !wm.note);
-    assert(sw_step(0) && sw_step(K_DOWN) && sw_step(0) && wm.trow == 1);
+    assert(sw_step(K_ENTER) && wm.screen == SC_RENAME && !list_n() && sw_step(0) && sw_step(K_ENTER));
+    assert(sw_step(0) && sw_step(K_ESC) && wm.screen == SC_OFFICE);
     {
-        u8 before = save.unit[1].name, tries = 0;
-        while (save.unit[1].name == before && ++tries < 40)
-            { assert(sw_step(K_ENTER) && sw_step(0)); }
-        assert(tries < 40 && save.unit[1].name != before && wm.changed);
+        SaveUnit *u = &save.unit[save.n]; u8 before, tries = 0, k;
+        memset(u, 0, sizeof *u); u->type = 3; u->job = 94; u->level = 1; u->name = 7; save.n++;
+        while (wm.trow != 2) { assert(sw_step(0) && sw_step(K_DOWN)); }
+        assert(sw_step(0) && sw_step(K_ENTER) && wm.screen == SC_RENAME && list_n() == 1 && list_unit(0) == u && sw_step(0));
+        if (getenv("SHOT_RENAME")) sw_write_png(getenv("SHOT_RENAME"), 3);
+        assert(unit_label(u)[0] && strcmp(unit_label(u), job_name(u->job)));
+        for (before = u->name; u->name == before && ++tries < 40;) { assert(sw_step(K_ENTER) && sw_step(0)); }
+        assert(tries < 40 && wm.changed);
+        wm.screen = SC_FIT; for (k = 0; k < list_n(); k++) assert(list_unit(k)->type != 3); wm.screen = SC_RENAME;
+        memset(u, 0, sizeof *u); save.n--;
     }
     assert(sw_step(K_ESC) && wm.screen == SC_OFFICE);
     assert(sw_step(0) && sw_step(K_ESC) && wm.screen == SC_TOWN);
