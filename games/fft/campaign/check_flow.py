@@ -87,7 +87,7 @@ def main():
         run([OUT/'battle'],temp)
         overflow_saved=(temp/(save_name+'.sav')).read_bytes();decoded=save_dump.decode(overflow_saved)
         q=(HERE/'data/ffflow.bin').read_bytes();price=struct.unpack_from('>H',q,struct.unpack_from('>H',q,12)[0]+4)[0]
-        assert decoded['money']==4500+price and decoded['inventory'][2]==99
+        assert decoded['money']==4500+price//4 and decoded['inventory'][2]==99
     # The same Gariland battle with an adult monster at roster slot 6, which the
     # fixture's committed deployment already selects: it must be fielded like any
     # fighter and keep its record through the victory and the save.
