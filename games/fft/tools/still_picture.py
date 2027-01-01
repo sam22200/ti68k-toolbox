@@ -35,7 +35,7 @@ def grain(g):
 
 
 def picture(sid):
-    """The screen, 100 x 160: 0 white .. 3 black; its burning sky and the blaze round the fort, masks."""
+    """The screen, 100 x 160: 0 white .. 3 black; its burning sky, the blaze round the fort and the flames' points, masks."""
     import core_audit
     import extract
     from PIL import Image
@@ -77,10 +77,20 @@ def picture(sid):
     for dx, dy in ((2, 1), (4, 2)):
         burning[:-dy, dx:] &= lit[dy:, :-dx]
     burning[:, :4] = False
-    return 3 - out, burning, blaze
+    # the points the flames end in, at the right: the wind drops there and they climb, a little over their edge too
+    far = ((xx - 68) * 2 - (yy - 45)) / 5 ** .5 + 22 * ragged(7, 1.3)
+    glow = np.roll(nd.gaussian_filter(lum, (3, 1.5)), -3, 0) > (.30 + .12 * ragged(9, 1.2)) * bright.max()
+    tips = burning & (far > 38) & (yy < 50) & glow
+    return 3 - out, burning & ~tips, blaze & ~tips, tips
 
 
-def noise(seed, along, across, share):
+def ragged(seed, soft):
+    from scipy import ndimage as nd
+    a = nd.gaussian_filter(np.random.default_rng(seed).random((100, 160)) - .5, soft)
+    return a / abs(a).max()
+
+
+def noise(seed, along, across, share, wind=(2, 1)):
     """A tile of clumps lying along the wind, 32 x 64, `share` of it set: it repeats 64 rows down, and 32 pixels on
     and 13 rows up. FLAME_TILE rows of it, 4 bytes each."""
     from scipy import signal
@@ -88,7 +98,8 @@ def noise(seed, along, across, share):
     y, x = np.mgrid[0:256, 0:160]
     white = white[(y + 13 * (x // 32)) % 64, x % 32]
     v, u = np.mgrid[-16:17, -16:17]
-    a, c = (2 * u - v) / 5 ** .5, (u + 2 * v) / 5 ** .5
+    (dx, dy), size = wind, (wind[0] ** 2 + wind[1] ** 2) ** .5
+    a, c = (dx * u - dy * v) / size, (dy * u + dx * v) / size
     soft = signal.fftconvolve(white - .5, np.exp(-(a / along) ** 2 / 2 - (c / across) ** 2 / 2), 'same')
     tile = soft[38:102, 64:96]                     # column 2's, 26 rows up: row 0 of the tile
     return np.packbits((tile > np.quantile(tile, 1 - share))[np.arange(FLAME_TILE) % 64], axis=1).tobytes()
@@ -102,9 +113,9 @@ def step(sid):
     import prologue
     import scenes
     import scenestudio
-    (g, burning, blaze), s = picture(sid), STILLS[sid]
+    (g, burning, blaze, tips), s = picture(sid), STILLS[sid]
     plane = [np.packbits(p, axis=1).tobytes() for p in (g & 1, g >> 1, burning[:FLAME_H], blaze[:FLAME_H])]
-    plane = [plane[0], plane[1], plane[2] + plane[3], b'', b'', noise(5, 2.2, .9, .42) + noise(6, 3.4, .8, .32)]
+    plane = [plane[0] + np.packbits(tips[:FLAME_H, 64:], axis=1).tobytes(), plane[1], plane[2] + plane[3], b'', b'', noise(5, 2.2, .9, .42) + noise(6, 3.4, .8, .32) + noise(8, 3., .75, .30, (1, 2))]
     planes = b''.join(p.ljust(FLAME_PLANE, b'\0') for p in plane)
     adv = (HERE / 'campaign/data/ffcu.bin').read_bytes()[:95]
     text = scenestudio.line_text(s['event'], s['message'])[1]

@@ -106,7 +106,7 @@ static const u8 *blast_step, *fire_now;
 static u8 *fire;                        // the picture on screen, unpacked
 static u16 fire_bytes;
 static u8 fire_beat, fire_clock;
-static u8 flame_ready;                  // a still's blown pictures (draw_flames) made so far, of 4: one a frame, as it fades in
+static u8 flame_ready;                  // a still's blown pictures (draw_flames) made so far, of 4, then tiles, of 3: one a frame, as it fades in
 static u8 fade_white;                   // this fade goes through white (a NARRATE step's arg bit 3), not black
 static u8 at_once;                      // beats.inc BEATS_AT_ONCE: this frame's people enter together
 static u8 water_ph;                     // the rope phase last written into the picture (255: none)
@@ -1112,16 +1112,17 @@ static void draw_fire(u8 over)
 // blaze, masks; the picture 1 and 2 steps downwind, made here; two tiles of noise, 32 pixels by 64 rows, which also repeat
 // 32 pixels on and 13 rows up, so a column of 32 pixels reads 13 rows further than the one before it. In the burning
 // sky a pixel takes the one 1 or 2 steps upwind where the noise says so; in the blaze tongues a grey lighter drift
-// twice as fast, darker ones between them.
+// twice as fast, darker ones between them. Where the flames end in points, at the right (a mask 96 pixels wide after the
+// picture's 100 rows), the wind drops: a third tile, small tongues that climb 2 rows a pixel.
 #define FLAME_H 72
 #define FLAME_PLANE 2960
 #define FLAME_TILE 218                   // a tile's rows with the overrun
 #define FLAME_ROWS 141                   // the rows a frame reads of one: FLAME_H + 4 * 13 + 17
-// A tile where the wind has it, t steps on
-static void flame_tile(u32 *out, const u8 *tile, u16 t, u16 px)
+// A tile where the wind has it: pixels across, rows up
+static void flame_tile(u32 *out, const u8 *tile, u16 at, u16 up)
 {
-    u16 at = (u16)(t * px), s = at & 31, n = FLAME_ROWS - 1;
-    tile += 4 * ((u16)((t * px >> 1) - 13 * (at >> 5) - 13) & 63);
+    u16 s = at & 31, n = FLAME_ROWS - 1;
+    tile += 4 * ((u16)(up - 13 * (at >> 5) - 13) & 63);
 #ifdef __m68k__
     {
         register const u8 *a0 asm("%a0") = tile;
@@ -1142,7 +1143,7 @@ static void flame_tile(u32 *out, const u8 *tile, u16 t, u16 px)
 }
 static void draw_flames(void)
 {
-    static u32 blown[2][FLAME_ROWS];
+    static u32 blown[3][FLAME_ROWS];
     u16 t = (u16)(st.tick >> 2);
     const u8 *noise = vbuf + 5U * FLAME_PLANE;
     if (pic_plane != FLAME_PLANE) return;
@@ -1151,51 +1152,58 @@ static void draw_flames(void)
         u8 *o = vbuf + (two ? 4U : 3U) * FLAME_PLANE + (flame_ready & 1) * 1460U;
         const u8 *q = two ? o - FLAME_PLANE : vbuf + (flame_ready & 1) * FLAME_PLANE;
         for (y = (u8)(73 - two), q += 20; y; y--) { u8 left = 0; for (x = 20; x; x--) { *o++ = (u8)(left | *q >> 2); left = (u8)(*q++ << 6); } }
-        flame_ready++;
     }
-    if (flame_ready < 4 || !(st.tick & 3)) flame_tile(blown[0], noise, t, 2);
-    if (flame_ready < 4 || (st.tick & 3) == 2) flame_tile(blown[1], noise + 4 * FLAME_TILE, t, 4);
-    if (flame_ready < 4) return;
+    if (flame_ready == 4 || (flame_ready == 7 && !(st.tick & 3))) flame_tile(blown[0], noise, (u16)(2 * t), t);
+    if (flame_ready == 5 || (flame_ready == 7 && (st.tick & 3) == 2)) flame_tile(blown[1], noise + 4 * FLAME_TILE, (u16)(4 * t), (u16)(2 * t));
+    if (flame_ready == 6 || (flame_ready == 7 && (st.tick & 3) == 1)) flame_tile(blown[2], noise + 8 * FLAME_TILE, t, (u16)(2 * t));
+    if (flame_ready < 7) { flame_ready++; return; }
 #ifdef __m68k__
     {
-        register const u8 *a0 asm("%a0") = vbuf, *a1 asm("%a1") = (u8 *)blown[0], *a3 asm("%a3") = (u8 *)blown[1];
+        register const u8 *a0 asm("%a0") = vbuf, *a1 asm("%a1") = (u8 *)blown[0], *a2 asm("%a2") = vbuf + 2000, *a3 asm("%a3") = (u8 *)blown[1];
         register u8 *a4 asm("%a4") = (u8 *)rt_light;
         register s32 d7 asm("%d7") = (u8 *)rt_dark - (u8 *)rt_light;
         register u16 d6 asm("%d6") = FLAME_H - 1;
 #define TAKE(plane, o) /* light d1 and dark d2 where d3: the picture a step or two upwind */ \
     "\tmove.l\t" #plane "*2960+" o "(%%a0),%%d4\n\teor.l\t%%d1,%%d4\n\tand.l\t%%d3,%%d4\n\teor.l\t%%d4,%%d1\n" \
     "\tmove.l\t" #plane "*2960+1460+" o "(%%a0),%%d4\n\teor.l\t%%d2,%%d4\n\tand.l\t%%d3,%%d4\n\teor.l\t%%d4,%%d2\n"
-#define FLAME(o, n) \
-    "\tmove.l\t2*2960+" o "(%%a0),%%d0\n\tbeq.w\t9f\n\tmove.l\t" o "(%%a0),%%d1\n\tmove.l\t2960+" o "(%%a0),%%d2\n" \
+#define WIND(o, n) FLAME(o, n, "\tmove.l\t2*2960+" o "(%%a0),%%d0\n\tbeq.w\t9f\n", "\tmove.l\t2*2960+1440+" o "(%%a0),%%d0\n", \
+    "\tmove.l\t%%d0,%%d3\n\tand.l\t" n "(%%a3),%%d3\n", "\tand.l\t68+" n "(%%a3),%%d0\n")
+#define TIPS(o, n, p) FLAME(o, n, "\tmove.l\t" p "(%%a2),%%d5\n\tmove.l\t2*2960+" o "(%%a0),%%d0\n\tbne.s\t7f\n\ttst.l\t%%d5\n\tbeq.w\t9f\n7:\n", \
+    "\tmove.l\t2*2960+1440+" o "(%%a0),%%d0\n\tor.l\t%%d5,%%d0\n", \
+    "\tmove.l\t2*2960+1440+" o "(%%a0),%%d3\n\tand.l\t" n "(%%a3),%%d3\n\tand.l\t564+" n "(%%a3),%%d5\n\tor.l\t%%d5,%%d3\n", \
+    "\tmove.l\t2*2960+1440+" o "(%%a0),%%d0\n\tand.l\t68+" n "(%%a3),%%d0\n\tmove.l\t" p "(%%a2),%%d5\n\tand.l\t564+68+" n "(%%a3),%%d5\n\tor.l\t%%d5,%%d0\n")
+#define FLAME(o, n, SKY, BLAZE, LIGHTER, DARKER) \
+    SKY "\tmove.l\t" o "(%%a0),%%d1\n\tmove.l\t2960+" o "(%%a0),%%d2\n" \
     "\tmove.l\t%%d0,%%d3\n\tand.l\t" n "(%%a1),%%d3\n" TAKE(3, o) \
     "\tmove.l\t%%d0,%%d3\n\tand.l\t68+" n "(%%a1),%%d3\n" TAKE(4, o) \
-    "\tmove.l\t2*2960+1440+" o "(%%a0),%%d0\n\tbeq.w\t8f\n" \
-    "\tmove.l\t%%d0,%%d3\n\tand.l\t" n "(%%a3),%%d3\n"                                        /* a grey lighter */ \
+    BLAZE "\tbeq.w\t8f\n" LIGHTER                                                            /* a grey lighter */ \
     "\tmove.l\t%%d1,%%d4\n\tor.l\t%%d2,%%d4\n\tand.l\t%%d3,%%d4\n\tmove.l\t%%d1,%%d5\n\tnot.l\t%%d5\n\tand.l\t%%d2,%%d5\n\tand.l\t%%d3,%%d5\n" \
     "\teor.l\t%%d4,%%d1\n\teor.l\t%%d5,%%d2\n" \
-    "\tand.l\t68+" n "(%%a3),%%d0\n\tand.l\t36+" n "(%%a1),%%d0\n\tnot.l\t%%d3\n\tand.l\t%%d3,%%d0\n"   /* darker, dark grey at most */ \
+    DARKER "\tand.l\t36+" n "(%%a1),%%d0\n\tnot.l\t%%d3\n\tand.l\t%%d3,%%d0\n"   /* darker, dark grey at most */ \
     "\tmove.l\t%%d2,%%d4\n\tnot.l\t%%d4\n\tand.l\t%%d0,%%d4\n\tmove.l\t%%d4,%%d5\n\tand.l\t%%d1,%%d5\n\teor.l\t%%d5,%%d2\n\teor.l\t%%d4,%%d1\n" \
     "8:\tmove.l\t%%d1," o "(%%a4)\n\tmove.l\t%%d2," o "(%%a4,%%d7.l)\n9:\n"
-        asm volatile("0:\n" FLAME("0", "0") FLAME("4", "52") FLAME("8", "104") FLAME("12", "156") FLAME("16", "208")
-            "\tlea\t20(%%a0),%%a0\n\taddq.l\t#4,%%a1\n\taddq.l\t#4,%%a3\n\tlea\t30(%%a4),%%a4\n\tdbra\t%%d6,0b\n"
-            : "+a"(a0), "+a"(a1), "+a"(a3), "+a"(a4), "+d"(d6) : "d"(d7) : "d0", "d1", "d2", "d3", "d4", "d5", "cc", "memory");
+        asm volatile("0:\n" WIND("0", "0") WIND("4", "52") TIPS("8", "104", "0") TIPS("12", "156", "4") TIPS("16", "208", "8")
+            "\tlea\t20(%%a0),%%a0\n\taddq.l\t#4,%%a1\n\tlea\t12(%%a2),%%a2\n\taddq.l\t#4,%%a3\n\tlea\t30(%%a4),%%a4\n\tdbra\t%%d6,0b\n"
+            : "+a"(a0), "+a"(a1), "+a"(a2), "+a"(a3), "+a"(a4), "+d"(d6) : "d"(d7) : "d0", "d1", "d2", "d3", "d4", "d5", "cc", "memory");
 #undef FLAME
+#undef WIND
+#undef TIPS
 #undef TAKE
     }
 #else
     {
-        const u8 *grain = (const u8 *)blown[0], *tongue = (const u8 *)blown[1];
+        const u8 *grain = (const u8 *)blown[0], *tongue = (const u8 *)blown[1], *tips = (const u8 *)blown[2];
         u8 y, x;
         for (y = 0; y < FLAME_H; y++) for (x = 0; x < 20; x++) {
             const u8 *p = vbuf + (u16)y * 20 + x, *one = p + 3U * FLAME_PLANE, *two = p + 4U * FLAME_PLANE;
             u16 n = (u16)(4 * y + 52 * (x >> 2) + (x & 3));
-            u8 l = p[0], d = p[FLAME_PLANE], sky = p[2 * FLAME_PLANE], blaze = p[2 * FLAME_PLANE + 1440], m = (u8)(sky & grain[n]), a;
+            u8 l = p[0], d = p[FLAME_PLANE], sky = p[2 * FLAME_PLANE], blaze = p[2 * FLAME_PLANE + 1440], tip = x < 8 ? 0 : vbuf[2000 + 12 * y + x - 8], m = (u8)(sky & grain[n]), a;
             l ^= (u8)((l ^ one[0]) & m); d ^= (u8)((d ^ one[1460]) & m);
             m = (u8)(sky & grain[n + 68]);
             l ^= (u8)((l ^ two[0]) & m); d ^= (u8)((d ^ two[1460]) & m);
-            m = (u8)(blaze & tongue[n]);
+            m = (u8)((blaze & tongue[n]) | (tip & tips[n]));
             a = (u8)((l | d) & m); d ^= (u8)(d & ~l & m); l ^= a;
-            m = (u8)(blaze & tongue[n + 68] & grain[n + 36] & ~m);
+            m = (u8)(((blaze & tongue[n + 68]) | (tip & tips[n + 68])) & grain[n + 36] & ~m);
             a = (u8)(~d & m); d ^= (u8)(a & l); l ^= a;
             ((u8 *)rt_light)[(u16)y * RT_PBYTES + x] = l; ((u8 *)rt_dark)[(u16)y * RT_PBYTES + x] = d;
         }
