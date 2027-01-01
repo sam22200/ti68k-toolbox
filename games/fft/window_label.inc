@@ -16,7 +16,8 @@ static const char *const entries[MN_N] = { "Move", "Act", "Wait", "Status", "Aut
 #if defined(__m68k__) && defined(FFT_REACH_CONTOUR)
 #define automatic CONTOUR_REF_automatic
 #else
-static const char *const automatic[3] = { "Manual", "This unit", "All allies" };
+static const char *const automatic[7] = { "Manual", "This unit", "All allies", "Fight for life",
+    "Protect allies", "Save fading life", "Run like a rabbit" };
 #endif
 
     u8 k = W->win_n - 2, n = 0, m = W->win_k[0], c = C_BLACK;
@@ -40,7 +41,7 @@ static const char *const automatic[3] = { "Manual", "This unit", "All allies" };
 #endif
         if (t->team == TEAM_ENEMY) c = C_DGRAY;
     } else if (m == M_AUTO) {
-        n = put_s(s, 0, automatic[k]);
+        n = put_s(s, 0, automatic[k + W->win_k[1]]);
     } else if (m == M_MENU) {
         n = put_s(s, 0, entries[k]);
         if (k <= MN_ACT && W->win_k[1] & (1 << k)) c = C_DGRAY;

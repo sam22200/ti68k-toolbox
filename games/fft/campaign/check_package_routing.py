@@ -30,7 +30,7 @@ def main():
     # remap to band 3 and expect 4 absent; the Studio's shipped routes (packages/shipped.json,
     # studio/ship.py) take bands from 3 up and are played by its own trial
     mine=json.loads((HERE/'packages/shipped.json').read_text())['maps']
-    gone={e['prefix'] for e in mine}|{'y','4','x','5','6','7','8','9','2'} # (Mandalia, Sweegy Woods, Dorter, the Windmill, the cellar, the fort, Lenalia and Fort Zeakden, played by ram-check)
+    gone={e['prefix'] for e in mine}|{'y','4','x','5','6','7','8','9','2','3','0','w'} # (Mandalia, Sweegy Woods, Dorter, the Windmill, the cellar, the fort, Lenalia and Fort Zeakden, played by ram-check; the last fields, by check_road_battle.py)
     chapter['routes']=[r for r in chapter['routes'] if r['prefix'] not in gone]
     theirs=lambda n:len(n)>2 and n[2] in gone and re.fullmatch('ff.(v[0-3]|a|i|d|st)',n)
     # (the guests and the objectives of the routes left out go with them)

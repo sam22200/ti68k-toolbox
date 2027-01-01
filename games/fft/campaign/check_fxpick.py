@@ -81,7 +81,7 @@ def main():
         cores = P.fx.cores(m)            # the wide water's cores, in the block's pad byte
         assert blk[at0 + 1] == cores and all(P.fx.core_ok(m, cat[e['fx']]) for e in ents)
         for carried in (None, set(rnd.sample(range(len(cat)), 30))):
-            lines = [(w, sc, rnd.randrange(65536), orig, mo) for w in range(9) for sc in range(3) for orig in (0, 2, 3)
+            lines = [(w, sc, rnd.randrange(65536), orig, mo) for w in range(9) for sc in range(3) for orig in (0, 2, 3, 9)
                      for mo in range(3) for _ in range(4 if mo else 12)]
             arg = '' if carried is None else ','.join(map(str, sorted(carried)))
             res = subprocess.run([exe, out / 'b.bin', arg], input=''.join('%d %d %d %d %d\n' % x for x in lines),
@@ -99,7 +99,7 @@ def main():
                 limit = P.LIMIT_K - (P.RAIN_K if wi in (P.RAIN, P.STORM) else 0)
                 plimit = P.PAN_LIMIT_K - (P.RAIN_K if wi in (P.RAIN, P.STORM) else 0)
                 slots = [tab[e['fx']][1] & 7 for e in picks]
-                ok = (got == want and sum(e['cost'] for e in picks) <= limit
+                ok = (got == want and not (orig == 9 and not w and wi in P.WET_ONLY) and sum(e['cost'] for e in picks) <= limit
                       and sum(P.pan_k(e['fx']) for e in picks if e['cost']) <= plimit   # whole on a pan
                       and len({tab[e['fx']][2] for e in picks}) == len(picks)
                       and sum(s < 2 for s in slots) <= 1 and slots.count(2) <= 2

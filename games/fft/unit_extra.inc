@@ -23,13 +23,22 @@ static void unit_extra(void)
     for(i=p[0];i;i--)st.reward_base+=party_level(party_top());
     for(i=0;i<NUNIT;i++,row+=UNIT_EXTRA){
         Unit *u=&st.unit[i];
+        const u8 *lists=b;
+        if(ROAD_BATTLE){                 // a drawn unit's are its record's (field_battle.inc), its lists behind the block's
+            const u8 *head=FIELD_HEAD,*q=FIELD_POOL(head);
+            if(i>=FIELD_SLOTS)break;
+            if(!u->hp||unit_monster(u))continue;
+            for(k=head[1];k&&(q[1]!=u->job||q[8]!=u->x||q[9]!=u->z);k--)q+=FIELD_RECORD;
+            if(!k)continue;
+            row=q+sizeof(UnitDef)+2;lists=b+((NUNIT*UNIT_EXTRA+4)&~1)-2;
+        }
         if(row[0]&UX_IMMORTAL)u->status_flags|=STATUS_IMMORTAL;
         if(row[0]&UX_FOCUS)W->ai_orders[i]=(u8)((row[1]+1)|(row[0]&UX_FIRST?AI_ORDER_FIRST:0));
         if(W->guest_key[i]&&battle_save.view&&save_guest_find(battle_save.view,W->guest_key[i])<GUEST_MAX)continue;
         if(row[2]){st.support[i]=(u16)(0x1C5+row[2]);u->defend=st.support[i]==CD(DEFEND_ID);}
         if(row[3])st.movement[i]=row[3];
         if(!row[4])continue;
-        p=b+((u16)row[4]<<1);
+        p=lists+((u16)row[4]<<1);
         k=*p++;                          // the secondary command, and what its job learned
         if(k){
             const u8 *c=p+(u16)(((u32)k*rand15()>>15)<<1);u16 jp=(u16)(100+50*c[1]+((100UL*rand15())>>15));

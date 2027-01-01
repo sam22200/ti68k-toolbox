@@ -6,7 +6,6 @@
 // Required levels follow Charge's labels in FCJ's battle section (one byte per item).
 #ifndef FFT_EQUIP_BREAK_INC
 #define FFT_EQUIP_BREAK_INC
-#define ITEM_LEVEL(i) (charge_ticks[28+(i)])
 static u8 equip_break_slot(const Unit *u,AbId ab)
 {
     u8 r=u->eq[EQ_WEAPON],l=u->eq[EQ_SHIELD],shield=l!=255&&!items[l].wp;

@@ -3,6 +3,9 @@
 #define FFT_JUMP_RULES_H
 enum { JUMP_FIRST=394, JUMP_END=406, JUMP_FORMULA=100 };
 static inline u8 jump_ability(AbId ab){return (u16)(ab-JUMP_FIRST)<12;}
+// Jump and Charge fall on a tile, so an empty one may be aimed at too: their order then names
+// nobody (t 255), the tile is the cursor's.
+static inline u8 falls_on_tile(AbId ab){return ab<512&&(jump_ability(ab)||(abilities[ab].flags&AF_CHARGE));}
 static inline u8 unit_airborne(const Unit *u){return u->status_flags&STATUS_AIRBORNE;}
 #if MOD_CORE
 static u16 jump_limits(u8 who)

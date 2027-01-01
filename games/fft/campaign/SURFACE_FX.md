@@ -276,7 +276,8 @@ rules read, stays the scenario's: the draw is the picture only.
   weather drawn, never a subtle one. ~330 bytes a map.
 - **The draw** (`surface_pick.inc surf_pick`, cold, once per battle): xorshift16 seeded
   by the calculator's clock (`rt_seed`, read and not advanced: the rules' rolls are
-  unchanged) or by a fixed design; the weather (the option, the scenario's rain, else
+  unchanged) or by a fixed design; the weather (the option, the scenario's rain or, on a random
+  battle, the season's: `calendar_weather`, 9 = dry, no wet weather drawn; else
   one the candidates have an explicit effect for), then one to four effects: the first
   shows the weather, one water layer, two water points, one ground / sky / wall effect,
   one per variant group, no pair the TI cannot run, the total under 96k (90k when it

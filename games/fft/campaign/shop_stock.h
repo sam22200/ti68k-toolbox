@@ -13,8 +13,9 @@
 #define FSH_TIERFLAG (FSH_TOWN + 43U)
 #define FSH_PLACE (FSH_TIERFLAG + 16U)
 #define FSH_OFFICE (FSH_PLACE + 43U)
-#define FSH_ROLL 1938U               // a road's random battle: place, road, chance %, 0, u16 door
-#define FSH_ROLLS 5U
+#define FSH_ROLL 1938U               // a road's random battle: place, road, chance %, since, u16 door;
+                                     // since: 0, or the stock level from which one in three is door + 10
+#define FSH_ROLLS 10U
 #define FSH_BYTES (FSH_ROLL + 6U * FSH_ROLLS)
 // Story variable 0x6f: the highest stock tier whose story flag (+1) is set; 0 a flag opens
 // from the start, 255 never in this build. world_shop_build_item_list sells an item only

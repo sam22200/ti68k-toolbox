@@ -200,6 +200,7 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
 #define MOD_COUNT 36
 #define AI_BAD (-0x7FFF)
 // The units' extra records (unit_extra.inc, field_battle.inc; PARTY bit 16)
+#define FIELD_GEAR_DRAWN 0xFE                // UnitDef.eq: an item drawn at the unit's level (field_gear)
 #define UNIT_EXTRA 5                     // bytes a unit: flags, who it looks for, support, movement, lists
 enum { UX_IMMORTAL=1, UX_PARTY_LEVEL=2, UX_FOCUS=4, UX_FIRST=8 };
 #define UNIT_EXTRAS (cdesc+CD(UNIT_REWARDS)+2*NUNIT)
@@ -209,6 +210,11 @@ enum { UX_IMMORTAL=1, UX_PARTY_LEVEL=2, UX_FOCUS=4, UX_FIRST=8 };
 // of 128; whether one of them gives HP.
 typedef struct { s16 now,wake;u8 silence,mp,evade,low,high,help,heals,pad; } AiUnit;
 #define AI_ORDER_FIRST 16                      // W->ai_orders: the unit looked for (index + 1) is struck first
+#define AI_ORDER_ALLY 32                       // Auto-battle's own: Protect allies, that unit cared for first;
+#define AI_ORDER_SAVE 64                       // Save fading life, the ally in need;
+#define AI_ORDER_FLEE 128                      // Run like a rabbit
+#define AI_MEMO_KEPT 128                       // W->ai_memo: what the unit prepares is kept (ai_keep.inc);
+                                               // bits 0-3, the map's traps already sprung
 #define AI_WORN 51                             // the AI's worth of one item worn (battle_ai_simulate_action_and_score)
 #ifdef FFT_MODULE
 #define MOD_CORE 0
@@ -262,6 +268,7 @@ extern const Item *items;                     // every chapter's, by FFT item id
 extern const char *job_names;                 // 14 bytes a job (ffcj)
 extern const u8 *job_sets;                    // a job's skill set, FFT id (ffcj)
 extern const u8 *common, *charge_ticks;
+#define ITEM_LEVEL(i) (charge_ticks[28+(i)])     // an item's required level, behind Charge's counts (common_tables.py)
 #define JOB_NAME(j) (job_names + 14 * (j))
 extern const Ability *abilities;
 extern const UnitDef *unit_defs;
@@ -466,7 +473,7 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 // shown, a target to pick; M_ACT: the attack or the ability played; M_ACTS: Act's list (Attack,
 // the skill set); M_SKILLS: the abilities the unit knows; M_PICK: a crystal or a chest picked
 // up; M_END: the battle over, its results; M_ORDER: the turn order ([APPS]); M_QUIT: "Quit?";
-// M_AUTO: Manual / This unit / All allies, reusing the ordinary AI;
+// M_AUTO: Manual / This unit / All allies and the four orders, reusing the ordinary AI;
 // M_CLOCK: no ready actor yet; resume the bounded clock on the next update
 enum { M_BROWSE, M_TARGET, M_WALK, M_MENU, M_FACE, M_STATUS, M_AIM, M_ACT, M_ACTS, M_SKILLS, M_PICK, M_END,
        M_ORDER, M_QUIT, M_AUTO, M_CAST_RANGE, M_AREA, M_CLOCK, M_EQUIP };

@@ -284,6 +284,13 @@ static u16 vplane;                      // bytes of one plane of the unpacked ra
 #define SKILL_ROWS ((WIN_ROWS - 15) / 6) // framed action lists fit five rows, then scroll
 #define SKILL_TOP (st.skill < SKILL_ROWS ? 0 : st.skill - SKILL_ROWS + 1)
 #ifdef FFT_CHAPTER
+#define AUTO_N 7                        // Auto-battle: the three controls, then the source's four orders
+#else
+#define AUTO_N 3
+#endif
+#define AUTO_PICK 8                     // st.sub | AUTO_PICK: the order's unit is being chosen on the map
+#define AUTO_TOP (st.sub < SKILL_ROWS ? 0 : st.sub - SKILL_ROWS + 1)
+#ifdef FFT_CHAPTER
 #include "mime_state.h"
 #endif
 // Part of Work's layout, so a module and the core must agree on them whether or not
@@ -681,6 +688,7 @@ typedef struct {
     // Cold persistence belongs last: preserve measured renderer/cache field offsets.
     u8 permanent_base[UNIT_CAPACITY][2]; // initial Brave/Faith, retained through battle effects
     u8 move_post,move_owner,trap_message; // committed movement's resumable cold settlement
+    u8 ai_memo;                         // AI_MEMO_KEPT | the traps the AI knows (traps.inc)
     const u8 *goal;                     // cold FGO1 route entry, borrowed from archive
     u16 guest_key[FFT_CORE_UNIT_MAX];    // stable IDs; encounter slots are transient
     // The surface effects shown (written by MOD_SURF when its set installs, surface.inc
@@ -790,7 +798,14 @@ static ModCtx *mod_context(u8 id);
 #include "campaign/flow.h"
 #define STAGED (flow_bank&&CD(PARTY)&4)   // the player deploys, beats around the battle (flow.h Q_STAGED)
 #define ROAD_BATTLE (CD(PARTY)&8)               // a random battle of the world map (field_battle.inc field_draw)
-enum { FIELD_SLOTS = 6, FIELD_RECORD = 30 };
+enum { FIELD_MAX = 7, FIELD_RECORD = 36 };      // a field's tiles at most; its own count is the player's first slot
+#define FIELD_SLOTS U_RAMZA
+// The weather the picture is held to: the scenario's; on a field the calendar's, 9 when it is dry
+// (the draw then takes neither rain, storm nor snow: surface_pick.inc).
+#define SKY_WEATHER() ((u8)(ROAD_BATTLE?(st.weather>1?st.weather:9):CD(SOURCE_MAP)>>8))
+#define FIELD_HEAD ((const u8 *)&unit_defs[NUNIT])
+#define FIELD_PAIRS(h) ((h)+2+(((h)[0]+1)&~1))
+#define FIELD_POOL(h) (FIELD_PAIRS(h)+(h)[0]*(2*FIELD_SLOTS))
 #include "funds.inc"
 #endif
 #if defined(FFT_CHAPTER) && MOD_CORE
@@ -1256,7 +1271,9 @@ u16 mod_entry(u8 op,u8 a)
 #if !MOD_CORE
 #include "ai_usable.inc"
 #include "ai_profile.inc"
-u16 mod_entry(u8 op,u8 a){(void)a;if(op==3){ai_profiles();return 0;}return op==2?weapon_panel_ai():area_ai_prepare();}
+#include "ai_clock.h"
+#include "ai_keep.inc"
+u16 mod_entry(u8 op,u8 a){(void)a;if(op==3){ai_profiles();ai_keep(st.act);return 0;}return op==2?weapon_panel_ai():area_ai_prepare();}
 #endif
 #endif
 #if MOD_PART(MOD_AREA_AI)
@@ -1265,6 +1282,14 @@ u16 mod_entry(u8 op,u8 a){(void)a;if(op==3){ai_profiles();return 0;}return op==2
 u16 mod_entry(u8 op,u8 a){(void)op;(void)a;return area_ai_step();}
 #endif
 #endif
+#endif
+#if defined(FFT_CHAPTER) && MOD_CORE
+// Whom the spell unit a prepares would reach now, for AI_PREP's ai_keep.
+static u16 ai_kept_area(u8 a)
+{
+    u8 k=st.pending[a].state;
+    return k==DEFER_CAST_TILE||k==DEFER_CAST_UNIT?(u16)cast_targets(a,st.pending[a].tile,st.pending[a].ability,k==DEFER_CAST_UNIT):0;
+}
 #endif
 #if defined(FFT_CHAPTER) && MOD_PART(MOD_AREA_UI)
 #if MOD_CORE
@@ -4100,6 +4125,7 @@ static u8 ai_ability_go(u8 a, s16 *work)
 #if MOD_PART(MOD_AI_SETUP)
 #if MOD_CORE
 #include "ai_profile.inc"
+#include "ai_keep.inc"
 #endif
 #include "ai_peril.inc"
 #endif
@@ -4113,7 +4139,9 @@ static void ai_setup(u8 a, u8 acted)
 {
 #ifdef FFT_CHAPTER
     u8 ord=W->ai_orders[a],two,clock_i;
-    for(clock_i=0;clock_i<NUNIT;clock_i++){W->ai_turn_ticks[clock_i]=ai_ticks(&st.unit[clock_i]);}
+    for(clock_i=0;clock_i<NUNIT;clock_i++){const Unit *d=&st.unit[clock_i];
+        W->ai_turn_ticks[clock_i]=d->hp||d->dc||!d->sp||d->team==TEAM_GUEST||(d->status_flags&STATUS_IMMORTAL)?ai_ticks(d)
+            :(u16)((u16)(99-d->ct+d->sp)/d->sp);}       // KO, its counter over: a crystal or a chest then
 #endif
     Unit *u = &st.unit[a];
     AbId ab;
@@ -4126,7 +4154,7 @@ static void ai_setup(u8 a, u8 acted)
     W->ai_weapon = WEAPON_REACH(u);
 #endif
 #ifdef FFT_CHAPTER
-    acted|=!unit_can_act(u);
+    acted|=!unit_can_act(u)||(W->ai_memo&AI_MEMO_KEPT);
     // Source battle_ai_choose_status_action: a Chicken only flees, a Berserk
     // unit only Attacks (its nearest enemy: ai_ability), Confusion draws.
     ctl=core_status_current(&u->statuses,2);
@@ -4169,13 +4197,22 @@ static void ai_setup(u8 a, u8 acted)
     memset(W->ai_m, 0, MAP_N);
     if (!st.moved
 #ifdef FFT_CHAPTER
-        && unit_can_move(u)
+        && unit_can_move(u) && !(W->ai_memo&AI_MEMO_KEPT && st.pending[a].state==DEFER_CHARGING)
 #endif
     ) {
         bfs(a, RT_NULL);
-        for (c = 0; c < MAP_N; c++) W->ai_m[c] = st.reach[c] != 0xFF && map_tiles[c].walk == 1;
+        for (c = 0; c < MAP_N; c++) W->ai_m[c] = st.reach[c] != 0xFF && map_tiles[c].walk == 1 && !(W->hw[c] & 64);
         for (i = 0; i < NUNIT; i++)
             if (!DC_OBJ(st.unit[i].dc)) W->ai_m[UNIT_CELL(&st.unit[i])] = 0;
+#ifdef FFT_CHAPTER
+        // (battle_ai_set_movement_panel_data: Confusion and Berserk walk on a known trap)
+        if(!(ctl&8)&&!(core_status_current(&u->statuses,1)&16)){
+            const u8 *row=cj_section(common,CJ_BATTLE)+CJ_DISCOVERY+96+((u16)CD(SOURCE_MAP)<<4);
+            for(i=0;i<4;i++,row+=4)if(W->ai_memo&(1<<i)){
+                c=node_at(row[0]>>4,row[0]&15,row[1]>>7);if(c<MAP_N)W->ai_m[c]=0;
+            }
+        }
+#endif
     }
     W->ai_m[me] = 1;
     for (i = 0; i < NUNIT; i++) {               // the enemies acting before its next turn
@@ -4210,16 +4247,20 @@ static void ai_setup(u8 a, u8 acted)
     for (c = 0; c < MAP_N; c++)                 // FFT's tile priority, then the danger
         W->ai_key[c] = (s16)((s16)-W->ai_gain[c] * 128 + W->ai_prox[c]);   // (under 128)
     // the focus, the steps from it (spread over the next frames)
+#ifdef FFT_CHAPTER
+    if((ord&AI_ORDER_FLEE)&&!(ctl&8))W->ai_retreat=1;
+#endif
     W->ai_self = W->ai_retreat;
 #ifdef FFT_CHAPTER
-    // ENTD's order: that unit as long as it stands. A team's healer: the ally in need, before anything.
-    if(ord){
+    // An order (ENTD's or Auto-battle's): that unit as long as it stands. A team's healer, and who
+    // saves fading lives: the ally in need, before anything.
+    if(ord&15){
         const Unit *o=&st.unit[i=(u8)((ord&15)-1)];
-        if(W->ai_retreat||(ctl&8)||!o->hp||!unit_on_field(o)||unit_petrified(o)||unit_hidden_enemy(u,o))ord=0;
-        else{W->ai_focus=i;if((ord&AI_ORDER_FIRST)&&blue(o)!=blue(u))W->ai_self=2;}
+        if(W->ai_retreat||(ctl&8)||!o->hp||!unit_on_field(o)||unit_petrified(o)||unit_hidden_enemy(u,o))ord=(u8)((ord&AI_ORDER_ALLY)<<1);   // (Save fading life)
+        else{W->ai_focus=i;if((ord&AI_ORDER_ALLY)||((ord&AI_ORDER_FIRST)&&blue(o)!=blue(u)))W->ai_self=2;}
     }
-    if(ord);
-    else if(!W->ai_retreat&&!ctl&&u->team==TEAM_ENEMY&&n&&ai_supports(a)){
+    if(ord&15);
+    else if(!W->ai_retreat&&!ctl&&n&&((ord&AI_ORDER_SAVE)||(u->team==TEAM_ENEMY&&ai_supports(a)))){
         W->ai_focus=ai_peril(a,&k);if(k)W->ai_self=2;
     }
     else
@@ -4319,6 +4360,7 @@ static void ai_choose(u8 a)
         st.ai_ab = u->defend && !st.acted
 #ifdef FFT_CHAPTER
             && unit_can_act(u) && !(u->status_flags & STATUS_NO_CONTROL) && st.pending[a].state!=DEFER_PERFORMING
+            && !(W->ai_memo&AI_MEMO_KEPT)
 #endif
             ? ABIL_DEFEND : AI_NONE;
         st.ai_o = W->ai_c0; st.ai_tgt = W->ai_c0;
@@ -4360,7 +4402,7 @@ static u8 ai_think(void)
         if(!movement_poll(a))return 0;
 #endif
 #ifdef FFT_CHAPTER
-        ai_profiles();
+        ai_profiles();W->ab_done=ai_kept_area(a);ai_keep(a);
 #endif
         ai_setup(a, st.acted);
         W->ai_k = 1;
@@ -4756,7 +4798,7 @@ static u8 mod_ready(void)
 
 static u8 ai_think(void)
 {
-    if(W->ai_k==0){if(!movement_poll(st.act))return 0;mod_call(MOD_AI_PREP,3,0);mod_call(MOD_AI_SETUP,0,0);}
+    if(W->ai_k==0){if(!movement_poll(st.act))return 0;W->ab_done=ai_kept_area(st.act);mod_call(MOD_AI_PREP,3,0);mod_call(MOD_AI_SETUP,0,0);}
     else if(W->ai_k==1){if(spread_go(AI_SPREAD))W->ai_k=2;}
     else if(W->ai_k==2){if(W->ai_weapon_left){
         u8 geometry=W->ai_weapon_left==512,panels=geometry&&W->ai_panel_left;
@@ -6763,11 +6805,12 @@ static u8 aim(AbId ab)
 #include "job_bodies.inc"
 #include "unit_traits.inc"
 #include "unit_extra.inc"
+static u8 calendar_weather(void);              // field_battle.inc
 static u8 objective_bind(void)
 {
     u8 ok=guest_load((u8)(chapter_now-1));
     if(ok&2)guests_restore();
-    unit_extra();job_bodies();battle_traits();
+    st.weather=calendar_weather();unit_extra();job_bodies();battle_traits();
     if(ok)ok=objective_load((u8)(chapter_now-1));
     if(!ok){W=RT_NULL;igfx=RT_NULL;return 0;}
     return 1;
@@ -6794,7 +6837,7 @@ void game_scenario(u16 n)
 {
     u8 bag_i;
 #ifdef FFT_CHAPTER
-    if(W){memset(&W->mime,0,sizeof W->mime);W->move_post=W->move_owner=W->trap_message=0;}
+    if(W){memset(&W->mime,0,sizeof W->mime);W->move_post=W->move_owner=W->trap_message=W->ai_memo=0;}
     u8 manual;
     u8 c = (u8)(n < 100 ? FFT_DEFAULT_CHAPTER : n / 100 - 1);   // the chapter, then its door
     n %= 100;
@@ -7082,6 +7125,14 @@ static void auto_control(u8 choice)
     } else if (choice==2) {
         for (i=0;i<NUNIT;i++) if (st.unit[i].team==TEAM_PLAYER) st.auto_units|=(u16)(1U<<i);
     } else st.auto_units|=(u16)(1U<<st.act);
+#ifdef FFT_CHAPTER
+    if(choice){
+        u8 *o=W->ai_orders;
+        for(i=0;i<NUNIT;i++)if(st.unit[i].team==TEAM_PLAYER&&(choice==2||i==st.act))
+            o[i]=choice<3?0:choice==5?AI_ORDER_SAVE:choice==6?AI_ORDER_FLEE
+                :(u8)(unit_at_cell(CURSOR_CELL)|(choice==(AUTO_PICK|4)?AI_ORDER_ALLY:AI_ORDER_FIRST));
+    }
+#endif
     st.ai=choice ? AI_THINK:AI_OFF; st.ai_t=0;
     W->ai_k=W->frz=W->frz_n=W->hold=0; W->frz_h=0;
     if (choice) st.mode=M_BROWSE;
@@ -7623,6 +7674,10 @@ static u8 update(u8 fast)
                     if (st.reach[c] == 1 && o && aim_ok(o - 1)) {
                         st.acted = 1;
                         if (st.abil == NO_ABIL) attack(st.act, o - 1); else skill(st.act, o - 1, st.abil);
+#ifdef FFT_CHAPTER
+                    } else if (st.reach[c] == 1 && falls_on_tile(st.abil)) {
+                        st.acted = 1; skill(st.act, 255, st.abil);
+#endif
                     } else st.deny = DENY_FRAMES;
                 } else if (o) {                    // a unit's numbers
                     st.mode = M_STATUS; W->status_i = 0; st.page = 0; st.sel = o - 1; st.back = M_BROWSE;
@@ -8332,7 +8387,7 @@ static void draw_hud(void)
     o = unit_at_cell(CURSOR_CELL);
     pk[0] = hidden ? 0 : st.mode == M_ACT ? st.atk + 1 : st.act + 1;
     pk[1] = hidden ? 0 : st.mode == M_ACT ? (st.tgt != st.atk ? st.tgt + 1 : 0)
-        : o && o - 1 != st.act && (st.mode == M_AIM || st.mode==M_CAST_RANGE || st.mode == M_BROWSE || st.mode==M_CLOCK || st.mode == M_TARGET) ? o : 0;
+        : o && o - 1 != st.act && (st.mode == M_AIM || st.mode==M_CAST_RANGE || st.mode == M_BROWSE || st.mode==M_CLOCK || st.mode == M_TARGET || st.mode == M_AUTO) ? o : 0;
     // The player looking around the map on their own turn: the acting unit's plate goes, the
     // plate of the unit under the cursor (itself included) stays (3DS f92ca831).
     if (st.mode == M_BROWSE && !st.ai) { pk[1] = hidden ? 0 : o; pk[0] = 0; }
@@ -8341,9 +8396,10 @@ static void draw_hud(void)
 #ifdef FFT_CHAPTER
     if (st.status_info & ORDER_AREA && k[0] == M_ORDER) k[0] = 0;   // [diamond] held: the target
 #endif                                                               // in view (turn_order.inc)
+    if (k[0] == M_AUTO && st.sub & AUTO_PICK) k[0] = 0;
     if (pre) k[0] = M_MENU;
     k[1] = k[0] == M_MENU ? (u8)(pre | st.moved | st.acted << 1) : k[0] == M_ACTS ? known(st.act, 0) == NO_ABIL
-        : k[0] == M_PICK ? st.pick : k[0] == M_ORDER ? W->win_k[1] : k[0] == M_SKILLS ? SKILL_TOP : 0;
+        : k[0] == M_PICK ? st.pick : k[0] == M_ORDER ? W->win_k[1] : k[0] == M_SKILLS ? SKILL_TOP : k[0] == M_AUTO ? AUTO_TOP : 0;
 #ifdef FFT_CHAPTER
     // The two commands list different abilities under the same mode, scroll and unit, so the
     // cached window has to tell them apart: the Secondary rides the key's top bit.
@@ -8460,7 +8516,7 @@ static const u8 forecast_mask[11] = { 0x0F, 0x07, 0x03, 0x81, 0xC0, 0xE0, 0xC0, 
         window_blit(y);note=window_note();
 #endif
         if (k[0] == M_MENU || k[0] == M_AUTO || k[0] == M_ACTS || k[0] == M_SKILLS || k[0] == M_QUIT || k[0] == M_ORDER) {
-            u8 e = k[0] == M_MENU ? st.menu : k[0] == M_ACTS || k[0] == M_AUTO ? st.sub : k[0] == M_SKILLS ? st.skill - W->win_k[1]
+            u8 e = k[0] == M_MENU ? st.menu : k[0] == M_ACTS ? st.sub : k[0] == M_AUTO ? st.sub - W->win_k[1] : k[0] == M_SKILLS ? st.skill - W->win_k[1]
                 : k[0] == M_ORDER ? (u8)(st.status_row - (u8)W->win_k[1]) : st.quit + 1;
 #ifdef FFT_CHOICE_LEGACY_WIDTH
             draw_hand(80,y+7+6*e); // historical visual control only

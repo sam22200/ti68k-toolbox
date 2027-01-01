@@ -153,10 +153,25 @@ cold load: in PARTY it cost every battle ~500 bytes of zone) draws who is there 
 - the deployment cannot be left, and there are no trophies: the gil is 100 x the levels of the enemies that were
   there. One left out by its draw has level 0 and pays nothing.
 
+**Every field of Chapter I, and the later groups (2027-01-01).** The roads come from `encounters.json`, the
+rest from the disc: Fovoham (roads 5, 6; band 15, prefix `3`, two views), Zeklaus (10; band 23, prefix `0`), Lenalia
+(4, 5; band 24, prefix `w`). A road's second group has the first's door + 10; `FSH_ROLL`'s fourth byte is
+the stock level from which it is met one time in three (0: none):
+
+| Field | Doors | Second group from stock level |
+|---|---|---|
+| Mandalia | 1101, 1102, 1103 | 1111 and 1113 from 4 |
+| Sweegy | 1301, 1302 | 1312 from 4 |
+| Fovoham | 1501, 1502 | 1511 from 5 |
+| Zeklaus | 2301 | 2311 from 1 |
+| Lenalia | 2401, 2402 | 2411 and 2412 from 5 |
+
+Seven tiles at most (`FIELD_MAX`). People among the monsters, their gear, the weather: `ORIGINAL_RULES.md`.
+
 **Sweegy Woods (2026-12-26)**: map 74, 30 % on its two roads (the disc has no third): 11, to Dorter, ENTD 0x19, door 1301;
 12, to Gariland, ENTD 0x1D, door 1302. Same code, band 13, prefix `x`.
 
-Check: `check_road_battle.py` (5 s: 400 draws a road, presence, levels, the gil), `make map-test` (the chance), and
+Check: `check_road_battle.py` (20 s: 200 draws a door, presence, levels, gear, the gil, the weather by season), `make map-test` (the chance), and
 `tools/ti3ds/test/check_audio.py --story` plays one on the calculator.
 
 **The encounter's effect on the map** (`wldcore_menu_step_event_transition_level`, mode 0, sound 0x6C): the music fades,

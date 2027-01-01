@@ -108,6 +108,27 @@ int main(void)
         assert(met > went * 25 / 100 && met < went * 38 / 100);
         printf("Mandalia: %u battles met in %u arrivals\n", met, went);
     }
+    // From the shops' fourth stock level (Lenalia won: flags 7, 14, 22) a road's second formation, its door
+    // + 10, is one battle in three; Mandalia's road 2 has none, and none before that level.
+    {
+        static const u8 flag[3] = {7, 14, 22};
+        Save kept = save;
+        u16 n, first[4] = {0}, second[4] = {0}; u8 late, r, at = wm.at;
+        wm.at = 24;
+        for (late = 0; late < 2; late++) {
+            for (n = 0; n < 3; n++) save.flags[(flag[n] - 1) >> 3] |= (u8)(1U << ((flag[n] - 1) & 7));
+            if (!late) save.flags[21 >> 3] &= (u8)~(1U << (21 & 7));
+            assert(shop_stock_level(shop + FSH_TIERFLAG, save.flags) == 3 + late);
+            for (r = 1; r < 4; r++) for (n = 0; n < 3000; n++) {
+                u16 d = road_encounter(r);
+                assert(!d || d == 1100 + r || (late && r != 2 && d == 1110 + r));
+                if (late && d) { if (d > 1110) second[r]++; else first[r]++; }
+            }
+        }
+        for (r = 1; r < 4; r++) assert(first[r] + second[r] > 800 && first[r] + second[r] < 1060);
+        for (r = 1; r < 4; r += 2) assert(second[r] * 3 > (first[r] + second[r]) * 8 / 10 && second[r] * 3 < (first[r] + second[r]) * 12 / 10);
+        wm.at = at; save = kept;
+    }
     // Sweegy Woods: shown once the citadel of Igros is over, its battle on arriving there
     assert(!shown(26)); fresh.flags[0] |= 64; fresh.loc = 7; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 6 && shown(26));
@@ -160,7 +181,13 @@ int main(void)
     assert(!shown(25) && shown(29)); fresh.flags[2] = 63; fresh.loc = 7; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 6 && shown(25) && shown(29));
     point_at(25); assert(sw_step(K_ENTER) && wm.moving);
-    for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
+    for (f = 0; f < 900 && wm.moving && sw_step(0); f++);
+    if (wm.at == 29) {                           // a random battle on the way, at Lenalia: then on to Fovoham
+        assert(enc_door == 2401 || enc_door == 2411 || enc_door == 2402 || enc_door == 2412);
+        fresh.loc = 30; use_save(&fresh); sw_init(0); assert(sw_step(0) && wm.at == 29);
+        point_at(25); assert(sw_step(K_ENTER) && wm.moving);
+        for (f = 0; f < 900 && wm.moving && sw_step(0); f++);
+    }
     assert(!wm.moving && wm.at == 25 && save.loc == 26 && wm.result == 25523 && !enc_door);
     // Fort Zeakden, by Fovoham Plains: shown once the Windmill's room (event 04C) is over, its own scene on arriving
     assert(!shown(15)); fresh.flags[1] = 255; fresh.loc = 26; use_save(&fresh);
@@ -431,8 +458,9 @@ int main(void)
     assert(sw_step(K_ENTER) && wm.screen == SC_TOWN);         // Buy / Sell / Leave store
     assert(sw_step(0) && sw_step(K_ESC) && wm.screen == SC_MAP);
     game_scenario(0);
-    // Mandalia and Sweegy have the disc's battles, none by their place; the doors of the others' formations.
-    wm.at = 24; assert(place_rolls(24) && !encounter()); wm.at = 26; assert(place_rolls(26) && !encounter()); assert(!place_rolls(25));
+    // The five fields have the disc's battles, none by their place; the others' formations by their door.
+    { static const u8 fields[5] = {24, 25, 26, 28, 29}; u8 i; for (i = 0; i < 5; i++) { wm.at = fields[i]; assert(place_rolls(wm.at) && !encounter()); } }
+    assert(!place_rolls(27));
     remove("ffsave.sav");
     puts("World map: shown locations, routes, travel to Mandalia, its field battle, the save, menus, a battle door,\n           every town's stock from the disc, Gariland's shop (10 items, buying\n           by quantity, selling back) and its Soldier Office");
     return 0;

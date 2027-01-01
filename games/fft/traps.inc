@@ -43,6 +43,7 @@ static u8 trap_apply(u8 who,u8 map)
     const u8 *row;Unit *u=&st.unit[who];u8 i,trap;
     row=move_find_row(who,map,&i);if(!row)return 0;
     trap=core_trap_id(row[1]);if(trap==TRAP_NONE)return 0;
+    W->ai_memo|=(u8)(1<<i);                       // nobody the AI plays stops there again
     if(trap==TRAP_DEGENERATOR)trap_level_down(who);
     else if(trap==TRAP_STEEL_NEEDLE)trap_needle(who);
     else{

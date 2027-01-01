@@ -159,19 +159,10 @@
   }
  ],
  "fields": [
-  {
-   "name": "Mandalia Plains",
-   "route": "e",
-   "map_route": "d",
-   "location": 25,
-   "doors": [1101, 1102, 1103]
-  },
-  {
-   "name": "Sweegy Woods",
-   "route": "x",
-   "map_route": "k",
-   "location": 27,
-   "doors": [1301, 1302]
-  }
+  {"name": "Mandalia Plains", "route": "e", "map_route": "d", "location": 25, "band": 11, "roads": [1, 2, 3]},
+  {"name": "Sweegy Woods", "route": "x", "map_route": "k", "location": 27, "band": 13, "roads": [11, 12]},
+  {"name": "Fovoham Plains", "route": "3", "map_route": "h", "location": 26, "band": 15, "roads": [5, 6]},
+  {"name": "Zeklaus Desert", "route": "0", "map_route": "j", "location": 29, "band": 23, "roads": [10]},
+  {"name": "Lenalia Plateau", "route": "w", "map_route": "v", "location": 30, "band": 24, "roads": [4, 5]}
  ]
 }

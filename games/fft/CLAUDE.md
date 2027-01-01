@@ -43,6 +43,8 @@ first heading is its entry here, so make it say what the file is for.
 
 ## Skills
 
+- [fft-abilities](../../.claude/skills/fft-abilities/SKILL.md) -- FFT techniques: what the core plays, what is left
+  - [missing.md](../../.claude/skills/fft-abilities/references/missing.md) -- Techniques the core does not play yet
 - [fft-assets](../../.claude/skills/fft-assets/SKILL.md) -- FFT assets: where they are, how to convert them
   - [disc-map.md](../../.claude/skills/fft-assets/references/disc-map.md) -- The FFT disc, file by file
   - [effect-catalog.md](../../.claude/skills/fft-assets/references/effect-catalog.md) -- The disc's effects: which are pictures and which are generators
@@ -60,6 +62,8 @@ first heading is its entry here, so make it say what the file is for.
   - [water-and-falls.md](../../.claude/skills/fft-map-extraction/references/water-and-falls.md) -- Water, still or falling: detecting it on a map and the approved looks
   - [weather.md](../../.claude/skills/fft-map-extraction/references/weather.md) -- Weather and ambient effects: what is already coded, and where
 - [fft-monsters](../../.claude/skills/fft-monsters/SKILL.md) -- FFT monsters: sizes, cost, and how to keep them fast
+- [fft-next-chapters](../../.claude/skills/fft-next-chapters/SKILL.md) -- FFT: what Chapters II to IV still need
+  - [battles.md](../../.claude/skills/fft-next-chapters/references/battles.md) -- Chapters II to IV, battle by battle
 - [fft-recruits](../../.claude/skills/fft-recruits/SKILL.md) -- FFT recruits: who joins, when, and whether the game asks
 - [fft-scenes](../../.claude/skills/fft-scenes/SKILL.md) -- FFT story scenes
   - [column-storage.md](../../.claude/skills/fft-scenes/references/column-storage.md) -- Pictures stored by columns (scenes and battle views, 2026-12-23)

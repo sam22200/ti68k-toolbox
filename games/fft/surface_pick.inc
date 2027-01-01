@@ -189,10 +189,10 @@ static u8 surf_choose(const u8 *b, const u8 *cand, u8 nc, const u8 *pk, u8 np, c
 static void surf_pick(const u8 *b, u8 wopt, u8 scroll, u16 seed, u8 original, u8 mopt, SurfPick *o,
                       const SurfPickRam *ram)
 {
-    u8 ne = SP_N(b), i, k, w = 0xFF, wbit, limit, n, total = 0, np = 0, used[6], sub, night, leaves;
+    u8 ne = SP_N(b), i, k, w = 0xFF, wbit, limit, n, total = 0, np = 0, used[6], sub, night, leaves, dry = original == 9;
     u8 cand[sizeof SURF_PICK_W], nc = 0, pk[SURF_MAX];
     memset(used, 0, sizeof used);
-    if (wopt) original = 0;              // a forced weather replaces the scenario's (rain.inc, 66b)
+    if (wopt || dry) original = 0;              // a forced weather replaces the scenario's (rain.inc, 66b)
     else if (original >= 2) wopt = (u8)(1 + (original == 2 ? SURF_RAIN : SURF_STORM));   // ...which is one
     if (ne > sizeof SURF_PICK_W) ne = sizeof SURF_PICK_W;
     surf_rx = seed ? seed : 1;
@@ -222,7 +222,7 @@ static void surf_pick(const u8 *b, u8 wopt, u8 scroll, u16 seed, u8 original, u8
                 }
             }
         }
-        if (nw && !surf_rnd(SURF_WET_IN)) w = wets[surf_rnd(nw)];
+        if (nw && !dry && !surf_rnd(SURF_WET_IN)) w = wets[surf_rnd(nw)];
         else if (nh) w = have[surf_rnd(nh)];
     }
     wbit = w < SURF_NWEATHER ? (u8)(1 << w) : 0;

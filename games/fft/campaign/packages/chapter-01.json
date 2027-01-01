@@ -92,6 +92,18 @@
     {
       "band": 22,
       "prefix": "2"
+    },
+    {
+      "band": 15,
+      "prefix": "3"
+    },
+    {
+      "band": 23,
+      "prefix": "0"
+    },
+    {
+      "band": 24,
+      "prefix": "w"
     }
   ],
   "persistent_guests": [
@@ -553,6 +565,25 @@
     "ffva",
     "ffvi",
     "ffvd",
+    "ff3v2",
+    "ff3v3",
+    "ff3a",
+    "ff3i",
+    "ff3d",
+    "ff0v0",
+    "ff0v1",
+    "ff0v2",
+    "ff0v3",
+    "ff0a",
+    "ff0i",
+    "ff0d",
+    "ffwv0",
+    "ffwv1",
+    "ffwv2",
+    "ffwv3",
+    "ffwa",
+    "ffwi",
+    "ffwd",
     "ff1v0",
     "ff1v1",
     "ff1v2",

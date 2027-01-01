@@ -20,7 +20,7 @@ static void selectors(void)
     Unit units[NUNIT]; u32 seed; u8 i, n, act;
     sw_init(10); memcpy(units,st.unit,sizeof units); seed=rng32;
     st.menu=MN_AUTO; press(K_ENTER); assert(st.mode==M_AUTO && st.sub==1);
-    for(i=0;i<12;i++) { press(K_DOWN); assert(st.sub<3); }
+    for(i=0;i<12;i++) { press(K_DOWN); assert(st.sub<AUTO_N); }
     press(K_B); assert(st.mode==M_MENU && !st.auto_units && !st.ai);
     assert(!memcmp(units,st.unit,sizeof units) && rng32==seed);
     choose(1); assert(st.auto_units==(1U<<U_RAMZA) && st.ai);

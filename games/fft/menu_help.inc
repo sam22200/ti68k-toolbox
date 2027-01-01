@@ -14,7 +14,11 @@ static void menu_help(void)
     const Unit *u=&st.unit[st.act];const char *t,*name;u8 k=st.sub,base=(u8)(2+ACTS_TWO(st.act));
     if(st.mode==M_MENU)t=name=st.menu==MN_MOVE?"Move to another panel.":st.menu==MN_ACT?"Choose an action to perform."
         :st.menu==MN_WAIT?"End the turn and choose a facing.":st.menu==MN_STATUS?"Check this unit's status."
-        :"Let the AI play this unit or all allies.";   // no pointer table: an image has no relocations
+        :"Let the AI play, with an order or without.";   // no pointer table: an image has no relocations
+    else if(st.mode==M_AUTO)t=name=!k?"Play every unit by hand again.":k==1?"The AI plays this unit."
+        :k==2?"The AI plays all your units.":k==3?"Fight the enemy you choose, to the end."
+        :k==4?"Look after the ally you choose first.":k==5?"Help whoever is close to falling first."
+        :"Keep away from the enemies.";
     // The Turn window: an action's own text (rule 10); a unit's row is its name (a list of units
     // is exempt, and the strip opens only on an action, but up and down carry it on).
     else if(st.mode==M_ORDER&&!(ORDER_ROW()&ORDER_ACT))t=name=unit_name(ORDER_ROW());
@@ -61,7 +65,7 @@ static u8 help_key(void)
         return 1;
     }
     if (((u16)k & (K_MODE | K_CATALOG)) == K_MODE && !st.config && !st.ai
-        && (st.mode == M_MENU || (u8)(st.mode - M_ACTS) < 2 || (st.mode == M_ORDER && (ORDER_ROW() & ORDER_ACT)))) {
+        && (st.mode == M_MENU || (st.mode == M_AUTO && !(st.sub & AUTO_PICK)) || (u8)(st.mode - M_ACTS) < 2 || (st.mode == M_ORDER && (ORDER_ROW() & ORDER_ACT)))) {
         // [diamond] held on an action's row (turn_order.inc, ORDER_AREA): the key does nothing.
         if (st.mode != M_ORDER || !(st.status_info & ORDER_AREA)) W->help = 1;
         return 1;

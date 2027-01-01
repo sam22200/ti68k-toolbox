@@ -134,7 +134,7 @@ static void trials(void)
     p=actual_file("ffcore",&core_n);if(!p||core_n>sizeof core){CHECK(0);return;}memcpy(core,p,core_n);
     p=actual_file("ffpack",&pack_n);if(!p||pack_n>sizeof pack){CHECK(0);return;}memcpy(pack,p,pack_n);
     CHECK(fp_size(core,core_n,1));CHECK(fp_size(pack,pack_n,0));
-    CHECK(fp_letter(pack,0)=='o');CHECK(fp_letter(pack,1)=='g');CHECK(fp_letter(pack,9)=='y');CHECK(fp_letter(pack,10)=='e');CHECK(fp_letter(pack,11)=='4');CHECK(fp_letter(pack,12)=='x');CHECK(fp_letter(pack,13)=='5');CHECK(!fp_letter(pack,14));CHECK(fp_letter(pack,15)=='6');CHECK(fp_letter(pack,16)=='7');CHECK(fp_letter(pack,17)=='8');CHECK(fp_letter(pack,18)=='v');CHECK(fp_letter(pack,19)=='9');CHECK(fp_letter(pack,20)=='1');CHECK(fp_letter(pack,21)=='2');CHECK(!fp_letter(pack,22));   /* band 15: the Windmill's map, its battle alone ships */
+    CHECK(fp_letter(pack,0)=='o');CHECK(fp_letter(pack,1)=='g');CHECK(fp_letter(pack,9)=='y');CHECK(fp_letter(pack,10)=='e');CHECK(fp_letter(pack,11)=='4');CHECK(fp_letter(pack,12)=='x');CHECK(fp_letter(pack,13)=='5');CHECK(fp_letter(pack,14)=='3');CHECK(fp_letter(pack,15)=='6');CHECK(fp_letter(pack,16)=='7');CHECK(fp_letter(pack,17)=='8');CHECK(fp_letter(pack,18)=='v');CHECK(fp_letter(pack,19)=='9');CHECK(fp_letter(pack,20)=='1');CHECK(fp_letter(pack,21)=='2');CHECK(fp_letter(pack,22)=='0');CHECK(fp_letter(pack,23)=='w');CHECK(!fp_letter(pack,24));
     for(i=0;i<48;i++)CHECK(!fp_size(pack,i,0));
     CHECK(fp_size(pack,(unsigned short)(pack_n-6),0));
 #ifdef __m68k__

@@ -17,6 +17,9 @@ static u8 pickable(u8 c, u8 aim)
     if (!aim) return st.reach[c] != 0xFF && st.reach[c] > 0;
     if(st.mode==M_CAST_RANGE)return st.reach[c]==1;
     o = unit_at_cell(c);
+#ifdef FFT_CHAPTER
+    if (falls_on_tile(st.abil)) return st.reach[c] == 1;
+#endif
     return st.reach[c] == 1 && o && aim_ok(o - 1);
 }
 

@@ -262,7 +262,8 @@ static void save_campaign(void)
         |(st.scenery&SCENERY_HIDDEN_WHOLE?SAVE_PREF_HIDDEN:0)|(st.scenery&SCENERY_CAM_STILL?SAVE_PREF_CAM_STILL:0)
         |(u8)((st.scenery&SCENERY_DESIGN)>>2)
         |(u8)(((st.reach_contour+1)%3)<<1));
-    save.guest_raw=(u8)((save.guest_raw&~SAVE_RAW_NO_MOVE)|(st.dbg&CAM_NO_MOVE?SAVE_RAW_NO_MOVE:0));
+    save.guest_raw=(u8)((save.guest_raw&~(SAVE_RAW_NO_MOVE|SAVE_RAW_WEATHER))|(st.dbg&CAM_NO_MOVE?SAVE_RAW_NO_MOVE:0)
+        |(st.weather>4?st.weather-3:st.weather)<<4);
 #endif
     if (b->live) {                     // the battle's live balance, bag and stock
         memcpy(save.money,b->money,4);memcpy(save.inv,b->inv,256);
@@ -422,7 +423,7 @@ static u8 scenario_prepare(u8 n)
     st.want=st.prot=st.ai_view=255;
 #endif
 #ifndef FFT_MODULE                             // (modules: scenario_load.inc scen_party)
-    const UnitDef *source=unit_defs;UnitDef defs[UNIT_CAPACITY];const u8 *who[FIELD_SLOTS];
+    const UnitDef *source=unit_defs;UnitDef defs[UNIT_CAPACITY];const u8 *who[FIELD_MAX];
     if(ROAD_BATTLE){save_view_load();field_draw(defs,who);unit_defs=defs;}
     else if(CD(PARTY)&16){save_view_load();party_levels(defs);unit_defs=defs;}
 #endif

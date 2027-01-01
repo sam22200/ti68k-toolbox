@@ -61,8 +61,8 @@ Status**, opens on Eqp.; [2nd] opens the item/ability detail; [ENTER] opens read
 **job mastery** (source JOBSTTS, blue team only, `MOD_MASTERY`, replaces the sheet).
 Secondary command reaches battle (`set2`, `learned2`, `ACTS_TWO` adds a menu row); the AI
 still plans with the primary set only. Turn window lists deferred actions as rows.
-**Auto-battle** ([AUTO_BATTLE.md](../AUTO_BATTLE.md)): Manual / This unit / All allies,
-reuses the general AI (not FFT's four specialised orders); Shift/ESC during AI turns
+**Auto-battle** ([AUTO_BATTLE.md](../AUTO_BATTLE.md)): Manual / This unit / All allies
+and FFT's four orders, on the general AI; Shift/ESC during AI turns
 cancels all player automation; new battles reset to manual.
 **Banners and loot** (from EVENTS, history): banner text reveals 12 px/tick, shade 8
 px/tick, full message held 40 ticks, ENTER/2nd skips; strips pre-rasterised offline

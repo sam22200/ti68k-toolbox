@@ -169,6 +169,8 @@ def main():
     # per route its views and a/i/d minus its one container: 6 for four views, fewer for a
     # map shipped with some views left out (072 keeps 2: packages/shipped.json 'keep')
     keep = {x['prefix']: len(x['keep']) for x in json.loads((HERE/'packages/shipped.json').read_text())['maps']}
+    played = json.loads((HERE.parent/'manifest/encounters.json').read_text())   # a battle has its map's
+    keep.update((e['route'], keep[e['map_route']]) for e in played['encounters']+played['fields'])
     verify(len(names) - len({v.name for v in variables})
            == sum(keep.get(r['prefix'], 4) + 2 for r in chapter['routes']))
     # The running supervisor's own image differs from its file: never a checked dependency.
