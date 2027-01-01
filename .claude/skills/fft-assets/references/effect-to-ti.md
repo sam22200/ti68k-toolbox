@@ -29,6 +29,9 @@ their techniques are what the player sees most). The answers go in the effect's 
    else. None: not ripped.**
 3. **What does the body do before and during it?** The gesture is part of the technique: wing
    beat, two pecks, recoil (skill `fft-unit-gestures`, "The monsters"). Film it with the effect.
+   **A monster's effect starts with the attack animation, never after it**: its own empty lead
+   (`lead` in `effects.json`, recorded from the disc) says on which tick of the gesture the
+   first picture comes, and the gesture goes on underneath.
 4. **Are its sprites already in the bank?** List the family's shipped pictures FIRST
    (`ffmb`..`ffmd`, `ffme`) and build the gesture from them. A picture is never ripped twice; a
    new one is ripped only when the sheet shows that none does the job, and only that one.

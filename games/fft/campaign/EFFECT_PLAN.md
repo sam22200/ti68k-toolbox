@@ -38,7 +38,7 @@ Many monster techniques are short hits (claw, bite, beak), and they should come
 in under the 6 KB rate. Measure each one when it is ripped (`effect-to-ti.md`
 §0a) and carry the measured size here.
 
-## Tier 0: shipped (19)
+## Tier 0: shipped (20)
 
 Holy Sword ×5 (Stasis Sword, Split Punch, Crush Punch, Lightning Stab, Holy
 Explosion), Mighty Sword ×4 (Shellbust Stab, Blastar Punch, Hellcry Punch,
@@ -46,9 +46,9 @@ Icewolf Bite), Dark Sword, Night Sword, Fire 2 (also plays Fire, since 2026-12-2
 Flare, Haste (Haste 2 has no index row yet), Holy, Meteor, Cure 2 (also plays Cure;
 3,965 bytes) and Potion (also plays every consumable but Phoenix Down; 1,588 bytes), both
 2026-12-27 at the user's request, ahead of the end-of-chapter freeze. Choco Attack (2,722 bytes),
-2027-01-01: the monsters' techniques started, one by one, six versions each (the user's order).
+and Choco Ball (4,880 bytes), 2027-01-01: the monsters' techniques started, one by one, six versions each (the user's order).
 
-## Tier 1: nominal (27 left of 30)
+## Tier 1: nominal (26 left of 30)
 
 The "Ch I units" column counts how many Chapter I units carry the technique
 (story battles + random battles, from the disc). It counts carriers, not
@@ -57,7 +57,7 @@ measured casts.
 | # | Asset (effect file) | Also plays | Ch I units | Why |
 |---:|---|---|---:|---|
 | 1 | Choco Attack (E316) | | 40 | **shipped 2027-01-01**; chocobos, the commonest monster |
-| 2 | Choco Ball (E317) | | 17 | black chocobos |
+| 2 | Choco Ball (E317) | | 17 | **shipped 2027-01-01**; black chocobos |
 | 3 | Choco Meteor (E318) | | 17 | red chocobos |
 | 4 | Tackle (E321) | | 34 | goblins |
 | 5 | Goblin Punch (E322) | Turn Punch | 34 | goblins |
@@ -105,7 +105,7 @@ packs or more, IV-A (the tightest) among them. Otherwise: in the packs that meet
 | Asset | Also plays | Met in | Goes in |
 |---|---|---|---|
 | Choco Attack (E316), shipped | Beak | all | core |
-| Choco Ball (E317) | | all (I: one unit) | core |
+| Choco Ball (E317), shipped | | all (I: one unit) | core |
 | Tackle (E321) | Dash (dragon), Wing Attack, Stab Up, Triple Attack | all | core |
 | Goblin Punch (E322) | Turn Punch, Eye Gouge, Cat Kick | all | core |
 | Scratch Up (E356) | Scratch | all | core |
@@ -127,6 +127,14 @@ packs or more, IV-A (the tightest) among them. Otherwise: in the packs that meet
 
 Seventeen banks left for the monsters instead of the 22 rows of tiers 1 and 2, and some sixty
 techniques covered instead of thirty.
+
+**The cap (the user's remark, 2027-01-01: the monsters must not eat the 48).** A recruited monster
+is rare and does not count, in the census or in any choice. Proposed, waiting for their word: **12
+banks for the monsters**, so 36 for the heroes (tiers 1 and 2 as written give the monsters 23):
+Choco Attack, Choco Ball, Tackle, Goblin Punch, Scratch Up, Tentacle, Ice Soul, Drain Touch, Small
+Bomb, Self Destruct, Look of Fright, and Choco Meteor in the IV-A pack. Left out unless room is
+found at the end: Poison Nail (plays Scratch Up), Fire Bracelet, Feather Bomb, Black Ink, Odd
+Soundwave, Leaf Dance, and the optional row.
 
 **What a recruited monster does**: one brought into a pack without its bank plays its gesture and
 its result, with no effect. Before the first pack bank ships, `fx_baked_has` must answer no when the bank

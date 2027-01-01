@@ -62,7 +62,7 @@ when the command is given. The user's picks, on films beside the PS1's:
 
 The battle program `fftbat` is built with `-DFFT_SURFACE -DFFT_COMBAT_FX -DFFT_FX_KEEP
 -DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE` (campaign Makefile): the layer is on and the
-battle starts with it on. 33 abilities have an effect: 19 of
+battle starts with it on. 34 abilities have an effect: 20 of
 their own, 14 playing another's bank (`shared` rows of `effects.json`; measured bytes):
 
 | ability | kind | bytes | images kept | ticks |
@@ -85,9 +85,10 @@ their own, 14 playing another's bank (`shared` rows of `effects.json`; measured 
 | 0x0a4 Dark Sword | ffe172 | 3,008 | 22/22 | 44 |
 | 0x0a5 Night Sword | ffe173 | 4,032 | 18/32 | 64 |
 | 0x109 Choco Attack (one image a tick, 30 fps) | ffe316 | 2,722 | 19/19 | 19 |
+| 0x10a Choco Ball | ffe317 | 4,880 | 21/21 | 42 |
 | 0x170 Potion (also 0x171-0x17c: every consumable but Phoenix Down) | ffe260 | 1,588 | 16/16 | 32 |
 
-Total 58,653 bytes: 16 banks 55,482 (3.5 KB mean), 3 recorded programs 3,171. All are core
+Total 63,533 bytes: 17 banks 60,362 (3.6 KB mean), 3 recorded programs 3,171. All are core
 resources (`FX_BANKS`, `packages/core.json`, index `ffex`), not chapter data.
 
 **How it works** (code: `fx_focus.inc`, `fx_play.inc`, `fx_baked.inc`, `fx_keep.h`, `fxdark.s`):
