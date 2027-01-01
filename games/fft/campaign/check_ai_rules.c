@@ -1,7 +1,7 @@
 // WHAT THE AI KNOWS AND WHAT IT IS TOLD, as the original (ORIGINAL_RULES.md): a sprung trap is
 // left alone, a spell or a Charge under way is kept while it is worth something, a Raise that
 // would fall on a crystal is not cast, nobody stops on a tile too steep, and Auto-battle's four
-// orders, given through the menu.
+// orders, given through the menu. Jump and Charge aimed at an empty tile, by the player's keys.
 #ifdef FFT_PROBE                        // the Gariland battle compiled once (../tools/probe_build.py)
 #include FFT_PROBE
 #else
@@ -161,9 +161,36 @@ static void steep(void)
         s[1] = old; movement_profile();
     }
 }
+static void empty(void)
+{
+    u8 k, c, home; unsigned n;
+    for (k = 0; k < 2; k++) {
+        arena(); teach(U_RAMZA, k ? CHARGE_5 : JUMP_FIRST); st.unit[U_RAMZA].learned |= 0xFFF;
+        unit_place(&st.unit[U_RAMZA], beside(foe, 2)); home = UNIT_CELL(&st.unit[U_RAMZA]);
+        for (n = 0; n < NUNIT; n++) if (n != U_RAMZA) st.unit[n].sp = 1;
+        st.act = st.sel = U_RAMZA; st.ai = AI_OFF; st.moved = st.acted = 0; st.mode = M_MENU; sw_step(0);
+        aim(k ? CHARGE_5 : JUMP_FIRST); CHECK(st.mode, M_AIM);
+        for (c = 0; c < MAP_N; c++) if (st.reach[c] == 1 && !unit_at_cell(c)) break;
+        CHECK(c < MAP_N, 1); cursor_place(c); CHECK(pickable(c, 1), 1);
+        CHECK(sw_step(K_ENTER), 1);
+        CHECK(st.pending[U_RAMZA].state, k ? DEFER_CHARGING : DEFER_AIRBORNE); CHECK(st.pending[U_RAMZA].tile, c);
+        CHECK(st.acted, 1); CHECK(st.deny, 0);
+        // it falls on nobody: no blow, the unit back on its tile, the battle goes on
+        sw_step(0); st.unit[U_RAMZA].sp = 1; turn_end(0, 0);
+        for (n = 0; n < 4000 && st.pending[U_RAMZA].state; n++) CHECK(sw_step(0), 1);
+        printf("  %s on an empty tile: over after %u frames\n", k ? "Charge" : "Jump", n);
+        CHECK(st.pending[U_RAMZA].state, DEFER_NONE); CHECK(UNIT_CELL(&st.unit[U_RAMZA]), home);
+        CHECK(unit_airborne(&st.unit[U_RAMZA]), 0);
+        for (n = 0; n < NUNIT; n++) if (st.unit[n].team == TEAM_ENEMY) CHECK(st.unit[n].hp, 200);
+    }
+    // an ordinary attack still needs somebody
+    arena(); unit_place(&st.unit[U_RAMZA], beside(foe, 2)); st.act = st.sel = U_RAMZA; st.ai = AI_OFF; st.moved = st.acted = 0;
+    aim(NO_ABIL); for (c = 0; c < MAP_N; c++) if (st.reach[c] == 1 && !unit_at_cell(c)) { CHECK(pickable(c, 1), 0); cursor_place(c); break; }
+    sw_step(0); CHECK(sw_step(K_ENTER), 1); CHECK(st.acted, 0);
+}
 int main(void)
 {
-    traps(); kept(); raise(); orders(); steep();
+    traps(); kept(); raise(); orders(); steep(); empty();
     printf("ai-rules failures %u checks %u\n", failures, checks);
     return failures != 0;
 }

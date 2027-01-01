@@ -12,7 +12,7 @@ static u8 command_effect(u8 a,u8 t,AbId ab)
 static u8 command_skill(u8 a, u8 t, AbId ab)
 {
 #ifdef FFT_CHAPTER
-    if (!action_available(a,t)||!can_use(a, ab)) return 4; // rejected before mutating the resident request
+    if (!action_available(a,t==255?a:t)||!can_use(a, ab)) return 4; // rejected before mutating the resident request
 #endif
     const Ability *b = &abilities[ab];
 #ifdef FFT_CHAPTER
@@ -26,7 +26,7 @@ static u8 command_skill(u8 a, u8 t, AbId ab)
             unit_status_action(&st.unit[a],8);
             st.pending[a].ticks = charge_ticks[ab - 0x196];
             st.pending[a].ability = ab;
-            st.pending[a].tile = UNIT_CELL(&st.unit[t]);
+            st.pending[a].tile = t==255 ? (u8)CURSOR_CELL : UNIT_CELL(&st.unit[t]);
             st.pending[a].origin = UNIT_CELL(&st.unit[a]);
             st.pending[a].weapon = hand_weapon(&st.unit[a],0);
             st.pending[a].off_weapon = hand_weapon(&st.unit[a],1);

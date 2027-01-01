@@ -7666,6 +7666,10 @@ static u8 update(u8 fast)
                     if (st.reach[c] == 1 && o && aim_ok(o - 1)) {
                         st.acted = 1;
                         if (st.abil == NO_ABIL) attack(st.act, o - 1); else skill(st.act, o - 1, st.abil);
+#ifdef FFT_CHAPTER
+                    } else if (st.reach[c] == 1 && falls_on_tile(st.abil)) {
+                        st.acted = 1; skill(st.act, 255, st.abil);
+#endif
                     } else st.deny = DENY_FRAMES;
                 } else if (o) {                    // a unit's numbers
                     st.mode = M_STATUS; W->status_i = 0; st.page = 0; st.sel = o - 1; st.back = M_BROWSE;
