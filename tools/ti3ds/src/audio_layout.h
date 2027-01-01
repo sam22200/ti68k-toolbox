@@ -35,6 +35,7 @@
 #define L_Map__buy 35
 #define L_Map__card 43
 #define L_Map__cat 37
+#define L_Map__chapter 53
 #define L_Map__detail 38
 #define L_Map__digit 41
 #define L_Map__fur 36

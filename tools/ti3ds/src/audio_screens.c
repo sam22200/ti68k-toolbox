@@ -8,7 +8,8 @@
 #include "audio_in.h"
 #include "audio_layout.h"
 
-enum { KEY_LIFE = 40, GRACE = 240, CUE_WAIT = 90, TEXT_KEY = 24, NENV = 27 };      /* frames; letters */
+enum { KEY_LIFE = 40, GRACE = 240, CUE_WAIT = 90, TEXT_KEY = 24, NENV = 27,        /* frames; letters */
+       EV_BLASTS = 90 };        /* Chapter I's last scene keeps the original's pace (3/4 of its script's waits, measured): its blasts are seen */
 
 /* ---- the story: which message of which event is on screen, and the cues that follow it ---- */
 typedef struct { uint32_t key; uint16_t event, order; } Say;
@@ -45,7 +46,7 @@ static void run(int upto, int late)
 {
     for (; sy.next < (int)cues && cue[sy.next].event == sy.event && cue[sy.next].after <= upto; sy.next++) {
         const Cue *q = &cue[sy.next];
-        int wait = q->wait < CUE_WAIT ? q->wait : CUE_WAIT;
+        int wait = sy.event == EV_BLASTS ? q->wait * 3 / 4 : q->wait < CUE_WAIT ? q->wait : CUE_WAIT;
         if (!late && q->after == upto && au_now - sy.t0 < (uint32_t)wait) return;
         if (!late || q->kind != AU_SFX) fire(q);     /* a noise whose moment is gone is not played late */
     }
@@ -149,7 +150,7 @@ static uint32_t handles(uint32_t a)                  /* the next used slot of th
 #define O(f) old[L_##f]
 #define UP(f) (!O(f) && N(f))                        /* it opens */
 
-enum { T_TITLE = 100, T_SAVE = 41, T_DEPLOY = 42, T_MAP = 27, T_SHOP = 28, T_OFFICE = 29, T_FUR = 30, T_BAR = 33, T_FORM = 31, T_CARD = 3, T_JOB = 49, T_PROLOGUE = 34 };
+enum { T_TITLE = 100, T_SAVE = 41, T_DEPLOY = 42, T_MAP = 27, T_SHOP = 28, T_OFFICE = 29, T_FUR = 30, T_BAR = 33, T_FORM = 31, T_CARD = 3, T_JOB = 49, T_PROLOGUE = 34, T_ENDED = 79 };
 enum { S_DISMISS = 9, S_EQUIP = 0x0A, S_SWAP = 0x11, S_HELP = 0x12, S_TAKEN = 0x3C, S_ARRIVE = 0x43, S_LEAVE = 0x6C, S_PATH = 0x76, S_GIL = 0x97, S_LEARNED = 0x98 };
 
 static int key;                                      /* the last key pressed, until something answered it */
@@ -253,6 +254,10 @@ static int map(void)
     int sc = N(Map__screen), result = (int)au_rd16(s + L_Map__result), was = old[L_Map__result] << 8 | old[L_Map__result + 1];
     calm = sc == O(Map__screen) ? calm + 1 : 0;      /* its fade draws with the screen that is left (worldmap.c) */
     if (sc == SC_MET) { came = 0; au_play(0, 60); key = TIKEY_VOID; return calm == MET_SOUND ? S_LEAVE : 0; }
+    if (N(Map__handoff) && N(Map__chapter)) {        /* the chapter is over: the burning fort's tune goes on, until the map */
+        au_play(T_ENDED, 16);
+        return N(Map__handoff) != O(Map__handoff) ? answer() : 0;
+    }
     if (!result && sc < 12 && calm >= 6) au_play(sc == SC_SHOP && N(Map__fur) ? T_FUR : tune[sc], 16);
     if (money && old_money != au_rd32(money)) { jot("gils : %u -> %u", (unsigned)old_money, (unsigned)au_rd32(money)); return S_GIL; }
     if (O(Map__moving) && !N(Map__moving)) came = 1;   /* the arrival waits: the game saves before it says a battle is met */
@@ -345,12 +350,14 @@ static int scene(void)
     int was = old[L_Scene__open_reveal] << 8 | old[L_Scene__open_reveal + 1];
     uint32_t a, v;
     unsigned k;
+    static int alive, seen;                          /* it moved, or stays: a finished scene's memory does neither (journal_screen) */
+    if (fresh) alive = seen = 0;
     if (N(Scene__set_id) != O(Scene__set_id)) { next_scene(); story = work = 0; fresh = 1; }   /* the next one, loaded at the same place */
     if (!fresh && N(Scene__skip_ask) != O(Scene__skip_ask)) return skip_prompt();
     for (k = 0; k < sizeof own / sizeof *own; k++)
         if (own[k].set == N(Scene__set_id)) {        /* the original's introduction types and turns in silence */
-            if (fresh) jot("écran : %s", own[k].name);
-            au_play(own[k].tune, 30);
+            if (!alive && (++seen > 72 || reveal != was || N(Scene__step) != O(Scene__step))) { alive = 1; jot("écran : %s", own[k].name); }
+            if (alive) au_play(own[k].tune, 30);
             return 0;
         }
     if (!work || !au_block(work, L_SceneWork)) {
