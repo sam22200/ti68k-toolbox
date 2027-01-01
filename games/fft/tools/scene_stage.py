@@ -15,7 +15,8 @@ The record holds no asset and no text: the picture, the poses and the lines come
          ['half', H, sheet, pose, mirrored]: a monster's left (0) or right (1) half, a slot each
   speakers {name of the disc, or a message's number: name shown}: whose portrait it is ('Knight ', common_portraits.py)
   narration: how many of the first beats are said over the darkened picture (007: scenes.py's packed NARRATE)
-  rain: the first beat under the rain
+  rain: the first beat under the rain; snow: 1 or 2, the battle's snow falls instead, calm or blown aside (snow.inc)
+  bolts [[x, y, dx, dy]...]: a shot in flight (bolt.inc) over each beat whose second field has bit 2, from there, so far
   split {from, to, left, right}: the screen in two halves from that beat to the other (excluded), each at
          its own camera [x, 8-row step down] in the picture (campaign/FACE_TO_FACE.md): a SPLIT step
   turn {from, view, pivot, pictures [[step, [x, y]]...]}: its beats from that one on show the map turning to
@@ -137,6 +138,23 @@ def walking(rec):
             for a in actors:
                 a[4] |= STROLL
     return rec
+
+
+BOLT = 13                           # scene.c ACTOR_BOLT
+
+
+def shooting(rec):
+    """The record's beats, those with a shot with the bolt as one more actor, in a slot nobody has."""
+    shots_ = iter(rec.get('bolts', []))
+    out = []
+    for hold, top, x, vstep, actors, line in rec['beats']:
+        if top & 4:
+            free = next(k for k in range(13) if k not in {a[0] >> 4 for a in actors})
+            bx, by, dx, dy = next(shots_)
+            assert max(abs(dx), abs(dy)) < 128, 'a shot too long'
+            actors = [*actors, [free << 4 | BOLT, 0, bx, by, (dx & 255) << 8 | dy & 255]]
+        out.append([hold, top, x, vstep, actors, line])
+    return out
 
 
 HIDDEN, CLEAR = .15, .8             # the share of a body the scenery leaves in view
@@ -394,6 +412,8 @@ def compiled(sid, event, lines, bank, pool=None, part=None):
         k, flip = table[pose[q & POSE] if part else q & POSE]
         return held[k], flip
     beats = [[*b[:4], a, b[5]] for b, a in zip(beats, waiting([b[4] for b in beats], cells, frame))]
+    assert not (part and rec.get('bolts'))
+    beats = beats if part else shooting(dict(rec, beats=beats))
     blob = []
     for hold, top, x, vstep, actors, line in beats:
         speaker, text = lines[line[0]] if line else ('', '')

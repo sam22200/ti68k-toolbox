@@ -305,8 +305,11 @@ def blows(st, shots, times, found):
     sword): episodes of one, five pictures at most (the wind-up and the pose it
     holds longest, the trail's first and last, the pose after), each held BLOW at least on the
     time of the animation's end."""
-    out = []
+    import scenepilot
+    out, shooters = [], {who for _, who, _ in scenepilot.CUT.get(st.part, {}).get('bolt', ())}     # a crossbow is no blade
     for cid in st.tr:
+        if cid in shooters:
+            continue
         runs = []
         for t in times:
             b = shots[t].get(cid)

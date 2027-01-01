@@ -384,10 +384,15 @@
       "skip_flag": 12
     },
     {
-      "program": "deploy",
-      "argument": 2200,
+      "program": "scene",
+      "argument": 32,
       "skip_flag": 23,
       "from_map": true
+    },
+    {
+      "program": "deploy",
+      "argument": 2200,
+      "skip_flag": 23
     },
     {
       "program": "battle",
@@ -402,6 +407,7 @@
     "ffs1",
     "ffs2",
     "ffsa",
+    "ffsb",
     "ffsr",
     "ffs9",
     "ffflow",
