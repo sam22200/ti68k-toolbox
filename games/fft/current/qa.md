@@ -10,7 +10,7 @@ Read this first; open the live docs below only at the section named. As of 2026-
 |---|---|
 | [../campaign/QA.md](../campaign/QA.md) | **the bug ledger**: one row per B/V/S/W/M id (cause, fix, guard). Code, tests and the `fft-combat-checks` skill cite its B-numbers: new bugs get the next B-number there. Its prose above "Battle regressions" and the batch sections are October history; the tables and "P0.1 QA pass" are what to read |
 | [../campaign/CORE_TESTING.md](../campaign/CORE_TESTING.md) | validation by affected dependency: the policy (paragraph "Current default"), the per-lot check commands (top of file), and three known check defects (last three sections). "Historical checkpoints" onward is dated record |
-| [../NICE_TO_HAVE.md](../NICE_TO_HAVE.md) | source mechanics not implemented (Chocobo riding, crystal abilities, per-slot Optimum Equipment, Jump gaps of 2-3), each costed, plus an "already implemented, do not re-ask" table |
+| [../NICE_TO_HAVE.md](../NICE_TO_HAVE.md) | source mechanics not implemented (Chocobo riding, Jump gaps of 2-3), each costed, plus an "already implemented, do not re-ask" table |
 | [../opening/BUGFIXES.md](../opening/BUGFIXES.md) | the opening's source-derived corrections still in force: the observed Orbonne camera matrix behind `FFT_SOURCE_CAMERA`, Archer Charge ticks, pending-action rules, Potion values |
 | [../campaign/MERGE_GATE.md](../campaign/MERGE_GATE.md) | **the merge gate**: the queue (`fft-gate submit`/`status`), its keeper, the light / fast / full lanes, golden per merge and the nightly from-iso |
 | skill `fft-combat-checks` (`.claude/skills/fft-combat-checks/SKILL.md`) | **what to run, in what order**, the numbered checklist, parallel suites, how to add a check. Not restated here |

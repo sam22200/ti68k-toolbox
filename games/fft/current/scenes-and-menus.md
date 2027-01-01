@@ -100,7 +100,8 @@ Merchant, 117 Bar owner, treatments C/D/C/D (approved 2026-11-22). WLDFACE is fo
   6 rows + triangles; stock = disc table `g_world_shop_item_availability` by town mask and
   tier <= story var 0x6f (tier 1, then 2 after Igros's citadel); Buy by quantity
   (1..min(gil/price, 99 - held), digit by digit, Yes/No); Sell at half; Buy's [diamond]
-  "Who can equip" bench; Fitting room = one bench (Best fit + Try it on, `unit_stats.inc`);
+  "Who can equip" bench; Fitting room = one bench (Best fit + Try it on, `unit_stats.inc`; the people who are there, weapon then shield, head, body);
+  the Soldier Office renames monsters only;
   Eqp./All plate beside the War Funds.
 - **Soldier Office**: Male fighter / Female fighter / Change name / Leave store, then
   Hire / Quit / Check status / Ask name again; recruit from the source generator
@@ -216,7 +217,6 @@ screens, `EBD63473` PC = 68000. Town-portrait acceptance: `accept_town_portraits
 
 ## Open problems and next
 
-- AI does not plan with a Secondary command (`area_ai_prepare`, `restoration_ai`).
 - Monster body banks belong in the core package (packaging step not done); the first
   9 frames of a 13-body board exceed 360k.
 - Fields have no ripped random formations; later rumors/propositions are content to bind

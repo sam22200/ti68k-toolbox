@@ -144,7 +144,11 @@ It shows the guest as himself, as `world_formation_build_unit_record` keeps a gu
 name and sprite: a guest record has a generic's type, so 2026-12-20's build drew Delita as a
 generic Squire named Arnold, KO on the 3DS (2026-12-21). Key 4 now gives "Delita" and the
 bank's picture 41: his Chapter I sheet (`DILY`) and Gariland's portrait, after Ramza's
-(`management_data.py`, `guest_delita`).
+(`management_data.py`, `guest_story`). Algus (key 7) has his own too since 2027-01-01, picture 42.
+
+**They leave** (2027-01-01): on the world map's load, once the flag of the event that takes them
+is set, a guest is removed and his gear goes back to the bag: Algus at 20 (event 03A, after the
+terrace), Delita at 23 (Fort Zeakden won). `guests_leave`, `campaign/worldmap.c`.
 
 ## Who joins and leaves, per scenario (census, 2026-12-21)
 

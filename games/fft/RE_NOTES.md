@@ -1175,17 +1175,15 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   `battle_move_calculate_spread`, `battle_move_update_candidate`, `battle_move_check_horizontal_
   jump`, `battle_move_init_source_geometry` / `_destination_geometry`): a tile is enterable unless
   blocked (untargetable ones too for a walking unit); a step's remaining range loses the terrain
-  cost of the tile it spreads from (`g_main_terrain_movement_cost_tables[0]`, 0x8005ea50: 2 for
+  cost of a tile (which one: below) (`g_main_terrain_movement_cost_tables[0]`, 0x8005ea50: 2 for
   surface 0x0E-0x11, 255 for 0x12, 0x19, 0x1C, 0x3F, 1 for the others at Gariland); its height
   is the exit side's (+ 2 x depth out of water) against the entry side's, at most 2 x Jump; a
   unit spreads by jumps too, over up to Jump / 2 tiles (1 here), to a tile no lower, the tiles
   jumped over below the unit's body; enemies' tiles are not enterable, allies' are.
-- LIKELY INTERPRETATION (fitted to the two ranges and the AI's turns, where the code read above
-  did not match): a step from water to water costs 2, any other step 1; a step into water from
-  land cannot use the last point; a jump costs 2 (3 from water) and climbs at most Jump half
-  units (3: a 1.5-level rise), not 2 x Jump. With these the two ranges are exact (0 tiles off of
-  150 each) and the AI's turns end on the original's tile 125 times in 136 (73 with the old
-  rule: canals, trees and chimneys blocked).
+- CORRECTED (2027-01-01, the same functions read again): walking is movement class 7 (class 0 is
+  Fly, which sent the first reading wrong), and a walked step costs the terrain of the tile
+  **entered** (2 into water, 1 elsewhere), a jump 1 more. Only the AI's spread from its focus
+  costs the tile left. This replaces the rule fitted on two ranges that stood here.
 - TARGET (`edges`, `spread_start`, `spread_go`, `compute_reach`, `make_path`): those rules for the
   player's units and the AI; the AI's spread from its focus uses the code's cost (the tile it
   spreads from: from the focus outwards, so a step out of water costs 2), which matched more of

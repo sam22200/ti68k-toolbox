@@ -44,27 +44,10 @@ entirely optional content in the original — a player can finish the game witho
 ever mounting one. Recommend deferring until the campaign is content-complete;
 if it is ever taken, take it as its own milestone with a RAM budget agreed first.
 
-## 2. Inheriting abilities from a crystal
+## 2. Inheriting abilities from a crystal -- DONE (2027-01-01)
 
-When a KO unit's death counter reaches zero it becomes a crystal. Walking onto it
-offers either HP/MP restoration **or** its abilities — and in the PS1 version
-picking one teaches you **all** of the abilities listed, provided you have
-unlocked the corresponding jobs. It is the cheapest way in the game to get
-expensive Ninja, Samurai and Calculator skills without farming JP.
-
-**Not implemented, deliberately.** `fft.c` says so where the crystal is handled:
-*"a crystal gives back all HP and MP (FFT also offers its abilities: not kept)"*.
-
-**Cost**: moderate and mostly UI. The crystal already exists, its owner's learned
-set is already in the save, and the job-unlock test already exists for the
-ability menus. What is missing is the choice panel and writing the learned bits
-to the picker. No new `State` field is obviously required — the crystal's owner
-is already tracked.
-
-**Worth it?** Yes, and it is the best value in this file: it changes how a player
-plays every battle, it reuses the ability-learning path we already have, and it
-is a *menu* rather than an engine change. Recommend taking it before anything
-else here.
+Full HP and MP, or what the dead unit knew: `crystal.inc`, `campaign/ORIGINAL_RULES.md`. The
+source draws each ability with its own learn rate; it does not teach the whole list.
 
 ## 3. Equip Change (Reequip) in battle -- RESOLVED, it was already there
 
@@ -92,29 +75,10 @@ clamps HP and MP without re-seeding statuses.
 
 **Lesson for the next audit in this file: grep the value as well as the name.**
 
-## 4. Optimum Equipment's per-slot ordering
+## 4. Optimum Equipment's per-slot ordering -- DONE
 
-We have "equip to the maximum" (`best_fit_unit()` in `campaign/manage.c`, and the
-shop's Best fit ranks with the same measure), but it is **not the source's rule**.
-Ours maximises one aggregate score, `mg_fit()` = HP + MP + 10x(PA+MA+SP) + 8xWP
-per item, greedily over two passes, weapon first.
-
-The original picks per slot, by a different criterion each:
-
-| slot | the source's order |
-|---|---|
-| weapon | additional attack power |
-| shield | additional evade rate |
-| helmet | gained HP |
-| armour | gained HP |
-
-**The gap that matters is the shield**: evade rate is not in `mg_fit()` at all, so
-our pick ignores exactly the stat the source ranks shields by.
-
-**Cost**: small and local, one function. **Worth it?** Yes if anyone cares that
-the auto-equip chooses the same item the original would. It changes no save
-format and no ABI. Note it would also need the shop's Best fit to follow, since
-both read the same measure.
+`slot_rank` in `campaign/manage.c`, `fit_rank` in `campaign/worldmap.c` for the shops
+(2027-01-01): weapon power, shield evasion, HP of a helmet and an armour.
 
 ## 5. Jump's horizontal reach -- a gap of one works; two and three were TRIED and REVERTED
 

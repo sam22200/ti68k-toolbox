@@ -29,7 +29,7 @@ The existing physical bases now share the source weapon formula records with:
   timers through the canonical status primitives. Charm also uses the existing
   camp/origin/restoration lifecycle. Frog removal is frozen at preparation.
 - A forced single-target spell after a surviving physical impact, with existing
-  magic/evasion/Reflect/resource/reaction rules and one root reward settlement.
+  magic/evasion/resource/reaction rules (never reflected, 2027-01-01) and one root reward settlement.
   It spends no additional MP, inventory or CT. Golem and lethal physical damage
   suppress it; MP Switch retains its ordinary per-impact eligibility.
 
@@ -118,7 +118,7 @@ x/core-weapons/verification.json. Source/retail fixture bytes stay local.
 Conditional spells resolve within the existing impact/response lifecycle. The
 native renderer retains its current weapon presentation and HP/status panels;
 this does not recreate the PS1's separate spell-proc animation script/timing.
-Reflect reuses the existing one-bounce layer rule and bounded reaction policy.
+A weapon's spell is never reflected (the source, 2027-01-01).
 Source actor/element/effect rules are shared, while the original full dispatcher
 and complete action-RNG stream are not certified by a primitive oracle.
 

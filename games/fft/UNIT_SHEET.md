@@ -119,9 +119,8 @@ it was, and a Secondary equal to the job's own set not shown twice. The 62 repla
 unchanged, because no unit in Gariland carries one -- the party there comes from `unit_defs`,
 not from a save.
 
-What is *not* done: the AI still enumerates the primary set only (`area_ai_prepare`,
-`restoration_ai`), so an AI unit with a Secondary would not plan with it. No unit in the
-chapters that exist has one, so nothing regressed; it is listed here rather than hidden.
+The AI plans with the Secondary too since 2027-01-01 (`campaign/ORIGINAL_RULES.md`): most people
+of the story battles carry one.
 
 ### The glove
 

@@ -33,8 +33,8 @@ Production: 123 normalized records, 87 casts, 117/201 generic action entries
 - `aim` builds a break's reach with `attack_range` (the weapon's).
 - `command.inc`: evasion, then the percent roll, then the loss; the ACTION
   commit picks the stat by ability id (floor 1).
-- Numbers print "SP-2", "PA-3", "MA-3". The scalar AI still does not choose
-  breaks (conservative policy).
+- Numbers print "SP-2", "PA-3", "MA-3". The AI weighs the stat
+  lost as the source does (`ORIGINAL_RULES.md`).
 
 ## Not modelled
 

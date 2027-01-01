@@ -1,5 +1,8 @@
 # Cached current-world area AI
 
+The scoring described here was replaced by the source's on 2027-01-01 (`ORIGINAL_RULES.md`); the
+caches and the images stand.
+
 User follow-up: [CORE_AI_PACING.md](CORE_AI_PACING.md) accepts the frozen setup
 peak inside the requested pause and fixes additive waiting. The30fps failure
 below remains historical measured evidence, not the next optimization priority.

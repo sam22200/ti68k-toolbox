@@ -11,7 +11,7 @@ entries (75 remaining entries are not 75 effects).
   empty slot is a forced failure: no evasion roll, no Attack (unlike the breaks).
 - Then physical evasion, `battle_formula_store_speed_and_x` (XA = Speed, YA =
   X) and `battle_formula_calculate_physical_status_accuracy`: the same chain as
-  Steal Exp (Attack UP, Martial Arts bare-handed, target statuses, zodiac),
+  Steal Exp (Attack UP, Martial Arts whatever the hands hold, target statuses, zodiac),
   (XA + zodiac(X))%, one roll; `battle_formula_apply_maintenance` then fails a
   hit on a Maintenance target.
 - `battle_action_remove_broken_or_stolen_equipment` removes the item as a break

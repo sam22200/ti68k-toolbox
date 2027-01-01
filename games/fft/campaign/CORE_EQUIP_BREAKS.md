@@ -37,9 +37,10 @@ complete except Magic Break (0x2c), which keeps its Orbonne adaptation.
   order again: the slot emptied, the item's HP/MP/PA/MA/Speed/Move/Jump bonuses
   taken off the single stat values (HP/MP clamped), a lost weapon ends its
   Charge. A player's broken item is gone from the campaign save.
-- Forecasts print "Break"; an empty slot forecasts the Attack. The scalar AI
-  still does not choose breaks; its rejection now precedes the hit evaluation
-  (`ai_score`, same choices), so the AI image carries no break code.
+- Forecasts print "Break"; an empty slot forecasts the Attack. The AI
+  chooses breaks since 2026-12-31: an item still worn is worth 51 points
+  (`AI_WORN`), as for the steals; with Two Swords a break strikes twice
+  (`break_roll.inc`).
 
 ## Room
 

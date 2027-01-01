@@ -94,7 +94,7 @@ def truth_magic_record(r):
 def holy_sword_record(d,r):
     """Formula 0x2D (Holy Sword: Stasis Sword, Split/Crush Punch, Lightning Stab, Holy Explosion):
     a physical strike that is never evaded (flags_4 lacks 0x02) with PA x (WP + Y) in the weapon's element (the record's element
-    byte is not used) and the record's one status at 100% on a hit (status type 0x20); a sword
+    byte is not used) and the record's one status 24 times in 100 after a hit (status type 0x20); a sword
     is required (flags_4 0x08). Single target, radius 1, or Holy Explosion's cardinal line
     (flags_1 0x15, flags_2 0x15: the Earth Slash line, caster excluded)."""
     line=r[3]==0x15 and r[4]==0x15

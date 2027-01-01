@@ -42,7 +42,7 @@ height/water/lava movement belongs with the deferred L1 movement work (Jump).
 
 ## Budget
 
-The end-of-turn status upkeep (Poison/Regen, Brave +1 below 10) now runs inside
+The end-of-turn status upkeep (Poison/Regen; Brave +1 below 10 opens the turn since 2027-01-01) runs inside
 FORMULA15, which the CT credit already loads at every turn end: the resident
 gate disappears, the order (CT credit, then upkeep) is unchanged and a no-op
 upkeep changes nothing. Resident TTPack input about 64493 (headroom about 443).

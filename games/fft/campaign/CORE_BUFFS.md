@@ -38,7 +38,7 @@ same owned area packet. No named-spell runtime dispatcher is introduced.
 - Forecasts show Status plus probability; the existing seven-row number
   renderer shows short status labels, never the packed bitmap as HP damage.
   No new bitmap/font bank or original spell/summon cinematic is added.
-- AI uses conservative immediate status utility with ally/hostile sign,
+- Until 2027-01-01 (`ORIGINAL_RULES.md`), the AI used conservative immediate status utility with ally/hostile sign,
   existing-effect suppression, near-expiry refresh and caster checks for
   Faith/Innocent. This is an adaptation, not the original future-turn AI.
 
