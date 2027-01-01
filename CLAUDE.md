@@ -371,6 +371,9 @@ that kind of task.
   `references/column-storage.md` is the storage by columns of scenes and battle views (a quarter
   smaller, same pixels) and how to use it elsewhere. Faces and eyes: `fft-assets`,
   `references/faces-and-eyes.md`.
+- `fft-next-chapters`: what Chapters II to IV still need that Chapter I did not (missing rules, limits,
+  lists to extend, user decisions), battle by battle from the disc. The entry point for any of their
+  work; whatever is put off "for a later chapter" gets a line there.
 - `fft-abilities`: the techniques FFT's core cannot play yet (rules, not pictures: the effects are
   ripped), by chapter and formula, how to add one, and the lists a new chapter extends. Read it
   before the first battle of Chapters II to IV.

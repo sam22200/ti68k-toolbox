@@ -880,9 +880,11 @@ ai-rules-test: probe-gar
 	cd data && $(RUN_LOCK) ../x/qa/ai-rules
 test: ai-rules-test
 .PHONY: ability-gaps-test
-# The list of techniques the core cannot play yet (skill fft-abilities) is today's.
+# What later chapters need: the techniques the core cannot play yet (skill fft-abilities) and
+# their battles (skill fft-next-chapters) are today's.
 ability-gaps-test:
 	$(PY) ../tools/ability_gaps.py --check
+	$(PY) ../tools/chapter_gaps.py --check
 test: ability-gaps-test
 .PHONY: status-frames-test
 # The reference hash is the one a build that redraws everything produces
