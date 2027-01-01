@@ -235,9 +235,6 @@ storage-cleanup-check: pc
 .PHONY: sprite-storage-explore
 sprite-storage-explore:
 	$(PY) tools/explore_sprite_storage.py
-.PHONY: blade-cache-check
-blade-cache-check: pc ti cycles
-	$(PY) tools/check_blade_cache.py
 .PHONY: review-blows check-blows
 review-blows: pc
 	$(PY) tools/review_blows.py

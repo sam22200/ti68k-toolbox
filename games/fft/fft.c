@@ -61,7 +61,6 @@ static const u8 *contour_gfx;            // masks appended to the existing first
 #endif
 #endif
 #define ct_recip CONTOUR_REF_ct_recip           // archived; the headers' copies go unused
-#define weapon_x CONTOUR_REF_weapon_x
 #endif
 
 #ifdef RT_CYCLES                        // zones under ti-cycles: 3 view copy, 4 units, 5 cursor
@@ -5002,7 +5001,7 @@ static u8 armed_pose(u8 i)
     // The blow of a weapon, or of bare hands: the plain Attack and every ability that strikes
     // with the weapon in the original (Agrias's sword arts, the Breaks, Charge). It plays while
     // the action's clock is held at ACT_HIT - 1, so 4 is the answer for all of an effect.
-    if (st.mode != M_ACT || i != st.atk || !W->gest_blow
+    if (st.mode != M_ACT || i != st.atk || (u8)(W->gest_blow - 1) > 126
 #else
 #ifdef FFT_COMBAT_FX
     // A SWORD ART IS A SWORD BLOW. The blade was reserved for the plain Attack
@@ -5023,10 +5022,12 @@ static u8 armed_pose(u8 i)
 }
 
 #ifdef FFT_CHAPTER
-// The armed pose whose blade shows (gesture_start.inc)
+// The armed pose whose weapon shows (gesture_start.inc); a bow, a gun or a book is held all along.
 static u8 blade_pose(u8 i)
 {
-    return W->gest_blow == 2 ? armed_pose(i) : 0;
+    u8 b = W->gest_blow;
+    if (b & 128) return st.mode == M_ACT && i == st.atk && st.act_t >= ACT_WIND && st.act_t < ACT_HIT ? 4 : 0;
+    return b > 1 ? armed_pose(i) : 0;
 }
 #else
 #define blade_pose(i) armed_pose(i)
@@ -5174,6 +5175,10 @@ static u8 cheer_t(u8 i)
 }
 // SEQ 0x1c: unit_frame picks the frames, cheer.inc lifts the blow frame (CHEER_UP ..).
 static u8 cheer_air;                    // 1 + the unit unit_frame gave the blow frame in the air
+#endif
+#ifndef FFT_ACTOR_BANK
+#define FLIP_PORTABLE                   // the demo has no mirrored bytes beside its bodies
+#include "flip.inc"
 #endif
 #ifdef FFT_ACTOR_BANK
 static const u8 *unit_frame(u8 rot, u8 i);
@@ -6063,53 +6068,55 @@ markers:
 }
 
 #ifndef FFT_COMPACT_UI
-static u8 weapon_pose(u8 i, u8 phase)
+// The weapon in hand at swing slot 0..2 (tools/weapons.py ROWS): its frame, its column from the feet.
+static const u8 *weapon_entry(u8 i, u8 slot)
 {
-    u8 dir = unit_direction(st.rot, i);
-    return (u8)((
 #ifdef FFT_CHAPTER
-        GFX_CHEMIST(st.unit[i].gfx)
+    u8 row = (u8)((W->gest_blow & 127) - 2), mage = GFX_CHEMIST(st.unit[i].gfx);
 #else
-        st.unit[i].gfx >= UG_CHEMIST_M
+    u8 row = !items[st.unit[i].eq[EQ_WEAPON]].knife, mage = st.unit[i].gfx >= UG_CHEMIST_M;
 #endif
-        ? 24 : 0)
-        + (items[
-#ifdef FFT_CHAPTER
-        current_weapon(i)
-#else
-        st.unit[i].eq[EQ_WEAPON]
-#endif
-        ].knife ? 0 : 12)
-        + (dir >> 1) * 6 + (dir & 1) * 3 + phase - 2);
+    return wgfx + WEAPON_INDEX + 2 * (u16)(row * 12 + (mage ? 6 : 0) + (unit_direction(st.rot, i) & 1) * 3 + slot);
+}
+// What its cache slot must hold: that frame + 1, bit 7 when it faces the other way.
+static u8 weapon_key(u8 i, u8 slot)
+{
+    return (u8)((*weapon_entry(i, slot) + 1) | (unit_direction(st.rot, i) & 2) << 6);
 }
 
 // Three fixed swing-phase slots; duplicate logical poses in a slot share the same key.
-static const u8 *weapon_frame(u8 pose, u8 slot)
+static const u8 *weapon_frame(u8 i, u8 slot)
 {
-    u8 id = wgfx[WEAPON_INDEX + pose], cache_key = id + 1;
-    if (W->blade_k[slot] != cache_key) {
+    u8 want = weapon_key(i, slot), *p = (u8 *)W->blade[slot];
+    if (W->blade_k[slot] != want) {
         ZB(19);
-        lzsa1_asm(wgfx + WEAPON_OFF + RD16(wgfx + WEAPON_ZOFF, id), (u8 *)W->blade[slot]);   // LZSA1 (tools/weapons.py)
+        lzsa1_asm(wgfx + WEAPON_OFF + RD16(wgfx + WEAPON_ZOFF, (want & 127) - 1), p);   // LZSA1 (tools/weapons.py)
+        if (want & 128) {                     // each half mirrored, then the two halves swapped
+            u32 *q = (u32 *)p; u8 n;
+            actor_flip(p, 3 * WEAPON_SH - 1);
+            for (n = 3 * WEAPON_SH; n; n--, q++) *q = *q << 16 | *q >> 16;
+        }
         ZE(19);
-        W->blade_k[slot] = cache_key;
+        W->blade_k[slot] = want;
     }
-    return (const u8 *)W->blade[slot];
+    return p;
 }
 
 // The original blade behind the armed body, at the same sorted depth, through scenery.
 // Its 32-column cover is cached independently of the body's 16-column cover.
 static void draw_weapon(s16 sx, s16 sy, u8 i, u8 depth)
 {
-    u8 phase = blade_pose(i), k, r, rows;
+    u8 phase = blade_pose(i), r, rows;
     const u8 *g;
     u32 l[WEAPON_SH], d[WEAPON_SH], m[WEAPON_SH];
     RtSprite sp;
     s16 bx, by, b0, sh;
     if (phase < 2) return;
     rows = unit_in_water(i) ? WEAPON_FOOT - HU : WEAPON_SH;
-    k = weapon_pose(i, phase);
-    g = weapon_frame(k, phase - 2);
-    bx = sx + weapon_x[k]; by = sy - WEAPON_FOOT;
+    g = weapon_frame(i, phase - 2);
+    bx = (s8)weapon_entry(i, phase - 2)[1];
+    if (unit_direction(st.rot, i) & 2) bx = -32 - bx;
+    bx += sx; by = sy - WEAPON_FOOT;
     b0 = bx >> 3; sh = bx & 7;
     if (W->wx != bx || W->wy != by || W->wrot != st.rot || W->wdepth != depth) {
         for (r = 0; r < WEAPON_SH; r++) {
@@ -9510,9 +9517,8 @@ no_cursor:
     if (st.mode == M_ACT && st.act_t < ACT_BLOW && blade_pose(st.atk) == 1 && W->left >= 0) {
         u8 slot;
         for (slot = 0; slot < 3; slot++) {
-            u8 pose = weapon_pose(st.atk, slot + 2);
-            if (W->blade_k[slot] != wgfx[WEAPON_INDEX + pose] + 1) {
-                weapon_frame(pose, slot); W->left -= 25; break;
+            if (W->blade_k[slot] != weapon_key(st.atk, slot)) {
+                weapon_frame(st.atk, slot); W->left -= 25; break;
             }
         }
     }

@@ -102,11 +102,9 @@ def main():
     table('tile_row','u8',[15*28],[i//28*10 for i in range(15*28)])
     table('tile_x','u8',[150],[i%10 for i in range(150)])
     table('tile_z','u8',[150],[i//10 for i in range(150)])
-    # Generated reciprocal and blade-offset tables (the opening executable is at TTPack's limit).
+    # The generated reciprocal table (the opening executable is at TTPack's limit).
     body=re.search(r'ct_recip\[(\d+)\] = \{(.*?)\};',(HERE/'ct_recip.h').read_text(),re.S)
     table('ct_recip','u16',[int(body[1])],[int(n) for n in re.findall(r'\d+',body[2])])
-    body=re.search(r'weapon_x\[(\d+)\] = \{(.*?)\};',(HERE/'weapons.h').read_text(),re.S)
-    table('weapon_x','s8',[int(body[1])],[int(n) for n in re.findall(r'-?\d+',body[2])])
     # The status pictograms and the two transformation creatures, when fft.h turns
     # them on: the resident battle executable has no room for 4.8 KB of pictures,
     # so they ship here and fft.c reads them in place. Off, they would be dead

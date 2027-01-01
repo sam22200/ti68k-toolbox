@@ -51,6 +51,13 @@ when the command is given. The user's picks, on films beside the PS1's:
   lasts what the original does: 2.0 s for Moogle at Orbonne.
 - Check: `campaign/check_human_gestures.py` (length, light, never past the blow).
 
+## Weapons and shots (2026-12-31)
+
+- Every family of weapons draws its own weapon in hand (skill `fft-unit-gestures`, `../BLADE_CACHE.md`). Before, an axe, a
+  flail, a rod, a staff and a bag showed a sword, and everything that reaches past the next tile showed nothing.
+- A crossbow, a bow and a gun shoot one projectile (`bolt.inc`, `charge_shot`): straight, or in an arc for a bow. The old bar
+  that flew for every ranged weapon is gone, a spear's, a book's and an instrument's too: the original has none there.
+
 ## Combat effects: what ships
 
 The battle program `fftbat` is built with `-DFFT_SURFACE -DFFT_COMBAT_FX -DFFT_FX_KEEP

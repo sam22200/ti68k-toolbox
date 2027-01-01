@@ -13,6 +13,13 @@ colour, transparency and outline remain intact. The left HUD portrait intentiona
 changes orientation; the target HUD and Status keep their prior source facing.
 `ffti` falls from 18,372 to **16,284 bytes**.
 
+## Since 2026-12-31: every family of weapons
+
+`tools/weapons.py` `ROWS` has fifteen rows instead of a knife and a sword. The bank (`ffcw`, 14.9 KB, 4.0 before) holds, for each row, body
+family, facing (front, back) and phase, a pair of bytes: the unique frame and its column from the feet. The mirrored facings are no longer
+stored: `weapon_frame` turns the decoded picture over (`actor_flip`), and bit 7 of the slot's key says so. The cache, its three slots and
+their preparation are as below; the old pictures are the same, pixel for pixel.
+
 ## Blade format and memory bound
 
 `fftw` now contains:
@@ -65,8 +72,8 @@ first cover frame. Three resident phases keep those cases warm without changing
 HUD construction order or skipping attack animation. No extra per-frame work is
 required once the appropriate slots are ready.
 
-`make blade-cache-check` compares the actual cache against the preserved raw
-dictionary on PC and the native 68000. Across all 48 logical poses, the measured
+`campaign/check_human_gestures.py` checks that each family, facing and phase fills its slot with its own
+picture. The retired `blade-cache-check` compared the cache of two weapons with a raw dictionary, on PC and the 68000: across all 48 logical poses, the measured
 worst cold lookup is **23,018 cycles / 1.918 ms** and worst warm lookup **344 cycles
 / 0.029 ms**, including lookup/measurement overhead, at 12 MHz. These are datasheet
 CPU counts, excluding grayscale, presentation and waits; no TiEmu/FPS claim follows.
@@ -91,7 +98,7 @@ fast-forward policy responding to preparation work, not changed CT/combat rules.
 ```sh
 make test pc ti cycles CFLAGS_GAME=-DFFT_MEASURE
 make check-blows events-check check-interface
-make storage-cleanup-check blade-cache-check
+make storage-cleanup-check
 make camera-prefetch-check camera-prefetch-filter-check camera-config
 make storage-audit
 ```

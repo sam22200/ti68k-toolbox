@@ -8,7 +8,6 @@ attack-camera-test untriaged
 auto-battle-check untriaged
 bar-test untriaged
 battle-ram-check untriaged
-blade-cache-check untriaged
 camera-config-check untriaged
 camera-cuts-check untriaged
 camera-prefetch-check untriaged

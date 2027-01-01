@@ -82,20 +82,13 @@ static u8 ranged_reach(u8 a,u8 o,u8 c)
     spec=weapon_range_spec(a,o);return weapon_range_cell(o,c,spec);
 }
 
-// a projectile in flight, a weapon skill's strike
+// a weapon skill's strike (an aimed weapon has its shot: charge_shot)
 static void weapon_effect(void)
 {
     u8 t=st.act_t;
     if(st.mode!=M_ACT)return;
     if(st.abil==ABIL_DEFEND)return;
-    if((st.abil==NO_ABIL||(abilities[st.abil].flags&AF_CHARGE))&&WEAPON_REACH(&st.unit[st.atk])>1){
-        if(t>=ACT_HIT-8&&t<ACT_HIT){
-            Feet a=unit_feet(st.rot,st.atk),b=unit_feet(st.rot,st.tgt);u8 k=t-(ACT_HIT-8);
-            s16 x=a.x+((b.x-a.x)*k>>3)-st.camx,y=a.y+((b.y-a.y)*k>>3)-st.camy-12;
-            static const u8 arc[8]={0,3,5,6,6,5,3,0};y-=arc[k];
-            draw_rect(x-2,y-1,6,3,C_WHITE);draw_rect(x-1,y,4,1,C_BLACK);
-        }
-    }else if(st.abil!=NO_ABIL&&st.abil!=ABIL_DEFEND&&(abilities[st.abil].flags&AF_WEAPON)&&t>=ACT_HIT-5&&t<ACT_HIT+6){
+    if(st.abil!=NO_ABIL&&!(abilities[st.abil].flags&AF_CHARGE)&&st.abil!=ABIL_DEFEND&&(abilities[st.abil].flags&AF_WEAPON)&&t>=ACT_HIT-5&&t<ACT_HIT+6){
         Feet b=unit_feet(st.rot,st.tgt);s16 x=b.x-st.camx,y=b.y-st.camy;
 #ifdef FFT_COMBAT_FX
         /* A PLACEHOLDER, and nothing more: a white rectangle growing out of the
