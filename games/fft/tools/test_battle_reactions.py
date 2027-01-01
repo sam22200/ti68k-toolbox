@@ -1,11 +1,13 @@
 """Encounter reactions from the disc: ENTD codes (battle.reaction_code), Gariland's descriptor
-records (UnitDef.reaction) and the jobs' innate reactions in ffcj (CJ_REACTIONS)."""
+records (UnitDef.reaction), the jobs' innate reactions (CJ_REACTIONS) and the permanent states
+of jobs and items (CJ_TRAITS) in ffcj."""
 import struct
 import unittest
 from pathlib import Path
 
 import battle
 import chapter_desc
+import common_tables
 import surface_data
 
 HERE = Path(__file__).resolve().parents[1]
@@ -49,11 +51,24 @@ class Reactions(unittest.TestCase):
         cj = (HERE / 'campaign/data/ffcj.bin').read_bytes()
         at = struct.unpack_from('>H', cj, 4 + 2 * 13)[0]       # CJ_BATTLE
         size = struct.unpack_from('>H', cj, 4 + 2 * 14)[0] - at
-        table = cj[at + size - 160:at + size]                   # CJ_REACTIONS ends the section
+        states = common_tables.permanent_states(self.d)         # CJ_TRAITS ends the section
+        self.assertEqual(cj[at + size - len(states):at + size], states)
+        table = cj[at + size - len(states) - 160:at + size - len(states)]       # CJ_REACTIONS
         for job in range(160):
             r = [a for a in self.d.job(job)['innate'] if 0x1A6 <= a < 0x1C6]
             self.assertEqual(table[job], r[0] - 0x1A5 if r else 0, hex(job))
         self.assertEqual(table[0x61] + 0x1A5, 0x1BA)              # a Goblin: Counter
+
+    def test_permanent_states(self):
+        t = common_tables.permanent_states(self.d)
+        row = lambda k: t[416 + 15 * t[k]:431 + 15 * t[k]]
+        undead = [j for j in range(160) if row(j)[0] & 0x10]
+        self.assertEqual(undead, [0x3d, 0x3f, 0x42, 0x44, 0x46, 0x47, *range(0x6d, 0x73)])
+        for j in range(160):
+            self.assertEqual(row(j), self.d.at(battle.JOBS + 48 * j + 0x1a, 15), hex(j))
+        for i in range(256):
+            a = self.d.at(battle.ITEMS + 12 * i + 7, 1)[0]
+            self.assertEqual(row(160 + i), self.d.at(battle.ATTRS + 25 * a + 5, 15), hex(i))
 
 
 if __name__ == '__main__':
