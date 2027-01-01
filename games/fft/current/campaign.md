@@ -164,7 +164,7 @@ Measured allocation rules that stay:
 
 ## Module banks and ABI (code is the truth)
 
-- `MOD_ABI` 101 (`module.h`, 2026-12-15), `MOD_COUNT` 35 image ids (`fft.h`), signature `MOD_SIG` from
+- `MOD_ABI` 103 (`module.h`, 2026-12-31), `MOD_COUNT` 35 image ids (`fft.h`), signature `MOD_SIG` from
   the State/Work/ModCtx/Save/BattleBag sizes; any layout change bumps the ABI and every image
   rebuilds. Actor cache `AC_N` 32 (`actors.h`), `ACTOR_BANKS` 6 (`ffca..ffcf`:
   `ffca`..`ffcc` the core's 38 job bodies, `ffcd` the chapter's own people, 2026-12-31).
