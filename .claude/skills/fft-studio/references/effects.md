@@ -34,7 +34,11 @@ one at the limits).
   rippling, and let the user pick; never the dark one again ("ça fait eau croupie").** The rest of
   the taste: with the glints or 29c over it; pebbles in marshes and special places only (pretty under
   scales, 11); depth alone is weak; scales (1) repaint the water and hide any other pattern; no mirror
-  where there is no 2x2 water (Gariland keeps plain water: 29c never ripples on canals). Orbonne (56): mirror-light (the user, GIF 496), no pebbles. `fxprev` films a route
+  where there is no 2x2 water (Gariland keeps plain water: 29c never ripples on canals). Orbonne (56): mirror-light (the user, GIF 496), no pebbles. Both clients list it as
+  « Motif cuit » (web: the first section of Effets; 3DS: the tab « Motif », outbox type `pattern`; the
+  baked-only entries 2, 8, 30 left the Eau list, `effects.BAKED`). On a user's choice `effects.paired`
+  keeps both sides true: an effect that needs a pattern bakes it, a pattern takes off the effects that
+  do not play over it (`mapstudio.decide`; Claude's proposals change one key only). `fxprev` films a route
   of its own when an effect needs another pattern than the map's (`ti-<pattern>`, `build.PATTERN`).
 - **Mirrors** 29, 29b, 29c (`effects.MIRRORS`): they ripple the shore's
   reflection baked in the views, and need it. 29c is a core (2x2 water rows only).
