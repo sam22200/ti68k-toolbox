@@ -1,19 +1,6 @@
 // Cold bounded weapon utility, prepared with the existing scalar cache quanta.
 #include "ai_worth.h"
 #include "status_policy.inc"
-static s16 weapon_status_worth(u8 sid)
-{
-    if(sid==SID_PETRIFY)return -96;
-    if(sid==SID_DARK)return -64;
-    if(sid==SID_CHARM)return -96;
-    if(sid==SID_FROG||sid==SID_SLEEP||sid==SID_STOP)return -48;
-    if(sid==SID_HASTE)return 48;
-    if(sid==SID_SLOW)return -48;
-    if(sid==SID_POISON)return -26;
-    if(sid==SID_PROTECT||sid==SID_SHELL||sid==SID_REFLECT||sid==SID_REGEN)return 24;
-    if(sid==SID_FAITH||sid==SID_INNOCENT)return 0; // depends on the future spell mix
-    return -24;
-}
 static s16 weapon_status_bonus(u8 a,u8 t,const u8 *w)
 {
     const Unit *u=&st.unit[t];const u8 *r=cj_section(common,CJ_STATUS)+(u16)w[7]*6;
@@ -27,11 +14,7 @@ static s16 weapon_status_bonus(u8 a,u8 t,const u8 *w)
     }
     if(cj_allegiance_immune(common,u->job,u->eq)&2)d.add[4]&=(u8)~32;
     core_status_filter(&u->statuses,&d,u->status_flags,0,cj_status_rules(common));
-    for(sid=0;sid<40;sid++){
-        u8 b=sid>>3,m=128>>(sid&7);
-        if((d.add[b]&m)&&!(core_status_current(&u->statuses,b)&m))gain+=weapon_status_worth(sid);
-        if(d.remove[b]&m)gain-=weapon_status_worth(sid);
-    }
+    gain=status_change(t,d.add,d.remove);
     if((r[0]&64)&&count)gain/=count;
     return (u->team==TEAM_ENEMY)==(st.unit[a].team==TEAM_ENEMY)?gain:-gain;
 }
@@ -42,7 +25,7 @@ static s16 weapon_proc_bonus(u8 a,u8 t,const u8 *w,u16 hp)   // (never reflected
     kind=skill_kind(a,t,ab);if(kind==AB_NULL)return 0;
     hit=magic_hit(a,t,ab,2);if(!hit)return 0;
     amount=magic_amount(a,t,((u16)abilities[ab].element<<8)|abilities[ab].y);
-    gain=worth(u,magic_hp(kind,hp,u->max_hp,amount),u->status)-worth(u,hp,u->status);
+    gain=worth(t,magic_hp(kind,hp,u->max_hp,amount),u->status)-worth(t,hp,u->status);
     if((u->team==TEAM_ENEMY)!=(st.unit[a].team==TEAM_ENEMY))gain=-gain;
     return (s16)divs32_16(muls16(gain,hit),100);
 }
@@ -64,7 +47,7 @@ static s16 weapon_plan_bonus(u8 a,u8 t,AbId ab)
         }
         if(kind==AB_DAMAGE)awake=1;
     }
-    return gain+worth(actor,self,actor->status)-worth(actor,actor->hp,actor->status);
+    return gain+worth(a,self,actor->status)-worth(a,actor->hp,actor->status);
 }
 static u8 weapon_ai_prepare(void)
 {

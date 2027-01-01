@@ -48,6 +48,11 @@ static void clock_profiles(void)
 static void prepare_plan(AbId ab)
 {
     u8 i=0;State before=st;u32 seed=rng32;st.act=U_RAMZA;
+#ifdef FFT_MODULES
+    mod_call(MOD_AI_PREP,3,0);
+#else
+    ai_profiles();
+#endif
     W->ai_weapon_left=(u16)1<<(ab==NO_ABIL?0:ab-0x195);W->ai_weapon_at=0;
     while(W->ai_weapon_left&&i++<8){
         ZB(61);

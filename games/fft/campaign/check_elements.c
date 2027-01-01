@@ -86,6 +86,7 @@ static void gear_and_ai(void)
         st.affinity[10][0]=mode?2:0;if(mode==2)st.affinity[10][1]=2;
         st.unit[10].team=mode==1?TEAM_PLAYER:TEAM_ENEMY;st.unit[10].hp=mode==1?100:999;
         st.unit[U_RAMZA].learned=0xffff;st.unit[U_RAMZA].defend=0;st.acted=0;st.moved=1;W->ai_k=0;
+        st.unit[U_RAMZA].max_mp=999;             // (the MP spent counts: here next to nothing)
         steps=0;while(!ai_think()&&++steps<1024){}CHECK(steps<1024,1);found=0;
         for(k=0;k<W->ai_n;k++)if(W->ai_rank[k].ab==0xf&&W->ai_rank[k].pri>0)found=1;
         CHECK(found,mode!=2);CHECK(st.unit[U_RAMZA].mp,56);CHECK(st.unit[10].hp,mode==1?100:999);

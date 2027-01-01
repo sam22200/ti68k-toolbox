@@ -526,7 +526,7 @@ typedef struct {
             union {s16 ai_gain[MAP_NMAX];AreaImpact area_impact;};
             union {s16 ai_key[MAP_NMAX];u8 edge_ceiling[2][MAP_NMAX];};
             u8 ai_ord[MAP_NMAX];AiAct ai_rank[8];
-            AbId ai_list[1+SET_N];
+            AbId ai_list[1+2*SET_N];AiUnit ai_unit[UNIT_CAPACITY];s16 ai_cost;u8 ab_f;   // (the one tried: its MP, its AI flags)
             u8 ai_n,ai_nab,ai_k,ai_a,ai_self,ai_focus,ai_c0,ai_c1,ai_retreat;
             u8 ai_er,ai_ar,ai_ranged,ai_weapon;u16 ai_use;s16 ai_base;
             s16 ai_panel_bonus[9][UNIT_CAPACITY];
@@ -575,7 +575,12 @@ typedef struct {
     union {s16 ai_key[MAP_NMAX];u8 edge_ceiling[2][MAP_NMAX];}; // graph scratch is idle during planning
     u8 ai_grid[MAP_NMAX], ai_ord[MAP_NMAX]; u16 ai_no;
     AiAct ai_rank[8];
-    AbId ai_list[1 + SET_N]; u8 ai_n, ai_nab, ai_k, ai_a, ai_self, ai_focus, ai_c0, ai_c1, ai_retreat;
+#ifdef FFT_CHAPTER
+    AbId ai_list[1+2*SET_N];AiUnit ai_unit[UNIT_CAPACITY];s16 ai_cost;u8 ab_f;
+#else
+    AbId ai_list[1 + SET_N];
+#endif
+    u8 ai_n, ai_nab, ai_k, ai_a, ai_self, ai_focus, ai_c0, ai_c1, ai_retreat;
     u8 ai_er, ai_ar, ai_ranged;         // its shortest reach on an enemy, an ally; a ranged ability
     u8 ai_weapon;                       // its weapon's reach (WEAPON_REACH: 1, a bow farther)
     u16 ai_use;                         // the units the ability is worth using on (bits)
@@ -1084,7 +1089,6 @@ static u8 ranged_reach(u8 a,u8 o,u8 c);
 #include "ai_evaluation.inc"
 #ifdef FFT_CHAPTER
 #include "status_ai.h"
-#include "restoration_ai.h"
 #endif
 #endif
 #include "status_rules.h"
@@ -1250,7 +1254,9 @@ u16 mod_entry(u8 op,u8 a)
 #include "area_ai_prepare.inc"
 #include "weapon_panel_ai.inc"
 #if !MOD_CORE
-u16 mod_entry(u8 op,u8 a){(void)a;return op==2?weapon_panel_ai():area_ai_prepare();}
+#include "ai_usable.inc"
+#include "ai_profile.inc"
+u16 mod_entry(u8 op,u8 a){(void)a;if(op==3){ai_profiles();return 0;}return op==2?weapon_panel_ai():area_ai_prepare();}
 #endif
 #endif
 #if MOD_PART(MOD_AREA_AI)
@@ -3733,34 +3739,7 @@ static u16 ai_ticks(const Unit *u)
 
 #endif
 
-// an ability the unit can use now: the enemies' items of their level, the party's in the bag
-static u8 ai_usable(u8 a, AbId ab)
-{
-    const Unit *u = &st.unit[a];
-#ifdef FFT_CHAPTER
-    if (ab>=NABIL || abilities[ab].kind==255 || !unit_can_act(u) || skill_blocked(a,ab)) return 0;
-#endif
-#ifdef FFT_CHAPTER
-#endif
-#ifdef FFT_CHAPTER
-    if(ab>=512){
-        AbId other;if(!throw_available(a,ab))return 0;
-        // Strict damage dominance within one element; cheaper/lower id wins ties.
-        for(other=512;other<NABIL;other++)if(other!=ab&&abilities[other].element==abilities[ab].element&&
-            (abilities[other].y>abilities[ab].y||(abilities[other].y==abilities[ab].y&&other<ab))&&throw_available(a,other))return 0;
-        return 1;
-    }
-    if(abilities[ab].kind==AB_THROW_SELECTOR)return 0;
-#endif
-    if (!(abilities[ab].flags & AF_ITEM)) return 1;
-    return
-#ifdef FFT_CHAPTER
-        unit_home_team(u)==TEAM_ENEMY
-#else
-        u->team==TEAM_ENEMY
-#endif
-        ? abilities[ab].lv<=u->level : st.bag[abilities[ab].bag]!=0;
-}
+#include "ai_usable.inc"
 
 // its range for the AI (an item: at most the unit's Move, as FFT's AI takes it)
 
@@ -3771,6 +3750,7 @@ static u8 ai_usable(u8 a, AbId ab)
 static u8 ai_useful(u8 a, AbId ab, u8 t)
 {
     const Unit *ua = &st.unit[a], *ut = &st.unit[t];
+    u8 same = blue(ut) == blue(ua);
     // Same trap as in ai_score: NO_ABIL is the weapon's Attack, not an abilities[] index.
     // The demo's weapon_order() is 0, so this read ran off the table and the AI decided
     // Attack was useful against nobody -- it was never even tried.
@@ -3779,22 +3759,31 @@ static u8 ai_useful(u8 a, AbId ab, u8 t)
 #ifdef FFT_CHAPTER
     if(restore_ability(ab)){
         if(!restore_applicable(t,ab))return 0;kind=skill_kind(a,t,ab);
-        if(effect_damage(kind))return !blue(ut)!=!blue(ua)&&t!=a;
-        if(blue(ut)!=blue(ua))return 0;
+        if(effect_damage(kind))return !same&&t!=a;
+        if(!same||(kind!=AB_REVIVE&&(core_status_current(&ut->statuses,4)&1)))return 0;
         if(kind==AB_REVIVE)return 1;
         if(kind!=AB_MP_HEAL&&(u16)(ut->hp<<1)<ut->max_hp)return 1;
-        return (kind==AB_MP_HEAL||kind==AB_HP_MP_HEAL||kind==AB_HP_DAMAGE_MP_HEAL)&&restore_magic_user(t)&&(u16)(ut->mp<<1)<ut->max_mp;
+        return (kind==AB_MP_HEAL||kind==AB_HP_MP_HEAL||kind==AB_HP_DAMAGE_MP_HEAL)&&W->ai_unit[t].mp&&
+            ((u16)(ut->mp<<1)<ut->max_mp||(ut->team==TEAM_ENEMY&&ut->mp<W->ai_unit[t].high));
     }
     if(ab!=NO_ABIL&&abilities[ab].kind==AB_CLEANSE)return magic_applicable(t,ab)&&
-        cleanse_ai_gain(t,ab,magic_heal(a,t,ab,0),blue(ut)==blue(ua))>0;
+        cleanse_ai_gain(t,ab,magic_heal(a,t,ab,0),same)>0;
     if(unit_petrified(ut))return 0;
+    if(W->ab_f&8){      // a stat moves: on the side it is for
+        return ut->hp&&(!(W->ab_f&3)||(W->ab_f&(same?1:2)))&&
+            (!magic_formula(abilities[ab].formula)||magic_applicable(t,ab))&&!ai_coin(ab);
+    }
     if(ab!=NO_ABIL&&(magic_formula(abilities[ab].formula)||abilities[ab].formula==99))return magic_applicable(t,ab)&&skill_kind(a,t,ab)!=AB_NULL;
 #endif
 #ifdef FFT_CHAPTER
     if(kind==AB_STEAL_EQUIP||kind==AB_EQUIP_BREAK)kind=AB_DAMAGE;   // any standing enemy (nothing to steal: no hit chance)
+    else if(kind==AB_DAMAGE&&ut->hp){
+        if(!same){if(core_status_current(&ut->statuses,4)&1)return 0;}      // sentenced to death
+        else if(t!=a&&W->ai_unit[t].wake>0&&!(ab<512&&(abilities[ab].flags&AF_CHARGE)))return 1;   // (its senses back)
+    }
 #endif
-    if (kind == AB_DAMAGE) return ut->hp && blue(ut) != blue(ua) && t != a;
-    if (blue(ut) != blue(ua)) return 0;
+    if (kind == AB_DAMAGE) return ut->hp && !same && t != a;
+    if (!same) return 0;
     if (kind == AB_REVIVE) return !ut->hp;
     if (!ut->hp) return 0;
     if (kind == AB_CURE) return status_curable(ut,abilities[ab].y) != 0;
@@ -3802,6 +3791,9 @@ static u8 ai_useful(u8 a, AbId ab, u8 t)
 }
 
 // a unit that can give HP to its allies (FFT's CAN_HEAL_ALLIES: Potion, Wish)
+#ifdef FFT_CHAPTER
+#define ai_heals(i) (W->ai_unit[i].heals)
+#else
 static u8 ai_heals(u8 i)
 {
     u8 k; AbId ab;
@@ -3809,6 +3801,7 @@ static u8 ai_heals(u8 i)
         if ((abilities[ab].kind == AB_HEAL || abilities[ab].kind == AB_WISH || abilities[ab].kind == AB_HP_MP_HEAL) && ai_usable(i, ab)) return 1;
     return 0;
 }
+#endif
 
 // the nearest unit (steps heights aside, a tie: the first) of a kind; the actor if none
 static u8 ai_nearest(u8 a, u8 mode, u16 skip)
@@ -3823,6 +3816,7 @@ static u8 ai_nearest(u8 a, u8 mode, u16 skip)
         if (u->dc == DC_GONE || skip & (1 << i)) continue;
 #ifdef FFT_CHAPTER
         if(unit_hidden_enemy(ua,u))continue;
+        if(u->hp&&(unit_petrified(u)||(mode!=NT_HEALER&&(core_status_current(&u->statuses,1)&4))))continue;
 #endif
         if (mode == NT_HEALER && u->dc == DC_CRYSTAL) ;     // a crystal heals too
         else if (!u->hp) continue;
@@ -3855,7 +3849,12 @@ static s16 ai_gain(u8 a, u8 c)
     for (i = 0; i < NUNIT; i++) {
         const Unit *o = &st.unit[i];
         if (!DC_OBJ(o->dc) || o->dc == DC_GONE || UNIT_CELL(o) != c) continue;
-        if (o->dc == DC_CRYSTAL) g += worth(u, u->max_hp, u->status) - worth(u, u->hp, u->status);
+        if (o->dc == DC_CRYSTAL) {
+            g += worth(a, u->max_hp, u->status) - worth(a, u->hp, u->status);
+#ifdef FFT_CHAPTER
+            g += mp_worth(a,u->max_mp) - mp_worth(a,u->mp);
+#endif
+        }
         if (!(u->hp && (u16)(u->hp * 5) <= u->max_hp) && !W->ai_retreat) g += 2;
     }
     return g;
@@ -3899,9 +3898,9 @@ static u8 ai_select_or_nearest(u8 bit, s16 maxd)
 // (world units: a tile 28, a height level 12)
 #include "direct_trajectory.inc"
 
-// FFT's score of actor a standing on o (already there) using ab on t: the worth changed, the
-// pickup at o; its hit chance (AI_BAD: no use)
-static s16 __attribute__((noinline)) ai_score(u8 a, AbId ab, u8 t, u8 o, u8 *hit)
+// FFT's score of actor a, already on its tile, using ab on t: the worth changed (ai_try adds the
+// pickup and the MP spent); its hit chance (AI_BAD: no use)
+static s16 __attribute__((noinline)) ai_score(u8 a, AbId ab, u8 t, u8 *hit)
 {
     Unit *ua = &st.unit[a], *ut = &st.unit[t];
     u8 isweapon=weapon_order(ab);
@@ -3910,7 +3909,7 @@ static s16 __attribute__((noinline)) ai_score(u8 a, AbId ab, u8 t, u8 o, u8 *hit
     // ran off the end of the nine-ability table. The AI then scored every Attack on a
     // garbage kind and never ranked one.
     u8 kind = isweapon ? weapon_kind(a,t,ab) : ab == NO_ABIL ? AB_DAMAGE : abilities[ab].kind;
-    u8 status = ut->status;
+    u8 status = ut->status, same = blue(ut) == blue(ua);
     u16 hp = ut->hp, m;
     s16 d;
 #ifdef FFT_CHAPTER
@@ -3919,10 +3918,12 @@ static s16 __attribute__((noinline)) ai_score(u8 a, AbId ab, u8 t, u8 o, u8 *hit
 #ifdef FFT_CHAPTER
     // Conservative guest/enemy action policy, before any evaluation (no copy in the AI image).
     if (st.pending[a].state==DEFER_PERFORMING||unit_airborne(ut)||unit_hidden_enemy(ua,ut))return AI_BAD;
-    if (kind == AB_BREAK||kind==AB_STEAL_EXP||kind==AB_STEAL_GIL) return AI_BAD;
 #endif
     *hit = ab == NO_ABIL ? hit_chance(a, t) : skill_hit(a, t, ab);
     if (!*hit) return AI_BAD;
+#ifdef FFT_CHAPTER
+    if(ab>=512&&ab!=NO_ABIL&&(u8)(abilities[ab].rate-1)<10)*hit=(*hit+1)>>1;   // a weapon thrown (but Shuriken, Ball)
+#endif
     if (ab != NO_ABIL && abilities[ab].range > 1 && (!(abilities[ab].flags & AF_ITEM)
         || (u8)((ua->x > ut->x ? ua->x - ut->x : ut->x - ua->x) + (ua->z > ut->z ? ua->z - ut->z : ut->z - ua->z)) >= 2)
         && !jump_ability(ab) && !isweapon
@@ -3930,53 +3931,46 @@ static s16 __attribute__((noinline)) ai_score(u8 a, AbId ab, u8 t, u8 o, u8 *hit
 #ifdef FFT_CHAPTER
     // Source battle_ai_simulate_action_and_score: each item still worn is worth 51 of a unit's score.
     // A break with nothing to break is the ordinary Attack.
-    if(kind==AB_STEAL_EQUIP||(kind==AB_EQUIP_BREAK&&equip_break_slot(ut,ab)!=255))return (s16)((blue(ut)!=blue(ua)?AI_WORN:-AI_WORN)+W->ai_gain[o]);
+    if(kind==AB_STEAL_EQUIP||(kind==AB_EQUIP_BREAK&&equip_break_slot(ut,ab)!=255))return same?-AI_WORN:AI_WORN;
     if(kind==AB_EQUIP_BREAK){ab=NO_ABIL;kind=AB_DAMAGE;}
+    if(W->ab_f&8)        // a stat moves: +3 on the side it is for, else -4
+        return W->ab_f&3?W->ab_f&(same?1:2)?3:-4:0;
 #endif
-    if (effect_damage(kind)) {
-        m = ab == NO_ABIL ? attack_prediction(a,t) : skill_amount(a,t,ab,
-            (u16)(0x4000|((abilities[ab].flags&AF_CHARGE)?FORMULA_FORECAST:0)));
+    if (kind == AB_CURE) status = action_status(kind,status,status_curable(ut,abilities[ab].y));
+    else {
+        m = ab==NO_ABIL?attack_prediction(a,t):skill_amount(a, t, ab, (u16)(0x4000|((abilities[ab].flags&AF_CHARGE)?FORMULA_FORECAST:0)));
         hp =
 #ifdef FFT_CHAPTER
             (isweapon||(ab!=NO_ABIL&&magic_formula(abilities[ab].formula)))?magic_hp(kind,hp,ut->max_hp,m):
 #endif
             action_hp(kind,hp,ut->max_hp,m);
-    } else if (kind == AB_CURE) status = action_status(kind,status,status_curable(ut,abilities[ab].y));
-    else {
-        m = ab==NO_ABIL?attack_prediction(a,t):skill_amount(a, t, ab, (u16)(0x4000|((abilities[ab].flags&AF_CHARGE)?FORMULA_FORECAST:0)));
-        hp =
-#ifdef FFT_CHAPTER
-            (isweapon||magic_formula(abilities[ab].formula))?magic_hp(kind,hp,ut->max_hp,m):
-#endif
-            action_hp(kind,hp,ut->max_hp,m);
     }
 #ifdef FFT_CHAPTER
-    if(kind==AB_CLEANSE)return cleanse_ai_gain(t,ab,skill_amount(a,t,ab,0),blue(ut)==blue(ua))+W->ai_gain[o];
+    if(kind==AB_CLEANSE)return cleanse_ai_gain(t,ab,skill_amount(a,t,ab,0),same);
 #endif
-    d = worth(ut, hp, status) - worth(ut, ut->hp, ut->status);
+    d = worth(t, hp, status) - worth(t, ut->hp, ut->status);
 #ifdef FFT_CHAPTER
-    if(restore_ability(ab)&&(kind==AB_MP_HEAL||kind==AB_HP_MP_HEAL||kind==AB_HP_DAMAGE_MP_HEAL)&&restore_magic_user(t)){
+    if(restore_ability(ab)&&(kind==AB_MP_HEAL||kind==AB_HP_MP_HEAL||kind==AB_HP_DAMAGE_MP_HEAL)){
         u16 gain=kind!=AB_MP_HEAL?restore_cap(ut->max_mp):skill_amount(a,t,ab,0),space=ut->max_mp-ut->mp;
-        if(gain>space)gain=space;d+=(gain+7)>>3;
+        if(gain>space)gain=space;d+=mp_worth(t,ut->mp+gain)-mp_worth(t,ut->mp);
     }
 #endif
 #ifdef FFT_CHAPTER
     if(ab<NABIL&&abilities[ab].formula==0x2E)d-=AI_WORN;   // Mighty Sword: the item broken too
 #endif
-    if (blue(ut) != blue(ua)) d = -d;
+    if (!same) d = -d;
 #ifdef FFT_CHAPTER
-    if (kind == AB_RAISE) return 0; // no unlimited self-buffing in guest AI
     if(ab!=NO_ABIL&&(abilities[ab].flags&AF_CHARGE)
-        && W->ai_turn_ticks[t]<=charge_ticks[ab-0x196]) d >>= 1;
+        && W->ai_turn_ticks[t]<=charge_ticks[ab-0x196]&&!(core_status_current(&ut->statuses,4)&8)) return AI_BAD;   // gone by then
 #endif
 #ifdef FFT_CHAPTER
     if(isweapon){u8 row=ab==NO_ABIL?0:ab-0x195;d+=W->ai_panel_bonus[row][t];}
 #endif
     if (kind == AB_WISH) {
         m = ua->max_hp / 5;
-        d += worth(ua, m >= ua->hp ? 0 : ua->hp - m, ua->status) - worth(ua, ua->hp, ua->status);
+        d += worth(a, m >= ua->hp ? 0 : ua->hp - m, ua->status) - worth(a, ua->hp, ua->status);
     }
-    return d + W->ai_gain[o];
+    return d;
 }
 
 // a candidate into the ranking (FFT: above the fallback tile's score; then by score, hit
@@ -3991,8 +3985,12 @@ static u8 ai_try(u8 a, AbId ab, u8 o, u8 t, u8 i, AiAct *best)
     if(weapon_order(ab)&&!(W->ai_melee_mask[o]&((u16)1<<i)))return 0;
 #endif
     u8 hit, take;
-    s16 p = ai_score(a, ab, i, o, &hit);
+    s16 p = ai_score(a, ab, i, &hit);
     if (p == AI_BAD) return 0;
+    p += W->ai_gain[o];
+#ifdef FFT_CHAPTER
+    p += W->ai_cost;
+#endif
     take = best->pri == AI_BAD || ai_better(p, hit, o, best);
 #ifdef FFT_CHAPTER
     // Confusion ignores worth (its ai_base is AI_BAD): a draw keeps a candidate.
@@ -4004,7 +4002,7 @@ static u8 ai_try(u8 a, AbId ab, u8 o, u8 t, u8 i, AiAct *best)
     return 1;
 }
 
-// ability ab's best candidate into the ranking (only on the actor itself: self). Attack from
+// ability ab's best candidate into the ranking (self 1: only on the actor itself, 2: on its focus). Attack from
 // every tile; the others try each target once, from the safest tile that reaches it (an item
 // the actor could use on itself: from every tile); an ability that can reach the user also from
 // its own tile and the tile it would move to. Started by ai_ability, carried on by
@@ -4022,6 +4020,8 @@ static void ai_ability(u8 a, AbId ab, u8 self)
         ;
     best->pri = AI_BAD; best->hit = 0; best->f = 0;
 #ifdef FFT_CHAPTER
+    W->ab_f = ab<0x170 ? cj_primary(common,ab)[4] : 0;
+    W->ai_cost = ab<512&&!(ua->set==21&&ab==414) ? mp_worth(a,ua->mp-skill_cost(a,ab))-mp_worth(a,ua->mp) : 0;
     if((ua->set==21&&ab==414)||(ab<512&&(abilities[ab].flags&(AF_CAST|AF_AREA))==(AF_CAST|AF_AREA))){W->ai_k=4;return;}
 #endif
     W->ai_use = 0;
@@ -4029,7 +4029,7 @@ static void ai_ability(u8 a, AbId ab, u8 self)
     n = !self && (core_status_current(&ua->statuses, 1) & 16);   // Confusion: any other unit
 #endif
     for (i = 0; i < NUNIT; i++)
-        if ((!self || i == a) && (
+        if ((!self || i == (self == 2 ? W->ai_focus : a)) && (
 #ifdef FFT_CHAPTER
             n ? i != a && st.unit[i].hp && !DC_OBJ(st.unit[i].dc) :
 #endif
@@ -4095,13 +4095,25 @@ static u8 ai_ability_go(u8 a, s16 *work)
     return 1;
 }
 
+#ifdef FFT_CHAPTER
+#define AI_LIST_N (1+2*SET_N)
+#if MOD_PART(MOD_AI_SETUP)
+#if MOD_CORE
+#include "ai_profile.inc"
+#endif
+#include "ai_peril.inc"
+#endif
+#else
+#define AI_LIST_N (1+SET_N)
+#endif
 // the setup of unit a's decision (acted: it has acted, no ability left), in two frames: its
 // abilities, the tiles it can stop on and their danger, the focus; then the steps from the focus
 // and the tiles to act from and to fall back to
 static void ai_setup(u8 a, u8 acted)
 {
 #ifdef FFT_CHAPTER
-    u8 clock_i;for(clock_i=0;clock_i<NUNIT;clock_i++)W->ai_turn_ticks[clock_i]=ai_ticks(&st.unit[clock_i]);
+    u8 ord=W->ai_orders[a],two,clock_i;
+    for(clock_i=0;clock_i<NUNIT;clock_i++){W->ai_turn_ticks[clock_i]=ai_ticks(&st.unit[clock_i]);}
 #endif
     Unit *u = &st.unit[a];
     AbId ab;
@@ -4122,8 +4134,15 @@ static void ai_setup(u8 a, u8 acted)
 #endif
     if (!acted) W->ai_list[n++] = NO_ABIL;
     if(!acted&&!(ctl&8)&&u->set==21&&known(a,0)!=NO_ABIL)W->ai_list[n++]=414;
-    for (k = 0; !acted && !(ctl & 8) && u->set!=21 && (ab = known(a, k)) != NO_ABIL; k++)
-        if (n<1+SET_N&&ai_usable(a, ab)) W->ai_list[n++] = ab;
+#ifdef FFT_CHAPTER
+    if(u->set!=21)for(two=0;two<(u->set2&&u->set2!=21?2:1);two++)
+#endif
+    for (k = 0; !acted && !(ctl & 8) && (ab = 
+#ifdef FFT_CHAPTER
+        two ? known2(a, k) :
+#endif
+        known(a, k)) != NO_ABIL; k++)
+        if (n<AI_LIST_N&&ai_usable(a, ab)) W->ai_list[n++] = ab;
     W->ai_nab = n;
 #ifdef FFT_CHAPTER
     W->ai_weapon_left=n?513:0;W->ai_weapon_at=0;W->ai_melee_at=0;
@@ -4135,8 +4154,12 @@ static void ai_setup(u8 a, u8 acted)
         ab = W->ai_list[k];
         rg = ai_range(a, ab);
         if (rg > 1) ranged = 1;
-        if (ab == NO_ABIL || abilities[ab].kind == AB_DAMAGE || abilities[ab].kind == AB_STEAL_EQUIP) { if (rg < er) er = rg; }
-        else if (abilities[ab].kind != AB_EQUIP_BREAK) {      // (the weapon's reach: Attack's)
+        if (ab == NO_ABIL || abilities[ab].kind == AB_DAMAGE || abilities[ab].kind == AB_STEAL_EQUIP
+#ifdef FFT_CHAPTER
+            || (ab < 0x170 && abilities[ab].kind != AB_EQUIP_BREAK && abilities[ab].kind != AB_BREAK && (cj_primary(common, ab)[4] & 2))
+#endif
+            ) { if (rg < er) er = rg; }
+        else if (abilities[ab].kind != AB_EQUIP_BREAK && abilities[ab].kind != AB_BREAK) {      // (the weapon's reach: Attack's)
             if (abilities[ab].flags & AF_ITEM) rg = (u8)((rg + 1) >> 1);
             if (rg < ar) ar = rg;
         }
@@ -4187,6 +4210,20 @@ static void ai_setup(u8 a, u8 acted)
     for (c = 0; c < MAP_N; c++)                 // FFT's tile priority, then the danger
         W->ai_key[c] = (s16)((s16)-W->ai_gain[c] * 128 + W->ai_prox[c]);   // (under 128)
     // the focus, the steps from it (spread over the next frames)
+    W->ai_self = W->ai_retreat;
+#ifdef FFT_CHAPTER
+    // ENTD's order: that unit as long as it stands. A team's healer: the ally in need, before anything.
+    if(ord){
+        const Unit *o=&st.unit[i=(u8)((ord&15)-1)];
+        if(W->ai_retreat||(ctl&8)||!o->hp||!unit_on_field(o)||unit_petrified(o)||unit_hidden_enemy(u,o))ord=0;
+        else{W->ai_focus=i;if((ord&AI_ORDER_FIRST)&&blue(o)!=blue(u))W->ai_self=2;}
+    }
+    if(ord);
+    else if(!W->ai_retreat&&!ctl&&u->team==TEAM_ENEMY&&n&&ai_supports(a)){
+        W->ai_focus=ai_peril(a,&k);if(k)W->ai_self=2;
+    }
+    else
+#endif
     if (W->ai_retreat || (blue(u) && !(ctl & 8) && divs32_16((long)u->hp << 7, (short)u->max_hp) < 45)) W->ai_focus = ai_nearest(a, NT_HEALER, 0);
     else W->ai_focus = ai_nearest(a, NT_ENEMY, 0);
     if (W->ai_focus == a) { memset(W->ai_dist, 0, MAP_N); W->nav.done = 1; }
@@ -4322,6 +4359,9 @@ static u8 ai_think(void)
 #ifdef FFT_CHAPTER
         if(!movement_poll(a))return 0;
 #endif
+#ifdef FFT_CHAPTER
+        ai_profiles();
+#endif
         ai_setup(a, st.acted);
         W->ai_k = 1;
     } else if (W->ai_k == 1) {                      // the steps from the focus
@@ -4335,7 +4375,7 @@ static u8 ai_think(void)
         }
 #endif
         ai_setup2(a, st.acted);
-        W->ai_k = 3; W->ai_a = 0; W->ai_self = W->ai_retreat;
+        W->ai_k = 3; W->ai_a = 0;
         if (W->ai_nab) ai_ability(a, W->ai_list[0], W->ai_self);
 #ifdef FFT_CHAPTER
     } else if(W->ai_k>=4){
@@ -4430,7 +4470,7 @@ u16 mod_entry(u8 op,u8 a)
     a=st.act;
     if(op==5){ai_choose(a);return 0;}
     if(!op){ai_setup(a,st.acted);W->ai_k=1;}
-    else {ai_setup2(a,st.acted);W->ai_k=3;W->ai_a=0;W->ai_self=W->ai_retreat;}
+    else {ai_setup2(a,st.acted);W->ai_k=3;W->ai_a=0;}
     return 0;
 }
 #endif
@@ -4716,7 +4756,7 @@ static u8 mod_ready(void)
 
 static u8 ai_think(void)
 {
-    if(W->ai_k==0){if(!movement_poll(st.act))return 0;mod_call(MOD_AI_SETUP,0,0);}
+    if(W->ai_k==0){if(!movement_poll(st.act))return 0;mod_call(MOD_AI_PREP,3,0);mod_call(MOD_AI_SETUP,0,0);}
     else if(W->ai_k==1){if(spread_go(AI_SPREAD))W->ai_k=2;}
     else if(W->ai_k==2){if(W->ai_weapon_left){
         u8 geometry=W->ai_weapon_left==512,panels=geometry&&W->ai_panel_left;

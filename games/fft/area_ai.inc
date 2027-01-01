@@ -51,8 +51,13 @@ static u8 area_ai_step(void)
             if(!(q->open[c>>3]&(1U<<(c&7)))||!ai_reaches(a,W->ab,o,(u8)c))continue;
             mask=(u16)cast_targets(a,(u8)c,W->ab,0);queries--;
             if((s16)mask<0)continue;
+            if(q->before){                     // those who act first are missed, but the one it follows
+                u16 on=0;
+                for(t=0,bit=1;t<NUNIT;t++,bit<<=1)if((mask&q->before&q->useful&bit)&&UNIT_CELL(&st.unit[t])==c)on=bit;
+                mask=on&&(cj_primary(common,W->ab)[5]&16)?on:mask&(u16)~q->before;
+            }
             if(area_ai_reduce(q,mask,NUNIT,&candidate,&counted)){
-                candidate.pri+=W->ai_gain[o];
+                candidate.pri+=W->ai_gain[o]+W->ai_cost;
                 candidate.ab=W->ab;candidate.o=o;candidate.t=(u8)c;candidate.f=0;
                 productive=candidate.pri>W->ai_base;
                 if(W->ab_best.pri==AI_BAD||ai_better(candidate.pri,candidate.hit,o,&W->ab_best))W->ab_best=candidate;

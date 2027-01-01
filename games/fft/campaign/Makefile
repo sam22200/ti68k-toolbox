@@ -1848,7 +1848,7 @@ x/core-restoration/oracle/source.h: ../tools/restoration_oracle.py ../tools/stat
 	$(PY) ../tools/restoration_oracle.py
 core-restoration-check: $(CORE_BANKS) data/ffcj.89y data/ffgd.89y x/core-restoration/oracle/source.h
 	$(PY) check_restoration.py
-data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../item_restore.h ../restoration_ai.h ../menu_input.inc
+data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../item_restore.h ../menu_input.inc
 x/core-cleanse/oracle/source.h: ../tools/cleanse_oracle.py ../tools/status_state_oracle.py
 	$(PY) ../tools/cleanse_oracle.py
 core-cleanse-check: $(CORE_BANKS) data/ffcj.89y data/ffgd.89y x/core-cleanse/oracle/source.h
@@ -1951,7 +1951,7 @@ core-banks-check: $(TI_FILES)
 data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../chapter_validate.h
 .PHONY: core-headroom-check
 data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../magic_quantity.inc ../batch_forecast.inc
-data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../area_ai.h ../area_ui.h ../area_ai.inc ../area_ai_reduce.inc ../ai_evaluation.inc ../magic_forecast.inc
+data/ffbm.bin fftgar_pc fftintro_pc fftbatflow_pc: ../area_ai.h ../area_ui.h ../area_ai.inc ../area_ai_reduce.inc ../ai_evaluation.inc ../ai_profile.inc ../ai_peril.inc ../ai_usable.inc ../ai_worth.h ../area_ai_prepare.inc ../status_ai.h ../incantation.inc ../magic_forecast.inc
 .PHONY: core-area-ai-check
 core-area-ai-check: $(TI_FILES) x/core-area-ai/oracle/fai00.bin
 	$(PY) check_area_ai.py

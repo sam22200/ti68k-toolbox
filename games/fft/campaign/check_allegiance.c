@@ -182,7 +182,7 @@ static void ai_admission(void)
         prepare_allegiance(ab);st.act=U_RAMZA;st.moved=1;st.acted=0;W->ai_k=0;steps=0;
         while(!ai_think()&&++steps<2048){}CHECK(steps<2048,1);found=0;
         for(k=0;k<W->ai_n;k++)if(W->ai_rank[k].ab==ab)found=1;
-        CHECK(found,1);
+        CHECK(found,ab==109);                    // Invitation is never the AI's (its flag byte)
     }
 }
 static void flush_allegiance_save(void)

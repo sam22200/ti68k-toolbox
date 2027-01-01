@@ -13,22 +13,23 @@ static u16 counted_amount(u8 a,u8 t,u16 spec){formula_calls++;return magic_amoun
 #endif
 static void source_scores(void)
 {
-    const u8 *src;u16 bytes,n,k;AreaAi q;AiAct result;Unit u=st.unit[0];
+    const u8 *src;u16 bytes,n,k;AreaAi q;AiAct result;Unit *u=&st.unit[0],kept=*u;
     src=rt_file("fai00",&bytes);CHECK(src!=RT_NULL,1);if(!src)return;
-    CHECK(RD16(src,2),12);
+    CHECK(RD16(src,2),12);memset(W->ai_unit,0,sizeof W->ai_unit);
     for(n=0;n<12;n++){
         const u8 *p=src+6+164*n;u16 selected=RD16(p,0),counted;u8 ok;
         memset(&q,0,sizeof q);
         for(k=0;k<13;k++){
             const u8 *v=p+8+12*k;s16 d;
-            u.max_hp=RD16(v,1);u.status=0;
-            d=worth(&u,RD16(v,2),0)-worth(&u,RD16(v,0),0);
+            u->max_hp=RD16(v,1);u->hp=RD16(v,0);u->status=0;
+            d=worth(0,RD16(v,2),0)-worth(0,RD16(v,0),0);
             q.gain[k]=(RD16(v,3)?-d:d)-(RD16(v,3)?0:1);q.hit[k]=RD16(v,4);
             if(RD16(v,5))q.useful|=(u16)1<<k;
         }
         ok=area_ai_reduce(&q,selected,13,&result,&counted);CHECK(ok,RD16(p,1));
         if(ok){CHECK(result.pri,RD16(p,2));CHECK(result.hit,RD16(p,3));}
     }
+    *u=kept;
     for(n=0;n<sizeof source_area_rank/sizeof source_area_rank[0];n++){
         const u16 *p=source_area_rank[n];AiAct a,b;
         a.pri=p[0];a.hit=p[1];a.o=0;b.pri=p[3];b.hit=p[4];b.o=1;
@@ -127,7 +128,7 @@ static void centres(void)
     for(reverse=0;reverse<2;reverse++){
         fixture(reverse,0);plan(0,0);CHECK(st.ai_ab,0x93);
         CHECK(TILE_X[st.ai_tgt],2);CHECK(TILE_Z[st.ai_tgt],1);CHECK(unit_at_cell(st.ai_tgt),0);
-        CHECK(W->ab_best.pri,180);CHECK(W->ab_best.hit,100);
+        CHECK(W->ab_best.pri,177);CHECK(W->ab_best.hit,100);   // (its 7 MP: 3)
         fixture(reverse,0);put_unit(3,2,1,0,TEAM_PLAYER);plan(0,0);
         CHECK(st.ai_ab,0x93);CHECK(TILE_X[st.ai_tgt],1);CHECK(TILE_Z[st.ai_tgt],2);
         fixture(reverse,0);put_unit(3,2,1,0,TEAM_PLAYER);st.unit[3].hp=20;st.affinity[3][0]=128;
@@ -138,8 +139,8 @@ static void centres(void)
     fixture(0,0);st.affinity[1][1]=st.affinity[2][1]=128;plan(0,0);CHECK(st.ai_ab,AI_NONE);
     fixture(0,0);st.unit[0].mp=6;plan(0,0);CHECK(st.ai_ab,AI_NONE);CHECK(st.unit[0].mp,6);
     fixture(0,0);st.unit[0].learned=4;plan(0,0);CHECK(st.ai_ab,AI_NONE); // unsupported trajectory policy
-    fixture(0,0);plan(1,0);CHECK(st.ai_ab,0x93);CHECK(W->ab_best.pri,134);
-    fixture(0,0);plan(2,0);CHECK(st.ai_ab,0x93);CHECK(W->ab_best.pri,180);
+    fixture(0,0);plan(1,0);CHECK(st.ai_ab,0x93);CHECK(W->ab_best.pri,131);
+    fixture(0,0);plan(2,0);CHECK(st.ai_ab,0x93);CHECK(W->ab_best.pri,177);
     fixture(0,0);plan(0,1);CHECK(st.ai_ab,0x93);
 }
 static void empty_execution(void)

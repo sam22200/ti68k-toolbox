@@ -18,6 +18,10 @@ static u8 command_cast_effect(u8 a,u8 ref,AbId ab,u8 follow)
 static u8 command_cast(u8 a,u8 ref,AbId ab,u8 follow)
 {
     const u8 *r=cj_range(common,ab);u8 ticks,result;
+    if(!follow&&st.ai&&(cj_primary(common,ab)[5]&16)){   // the AI's: it follows the unit it was meant for
+        u8 t=ref<MAP_N?unit_at_cell(ref):0;
+        if(t&&(cj_primary(common,ab)[4]&((st.unit[a].team==TEAM_ENEMY)==(st.unit[t-1].team==TEAM_ENEMY)?1:2))){ref=t-1;follow=1;}
+    }
     if(!cast_can_order(a,ref,ab,follow))return 0;
     ticks=follow==MATH_BIND?0:core_cast_ticks(r[12],r[5]&4,unit_support(a,SUPPORT_SHORT_CHARGE),
                           unit_support(a,SUPPORT_NON_CHARGE));
