@@ -1,19 +1,19 @@
 {
- "fps": 19.46,
- "dropped": 952,
- "heap_min_block": 384,
+ "fps": 21.51,
+ "dropped": 401,
+ "heap_min_block": 996,
  "seconds": 120,
  "catalogue": "8cd2b65c8116",
  "effects": [
-  "29c",
-  "63"
+  "60",
+  "68b"
  ],
- "cost_k": 94,
+ "cost_k": 90,
  "settable": [
+  5,
   6,
-  3,
   0,
-  0
+  2
  ],
- "hole": 11424
+ "hole": 11138
 }
