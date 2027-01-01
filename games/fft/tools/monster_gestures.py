@@ -47,7 +47,7 @@ from monster_formation_review import thumbnail
 ATTACK = 0x3e
 SP2_FILES = 0x800951cc
 FIRST, LAST = 0x109, 0x155                      # the monsters' abilities
-HEADER, ROW = 118, 10                           # the bank's: before the gesture rows, a row
+HEADER, ROW = 196, 10                           # the bank's: before the gesture rows, a row
 SIZE, FEET = (96, 80), (48, 56)
 TILE, RISE = 28, 36                             # source units; the rise: -0x24000 in 20.12
 AHEAD, HOME = (2, 4, 6, 13), (3, 5, 7)          # the slides to the target, and back (battle_unit_dispatch_distortion_animation)
@@ -356,7 +356,7 @@ def thin(gestures, uses, have, ready=0, must=()):
     return out
 
 
-def pack(index, lands, own, gestures):
+def pack(index, lands, own, gestures, begins):
     """index: ability -> gesture + 1; gestures: [(front slots, back slots, strike)], a slot being
     (body bank offset or None, picture, wait, rows above the feet, columns left of them)."""
     refs, rows, timing, stream, seen, tables = [], b'', bytearray(), bytearray(), {}, []
@@ -380,7 +380,8 @@ def pack(index, lands, own, gestures):
             stream += packed+bytes(len(packed) & 1)
         refs.append(seen[picture] | 1)           # odd: a stream of this bank, offsets being even
     raw = b'FMG1'+struct.pack('>HBB', count, len(gestures), 0)
-    raw += bytes(index.get(a, 0) for a in range(FIRST, LAST+1))+b'\0'+bytes(lands)+bytes(own)+rows
+    raw += bytes(index.get(a, 0) for a in range(FIRST, LAST+1))+b'\0'+bytes(lands)+bytes(own)
+    raw += bytes(begins.get(a, 0) for a in range(FIRST, LAST+1))+b'\0'+rows
     raw += struct.pack(f'>{count}H', *refs)+bytes(t[2] for t in tables)+bytes(t[3] for t in tables)
     raw += bytes(t[4] & 255 for t in tables)+bytes(count & 1)
     assert len(raw) == store
@@ -411,6 +412,13 @@ def validate(raw):
                 raise ValueError('Invalid FMG1 bank: picture')
 
 
+def effect_leads():
+    """ability -> ticks from the start of its effect to its first picture (campaign/effects.json)."""
+    rows = json.loads((body.HERE/'campaign/effects.json').read_text())['effects']
+    own = {e['ability']: e['lead'] for e in rows if 'lead' in e}
+    return {int(e['ability'], 16): own[e.get('of', e['ability'])] for e in rows if e.get('of', e['ability']) in own}
+
+
 def build(args):
     disc, files = extract.disc_files(str(args.disc))
     bd, own = battle.Disc(str(args.disc)), techniques()
@@ -421,15 +429,23 @@ def build(args):
     for old in args.poses.glob('*.png'):
         old.unlink()
     index, lands, strikes, gestures, report = {}, [], [], [], []
+    begins, leads = {}, effect_leads()
     for f, job in enumerate(REPRESENTATIVE_JOBS):
         fam = Family(bd, disc, files, oracle, job, approved[f])
         _, hit, strike = timeline(fam.seq, 2*ATTACK)
         lands.append((hit+1)//2)
         strikes.append((strike+1)//2)
         seen, first = {}, len(gestures)
+
+        def begin(ab, ready, strike):
+            # The original starts the effect with the animation, and its first picture comes
+            # `lead` ticks later: never after the strike, where the gesture would stand waiting.
+            if ab in leads:
+                begins[ab] = max(1, min(ready+leads[ab], strike))
         for ab in (a for k in range(3*f, 3*f+3) for a in sets[action_anims.HUMAN_SET_COUNT+k] if a in own):
             anim = own[ab]
             if anim == ATTACK and job not in PREPARE:
+                begin(ab, 0, strikes[-1])
                 continue                         # the family's attack, as its body bank plays it
             if anim not in seen:
                 sides = []
@@ -448,17 +464,18 @@ def build(args):
                 seen[anim] = len(gestures)
                 report.append(dict(job=job, animation=anim, strike=strike,
                                    ticks=[sum(s[2] for s in side) for side in sides]))
+            begin(ab, sum(w for _, w in PREPARE.get(job, ((),))[0]), report[seen[anim]-1]['strike'])
             if index.setdefault(ab, seen[anim]) != seen[anim]:
                 raise ValueError('ability %x: two families, two gestures' % ab)
         count = list(index.values())
         gestures[first:] = thin(gestures[first:], [count.count(g+1) for g in range(first, len(gestures))], have[job],
                                 len(PREPARE[job][0]) if job in PREPARE else 0,
                                 [fam.encoded(n, args.poses) for n in MUST.get(job, ())])
-    raw, info = pack(index, lands, strikes, gestures)
+    raw, info = pack(index, lands, strikes, gestures, begins)
     args.out.write_bytes(raw)
     (args.poses/'gestures.json').write_text(json.dumps(dict(
         abilities={hex(a): v for a, v in sorted(index.items())}, lands=lands, strikes=strikes,
-        gestures=report), indent=1)+'\n')
+        begins={hex(a): v for a, v in sorted(begins.items())}, gestures=report), indent=1)+'\n')
     print(args.out.name+': '+json.dumps(info))
 
 

@@ -40,8 +40,8 @@ def cases():
                     continue
                 g = info['abilities'].get(hex(ab))
                 row = info['gestures'][g-1] if g else None
-                out.append((94+3*f, ab, row['strike'], *row['ticks']) if row else
-                           (94+3*f, ab, info['strikes'][f], *own))
+                need = info['begins'].get(hex(ab)) or (row['strike'] if row else info['strikes'][f])
+                out.append((94+3*f, ab, need, *(row['ticks'] if row else own)))
         out.append((94+3*f, 0xffff, info['lands'][f], *own))
     return out
 
@@ -86,7 +86,8 @@ def main():
              ROOT/'lib/unpack68k.s', ROOT/'tools/extgraph/lib/tilemap.a'])
         command = [ROOT/'tools/bin/ti-cycles', '--arg', 161, '--frames', 0, '--max', 9000]
         for p in {p.stem: p for folder in (HERE.parent/'opening/data', HERE/'data') for p in folder.glob('*.89y')}.values():
-            command += ['--file', p]
+            if not re.match(r'ffe\d|ffsurf', p.stem):     # not read here: the host's heap is nearly full without them
+                command += ['--file', p]
         native = run([*command, out/'mongest.89z'])
         (out/'native.log').write_text(native)
         values = [int(v, 16) for v in re.findall(r'value: .*?\(0x([0-9a-f]+)\)', native)]

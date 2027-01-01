@@ -3537,8 +3537,9 @@ static u8 monster_body_start(u8 i);            // monster_body.inc
 #endif
 // A monster's gesture has a clock of its own: it lasts longer than the eleven ticks from
 // ACT_WIND to ACT_HIT. The action waits one tick short of the impact until the gesture lands
-// (Attack) or is done (a technique: the original starts the effect after it), before any wash;
-// the gesture stands still under the wash and ends over the result. 1: the action waits.
+// (Attack), is done (a technique without an effect) or reaches the tick its effect begins on.
+// Under the wash a monster plays on to its strike (gest_wrap), holds it, and ends over the
+// result; a human's gesture stands still. 1: the action waits.
 static u8 monster_body_hold(void)
 {
     u8 at;
@@ -3554,7 +3555,11 @@ static u8 monster_body_hold(void)
     // the casting lights hold it before the blow instead (fx_charge.inc), once an action: an
     // area's next victims come back to ACT_WIND without them
     at=ACT_HIT-1-W->charge;
-    if(st.act_t==at&&W->body_t>=W->body_need){W->charge=0;return 0;}
+    if(st.act_t==at&&W->body_t>=W->body_need){
+        W->charge=0;
+        if(W->body_who&&W->body_t<W->gest_wrap)W->body_t++;
+        return 0;
+    }
     if(W->body_t!=255)W->body_t++;
     return st.act_t==at;
 }

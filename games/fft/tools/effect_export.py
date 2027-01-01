@@ -501,6 +501,7 @@ def main():
     print('E%03d  %d images sur %d (%.0f%%), %d ticks au total  boite max %dx%d'
           % (a.id, len(boxes), source_n, 100.0 * len(boxes) / source_n,
              ticks, widest, tallest))
+    print('  premiere image au tick %d de l\'effet' % (build_out['first'] * a.step))
     # What the camera has to keep free above the victim's feet: fx_bank.h's
     # `fxb_head`. Printed because the camera must know it before the bank is
     # opened, so the number lives in a table and a table drifts unless it is said.

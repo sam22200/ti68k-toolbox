@@ -422,7 +422,41 @@
       "images_total": 19,
       "ticks": 19,
       "box": "57x53",
-      "real_head": 39
+      "real_head": 39,
+      "lead": 12
+    },
+    {
+      "ability": "0x10a",
+      "name": "Choco Ball",
+      "effect": 317,
+      "kind": "bank",
+      "bank": "ffe317",
+      "args": [
+        "--keep",
+        "0,3,6,mesh",
+        "--exact",
+        "--step",
+        "2",
+        "--rim",
+        "black",
+        "--scale",
+        "0.65",
+        "--halo",
+        "26",
+        "--factor",
+        "0.83"
+      ],
+      "pool": "fx",
+      "head": 49,
+      "why": "version 4, verdict de l'utilisateur 2027-01-01: halo, trois boules en éventail et retour, explosion; sans les croissants, les étincelles et la flamme rose; contraste fort, 15 images/s",
+      "sha256": "6286071fd6bba0fe48f7f7e9a729624444e3ceb2235cd56016ad0f3e276f6337",
+      "bytes": 4880,
+      "images": 21,
+      "images_total": 21,
+      "ticks": 42,
+      "lead": 24,
+      "box": "69x48",
+      "real_head": 49
     },
     {
       "ability": "0x170",

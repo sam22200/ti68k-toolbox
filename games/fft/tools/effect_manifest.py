@@ -91,6 +91,9 @@ def figures(out, text):
     m = re.search(r'(\d+) ticks au total', text)
     if m:
         got['ticks'] = int(m.group(1))
+    m = re.search(r'premiere image au tick (\d+)', text)
+    if m:
+        got['lead'] = int(m.group(1))
     m = re.search(r'boite max (\d+)x(\d+)', text)
     if m:
         got['box'] = '%sx%s' % m.groups()
@@ -100,7 +103,7 @@ def figures(out, text):
     return got
 
 
-FIELDS = ('sha256', 'bytes', 'images', 'images_total', 'ticks', 'box', 'real_head')
+FIELDS = ('sha256', 'bytes', 'images', 'images_total', 'ticks', 'box', 'real_head', 'lead')
 
 
 def cmd_build(a):

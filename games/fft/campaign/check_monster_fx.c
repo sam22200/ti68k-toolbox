@@ -2,7 +2,8 @@
 //
 // The effect index is walked for the abilities a monster job carries. For each one Orbonne's
 // enemies become that monster, the AI plays both sides, and the first cast must have the
-// effect's pictures in place, after the gesture, with the map dimmed once. Built with the shipping flags and banks.
+// effect's pictures in place, begun DURING the gesture on the tick the bank names and with the
+// gesture going on under it (the original starts both together), the map dimmed once. Built with the shipping flags and banks.
 #include <stdio.h>
 #include "../../../runtime/platform-sw/rt_sw.h"
 #define FFT_CAMPAIGN_FLOW
@@ -18,12 +19,13 @@
 
 // The frames that had the effect in place during the first cast of `ab`; -1: never cast.
 static unsigned dims;                    // how many times the map went dark during it
+static u8 begun, struck, ended;          // the gesture's tick at the effect's first and last frames, its strike
 static int first_cast(u8 job, u16 ab)
 {
     unsigned f;
     int drawn = 0;
     u8 i, acting = 0, dim = 0;
-    dims = 0;
+    dims = begun = struck = ended = 0;
     sw_init(101);
     for (i = 0; i < NUNIT; i++) {
         Unit *u = &st.unit[i];
@@ -38,7 +40,10 @@ static int first_cast(u8 job, u16 ab)
             acting = 1;
             if (W->fx_sel && !dim) dims++;
             dim = W->fx_sel;
-            if (fx_wash_t && (fxb_bank || fxb_prog)) drawn++;
+            if (fx_wash_t && (fxb_bank || fxb_prog)) {
+                if (!drawn++) { begun = W->body_t; struck = W->gest_wrap; }
+                if (st.act_t < ACT_HIT) ended = W->body_t;
+            }
         } else if (acting) return drawn;
     }
     return -1;
@@ -64,6 +69,11 @@ int main(void)
             checked++;
             printf("ability 0x%03X, job %u: %d frames of effect\n", ab, job, d);
             if (dims > 1) { failures++; printf("FAIL 0x%03X: the map went dark %u times\n", ab, dims); }
+            k = body_gfx[MB_BANKS][MG_BEGINS + ab - MB_ABILITY0];
+            if (d > 0 && (!k || k >= struck || begun < k || begun > k + 2 || ended <= begun)) {
+                failures++;
+                printf("FAIL 0x%03X: begun at %u for %u, gesture at %u of %u when it ended\n", ab, begun, k, ended, struck);
+            }
             if (d <= 0) { failures++; printf("FAIL 0x%03X: %s\n", ab, d ? "never cast" : "cast with no effect"); }
             sw_init(101); e = fx_index(&n);
         }
