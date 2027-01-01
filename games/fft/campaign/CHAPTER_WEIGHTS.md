@@ -65,24 +65,26 @@ A field that is already a story map costs 8.6 KB (4 formations); a new one 34 to
 
 ## Effects left after those fields
 
-100 KB are kept aside for the core's growth (an assumption, not a measure). [EFFECT_PLAN.md](EFFECT_PLAN.md)
-has 68 effects left (28 + 20 + 20).
+**Decided by the user, 2027-01-01: 48 more effects** ([EFFECT_PLAN.md](EFFECT_PLAN.md), nominal + secondary).
+An effect in the core is paid once but takes its room from every pack, so the smallest margin rules:
+IV-A with its eight fields. Core 1,203,840 bytes; 100 KB kept for its growth (an assumption; it took
+36 KB on 2026-12-31 alone) and 45 KB for the optional characters.
 
-| Pack | Likely, 6 KB each | Everything high, 7 KB each |
-|---|---:|---:|
-| I | 65 | 54 |
-| II | 61 | 39 |
-| III | 56 | 33 |
-| IV-A, light fields | 66 | 40 |
-| IV-A, all eight fields | 47 | 24 |
-| IV-B | 56 | 34 |
+| Pack | Margin with its fields | Left for effects | At 3.6 KB | At 6 KB |
+|---|---:|---:|---:|---:|
+| I | 474 KB | 329 KB | 91 | 54 |
+| II | 434 KB | 289 KB | 80 | 48 |
+| III | 405 KB | 260 KB | 72 | 43 |
+| IV-A, light fields | 462 KB | 317 KB | 87 | 52 |
+| **IV-A, all eight fields** | **350 KB** | **205 KB** | **56** | **34** |
+| IV-B | 404 KB | 259 KB | 71 | 43 |
 
-The 15 effects shipped with their own bank average 3.5 KB (1.6 to 5.2, `effects.json`), not 6: at that
-size the 68 left weigh about 240 KB and fit every likely row above. To confirm on the first monster techniques.
-
-An effect in the core is paid once but takes its room from every pack: the smallest margin then
-rules. Dropping one new field gives about 7 effects.
+The 15 effects shipped with their own bank average 3,613 bytes (1.7 to 5.3 KB): the 48 weigh about
+173 KB. With every rate high, IV-A keeps 85 KB, about 23 effects: count again after the first monster
+techniques. What only one chapter uses (the dragons' breaths) can go in its pack. Each installed variable
+also costs about 20 bytes of battle RAM, and the tightest battle has 276 left (`ram_baseline.json`, band 1):
+group the new banks in a few variables before adding many. Dropping one new field gives about 10 effects.
 
 ## For the user to decide
 
-1. The fields above. 2. The optional characters. 3. How many effects, and whether they sit in the core.
+1. The fields above. 2. The optional characters. 3. Whether all 48 effects sit in the core.

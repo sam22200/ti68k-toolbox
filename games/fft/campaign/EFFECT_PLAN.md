@@ -13,14 +13,19 @@ over minimal variants. V3 changes two things:
 - **Draw Out leaves the plan** (Murasame, Kikuichimoji). Chapter I's only Sword
   Spirit user is one story unit, so Sword Spirit falls to the optional tier.
 
+**Target: 48 more effects, the nominal and the secondary tiers** (user, 2027-01-01). The
+optional tier waits: it fits the tightest pack only without the optional characters, or with
+fewer random fields. Nominal first; count again after the first monster techniques.
+
 A tier counts **assets to rip**, not abilities. One asset serves every ability
 that the factoring table below maps onto it. The 16 effects already shipped
 (`effects.json`) are tier 0 and are not counted in any tier.
 
 ## Budget
 
-The rate is 6 KB an effect (5-7 KB, `BUDGET_LEDGER.md`). Chapter I's margin
-is 475,373 bytes (ledger, 2027-01-01), which holds all three tiers before new random fields;
+The rate planned was 6 KB an effect; the 15 shipped with their own bank average 3,613 bytes, and the
+48 are earmarked at that in every pack (173,424 bytes, `BUDGET_LEDGER.md`). Chapter I's margin
+is 474,736 bytes (ledger, 2027-01-01), which holds all three tiers before new random fields;
 the other packs: [CHAPTER_WEIGHTS.md](CHAPTER_WEIGHTS.md).
 
 | Tier | Assets | At 6 KB | Fits Chapter I |

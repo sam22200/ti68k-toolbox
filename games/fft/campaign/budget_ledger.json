@@ -115,9 +115,9 @@
    ],
    "earmarks": [
     {
-     "name": "magic effects: the 28 nominal left of EFFECT_PLAN.md x effect (secondary 20 = 120,000 more, optional 20 = 120,000 more)",
-     "bytes": 168000,
-     "date": "2026-12-27"
+     "name": "combat effects: the 48 still to rip of EFFECT_PLAN.md (28 nominal + 20 secondary, user 2027-01-01) x 3,613, the mean of the 15 banks shipped; in the core, so paid by every pack",
+     "bytes": 173424,
+     "date": "2027-01-01"
     }
    ]
   },
@@ -161,7 +161,13 @@
     "poses_zx0": 19729,
     "portraits": [8, 8]
    },
-   "earmarks": []
+   "earmarks": [
+    {
+     "name": "combat effects: the 48 still to rip of EFFECT_PLAN.md (28 nominal + 20 secondary, user 2027-01-01) x 3,613, the mean of the 15 banks shipped; in the core, so paid by every pack",
+     "bytes": 173424,
+     "date": "2027-01-01"
+    }
+   ]
   },
   {
    "id": "III",
@@ -182,7 +188,13 @@
     "poses_zx0": 34260,
     "portraits": [8, 11]
    },
-   "earmarks": []
+   "earmarks": [
+    {
+     "name": "combat effects: the 48 still to rip of EFFECT_PLAN.md (28 nominal + 20 secondary, user 2027-01-01) x 3,613, the mean of the 15 banks shipped; in the core, so paid by every pack",
+     "bytes": 173424,
+     "date": "2027-01-01"
+    }
+   ]
   },
   {
    "id": "IV-A",
@@ -203,7 +215,13 @@
     "poses_zx0": 27522,
     "portraits": [8, 25]
    },
-   "earmarks": []
+   "earmarks": [
+    {
+     "name": "combat effects: the 48 still to rip of EFFECT_PLAN.md (28 nominal + 20 secondary, user 2027-01-01) x 3,613, the mean of the 15 banks shipped; in the core, so paid by every pack",
+     "bytes": 173424,
+     "date": "2027-01-01"
+    }
+   ]
   },
   {
    "id": "IV-B",
@@ -224,7 +242,13 @@
     "poses_zx0": 18798,
     "portraits": [8, 25]
    },
-   "earmarks": []
+   "earmarks": [
+    {
+     "name": "combat effects: the 48 still to rip of EFFECT_PLAN.md (28 nominal + 20 secondary, user 2027-01-01) x 3,613, the mean of the 15 banks shipped; in the core, so paid by every pack",
+     "bytes": 173424,
+     "date": "2027-01-01"
+    }
+   ]
   },
   {
    "id": "IV (whole)",
