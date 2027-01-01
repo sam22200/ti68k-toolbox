@@ -3376,7 +3376,8 @@ u8 act_kind(void)
 // original): an action that did something earns its user 10 EXP (a kill: 20 / the times the
 // target was KO) + the target's level - the user's, 1 to 99; at 100 EXP a level up (EXP back
 // to 0, the stats grown, HP and MP kept); and 8 + 2 x its job level + its level / 4 JP, a
-// quarter of them to each living unit of its side in the same job. A KO user earns nothing.
+// quarter of them to each living human of its side, in the user's job whatever its own (kept by
+// the campaign's save: job_share.inc). A KO user earns nothing.
 #if defined(__m68k__) && defined(FFT_REACH_CONTOUR)
 #define job_jp CONTOUR_REF_job_jp
 #else

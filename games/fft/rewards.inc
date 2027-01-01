@@ -30,6 +30,15 @@ static void exp_gain(Unit *u,u8 e)
 // Steal Exp (battle_action_handle_steal_exp): the target loses it, the thief gains it now.
 static void steal_exp(u8 a,Unit *ut,u8 n){ut->exp=ut->exp>n?ut->exp-n:0;exp_gain(&st.unit[a],n);}
 #endif
+#ifdef FFT_CHAPTER
+// A share in a job unit i does not fight in: the BattleBag keeps it for the victory (job_share.inc).
+static void share_jp(u8 i,u8 career,u16 jp)
+{
+    u8 k=0;
+    while(battle_save.share_job[k]&&battle_save.share_job[k]!=career+1)if(++k==SHARE_JOBS)return;
+    battle_save.share_job[k]=(u8)(career+1);battle_save.share[i][k]+=jp;
+}
+#endif
 static void award_rewards(u8 a,u8 e)
 {
     Unit *ua=&st.unit[a],*u;
@@ -45,15 +54,22 @@ static void award_rewards(u8 a,u8 e)
     ua->gexp += (u16)e;
     exp_gain(ua,e);
     add_jp(ua, jp);
+#ifdef FFT_CHAPTER
+    // The quarter goes to the living humans of its side in the ACTOR's job, whatever their own
+    // (Bard: men, Dancer: women). An enemy's other jobs are never read again: not kept.
+    {u8 row=jobs[ua->job].row;
+    if(!unit_monster(ua))for(i=0,u=st.unit;i<NUNIT;i++,u++){
+        if(u==ua||!u->hp||unit_monster(u)||(unit_home_team(u)!=TEAM_ENEMY)!=blue)continue;
+        if(jobs[u->job].row==row)add_jp(u,spill);
+        else if(blue&&row!=(u->female?17:18))share_jp(i,row,spill);
+    }}
+#else
     for (i = 0, u = st.unit; i < NUNIT; i++, u++)
         if (u != ua && u->hp &&
-#ifdef FFT_CHAPTER
-            (unit_home_team(u)!=TEAM_ENEMY)==blue &&
-#else
             (u->team!=TEAM_ENEMY)==blue &&
-#endif
             jobs[u->job].row==jobs[ua->job].row)
             add_jp(u, spill);
+#endif
 }
 #if !defined(FFT_MODULE) || (MOD_PART(MOD_ACTION)||MOD_PART(MOD_WEAPON))
 void rewards(u8 a,u8 t,u8 kill){award_rewards(a,earned_exp(a,t,kill));}

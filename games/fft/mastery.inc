@@ -33,6 +33,7 @@ static const u8 *jm_mg;                 // ffmg, read in place (the battle's sta
 #define JM_JOB(c) (jm_mg + RD16(jm_mg, 2) + (u16)(c) * 32)
 #include "job_mastery.h"
 #include "job_mastery.inc"
+#include "job_share.inc"
 #define JM_SAVE battle_save.view       // the campaign save, read in place (funds_load)
 enum { MASTERY_TOP = 52, MASTERY_ROWS = 5 };   // management's list under its floating plate
 
@@ -60,6 +61,7 @@ static u8 mastery_unit(SaveUnit *out)
     c = jm_career(out);
     out->jp[c][0] = (u8)(u->jp >> 8); out->jp[c][1] = (u8)u->jp;
     out->tjp[c][0] = (u8)(u->tjp >> 8); out->tjp[c][1] = (u8)u->tjp;
+    share_apply(out, st.sel);           // and what it received in the other jobs
     return 1;
 }
 // The rows of the page: the jobs shown, or the open job's abilities of the open kind.
