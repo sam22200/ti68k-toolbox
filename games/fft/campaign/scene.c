@@ -1106,6 +1106,65 @@ static void draw_fire(u8 over)
 #endif
 }
 
+// A still's flames (a NARRATE step's arg bit 4, tools/still_picture.py): in the picture's spare planes, the third is
+// the burning sky, whose grain climbs (a pixel takes the one 1 or 2 rows lower), the fourth the blaze, where tongues a
+// grey lighter climb twice as fast, darker ones between them; the fifth two tiles of noise, 32 pixels by 64 rows
+// (FLAME_ROWS with the overrun), a column of 32 pixels 13 rows further than the one before it: no repeat in sight.
+#define FLAME_H 72
+#define FLAME_ROWS 220
+static void draw_flames(void)
+{
+    u16 t = (u16)(st.tick >> 2);
+    const u8 *noise = vbuf + 4U * 2000;
+    const u8 *grain = noise + 4 * (t & 63), *grain2 = noise + 4 * ((2 * t + 29) & 63), *tongue = noise + 4 * FLAME_ROWS + 4 * ((2 * t) & 63);
+    if (pic_plane != 2000) return;
+#ifdef __m68k__
+    {
+        register const u8 *a0 asm("%a0") = vbuf, *a1 asm("%a1") = grain, *a2 asm("%a2") = grain2, *a3 asm("%a3") = tongue;
+        register u8 *a4 asm("%a4") = (u8 *)rt_light;
+        register s32 d7 asm("%d7") = (u8 *)rt_dark - (u8 *)rt_light;
+        register u16 d6 asm("%d6") = FLAME_H - 1;
+#define TAKE(row, o) /* light d1 and dark d2 where d3: the picture's `row` bytes on */ \
+    "\tmove.l\t" #row "+" o "(%%a0),%%d4\n\teor.l\t%%d1,%%d4\n\tand.l\t%%d3,%%d4\n\teor.l\t%%d4,%%d1\n" \
+    "\tmove.l\t2000+" #row "+" o "(%%a0),%%d4\n\teor.l\t%%d2,%%d4\n\tand.l\t%%d3,%%d4\n\teor.l\t%%d4,%%d2\n"
+#define FLAME(o, n) \
+    "\tmove.l\t4000+" o "(%%a0),%%d0\n\tbeq.w\t9f\n\tmove.l\t" o "(%%a0),%%d1\n\tmove.l\t2000+" o "(%%a0),%%d2\n" \
+    "\tmove.l\t%%d0,%%d3\n\tand.l\t" n "(%%a1),%%d3\n" TAKE(20, o) \
+    "\tmove.l\t%%d0,%%d3\n\tand.l\t" n "(%%a2),%%d3\n" TAKE(40, o) \
+    "\tmove.l\t6000+" o "(%%a0),%%d0\n\tbeq.w\t8f\n" \
+    "\tmove.l\t%%d0,%%d3\n\tand.l\t" n "(%%a3),%%d3\n"                                        /* a grey lighter */ \
+    "\tmove.l\t%%d1,%%d4\n\tor.l\t%%d2,%%d4\n\tand.l\t%%d3,%%d4\n\tmove.l\t%%d1,%%d5\n\tnot.l\t%%d5\n\tand.l\t%%d2,%%d5\n\tand.l\t%%d3,%%d5\n" \
+    "\teor.l\t%%d4,%%d1\n\teor.l\t%%d5,%%d2\n" \
+    "\tand.l\t124+" n "(%%a3),%%d0\n\tand.l\t68+" n "(%%a1),%%d0\n\tnot.l\t%%d3\n\tand.l\t%%d3,%%d0\n"   /* darker, dark grey at most */ \
+    "\tmove.l\t%%d2,%%d4\n\tnot.l\t%%d4\n\tand.l\t%%d0,%%d4\n\tmove.l\t%%d4,%%d5\n\tand.l\t%%d1,%%d5\n\teor.l\t%%d5,%%d2\n\teor.l\t%%d4,%%d1\n" \
+    "8:\tmove.l\t%%d1," o "(%%a4)\n\tmove.l\t%%d2," o "(%%a4,%%d7.l)\n9:\n"
+        asm volatile("0:\n" FLAME("0", "0") FLAME("4", "52") FLAME("8", "104") FLAME("12", "156") FLAME("16", "208")
+            "\tlea\t20(%%a0),%%a0\n\taddq.l\t#4,%%a1\n\taddq.l\t#4,%%a2\n\taddq.l\t#4,%%a3\n\tlea\t30(%%a4),%%a4\n\tdbra\t%%d6,0b\n"
+            : "+a"(a0), "+a"(a1), "+a"(a2), "+a"(a3), "+a"(a4), "+d"(d6) : "d"(d7) : "d0", "d1", "d2", "d3", "d4", "d5", "cc", "memory");
+#undef FLAME
+#undef TAKE
+    }
+#else
+    {
+        u8 y, x;
+        for (y = 0; y < FLAME_H; y++) for (x = 0; x < 20; x++) {
+            const u8 *p = vbuf + (u16)y * 20 + x;
+            u16 n = (u16)(4 * y + 52 * (x >> 2) + (x & 3));
+            u8 l = p[0], d = p[2000], m = (u8)(p[4000] & grain[n]), a;
+            if (!p[4000]) continue;
+            l ^= (u8)((l ^ p[20]) & m); d ^= (u8)((d ^ p[2020]) & m);
+            m = (u8)(p[4000] & grain2[n]);
+            l ^= (u8)((l ^ p[40]) & m); d ^= (u8)((d ^ p[2040]) & m);
+            m = (u8)(p[6000] & tongue[n]);
+            a = (u8)((l | d) & m); d ^= (u8)(d & ~l & m); l ^= a;
+            m = (u8)(p[6000] & tongue[n + 124] & grain[n + 68] & ~m);
+            a = (u8)(~d & m); d ^= (u8)(a & l); l ^= a;
+            ((u8 *)rt_light)[(u16)y * RT_PBYTES + x] = l; ((u8 *)rt_dark)[(u16)y * RT_PBYTES + x] = d;
+        }
+    }
+#endif
+}
+
 // A mortal blow's flash (a beat's bit 6; the user, 2026-12-28), an eighth of a second as on the PS1:
 // the picture two levels lighter, then one.
 static void scene_flash(u8 most)
@@ -1197,6 +1256,7 @@ void game_render(void)
         if (st.open_beat >= rain_from) { ZB(26); if (snow_on) snow_draw(); else rain_draw(st.tick); ZE(26); }
         if(step_at(st.step)[0]==STEP_NARRATE){
             if(PACKED(step_at(st.step))&&st.open_vpan>=0&&!W->actor_misses)keep_people();
+            if(step_at(st.step)[1]&16){ZB(28);draw_flames();ZE(28);}
             if(!CAPTION)qshade();if(PACKED(step_at(st.step)))qshade();   // twice over people: their white outlines go dark
             draw_narration();
         }

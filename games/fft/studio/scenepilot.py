@@ -601,7 +601,7 @@ CUT = {'035': dict(outline=dict(tone='light', objects={'c2.5': 'remove', 'c3.2':
        '059': dict(snow=2, rain=0, climb=True, boxes={3: True}, until=29.1, camera_rests=26.3, leave=(29.1, 31.5, -16), flash=(29.1,),
                    blast={20.97: dict(effect=457, at=[182, -42, 71], bias=-5, frames=list(range(18, 74, 4)), end=74, over=0),
                           26.7: dict(effect=458, at=[210, -26, 70], bias=-7, frames=list(range(26, 94, 4)), end=95, over=1)},
-                   quake=((14.57, 15.5), (20.97, 23.5), (26.43, 28.95)), dark=((20.8, 22.9), (26.43, 99.)),
+                   quake=((14.57, 99.),), dark=((20.8, 22.9), (26.43, 99.)),
                    gone={1: 26.85, 4: 26.85, 28: 26.85},         # (Ramza, blown out of the frame)
                    keep={(1, 'E24:%d' % n) for n in (233, 235, 237, 238, 240)} | {(4, 'E24:%d' % n) for n in (211, 212, 214, 217, 222)} |
                         {(28, 'E24:%d' % n) for n in (225, 230, 232)},

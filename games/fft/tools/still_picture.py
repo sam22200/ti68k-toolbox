@@ -3,7 +3,8 @@
 
 059, Chapter I's last scene: the burning fort, EVENT/END1.BIN (256x240, 15-bit colour, no header). The user's pick
 of fifteen (2026-12-31): number 9, the medium frame, in grain, the ruins two greys down; the rows under the text
-go dark. It comes through white, as the PS1's does after the last blast, and leaves to black.
+go dark. It comes through white, as the PS1's does after the last blast, and leaves to black. Its flames move (the user,
+2027-01-01), drawn live: two masks and two tiles of noise in the picture's spare planes (scene.c draw_flames).
 
 usage: still_picture.py SCENE OUT.png      (local output, never committed)"""
 import sys
@@ -12,8 +13,9 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parents[1]
-CAPTION, WHITE = 2, 8                              # scene.c: the text under the picture; in through white
+CAPTION, WHITE, FLAMES = 2, 8, 16                  # scene.c: the text under the picture; in through white; the flames move
 TEXT_ROWS = 74                                     # scene.c CAPTION_Y
+FLAME_H, FLAME_ROWS = 72, 220                      # scene.c's
 STILLS = {'059': dict(file='EVENT/END1.BIN', size=(256, 240), frame=(20, 16, 212, 136), event=90, message=4,
                       ruins=(71, 64, 101.5, 84, 80.5, 78.5))}     # the walls: x, y, right, then left of 84 down to 80.5, else 78.5
 
@@ -33,7 +35,7 @@ def grain(g):
 
 
 def picture(sid):
-    """The screen, 100 x 160: 0 white .. 3 black."""
+    """The screen, 100 x 160: 0 white .. 3 black; its burning sky and the blaze round the fort, masks."""
     import core_audit
     import extract
     from PIL import Image
@@ -62,7 +64,21 @@ def picture(sid):
     out[big(box & (lum < around * .66))] = 0
     out[TEXT_ROWS - 3:] = np.maximum(out[TEXT_ROWS - 3:] - 1, 0)
     out[TEXT_ROWS - 1:] = 0
-    return 3 - out
+    burning = (nd.gaussian_filter(rgb[0] - rgb[2], 1.2) > .22) & (yy < FLAME_H)
+    burning &= ~nd.binary_dilation(box & (out <= 1), iterations=1)
+    bright = nd.gaussian_filter(lum, 2.2)
+    lab, n = nd.label(burning)
+    burning = np.isin(lab, 1 + np.flatnonzero(nd.sum(burning, lab, range(1, n + 1)) >= 40))
+    lab, n = nd.label(burning & (bright > .5 * bright.max()) & (yy < 62))
+    blaze = lab == np.bincount(lab[lab > 0]).argmax()
+    return 3 - out, burning, blaze
+
+
+def noise(seed, high, wide, share):
+    """A tile of clumps, 32 x 64, `share` of it set; FLAME_ROWS rows of it, 4 bytes each."""
+    from scipy import ndimage as nd
+    a = nd.gaussian_filter(np.random.default_rng(seed).random((64, 32)), (high, wide), mode='wrap')
+    return np.packbits((a > np.quantile(a, 1 - share))[np.arange(FLAME_ROWS) % 64], axis=1).tobytes()
 
 
 def step(sid):
@@ -73,17 +89,18 @@ def step(sid):
     import prologue
     import scenes
     import scenestudio
-    g, s = picture(sid), STILLS[sid]
-    planes = b''.join(np.packbits(g >> b & 1, axis=1).tobytes() for b in (0, 1)) + bytes(8000)
+    (g, burning, blaze), s = picture(sid), STILLS[sid]
+    planes = b''.join(np.packbits(p, axis=1).tobytes() for p in (g & 1, g >> 1, burning, blaze))
+    planes = (planes + noise(5, 2.2, 1., .42) + noise(6, 2.6, .75, .32)).ljust(12000, b'\0')
     adv = (HERE / 'campaign/data/ffcu.bin').read_bytes()[:95]
     text = scenestudio.line_text(s['event'], s['message'])[1]
     rows = [r for part in text.replace('. ', '.\n').split('\n') for r in prologue.wrap(part, adv)]
     beat = bytes(4) + b'\0' + '\n'.join(rows).encode('ascii') + b'\0'
-    return [(scenes.NARRATE, CAPTION | WHITE, [extract.zx0pack.pack(planes), 20, scenes.beat_block([beat])])]
+    return [(scenes.NARRATE, CAPTION | WHITE | FLAMES, [extract.zx0pack.pack(planes), 20, scenes.beat_block([beat])])]
 
 
 if __name__ == '__main__':
     from PIL import Image
     sys.path[:0] = [str(HERE / 'studio')]
-    Image.fromarray(np.array([255, 170, 85, 0], np.uint8)[picture(sys.argv[1])]).save(sys.argv[2])
+    Image.fromarray(np.array([255, 170, 85, 0], np.uint8)[picture(sys.argv[1])[0]]).save(sys.argv[2])
     print(len(step(sys.argv[1])[0][2][0]), 'bytes')

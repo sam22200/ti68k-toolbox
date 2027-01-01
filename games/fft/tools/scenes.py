@@ -12,7 +12,8 @@ then the chapel (PLAY) from its stage record, tools/scene_stage.py. Layout, big-
            colour, colour, depth/mask, depth/mask), c = its beats (u16 count, u16 offsets
            from there; each beat as in ffost: event, actors, hold, pan, actors, speaker, text)
     NARRATE a STORY whose text is white over the shaded picture; arg bit 1: under the picture
-           (tools/prologue.py), its lines cut here by '\\n'; bit 3: it comes through white, not black
+           (tools/prologue.py), its lines cut here by '\\n'; bit 3: it comes through white, not black;
+           bit 4: its flames move (tools/still_picture.py)
     CARD   a = lines (u8 count; per line x, y, colour, text NUL)
   a step's arg bit 0 on a CARD or a NARRATE: it fades in (the end of the previous program's fade out).
     CHOICE a = FCX1 record; b/c = next step for its first/second answer.

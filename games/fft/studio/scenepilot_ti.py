@@ -1328,7 +1328,7 @@ def measure(sid='00d', log=print):
         zone.setdefault(int(m[1]), {}).update(max=int(m[2]), at=int(m[3]))
     mallocs = re.search(r'rom a2\s+malloc\s+(\d+)', txt)
     same = []
-    for n in (500, 1000, 1500, 2000, 2430, 3000):
+    for n in (500, 1000, 1500, 2000, 2430, 3000, frames - 90, frames - 45):   # (and its end: a still under a narration)
         if n >= frames - 20:
             continue
         pc = subprocess.run([str(FFT / 'campaign/fftscn_pc'), '--scenario', SET[3], '--headless', '--keys',
