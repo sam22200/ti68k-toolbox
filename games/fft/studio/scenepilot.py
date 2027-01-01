@@ -595,6 +595,20 @@ CUT = {'035': dict(outline=dict(tone='light', objects={'c2.5': 'remove', 'c3.2':
                         **{(7, 'E18:%d' % n): to for to, ns in (
                             ('E18:211', (210,)), ('E18:212', (213, 214)), ('89', (215, 216)), ('E18:219', (217, 218, 220)),
                             ('E18:221', (222, 223))) for n in ns}}),
+       # the last scene of Chapter I (the user's brief, 2026-12-31): Ramza, Delita and Teta alone; a far blast, one that
+       # throws Ramza down, he rises and shouts, then the one that takes the bridge. Everything shakes by a pixel, the
+       # scenery darker while it burns; the view climbs after it, and the burning fort follows (tools/scenes.py)
+       '059': dict(snow=2, rain=0, climb=True, boxes={3: True}, until=29.1, camera_rests=26.3, leave=(29.1, 31.5, -16), flash=(29.1,),
+                   blast={20.97: dict(effect=457, at=[182, -42, 71], bias=-5, frames=list(range(18, 74, 4)), end=74, over=0),
+                          26.7: dict(effect=458, at=[210, -26, 70], bias=-7, frames=list(range(26, 94, 4)), end=95, over=1)},
+                   quake=((14.57, 15.5), (20.97, 23.5), (26.43, 28.95)), dark=((20.8, 22.9), (26.43, 99.)),
+                   gone={1: 26.85, 4: 26.85, 28: 26.85},         # (Ramza, blown out of the frame)
+                   keep={(1, 'E24:%d' % n) for n in (233, 235, 237, 238, 240)} | {(4, 'E24:%d' % n) for n in (211, 212, 214, 217, 222)} |
+                        {(28, 'E24:%d' % n) for n in (225, 230, 232)},
+                   sub={(sheet, 'E24:%d' % n): 'E24:%d' % to for sheet, to, ns in (
+                            (1, 233, (234,)), (1, 237, (236,)), (1, 240, (239,)),
+                            (4, 211, (210,)), (4, 214, (213, 215, 216)), (4, 217, (218, 219, 220)), (4, 222, (221,)),
+                            (28, 225, (224, 226)), (28, 230, (227, 228, 229, 231))) for n in ns}),
        # Ramza and Delita sit in the grass at sunset; both play a reed. They stand low in the frame, the box in the sky
        # above them, as on the PS1. Few pictures: sit, turn the head, bow it, reach for the grass, play
        # the sky: a big sun low behind the rocks, clouds around it, its halo twinkling (the user, 2026-12-29: « F avec le ciel en E »)
@@ -702,6 +716,15 @@ class Stage:
         self.side = {}
         self.missing = {}
         self.who = persons(sid)
+        over = CUT.get(sid, {}).get('until')        # the map's part of the scene ends there (059: a picture follows), its camera's moves earlier
+        self.tr = {c: [s for s in v if s['t'] <= over] or v[:1] for c, v in self.tr.items()} if over else self.tr
+        rest = CUT.get(sid, {}).get('camera_rests')
+        self.ps1_cam = [c for c in self.ps1_cam if c[0] <= rest] if rest else self.ps1_cam
+        for v in self.tr.values():                  # gone in the blast
+            t = CUT.get(sid, {}).get('gone', {}).get(v[0]['sheet'])
+            if t:
+                v[:] = [s for s in v if s['t'] < t]
+                v[-1]['end'] = t
         front = {c for c, w in self.who.items() if w['sheet'] in CUT.get(sid, {}).get('front', ())}
         self.tr = {c: [dict(s, ot=s['ot'] - 1) if c in front and 'ot' in s else s for s in v] for c, v in self.tr.items()}
         seqs = {i['id']: i['seq'] for i in ss.sheets()}
@@ -719,6 +742,7 @@ class Stage:
                 v[k:n] = [dict(s, t=t, between=False, **dict(zip(('frame', 'anim'), [m for m in move if m[0] <= t][-1][1:]))) for t, s in zip(times, was)]
         self.lines = [dict(ln, t=clk(ln['f'] / T60)) for ln in self.track['lines'] if ev is None or ln['event'] == ev]
         self.lines = [ln for ln in self.lines if ln['t'] is not None or not shot_of(self.part)]
+        self.lines = [ln for ln in self.lines if ln['t'] <= over] if over else self.lines
         for v in self.tr.values():              # one who fades out on the PS1 walks on until hidden: (dx, dz, seconds)
             more = CUT.get(sid, {}).get('walk_on', {}).get(v[0]['sheet'])
             if more and more[3:]:               # ...from there on, instead of the way the PS1 shows
@@ -860,6 +884,8 @@ class Stage:
         the sky (035), a zoom out (001: rise), a way down (037). It ends where the picture has
         lost three quarters of its light, the fade the TI makes on its own after its last beat.
         None: the camera stays."""
+        if CUT.get(self.sid, {}).get('leave'):
+            return CUT[self.sid]['leave']
         if not self.lines or not self.ps1_cam:
             return None
         close = self.line_close(len(self.lines) - 1)
