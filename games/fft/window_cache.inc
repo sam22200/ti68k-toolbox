@@ -18,7 +18,7 @@ static u8 win_lines(u8 m)
 {
     u8 n = 0;
     if (m == M_MENU) return MN_N;
-    if (m == M_AUTO) return 3;
+    if (m == M_AUTO) return AUTO_N<SKILL_ROWS?AUTO_N:SKILL_ROWS;
     if (m == M_QUIT) return 3;
     if (m == M_ORDER) { while (n < ORDER_N && st.turns[n] != 0xFF) n++; return n; }
     if (m == M_ACTS) return (u8)(2 + ACTS_TWO(W->win_k[2]) + st.unit[W->win_k[2]].defend
@@ -67,6 +67,7 @@ next_part:
             }
             W->win_n=1;pixels=(u8)(widest+12);if(pixels>64)pixels=64;
         }
+        if(m==M_AUTO){W->win_n=(u8)(AUTO_N+1-W->win_k[1]);window_label(s);W->win_n=1;pixels=(u8)(ui_width(s)+12);}   // its longest, the last
 #endif
 #ifdef FFT_CHAPTER
         // The Turn window is fitted to its whole list (turn_page), wider with a bracketed
@@ -84,7 +85,7 @@ next_part:
             void *sl=rt_light,*sd=rt_dark;menu.height=h;menu.x=x0;menu.width=pixels;
             rt_light=l;rt_dark=d;choice_frame(&menu,title);rt_light=sl;rt_dark=sd;
         }
-        if (m == M_SKILLS || m == M_ORDER) {
+        if (m == M_SKILLS || m == M_ORDER || m == M_AUTO) {
             // Cached with the page: triangles occupy its unused top/bottom margin. The
             // turn list has six rows and no bottom margin, so its lower mark sits in the
             // last row's right edge, which no name reaches.
@@ -92,6 +93,7 @@ next_part:
             rt_light = l; rt_dark = d;
             for (i = 0; i < 2; i++) if (m == M_ORDER
                     ? (i ? (u8)((u8)W->win_k[1] + ORDER_N) < (u8)(W->win_k[1] >> 8) : (u8)W->win_k[1] != 0)
+                    : m == M_AUTO ? (i ? W->win_k[1]+SKILL_ROWS<AUTO_N : W->win_k[1] != 0)
                     : (i ? known_cmd(W->win_k[2], (u8)((W->win_k[1] & 0x7F) + SKILL_ROWS)) != NO_ABIL : (W->win_k[1] & 0x7F) != 0)) {
                 u8 y = i ? (u8)(h - (m == M_ORDER ? 4 : 5)) : 5;
                 for (r = 0; r < 3; r++) {

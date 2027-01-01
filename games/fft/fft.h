@@ -209,6 +209,11 @@ enum { UX_IMMORTAL=1, UX_PARTY_LEVEL=2, UX_FOCUS=4, UX_FIRST=8 };
 // of 128; whether one of them gives HP.
 typedef struct { s16 now,wake;u8 silence,mp,evade,low,high,help,heals,pad; } AiUnit;
 #define AI_ORDER_FIRST 16                      // W->ai_orders: the unit looked for (index + 1) is struck first
+#define AI_ORDER_ALLY 32                       // Auto-battle's own: Protect allies, that unit cared for first;
+#define AI_ORDER_SAVE 64                       // Save fading life, the ally in need;
+#define AI_ORDER_FLEE 128                      // Run like a rabbit
+#define AI_MEMO_KEPT 128                       // W->ai_memo: what the unit prepares is kept (ai_keep.inc);
+                                               // bits 0-3, the map's traps already sprung
 #define AI_WORN 51                             // the AI's worth of one item worn (battle_ai_simulate_action_and_score)
 #ifdef FFT_MODULE
 #define MOD_CORE 0
@@ -466,7 +471,7 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 // shown, a target to pick; M_ACT: the attack or the ability played; M_ACTS: Act's list (Attack,
 // the skill set); M_SKILLS: the abilities the unit knows; M_PICK: a crystal or a chest picked
 // up; M_END: the battle over, its results; M_ORDER: the turn order ([APPS]); M_QUIT: "Quit?";
-// M_AUTO: Manual / This unit / All allies, reusing the ordinary AI;
+// M_AUTO: Manual / This unit / All allies and the four orders, reusing the ordinary AI;
 // M_CLOCK: no ready actor yet; resume the bounded clock on the next update
 enum { M_BROWSE, M_TARGET, M_WALK, M_MENU, M_FACE, M_STATUS, M_AIM, M_ACT, M_ACTS, M_SKILLS, M_PICK, M_END,
        M_ORDER, M_QUIT, M_AUTO, M_CAST_RANGE, M_AREA, M_CLOCK, M_EQUIP };

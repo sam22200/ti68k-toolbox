@@ -47,6 +47,14 @@ static void auto_control(u8 choice)
     } else if (choice==2) {
         for (i=0;i<NUNIT;i++) if (st.unit[i].team==TEAM_PLAYER) st.auto_units|=(u16)(1U<<i);
     } else st.auto_units|=(u16)(1U<<st.act);
+#ifdef FFT_CHAPTER
+    if(choice){
+        u8 *o=W->ai_orders;
+        for(i=0;i<NUNIT;i++)if(st.unit[i].team==TEAM_PLAYER&&(choice==2||i==st.act))
+            o[i]=choice<3?0:choice==5?AI_ORDER_SAVE:choice==6?AI_ORDER_FLEE
+                :(u8)(unit_at_cell(CURSOR_CELL)|(choice==(AUTO_PICK|4)?AI_ORDER_ALLY:AI_ORDER_FIRST));
+    }
+#endif
     st.ai=choice ? AI_THINK:AI_OFF; st.ai_t=0;
     W->ai_k=W->frz=W->frz_n=W->hold=0; W->frz_h=0;
     if (choice) st.mode=M_BROWSE;

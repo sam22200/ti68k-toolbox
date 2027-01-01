@@ -128,7 +128,7 @@ def main():
           body=re.search(r'static const u8 '+name+r'\[[^]]*\] = \{(.*?)\};',source_c,re.S)[1]
           values=[int(n,0) for n in re.findall(r'0x[0-9A-F]{2}',body)]
           table(name,'u8',[len(values)],values)
-    for name,width in [('st_names',8),('signs',12),('equip_labels',12),('effects',32),('entries',16),('automatic',16),('team_names',8),('help_lines',34),('chapter_ui',24)]:
+    for name,width in [('st_names',8),('signs',12),('equip_labels',12),('effects',32),('entries',16),('automatic',18),('team_names',8),('help_lines',34),('chapter_ui',24)]:
         pattern=r'static const char \*const '+name+r'\[[^]]*\]\s*=\s*\{(.*?)\};'
         body=re.search(pattern,source,re.S)[1] if name!='chapter_ui' else re.search(r'static const char chapter_ui\[\d+\]\[24\]=\{(.*?)\};',(HERE/'config.inc').read_text(),re.S)[1]
         words=re.findall(r'"([^"]*)"',body);at=len(bank)

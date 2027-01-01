@@ -89,14 +89,15 @@ static void area_ai_victim_mode(u8 t,u8 returned)
     }
     q->gain[t]=gain-!mine;
 }
-// The units that act before the spell lands: no longer where it falls (battle_ai_simulate_strikes).
+// The units that act before the spell lands: no longer where it falls (battle_ai_simulate_strikes),
+// and for Raise, who is a crystal by then.
 static u16 area_ai_before(u8 a)
 {
-    const u8 *r=cj_range(common,W->ab);u8 t,ticks;u16 out=0;
-    if(!(abilities[W->ab].flags&AF_CAST)||(cj_primary(common,W->ab)[4]&1))return 0;
+    const u8 *r=cj_range(common,W->ab);u8 t,ticks,revive=abilities[W->ab].kind==AB_REVIVE;u16 out=0;
+    if(!(abilities[W->ab].flags&AF_CAST)||(!revive&&(cj_primary(common,W->ab)[4]&1)))return 0;
     ticks=core_cast_ticks(r[12],r[5]&4,unit_support(a,SUPPORT_SHORT_CHARGE),unit_support(a,SUPPORT_NON_CHARGE));
     if(ticks)for(t=0;t<NUNIT;t++)
-        if(t!=a&&W->ai_turn_ticks[t]<=ticks&&!(core_status_current(&st.unit[t].statuses,4)&8))out|=(u16)1<<t;
+        if(t!=a&&(!revive||!st.unit[t].hp)&&W->ai_turn_ticks[t]<=ticks&&!(core_status_current(&st.unit[t].statuses,4)&8))out|=(u16)1<<t;
     return out;
 }
 static void area_ai_victim(u8 t){area_ai_victim_mode(t,0);}
@@ -125,6 +126,7 @@ static u8 area_ai_prepare(void)
         if(q->next<NUNIT)return 0;q->next=0;q->useful|=q->reflect;
         if(W->ai_self)q->useful&=(u16)1<<(W->ai_self==2?W->ai_focus:a);
         q->before=area_ai_before(a);
+        if(abilities[W->ab].kind==AB_REVIVE)q->useful&=(u16)~q->before;
         if(!q->useful)return 1;
         // 5 builds candidate centres; 6 evaluates resumable origin/centre pairs.
         W->ai_k=5;return 0;

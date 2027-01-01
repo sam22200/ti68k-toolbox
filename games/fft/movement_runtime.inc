@@ -8,6 +8,13 @@ static u32 edge_signature(u8 jump);
 static void edges_tables(u8 jump,u16 first,u16 last);
 static void edges_rows(u8 jump,u16 first,u16 last);
 #if !defined(FFT_MODULES)
+// Too steep to stop on, only crossed (battle_move_set_reachable_tile_flags): a slope of four half
+// heights, or of three that leaves one low corner. s: a column's bytes in the surface table.
+static u8 movement_steep(const u8 *s)
+{
+    u8 h2=s[1]&31,low=s[2]&5;
+    return h2>=4||(h2==3&&(low==1||low==4));
+}
 #define move_config (W->move_config)
 static void movement_begin(u8 who)
 {
@@ -45,7 +52,9 @@ static void movement_begin(u8 who)
             const CoreTilePosition *pos=W->grid&&W->grid->position?W->grid->position:RT_NULL;
             for(i=0;i<MAP_N;i++){
                 u16 col=(u16)(W->grid_row[TILE_Z[i]]+TILE_X[i]);u8 up=pos?(u8)(pos[i].z_layer>>5):0;
-                MOVE_HW(surf[(col<<1)+up],W->surface[(col<<3)+(up?4:0)+1]>>5);
+                const u8 *s=W->surface+(col<<3)+(up?4:0);
+                MOVE_HW(surf[(col<<1)+up],s[1]>>5);
+                if((s[1]&31)>=3&&movement_steep(s))W->hw[i]|=64;
             }
         } else for(i=0;i<MAP_N;i++) MOVE_HW(map_tiles[i].water?17:0,map_tiles[i].water);
 #undef MOVE_HW
@@ -72,9 +81,11 @@ static void movement_profile(void)
     W->surface_flags&=(u8)~SURFACE_COSTS;
     if(!W->surface||!(W->surface_flags&SURFACE_TERRAIN))return;
     for(i=0;i<MAP_N;i++)if(map_tiles[i].walk){
-        u8 cost=costs[W->surface[(area<<3)+((u16)(W->grid_row[TILE_Z[i]]+TILE_X[i])<<1)+node_layer((u8)i)]];
+        u16 col=(u16)(W->grid_row[TILE_Z[i]]+TILE_X[i]);u8 up=node_layer((u8)i);
+        u8 cost=costs[W->surface[(area<<3)+(col<<1)+up]];
         // dry ground dearer than 1, or a marsh: water that costs the weather's price, 1 when fair
-        if(map_tiles[i].water?!cost:cost>1&&cost!=255){W->surface_flags|=SURFACE_COSTS;break;}
+        // (a tile too steep to stop on needs the same full table)
+        if((map_tiles[i].water?!cost:cost>1&&cost!=255)||(map_tiles[i].walk==1&&movement_steep(W->surface+(col<<3)+(up?4:0)))){W->surface_flags|=SURFACE_COSTS;break;}
     }
 #endif
 }

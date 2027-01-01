@@ -872,6 +872,12 @@ permanent-states-test: probe-gar
 	$(call probe_cc,gar,x/qa/permanent-states,check_permanent_states.c) -w
 	cd data && $(RUN_LOCK) ../x/qa/permanent-states
 test: permanent-states-test
+.PHONY: ai-rules-test
+# What the AI remembers (traps), keeps (a spell under way) and is told (Auto-battle's orders).
+ai-rules-test: probe-gar
+	$(call probe_cc,gar,x/qa/ai-rules,check_ai_rules.c) -w
+	cd data && $(RUN_LOCK) ../x/qa/ai-rules
+test: ai-rules-test
 .PHONY: status-frames-test
 # The reference hash is the one a build that redraws everything produces
 # (-DFFT_NO_SETTLE); the two must stay equal.

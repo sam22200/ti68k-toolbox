@@ -1,7 +1,8 @@
 // Cold input for two overlays (SCREENS op13 on the TI; direct in builds without modules).
 // The turn order's own keys (M_ORDER) are ORDER's, turn_order.inc's order_keys.
 // M_QUIT, "Quit?": No unless Yes is picked; or a crystal's question (st.back M_PICK, crystal.inc):
-// full HP and MP, or what it teaches, and no way out but an answer. M_AUTO: Manual / This unit / All allies.
+// full HP and MP, or what it teaches, and no way out but an answer. M_AUTO: Auto-battle's
+// controls and orders (AUTO_BATTLE.md); two of them then ask for their unit on the map.
 // Returns 1 when "Quit?" is answered Yes (the resident leaves the battle).
 #ifdef FFT_CHAPTER
 static void crystal_answer(void)
@@ -25,6 +26,23 @@ static void crystal_answer(void)
     battle_save.offered=0;st.back=M_BROWSE;st.mode=M_PICK;st.pick_t=0;
 }
 #endif
+// The next unit the order can name from the cursor's (step 1, or NUNIT-1 backwards): 0, nobody.
+static u8 auto_pick(u8 step)
+{
+    const Unit *u=&st.unit[st.act];u8 i=unit_at_cell(CURSOR_CELL),n;
+    i=i?(u8)(i-1):st.act;
+    for(n=0;n<NUNIT;n++){
+        const Unit *o;
+        i+=step;if(i>=NUNIT)i-=NUNIT;
+        o=&st.unit[i];
+        if(!o->hp||i==st.act||o->x>=MAP_W||((o->team==TEAM_ENEMY)==(u->team==TEAM_ENEMY))!=(st.sub==(AUTO_PICK|4)))continue;
+#ifdef FFT_CHAPTER
+        if(!unit_on_field(o)||unit_petrified(o)||unit_hidden_enemy(u,o))continue;
+#endif
+        cursor_place(UNIT_CELL(o));return 1;
+    }
+    return 0;
+}
 static u8 modal_keys(void)
 {
     if (st.mode == M_QUIT) {
@@ -35,12 +53,15 @@ static u8 modal_keys(void)
         if (input_pressed(K_A | K_ENTER)) { if (!st.quit) return 1; st.mode = st.back==M_CLOCK?M_CLOCK:M_BROWSE; }
         else if (input_pressed(K_ESC | K_B)) st.mode = st.back==M_CLOCK?M_CLOCK:M_BROWSE;
     } else {
-        if (input_pressed(K_UP)) st.sub=st.sub ? st.sub-1:2;
-        if (input_pressed(K_DOWN)) st.sub=st.sub<2 ? st.sub+1:0;
+        u8 pick=st.sub&AUTO_PICK;
+        if (pick) { if (input_pressed(K_UP|K_LEFT)) auto_pick(NUNIT-1); else if (input_pressed(K_DOWN|K_RIGHT)) auto_pick(1); }
+        else st.sub=choice_move(st.sub,AUTO_N,rt_keys&~rt_prev);
         if (input_pressed(K_A | K_ENTER)) {
-            auto_control(st.sub);
-            if (!st.sub) to_menu();
-        } else if (input_pressed(K_ESC | K_B)) to_menu();
+            if (!pick && (u8)(st.sub-3)<2) { st.sub|=AUTO_PICK; if (!auto_pick(1)) st.sub^=AUTO_PICK; }
+            else { auto_control(st.sub); if (!st.sub) to_menu(); }
+        } else if (input_pressed(K_ESC | K_B)) {
+            if (pick) { st.sub^=AUTO_PICK; cursor_place(UNIT_CELL(&st.unit[st.act])); } else to_menu();
+        }
     }
     return 0;
 }

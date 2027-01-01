@@ -185,7 +185,7 @@ static void scen_launch(u16 n)
 {
     u8 manual;
     u8 c = (u8)(n < 100 ? FFT_DEFAULT_CHAPTER : n / 100 - 1);   // the chapter, then its door
-    if(W){memset(&W->mime,0,sizeof W->mime);W->move_post=W->move_owner=W->trap_message=0;}
+    if(W){memset(&W->mime,0,sizeof W->mime);W->move_post=W->move_owner=W->trap_message=W->ai_memo=0;}
     n %= 100;
     if (chapter_now != c + 1 && !scen_chapter(c)) return;
     if (CD(START)) {                            // a story start: beats before the battle
