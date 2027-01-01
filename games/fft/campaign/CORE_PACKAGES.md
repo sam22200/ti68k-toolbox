@@ -61,9 +61,10 @@ the chapter is unfinished, the next chapter's number once it is, and
 
 **The map says what to do and stays open.** A plate at the top right marks the
 finished chapter. The chapter's end (`campaign/chapter_end.inc`) is two black screens before the map: the
-chapter's own title, "End of Chapter 1, The Meager", then the next one's with the `chapter-NN.89g` to send,
-a file going from the computer to the calculator; [F1] reopens the second one. The titles are `ffflow`'s
-(`tools/shared_font_assets.py TEXTS`): a later chapter's pack carries its own two.
+chapter's own title, "End of Chapter 1, The Meager", then the next one's: who waits in it, face to face, and
+a parchment that unrolls between them with the `chapter-NN.89g` to send (the user's choice, 2027-01-01); [F1]
+reopens the second one. Titles and faces are `ffflow`'s (`tools/shared_font_assets.py TEXTS`, `tools/common_portraits.py
+NEXT_FACES`, 768 bytes): a later chapter's pack carries its own. Only what moves is redrawn: 250k cycles a frame.
 Choosing a destination whose band this pack does not carry no longer ends the
 program: the panel explains and the player is back on the map.
 

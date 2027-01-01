@@ -1039,7 +1039,7 @@ fftdep_pc: deploy.c manage.c deployment.inc save.h flow.h
 	$(CC) $(PC_CFLAGS) $(SDL_CFLAGS) -o $@ deploy.c $(RT_CORE) $(RT_SW) pc_entry.c $(SDL_LIBS)
 fftmap_pc: worldmap.c save.h
 	$(CC) $(PC_CFLAGS) $(SDL_CFLAGS) -o $@ worldmap.c $(RT_CORE) $(RT_SW) pc_map_entry.c $(SDL_LIBS)
-fftmap_pc: chapter_end.inc flow.h flow_draw.inc ../scene_fade.inc data/ffflow.bin
+fftmap_pc: chapter_end.inc flow.h flow_draw.inc ../scene_fade.inc
 fftmap_pc: bar_bank.h ../bar_reader.inc ../dialogue_box.inc ../choice_menu.inc ../item_detail.inc
 fftmap_pc: data/ffbr.bin data/ffru.bin
 fftbatflow_pc: $(wildcard ../*.inc *.inc *.h) ../opening/opening.inc
@@ -1629,7 +1629,7 @@ $(STORY_BANKS:%=data/%.bin) &: ../tools/story_encounter.py ../tools/unit_draws.p
 data/ffgo.bin: ../tools/objective_bank.py ../tools/banner.py ../manifest/objectives.json
 	$(PY) ../tools/objective_bank.py ../manifest/objectives.json $@
 data/ffflow.bin: ../tools/story_encounter.py ../manifest/encounters.json data/ffdd.bin data/ffkd.bin data/ffld.bin data/ffud.bin data/ffnd.bin data/ffqd.bin data/ffvd.bin data/ff1d.bin data/ffhd.bin data/ffjd.bin
-data/ffflow.bin: ../tools/flow_assets.py ../tools/scene_staging.py $(wildcard ../manifest/scenes/*.json) ../tools/shared_font_assets.py $(ROOT)/lib/bitmap_font.py $(FLOW_FIXTURE)
+data/ffflow.bin: ../tools/flow_assets.py ../tools/common_portraits.py ../tools/scene_staging.py $(wildcard ../manifest/scenes/*.json) ../tools/shared_font_assets.py $(ROOT)/lib/bitmap_font.py $(FLOW_FIXTURE)
 	$(PY) ../tools/flow_assets.py "$(DISC)" --fixture $(FLOW_FIXTURE)
 .PHONY: flow-fixture
 flow-fixture: $(FLOW_STATE)

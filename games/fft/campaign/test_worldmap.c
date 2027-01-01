@@ -468,7 +468,7 @@ int main(void)
         sw_init(FP_MAP_HANDOFF + FP_MAP_CHAPTER * 2); assert(wm.chapter == 2 && wm.handoff == 1);
         for (pages = 1; pages <= 2; pages++) {
             for (k = 0; k < 90; k++) assert(sw_step(0) && wm.handoff == pages && sw_level(0, 99) == 3 && sw_level(159, 0) == 3);
-            for (k = 0; sw_level(pages == 1 ? 80 : 40, pages == 1 ? 30 : 47) != 0 && k < 5; k++) assert(sw_step(0));
+            for (k = 0; sw_level(pages == 1 ? 80 : 52, pages == 1 ? 30 : 60) != 0 && k < 5; k++) assert(sw_step(0));
             assert(k < 5 && sw_step(K_ENTER) && wm.handoff == pages);                 // it fades out first
             for (k = 0; k < 20 && wm.handoff == pages; k++) assert(sw_step(0));
             assert(k < 12);

@@ -16,6 +16,7 @@ import struct
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 import battle
+import common_portraits
 import extract
 import interface
 import oracle
@@ -175,7 +176,7 @@ def main():
     if not args.legacy_serif:
         from shared_font_assets import font_parts
         title_strings,font,_,_=font_parts()
-        parts=parts[:3]+(title_strings,)+parts[4:]+(font,)
+        parts=parts[:3]+(title_strings,)+parts[4:]+(font,b''.join(common_portraits.full(disk,files,*f) for f in common_portraits.NEXT_FACES))
     body=bytearray((b'FQF1' if args.legacy_serif else b'FQF2')+bytes(2*len(parts)))
     for i,data in enumerate(parts):
         if len(body)&1:body.append(0)

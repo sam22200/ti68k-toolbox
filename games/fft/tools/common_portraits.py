@@ -108,6 +108,23 @@ SCENE_PORTRAITS = [('Zalbag', 'ZARU'), ('Knight ', 'WIGU'), ('Cadet', 'MINA_M'),
 EVENT_ALIASES = {'Lord Dycedarg': 'Dycedarg', 'Fencer of Death Corps': 'Fencer'}
 
 
+def full(disc, files, spr_name, cuts, mirror=False):
+    """A sheet's portrait at the PS1's own size, 32 x 48, opaque on black: light plane, dark plane (384 bytes)."""
+    spr = disc.read(*files['BATTLE/%s.SPR' % spr_name])
+    pal = np.frombuffer(spr[8 * 32:9 * 32], '<u2').astype(int)
+    packed = np.frombuffer(spr[0x8200:0x9200], np.uint8).reshape(32, 128)
+    sheet = np.empty((32, 256), np.uint8)
+    sheet[:, ::2] = packed & 15; sheet[:, 1::2] = packed >> 4
+    a = np.rot90(sheet[:, 80:128])
+    lum = ((pal & 31) * 255 // 31) * .299 + ((pal >> 5 & 31) * 255 // 31) * .587 + ((pal >> 10 & 31) * 255 // 31) * .114
+    g = np.where(a == 0, 3, 3 - np.searchsorted(cuts, lum)[a])
+    return bytes(interface.planes(g[:, ::-1] if mirror else g, 32))[:384]
+
+
+# The chapter's end (campaign/chapter_end.inc): who waits in the next chapter, turned to one another.
+NEXT_FACES = [('RAMUZA2', (72, 122, 178), True), ('DILY2', (58, 108, 163), False)]
+
+
 def evtface(disc, files, k, look=None):
     """EVTFACE face k as the shipped portrait record (convert's planes)."""
     b = disc.read(*files['EVENT/EVTFACE.BIN'])[k // 8 * 8192:(k // 8 + 1) * 8192]
