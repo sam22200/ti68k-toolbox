@@ -944,6 +944,13 @@ fftmng_pc: manage.c pc_manage_entry.c ../common.h data/slot_icons.h
 save-test: probe-gar
 	$(call probe_cc,gar,fftgar_save_test,test_save.c)
 	$(RUN_LOCK) ./fftgar_save_test
+.PHONY: job-share-test
+# The JP an action spreads to its side in the actor's job, whatever theirs, and a new unit's
+# starting JP (rewards.inc, job_share.inc, start_jp.h): who gets them, the cap, a victory only.
+job-share-test: probe-gar
+	$(call probe_cc,gar,x/qa/job-share,check_job_share.c)
+	cd data && $(RUN_LOCK) ../x/qa/job-share
+test: job-share-test
 .PHONY: status-test
 status-test: probe-gar
 	$(call probe_cc,gar,fftgar_status_test,test_status.c)

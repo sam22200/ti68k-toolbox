@@ -22,6 +22,7 @@
 #include "../base.inc"
 #include "breeding.h"
 #include "services.h"
+#include "start_jp.h"
 #include "../common.h"
 #include "../identity_pool.h"
 #include "pack_format.h"          // the chapter handover codes fftstory passes in
@@ -638,6 +639,7 @@ static void office_make(u8 row)
     reroll_name(u);
     u->zodiac = wb_birth_sign(breed_rules, (u16)(wdraw() % 365 + 1));
     memcpy(u->eq, g + 10, 5);
+    save_start_jp(u);
     save_raw_set(&save, save.n, 0);
     world_party_clear_slot(&save.world, save.n);
     wm.screen = SC_HIRE; wm.trow = 0; wm.card = 0;

@@ -40,7 +40,8 @@ static void save_view_load(void)
     b->view=v;b->live=v!=RT_NULL;
     if(!v){memset(b,0,(u16)((u8 *)&b->live-(u8 *)b));return;}
     memcpy(b->inv,v->inv,256);memcpy(b->money,v->money,4);
-    memcpy(b->discovered,v->discovered,SAVE_DISCOVERY_BYTES);memcpy(b->poach,v->poach,256);
+    memcpy(b->discovered,v->discovered,SAVE_DISCOVERY_BYTES);
+    memset(b->share,0,(u16)((u8 *)&b->live-(u8 *)b->share));   // no JP share, no poached item yet
 }
 static void funds_load(void)
 {
@@ -67,7 +68,8 @@ static void funds_load(void)
 #include "magic_commit.inc"
 #include "batch_commit.inc"
 #endif
-#include "chapter_validate.h"
+#include "job_share.inc"
+#include "campaign/start_jp.h"
 #include "brave_faith.h"                 // permanent_stat; the Brave/Faith departures
 
 static void be16(u8 *p, u16 v) { p[0] = (u8)(v >> 8); p[1] = (u8)v; }
@@ -133,7 +135,7 @@ static void party_update(void)
             continue;
         }
         if(slot>=save.n||DC_OBJ(u->dc))*l=1;
-        else save_unit_progress(&save.unit[slot],u,i,slot);
+        else {save_unit_progress(&save.unit[slot],u,i,slot);share_apply(&save.unit[slot],i);}
     }
     for (k = 0; k < save.n; k++) {
         if(lost[k]){world_party_clear_slot(&save.world,k);lost[k]=255;continue;}
@@ -174,6 +176,7 @@ static void save_new_unit(SaveUnit *s,Unit *u,u8 i,u8 slot)
     if(st.movement[i])be16(s->movement,(u16)(485+st.movement[i]));
     for (k = 0; k < EQ_N; k++) s->eq[k] = u->eq[k] == 0xFF ? 0 : u->eq[k];
     be16(s->jp[c], u->jp); be16(s->tjp[c], u->tjp);
+    save_start_jp(s);
     for (k = 0; k < SET_N; k++) if (u->learned & (1U << k)) learn(s->learned[c], k);
     if(st.support[i])be16(s->support,st.support[i]);
     if ((i == U_RAMZA&&u->team==TEAM_PLAYER)||unit_monster(u)) return;
@@ -198,6 +201,7 @@ static void guests_update(void)
             be16(save.guest_id[g],W->guest_key[i]);
             save_new_unit(&save.guest[g],u,i,(u8)(PARTY_MAX+g));
         }else save_unit_progress(&save.guest[g],u,i,(u8)(PARTY_MAX+g));
+        share_apply(&save.guest[g],i);
         u->slot=(u8)(PARTY_MAX+g);
     }
 }
@@ -217,6 +221,7 @@ static void save_party(void)
         s = &save.unit[save.n++];
         world_party_clear_slot(&save.world,(u8)(save.n-1));
         save_new_unit(s,u,i,(u8)(save.n-1));
+        share_apply(s,i);
     }
     for (k = 0; k < BAG_MAX; k++) save.inv[0xF0 + k] = st.bag[k];
     for (k = 0; k < st.nfound; k++) {
@@ -238,6 +243,7 @@ static void save_campaign(void)
     u8 w = (u8)CD(WON);
     u8 already;
     BattleBag *b=&battle_save;
+    u8 i;
     if (!b->victory) b->victory=malloc(sizeof(Save));   // kept until exit (final_release)
     if (!b->victory) return;           // no room: the save stays as it was
     if (!save_load(&save)) {
@@ -253,8 +259,9 @@ static void save_campaign(void)
 #endif
     if (b->live) {                     // the battle's live balance, bag and stock
         memcpy(save.money,b->money,4);memcpy(save.inv,b->inv,256);
-        memcpy(save.discovered,b->discovered,SAVE_DISCOVERY_BYTES);memcpy(save.poach,b->poach,256);
+        memcpy(save.discovered,b->discovered,SAVE_DISCOVERY_BYTES);
     }
+    for(i=0;i<b->npoached;i++){u8 *n=&save.poach[b->poached[i]];if(*n<255)++*n;}
     already=w?(u8)(save.flags[(w-1)>>3]>>((w-1)&7)&1):0;
     if (w--) save.flags[w >> 3] |= (u8)(1 << (w & 7));
     if (st.cue & 1) SAVE_ANSWER |= 128;
@@ -265,7 +272,7 @@ static void save_campaign(void)
     // the bag is what was written now, as when it was the save itself: a repeated exit
     // starts from the rewards, finds and steals already counted
     memcpy(b->money,save.money,4);memcpy(b->inv,save.inv,256);
-    memcpy(b->discovered,save.discovered,SAVE_DISCOVERY_BYTES);memcpy(b->poach,save.poach,256);
+    memcpy(b->discovered,save.discovered,SAVE_DISCOVERY_BYTES);
     b->live=1;
     if(rt_save(SAVE_NAME, &save, sizeof save)){
         u8 k;
@@ -273,6 +280,7 @@ static void save_campaign(void)
         // steals twice nor overwrite newly awarded bag items with pre-result counts.
         for(k=0;k<BAG_MAX;k++)st.bag[k]=save.inv[0xF0+k];
         st.nfound=st.nstolen=0;
+        memset(b->share,0,(u16)((u8 *)&b->live-(u8 *)b->share));   // (the shares and the poached items too)
     }
 }
 
@@ -449,7 +457,6 @@ u16 mod_entry(u8 op, u8 a)
 #if MOD_PART(MOD_SAVE)
     if(op==7)return batch_commit(M.cast_batch_out);
     if(op==8)return batch_commit(&W->cast)&2;
-    if(op==4)return chapter_surface_offset(cdesc,M.desc_size,M.interface_size);
     if (op == 0) save_campaign();
 #else
     if(op==16)return monster_body_valid(M.art_bank,M.art_size);

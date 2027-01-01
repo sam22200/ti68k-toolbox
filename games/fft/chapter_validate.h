@@ -1,6 +1,6 @@
 #ifndef FFT_CHAPTER_VALIDATE_H
 #define FFT_CHAPTER_VALIDATE_H
-// Pure FCD5/FGS1/FGS2 span checks shared by portable loading and the cold SAVE image.
+// Pure FCD5/FGS1/FGS2 span checks of the chapter loading.
 // Return the geometry section's descriptor offset, or zero before any binding.
 // This preserves the existing supported-format checks; it is not map/scene v1.
 #define FIELD(n) RD16(desc,CD_##n)

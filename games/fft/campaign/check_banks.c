@@ -78,7 +78,7 @@ static void bindings(void)
     map_w=actual_w;map_h=actual_h;map_n=actual_n;encounter_units=actual_units;
     sc_h=actual_sc_h;sc_top=actual_sc_top;mod_id=0;
     // A same-chapter retry may leave SAVE warm with obsolete inputs/bindings.
-    // Loading must force a fresh context before asking the cold validator.
+    // Loading must force a fresh context.
     game_scenario(61);
     for(pass=0;pass<3;pass++) {
         ModCtx *c;
@@ -87,8 +87,6 @@ static void bindings(void)
         CHECK(chapter_load(1),1);CHECK(chapter_now,2);CHECK(W!=RT_NULL,1);
         mod_call(MOD_SAVE,255,0);c=mod_context(MOD_SAVE);
         CHECK(c->cdesc==cdesc,1);CHECK(c->w==W,1);
-        c->desc_size=0;c->interface_size=0;
-        ZB(63);CHECK(mod_call(MOD_SAVE,4,0),0);ZE(63);
     }
     // The companion: its own heap block, reserved at battle start (the envelope), called
     // without a zone swap; the first call rebinds it to the battle's Work/map.

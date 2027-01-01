@@ -29,8 +29,8 @@ RAM, archive and resident-program budgets belong to the campaign domain ([campai
   `campaign/zone_baseline.json`). Images reach the core through the `ModCtx` table (`module.h`).
   A module never calls another module: the core dispatches. PC builds link everything, so PC = TI
   replays check the modules.
-- `MOD_ABI` **101** (`module.h`, 2026-12-15); `MOD_SIG` hashes the State/Work/ModCtx/Save/BattleBag sizes, and
-  a bank built for another ABI is refused before it runs. Changing any of those sizes bumps the ABI.
+- `MOD_ABI` **103** (`module.h`, 2026-12-31); `MOD_SIG` hashes the State/Work/ModCtx/Save/BattleBag sizes, and
+  a bank built for another ABI is refused before it runs. Changing any of those sizes, or a layout at the same size, bumps the ABI.
 - 34 module ids (`fft.h`, `MOD_COUNT` 35): TURN 1, SCREENS 2, BEATS 3, SAVE 4, FORMULA 5,
   AREA_UI 6, RESULTS 7, ORDER 8, ACTION 9, COMMAND 10, RESPONSE 11, TARGETS 12, AREA_AI 13,
   AI_SETUP 14, SCENARIO 15, PARTY 16, PERFORMANCE 17, MOVEMENT 18, EQUIPMENT 19, COMBAT 20,

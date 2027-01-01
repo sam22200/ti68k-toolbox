@@ -709,14 +709,18 @@ enum { BN_NONE, BN_START, BN_VICTORY, BN_DEFEAT };
                                        // move_step), in st.dbg's free top bit: State keeps its size
 #ifdef FFT_CHAPTER
 #include "campaign/save_types.h"
-// What a battle keeps of the campaign save (save.inc, funds.inc): the four fields it changes,
+// What a battle keeps of the campaign save (save.inc, funds.inc): the fields it changes,
 // and the save itself read in place from the archive, or a copy when it cannot be (an old
 // format, a RAM variable). 4,684 bytes of Save no longer sit in the battle's RAM.
+// The JP shares and the poached items, added to the save by the victory, fill 256 bytes together.
+#define SHARE_JOBS 8                   // jobs the blue side's units act in, in one battle
 typedef struct {
     u8 inv[256];                       // items owned, live (bag, Throw, Catch, Find Item)
     u8 money[4];                       // big-endian gil, live (Steal Gil, Gil Toss)
     u8 discovered[SAVE_DISCOVERY_BYTES];  // Find Item's once-only locations, live
-    u8 poach[256];                     // the Fur Shop's stock, live
+    u16 share[UNIT_CAPACITY][SHARE_JOBS];  // JP each unit received in jobs it does not fight in,
+    u8 share_job[SHARE_JOBS];          // whose career each column is, + 1 (job_share.inc)
+    u8 npoached, poached[255-SHARE_JOBS-2*UNIT_CAPACITY*SHARE_JOBS];   // items for the Fur Shop
     u8 live;                           // these came from a save: a victory writes them back
     const Save *view;                  // the campaign save the battle reads (party, guests)
     Save *copy;                        // this battle's copy when the archive cannot be read

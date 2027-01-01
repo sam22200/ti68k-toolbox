@@ -9,7 +9,7 @@
 #include "fx_args.h"                  // what the effect image is handed (FX250)
 #include "fx_keep.h"                  // ...and the kept picture's shared state (FX248/249)
 #include "fx_baked.h"                 // ...and the wash's resolved entry (FX251-253)
-#define MOD_ABI 102U  // 102: KoCtx hands out the LZSA1 decoder; 101: AREA_UI and AI_SETUP swap numbers (fft.h); 100: MOD_SURF (32), the
+#define MOD_ABI 103U  // 103: BattleBag holds the JP shares and the poached items; 102: KoCtx hands out the LZSA1 decoder; 101: AREA_UI and AI_SETUP swap numbers (fft.h); 100: MOD_SURF (32), the
               // surface effects; State keeps the DEBUG page's forcing
 #define MOD_SIG ((u16)(sizeof(State) * 3 + sizeof(Work) + sizeof(ModCtx) + sizeof(Save) + sizeof(BattleBag) + 257U*MOD_ABI))
 // Cold bootstrap allocates existing blocks and binds resident archive/cache pointers.
@@ -69,7 +69,7 @@ typedef struct {
         char *forecast_out;              // resident -> NUMBERS5 only
         CastBatch *cast_batch_out;        // resident -> TARGETS1/3 or SAVE7 only
         Save *save_out;                  // resident -> shared-block Save reader254; never the zone
-        struct {u16 desc_size,interface_size;}; // SAVE4: FCD3; RESOURCES14: catalogue size in desc_size;
+        struct {u16 desc_size,interface_size;}; // RESOURCES14: catalogue size in desc_size;
                                         // RESOURCES12: AMS's free RAM / 16 in desc_size
         const u8 *chapter_ugfx;          // SAVE6 -> resident: the chapter's unit frames
         struct {s16 body_x,body_y;const Cover *body_cover;u8 body_rot;}; // COMPANION253

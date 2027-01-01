@@ -1142,11 +1142,29 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
   numbers with our RNG (`make test`: the six actions equal, crystals 0.509 of an enemy's and 0.748
   of a player's over 4000 each; the counter 3, 2, 1, 0 then the object; a battle won and one
   lost by keys). Differences, for the TI: a crystal only restores HP and MP; a chest's item is
-  shown, not kept; JP shared to a unit of another job are dropped (we keep each unit's own job
-  only); a single target, so no highest-award rule; the results have no war trophies; the outcome
-  is checked after each action and at each turn's start (which covers Wait). The crystal is one
+  shown, not kept; a battle without the campaign's save drops the JP shared to a unit of another
+  job (the campaign keeps them, below); a single target, so no highest-award rule; the results
+  have no war trophies; the outcome is checked after each action and at each turn's start (which covers Wait). The crystal is one
   of FFT's eight turning images, white with a black line, floating; the chest is drawn at 0.55
   (24 px wide) with its greys picked per material (by luminance it was a mush).
+- OBSERVED (fft_decomp, read: `battle_action_apply_jp_and_exp`, `main_party_save_unit`): the
+  quarter is the plain one (before Gained JP Up) and goes to the slot of the job the user is IN,
+  even for a blow of its secondary set. Left out: the absent, the dead, crystals, chests,
+  monsters, women in the Bard's slot, men in the Dancer's; a petrified ally gets it. A monster
+  that acts earns and shares no JP. Only the user's own JP are shown; the whole career block is
+  saved after the battle, so a job can rise a level, and open others, for a unit that never took it.
+- OBSERVED (fft_decomp, read: `main_unit_generate_out_of_battle`,
+  `main_unit_calculate_abilities`): a human is created with 100..199 JP, left and total, in EVERY
+  job (rand() * 100 / 32768 + 100 each), 0 in the Dancer's for a man and the Bard's for a woman.
+  A battle's unit then spends them on abilities, in the jobs it has unlocked only.
+- TARGET (campaign: `award_rewards`, `job_share.inc`, `start_jp.h`, `job-share-test`): both rules.
+  A share in the job a unit fights in is added at once; the others wait in the BattleBag (the 256
+  bytes that held a copy of the Fur Shop's stock: no byte of RAM more) and a victory adds them to
+  the saved records; a defeat or a new try drops them. The job mastery shows them during the
+  battle. Differences: a new unit's starting JP come from its raw stats and name, not from a
+  random draw, and its Chemist's are left unspent; a save made before this keeps its zeros; what
+  an enemy got from its own side before an Invite is not kept; a monster still earns JP of its
+  own, which nothing spends.
 
 ### Moving (milestone 20)
 
@@ -1386,7 +1404,7 @@ From the user's play in TiEmu; the milestones themselves are in `ROADMAP.md`.
 | CT | +Speed per tick, act at 100+, -100, +20 per unused Move / Act, max 60 | same | decomp, 46 turns of `oracle.py --turns` |
 | Attack | XA (PA, knife (PA + SP) / 2) x WP, zodiac, critical 4 %, hit 100 - class evade from the front | same | decomp, 40 previews and 400 attacks of `oracle.py --attack` |
 | abilities | learned: JP 100..199 spent in order on passing learn rolls; Dash 1..4 x XA, Throw Stone 1..2 x XA, Wish 2 x max / 5, Potion 30, Phoenix Down 1..20 | same | decomp, 13 cases and 600 trials of `oracle.py --skills` |
-| rewards | 10 EXP (kill 20 / KOs) + level difference, 100 a level; JP 8 + 2 x job level + level / 4, a quarter shared; death counter 3, then crystal (enemy 1/2, player 3/4) or chest | same (the share to the same job only) | decomp, six actions of `oracle.py --rewards` |
+| rewards | 10 EXP (kill 20 / KOs) + level difference, 100 a level; JP 8 + 2 x job level + level / 4, a quarter shared; death counter 3, then crystal (enemy 1/2, player 3/4) or chest | same (the share in the user's job, whatever theirs, kept by the campaign's save; monsters, Bard for women, Dancer for men: none) | decomp, six actions of `oracle.py --rewards` |
 | moving | canals waded (water to water 2), jumps over one tile, trees crossed | same, the two measured ranges exact | 2 ranges of `oracle.py --ai`, decomp |
 | AI | scores the field (HP x 128 / max, KO -192, Critical -32), ranks 8, draws on hit chance; danger 10 - steps; hit and back off | same, 129 of 136 turns the same action, 125 the same tile | decomp, 136 turns of `oracle.py --ai` |
 | a hit | a white burst ~4 frames, sparkles ~12 (60 Hz) | interior flash 2 light / 8 white / 2 light, small visual recoil, no sparkles | user choice, milestone 25 pixel checks |

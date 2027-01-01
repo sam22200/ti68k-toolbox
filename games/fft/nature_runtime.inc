@@ -9,10 +9,9 @@ static void nature_hit_commit(void)
   if(!t->hp&&!(t->status_flags&STATUS_IMMORTAL)&&cj_support(common,a->job,st.support[st.atk],471)){
    const u8 *p=NATURE_DATA+((u16)(t->job-94)<<1);
    item=p[(rand15()>>7)<31];
-   // One source loot roll, stored only in the independent durable Fur stock.
-   if(item&&item!=255&&battle_save.poach[item]<255){
-    battle_save.poach[item]++;
-   }
+   // One source loot roll, kept for the independent durable Fur stock (save.inc).
+   if(item&&item!=255&&battle_save.npoached<sizeof battle_save.poached)
+    battle_save.poached[battle_save.npoached++]=item;
    t->dc=DC_GONE;t->x=t->z=255;t->war_trophy=t->money_modifier=0;st.push=0;
   }else if(t->hp&&!(t->status_flags&STATUS_IMMORTAL)&&t->hp<=t->max_hp/5U&&cj_support(common,a->job,st.support[st.atk],470)&&
            !(cj_allegiance_immune(common,t->job,t->eq)&1)&&!((t->statuses.immune[1]|core_status_current(&t->statuses,1))&64)){

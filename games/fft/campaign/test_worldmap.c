@@ -398,6 +398,13 @@ int main(void)
         assert(u->job == 0x4A && u->type == 0 && u->level == 1 && u->gfx == 255);
         assert(u->brave >= 40 && u->brave <= 71 && u->faith >= 40 && u->faith <= 71);
         assert(u->zodiac < 12 && !save_egg(&save, before) && !save_raw_current(&save, before));
+        {
+            u8 c;                                                 // start_jp.h: every job but the Dancer's
+            for (c = 0; c < CAREER_N; c++) {
+                assert(!memcmp(u->jp[c], u->tjp[c], 2) && !u->jp[c][0]);
+                assert(c == 18 ? !u->jp[c][1] : u->jp[c][1] >= 100 && u->jp[c][1] < 200);
+            }
+        }
         assert(u->eq[0] && u->eq[1] && !u->eq[2] && u->eq[3] && !u->eq[4]);  // hat, clothes, sword
         assert(u->eq[3] == shop_nth(1 - 1) || item_price(u->eq[3]) == 200);  // a Broad Sword
     }

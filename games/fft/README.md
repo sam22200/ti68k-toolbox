@@ -545,8 +545,9 @@ and never committed: without the disc the game does not build. `art.h` is ours a
 - **KO and the end.** (`rewards`, `job_level`, `outcome`, `pick_up`; the rules in `RE_NOTES.md`
   § KO and the end) An action that does something earns its user 10 EXP (a kill 20 / the
   target's KO count) + the target's level - its own, and 8 + 2 x its job level + level / 4 JP,
-  a quarter to each living unit of its side in the same job; 100 EXP is a level up (the stats
-  made again from the raw ones grown, HP and MP kept). A crystal or a chest stays a unit with
+  a quarter to each living human of its side, in the user's job whatever its own (the campaign's
+  save keeps it, `job_share.inc`; this battle alone, the same job only); 100 EXP is a level up
+  (the stats made again from the raw ones grown, HP and MP kept). A crystal or a chest stays a unit with
   `dc` DC_CRYSTAL / DC_CHEST (`unit_at` ignores it: it is walked onto, never targeted), picked
   up at the end of a walk, then DC_GONE and off the map. The outcome is checked after each
   action and at each turn; the results are drawn into the scene buffer one line a frame (AMS
@@ -699,8 +700,8 @@ frame 370k, selection 3.8 M.
   Dash, Heal and Wish use the swing pose, Throw Stone and the items FFT's throw (FFT has an item pose too); a random amount is previewed as its range (FFT
   shows one roll); Wish shows the target's heal only (the user's cost drops in its panel).
 - A crystal only restores HP and MP (FFT also offers its abilities); a chest's item is shown,
-  not kept (no inventory); JP shared to a unit of another job are not kept (FFT stores them
-  in that job); the results have no war trophies (FFT's Mythril Knife, Phoenix Down, Potion);
+  not kept (no inventory); JP shared to a unit of another job are kept in the campaign only;
+  the results have no war trophies (FFT's Mythril Knife, Phoenix Down, Potion);
   [ESC] does not save the battle yet (milestone 29).
 - The reach tiles appear in one stall (Ramza's Move ~0.1 s; a view change with them up to
   0.2 s); pre-shifted flat tiles (the x of a tile is a multiple of 12) would roughly halve it.
