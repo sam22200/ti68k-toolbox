@@ -92,8 +92,8 @@ void battle_units(void)
 #ifdef FFT_BATTLE
         u->set2 = 0; u->learned2 = 0;         // a drawn unit takes no second command
 #endif
-        if (DEF_LEARN(d) == DRAW_LEARNED) {                  // its job's JP, then each ability in order:
-            u16 jp = (u16)(100 + ((100UL * rand15()) >> 15));   // its learn rate, if JP are left
+        if (DEF_DRAWN(d)) {                                  // its job's JP, then each ability in order:
+            u16 jp = (u16)(DEF_DRAW_JP(d) + ((100UL * rand15()) >> 15));   // its learn rate, if JP are left
             LearnBits mask = DEF_DRAW(d);
             u->learned = 0; u->tjp = jp;
             for (k = 0; k < SET_N; k++) if (mask & (1U << k)) {
@@ -108,7 +108,7 @@ void battle_units(void)
     for (i = 0; i < NUNIT; i++) {                  // then the JP of those whose abilities are
         const UnitDef *d = &unit_defs[i];          // fixed (Ramza), the EXP (ENTD: 0..99; a new
         Unit *u = &st.unit[i];                     // game's Ramza 0)
-        if (DEF_LEARN(d) != DRAW_LEARNED) u->jp = u->tjp = (u16)(100 + ((100UL * rand15()) >> 15));
+        if (!DEF_DRAWN(d)) u->jp = u->tjp = (u16)(100 + ((100UL * rand15()) >> 15));
         u->exp = d->type == 2 ? 0 : (u8)((100UL * rand15()) >> 15);
         u->kos = 0; u->lv0 = u->level; u->gexp = u->gjp = 0;
     }

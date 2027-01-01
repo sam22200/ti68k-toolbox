@@ -976,13 +976,15 @@ static u8 node_layer(u8 cell)
 #ifdef FFT_CHAPTER
 #define DEF_LEARN(d) RD16((const u8 *)(d) + 24, 0)
 #define DEF_DRAW(d) RD16((const u8 *)(d) + 26, 0)
-#define DRAW_LEARNED 0xFFFF
+#define DEF_DRAWN(d) (DEF_LEARN(d) >= 0xFFC0)     // drawn with the JP of its job level: 100 + 50 x
+#define DEF_DRAW_JP(d) ((u16)(100 + 50 * (u16)(~DEF_LEARN(d) & 0x3F)))   // (story_encounter.py drawn_with)
 #define HAS_ABILITY(a) ((a) != 0)
 #else
 #define DEF_LEARN(d) ((d)->learned)
 #define DEF_DRAW(d) 0x3F
 #define DRAW_BASIC 0x3F
-#define DRAW_LEARNED 0xFF
+#define DEF_DRAWN(d) (DEF_LEARN(d) == 0xFF)
+#define DEF_DRAW_JP(d) 100
 #define HAS_ABILITY(a) ((a) != NO_ABIL)
 #endif
 #ifdef FFT_CHAPTER
@@ -3813,6 +3815,9 @@ static u8 ai_useful(u8 a, AbId ab, u8 t)
     if(unit_petrified(ut))return 0;
     if(ab!=NO_ABIL&&(magic_formula(abilities[ab].formula)||abilities[ab].formula==99))return magic_applicable(t,ab)&&skill_kind(a,t,ab)!=AB_NULL;
 #endif
+#ifdef FFT_CHAPTER
+    if(kind==AB_STEAL_EQUIP)kind=AB_DAMAGE;     // any standing enemy (nothing to steal: no hit chance)
+#endif
     if (kind == AB_DAMAGE) return ut->hp && blue(ut) != blue(ua) && t != a;
     if (blue(ut) != blue(ua)) return 0;
     if (kind == AB_REVIVE) return !ut->hp;
@@ -3942,7 +3947,7 @@ static s16 __attribute__((noinline)) ai_score(u8 a, AbId ab, u8 t, u8 o, u8 *hit
 #ifdef FFT_CHAPTER
     // Conservative guest/enemy action policy, before any evaluation (no copy in the AI image).
     if (st.pending[a].state==DEFER_PERFORMING||unit_airborne(ut)||unit_hidden_enemy(ua,ut))return AI_BAD;
-    if (kind == AB_BREAK||kind==AB_STEAL_EXP||kind==AB_EQUIP_BREAK||kind==AB_STEAL_EQUIP||kind==AB_STEAL_GIL) return AI_BAD;
+    if (kind == AB_BREAK||kind==AB_STEAL_EXP||kind==AB_EQUIP_BREAK||kind==AB_STEAL_GIL) return AI_BAD;
 #endif
     *hit = ab == NO_ABIL ? hit_chance(a, t) : skill_hit(a, t, ab);
     if (!*hit) return AI_BAD;
@@ -3950,6 +3955,10 @@ static s16 __attribute__((noinline)) ai_score(u8 a, AbId ab, u8 t, u8 o, u8 *hit
         || (u8)((ua->x > ut->x ? ua->x - ut->x : ut->x - ua->x) + (ua->z > ut->z ? ua->z - ut->z : ut->z - ua->z)) >= 2)
         && !jump_ability(ab) && !isweapon
         && (W->ai_traj = 1, !ai_clear(a, t))) return AI_BAD;
+#ifdef FFT_CHAPTER
+    // Source battle_ai_simulate_action_and_score: each item still worn is worth 51 of a unit's score.
+    if(kind==AB_STEAL_EQUIP)return (s16)((blue(ut)!=blue(ua)?AI_WORN:-AI_WORN)+W->ai_gain[o]);
+#endif
     if (effect_damage(kind)) {
         m = ab == NO_ABIL ? attack_prediction(a,t) : skill_amount(a,t,ab,
             (u16)(0x4000|((abilities[ab].flags&AF_CHARGE)?FORMULA_FORECAST:0)));
@@ -4029,7 +4038,11 @@ static void ai_ability(u8 a, AbId ab, u8 self)
     u8 home=UNIT_CELL(ua),me=home,i,n;
     AiAct *best = &W->ab_best;
     W->ab = ab; W->ab_k = 0; W->ab_done = 0; W->ab_n = 0;W->ab_walk=0;
-    W->ab_all = ab == NO_ABIL || (abilities[ab].flags & AF_ITEM && ai_useful(a, ab, a));
+    W->ab_all = ab == NO_ABIL || (abilities[ab].flags & AF_ITEM && ai_useful(a, ab, a))
+#ifdef FFT_CHAPTER
+        || abilities[ab].kind==AB_STEAL_EQUIP   // evadeable at range 1: every origin (the back)
+#endif
+        ;
     best->pri = AI_BAD; best->hit = 0; best->f = 0;
 #ifdef FFT_CHAPTER
     if((ua->set==21&&ab==414)||(ab<512&&(abilities[ab].flags&(AF_CAST|AF_AREA))==(AF_CAST|AF_AREA))){W->ai_k=4;return;}
@@ -4144,7 +4157,7 @@ static void ai_setup(u8 a, u8 acted)
         ab = W->ai_list[k];
         rg = ai_range(a, ab);
         if (rg > 1) ranged = 1;
-        if (ab == NO_ABIL || abilities[ab].kind == AB_DAMAGE) { if (rg < er) er = rg; }
+        if (ab == NO_ABIL || abilities[ab].kind == AB_DAMAGE || abilities[ab].kind == AB_STEAL_EQUIP) { if (rg < er) er = rg; }
         else {
             if (abilities[ab].flags & AF_ITEM) rg = (u8)((rg + 1) >> 1);
             if (rg < ar) ar = rg;

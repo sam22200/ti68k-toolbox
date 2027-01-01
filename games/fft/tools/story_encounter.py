@@ -56,7 +56,8 @@ NAMED = {4: 'DELITA', 7: 'ALGUS', 0x20: 'WIEGRAF'}      # ENTD id: his body (uni
 TYPE_MONSTER = 3
 FIELD_SLOTS = 6                                 # unit_setup.inc: the tiles of a random formation
 WLD_BASE, RANDOM_PTR = 0x80067000, 0x80096a40   # WLDCORE.BIN, its random battles' table
-DRAWN = 0xFFFF                                  # UnitDef.learned: its abilities are drawn
+DRAWN = 0xFFFF                                  # UnitDef.learned: its abilities are drawn, with 100 JP
+JOB_NEEDS, JP_LEVELS = 0x800660c4, 0x80066182   # job levels each job asks for (nibbles); JP of a job level
 
 
 def encounters():
@@ -217,6 +218,23 @@ def candidates(d, rec, level, never=()):
     return out
 
 
+def drawn_with(d, rec):
+    """UnitDef.learned of a unit whose abilities are drawn: DRAWN less its job's JP over 100, in
+    fifties (fft.c DEF_DRAW_JP). The JP are those of its level in that job (main_unit_calculate_
+    abilities): the record's for the job it unlocks, what that one asks for elsewhere, else 1."""
+    own = rec[10] - 0x4A if rec[10] >= 0x4A else 0      # a story character's: the base job's
+    top = rec[8]
+    if top == own:
+        level = rec[9] & 15
+    else:
+        need = d.at(JOB_NEEDS + 10 * (top - 1), 10)[own // 2] if top else 0
+        level = need & 15 if own & 1 else need >> 4
+    jp = struct.unpack('<9H', d.at(JP_LEVELS, 18))[max(level, 1)]
+    step, rest = divmod(jp - 100, 50)
+    assert not rest and step < 64
+    return DRAWN - step
+
+
 def unit(d, rec, names, place, never=()):
     """A guest's or an enemy's 28-byte UnitDef from its ENTD record."""
     job, monster = rec[10], rec[10] >= 94
@@ -227,7 +245,9 @@ def unit(d, rec, names, place, never=()):
     job_set = d.job(job)['set'] if rec[0x1d] in (0, battle.NONE) else rec[0x1d]
     known = sum(1 << k for k, a in enumerate(d.skillset(job_set)) if a)
     # a monster knows its own techniques (the first three of its set), nothing is drawn
-    learned, draw = (known & 7, 0) if monster else (DRAWN, known)
+    learned, draw = (known & 7, 0) if monster else (drawn_with(d, rec), known)
+    if not monster and rec[0x1d] not in (0, battle.NONE):
+        learned = DRAWN             # a set of its own (Wiegraf): known whole in the source, still drawn here
     x, z, face = place or (rec[25], rec[26], rec[27] & 3)
     team = battle.TEAM_ENEMY if (rec[24] >> 4 & 3) == 1 else battle.TEAM_GUEST
     kind = TYPE_MONSTER if monster else battle.T_MALE if rec[1] & 0x80 else battle.T_FEMALE

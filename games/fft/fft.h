@@ -199,6 +199,7 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
                                            // framing, its menus -- BEATS alone set the zone's size
 #define MOD_COUNT 36
 #define AI_BAD (-0x7FFF)
+#define AI_WORN 51                             // the AI's worth of one item worn (battle_ai_simulate_action_and_score)
 #ifdef FFT_MODULE
 #define MOD_CORE 0
 #define MOD_PART(k) (FFT_MODULE == (k) + 1)
