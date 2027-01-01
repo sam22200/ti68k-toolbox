@@ -26,9 +26,9 @@ formula/Status/frozen caches and restart an in-progress AI candidate pass.
 The runtime permits adding Defend, Darkness and Silence, and removing those
 effects or existing Poison. New Poison and other unsupported additions reject
 until their gameplay/upkeep hooks exist. The pure bitmap kernel represents all
-forty IDs for source-backed policy tests. Equipment/job producers do not yet
-populate innate/immunity fields in ordinary play; fixture-injected traits prove
-the policy, not complete equipment support. KO/revival remain in their existing
+forty IDs for source-backed policy tests. Jobs and equipment fill the
+innate/immunity fields since 2026-12-31 (below, "What a job or an item gives for
+good"). KO/revival remain in their existing
 HP lifecycle; this API excludes KO actors and does not synchronize HP with the
 canonical Dead bit.
 
@@ -46,6 +46,33 @@ sways, then a second of star) and leaves the status list beside it (3DS KCK_04).
 removal is the explicit source command-state upkeep rule, including its innate
 bit; ordinary cures cannot remove innate statuses. This adds neither Lancer
 Jump nor Perform gameplay. Jump research remains deferred.
+
+## What a job or an item gives for good (2026-12-31)
+
+`unit_traits.inc`, from ffcj's `CJ_TRAITS` (`common_tables.permanent_states`: the 15 status
+bytes of `job_data_t` +0x1A and `item_attribute_t` +5): the states a unit always has, never
+takes, and starts the battle with, its job's row OR each worn item's. Set once a battle has
+loaded its units (`battle_traits`, in MOD_SCENARIO's cold load: in PARTY it grew the module zone,
+so every battle's RAM, by 522 bytes) and again when equipment changes in the battle; the original's
+order (`main_unit_update_stats_statuses_and_equipment`): an always state lifts its own immunity,
+what was inflicted stays.
+
+Before, every battle left them empty: no Skeleton (jobs 0x6D-0x6F) or Ghoul (0x70-0x72) was
+Undead, so a Potion healed it, although all the formulas already turned round on that status.
+The tests had always set it by hand. On an Undead target:
+
+- damage instead of healing: Cure 1-4, Moogle, Fairy, Murasame, Choco Cure, the three Potions,
+  Elixir (its MP still come back); Raise, Raise 2, Revive and a Phoenix Down strike one that
+  stands, and do nothing to one that is down;
+- healing instead of harm: Death, and the drains, which hurt their user (Life Drain, Lich, Blood
+  Sword);
+- unchanged, as the source: Chakra, Wish, Life Song, Demi, Regen;
+- struck down, its counter run out: it stands again one time in two with 1 to all its HP, else a
+  crystal or a chest (`status_dead_turn`).
+
+No pictogram for an Undead by nature (the original has none for the status at all): the skull is
+for an inflicted Zombie. Chapter I meets Skeletons in Sweegy Woods' random battles (ENTD 0x19,
+0x1D). Not reversed yet: Night Sword. Check: `make permanent-states-test`.
 
 ## Source policy and evidence boundaries
 
@@ -122,7 +149,6 @@ Full current provenance/results are in `x/core-status-state/verification.json`.
 
 Implement status lifetime and turn upkeep, starting with Poison/regen and
 duration expiry, then incapacitation/cast interruption and reaction contexts.
-Populate innate/immunity from supported equipment/jobs through shared producers.
 Keep unsupported effects unavailable until their downstream behavior has a
 fixture; storage or a successful bitmap test alone cannot enable a mechanic.
 Full L2, the remaining L1/L3/L4 gates and bulk content production remain open.
