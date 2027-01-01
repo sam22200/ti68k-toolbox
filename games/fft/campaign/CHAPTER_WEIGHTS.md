@@ -57,7 +57,7 @@ A field that is already a story map costs 8.6 KB (4 formations); a new one 34 to
 
 | Pack | Where the story passes | Neighbours | Cost |
 |---|---|---|---:|
-| I | Mandalia, Sweegy, Zeklaus, Lenalia, Fovoham | - | 35 KB left to add |
+| I | Mandalia, Sweegy, Zeklaus, Lenalia, Fovoham | - | 0, in the game |
 | II | Araguay, Zirekile, Bariaus Hill, Zigolis, Bariaus Valley | Sweegy, Zeklaus, Mandalia | 175 KB |
 | III | Grog Hill, Yuguo | Araguay, Zeklaus, Fovoham, Sweegy | 185 KB |
 | IV-A | Doguola, Bed Desert, Finath, Germinas, Poeskas | none (light), or Yuguo, Grog Hill, Zirekile | 43 KB, or 155 KB |

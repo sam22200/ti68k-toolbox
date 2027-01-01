@@ -57,11 +57,13 @@ set -- a transition tested in memory, so nothing new is stored and reloading a
 finished save does not announce it again. The map is told on every call, through
 its own argument: `code + FP_MAP_CHAPTER * chapter`, where `chapter` is 0 while
 the chapter is unfinished, the next chapter's number once it is, and
-`FP_MAP_LAST` when none follows. `FP_MAP_HANDOFF` as the code opens the panel.
+`FP_MAP_LAST` when none follows. `FP_MAP_HANDOFF` as the code opens the chapter's end.
 
 **The map says what to do and stays open.** A plate at the top right marks the
-finished chapter, [F1] reopens the panel, and the panel says the save is marked
-and kept, that the core and the saves stay, and which `chapter-NN.89g` to send.
+finished chapter. The chapter's end (`campaign/chapter_end.inc`) is two black screens before the map: the
+chapter's own title, "End of Chapter 1, The Meager", then the next one's with the `chapter-NN.89g` to send,
+a file going from the computer to the calculator; [F1] reopens the second one. The titles are `ffflow`'s
+(`tools/shared_font_assets.py TEXTS`): a later chapter's pack carries its own two.
 Choosing a destination whose band this pack does not carry no longer ends the
 program: the panel explains and the player is back on the map.
 
@@ -100,8 +102,8 @@ scene for a scene -- the line runs on until the next such step.
   (`worldmap.c place_marks`, 2 s, the original's orange point; a field open to random battles has a turning sword).
 - Cancelling the deployment returns to the map with nothing lost. A lost battle goes to the
   title; Continue is back on the map, the battle still to win.
-- `completion_flag` moves with the last step written so far (Fort Zeakden's battle: 23), so the handover
-  panel shows after it.
+- `completion_flag` moves with the last step written so far (Chapter I's last scene: 25), so the
+  chapter's end shows after it.
 
 `make packages-check` walks these cases on the PC and on the 68000; `make story-check` and
 `make ram-check` play them on the shipped packages (`ti3ds_ram.py` TRAVEL: how the hand reaches

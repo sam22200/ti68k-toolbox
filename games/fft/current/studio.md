@@ -149,8 +149,8 @@ Sand Mouse (2026-12-17 to 12-19, bands 3-8), each with its committed record.
 | Depth margin, shipped maps | Orbonne 32, Gariland 216 bytes | skill `fft-studio`, "The light" |
 | Effects, free cycles at the peak / on average | 96,600 / 160,000 | `studio/effects.py` `PEAK_FREE`, `MEAN_FREE` |
 | Archive ceiling, empty Titanium | 2,555,826 - 131,072 reserve = 2,424,754 | `BUDGET_LEDGER.md` |
-| Core / content per pack | 1,168,036 / 1,256,718 | `BUDGET_LEDGER.md` (generated 2026-12-31) |
-| Pack I margin | 527,584 (168,000 earmarked for magic effects, 359,584 free) | idem |
+| Core / content per pack | 1,203,309 / 1,221,445 | `BUDGET_LEDGER.md` (generated 2027-01-01) |
+| Pack I margin | 475,373 (168,000 earmarked for magic effects, 307,373 free) | idem |
 | Other packs' margin (maps and bodies measured) | II 511,810, III 523,153, IV-A 419,174, IV-B 568,109 | idem |
 | 3DS send | 20 MB max (user); console measured 545 KB/s | STUDIO_PLAN P2 item 5 |
 

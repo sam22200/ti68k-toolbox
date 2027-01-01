@@ -41,6 +41,7 @@ this is the order of work, the weights to announce and the traps.
 | 01C, citadel, 36 lines, moving camera | 4,427 | 1,696 | 2,678 | 3,520 (58) | 12.3 KB |
 | 021, Wiegraf in Dorter, 9 lines, rain | **0** (the battle's) | - | 703 | 1,612 (27 strips and poses) | 2.3 KB (and 0.7 of portraits) |
 | 04E's opening at Fort Zeakden, 25 lines, snow, a shot, a quarter turn | **0** (the battle's) | - | 1,814 | 1,570 (33) | 3.4 KB |
+| 059, the chapter's last, two blasts (`STEP_BLAST`, `tools/blast_assets.py`), the original's still picture with live flames (`tools/still_picture.py`) | **0**, the still | - | - | (18) | 28.2 KB, most of it the blasts and the still |
 
 - **Count about 60 bytes a new pose**, and count them from the record, not from the event poses alone: 01C was
   announced at 40 poses, 2.3 KB, and has 58. People who never fight (Alma, Teta, Zalbag at home) bring their

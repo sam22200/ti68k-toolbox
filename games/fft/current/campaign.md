@@ -69,9 +69,10 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   `ffsb`, event 04E's first part, no flag: skipped once the battle is won), then `fftdep(2200)`, two squads each on its
   side of the fort (read from the disc), `fftbat(2200)` (band 22, prefix `2`, map 049 as route `1`, event 04E: Algus, three
   knights, three wizards; Delita guest; seven exchanges, two of them after Ramza's answer at Mandalia, which the save keeps:
-  story flag 24; won when Algus falls, story flag 23, the chapter's `completion_flag`). Snow (`fx_weather`). Everyone
-  turns to Algus before his last line, as the disc's scripts do after most battles (`MS_TURNS`). Left in the chapter: the
-  scene before it (04F, Teta) and the last one (059).
+  story flag 24; won when Algus falls, story flag 23). Snow (`fx_weather`). Everyone
+  turns to Algus before his last line, as the disc's scripts do after most battles (`MS_TURNS`). At once the
+  chapter's last scene (`fftscn(33)`, set 1 of `ffsb`, event 059: the two blasts, the original's burning fort, the
+  narration), story flag 25, the chapter's `completion_flag`; then the Save screen, the chapter's end and the map.
 - The world map keeps towns (Shop, Soldier Office, Bar, Propositions, Fur Shop), hiring,
   Formation and fields after the story steps. `packages/shipped.json` holds the six maps
   shipped by the Studio's Livrer (bands from 3 up, door = band x 100): Mandalia 085 (300),
@@ -88,7 +89,7 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
   Secret Hunt 471). A chapter binds them through `service_events`; **the pilot binds
   neither** (test flags 33/34 are private injection bindings).
 - A finished chapter ends nothing: the save is marked, the map shows a plate, [F1] reopens
-  the handover panel naming the next `chapter-NN.89g`
+  the screen naming the next `chapter-NN.89g`
   ([CORE_PACKAGES.md](../campaign/CORE_PACKAGES.md), "Finishing a chapter").
 
 ## Package rules (in force)
@@ -125,9 +126,9 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
 | Archivable Flash, empty Titanium (`EM_survey`) | 2,555,826 | measured 2026-11-24, `experiments/archfree/` (TI's 2.7 MB is `allExceptBaseCode` 2,686,976, not archivable) |
 | Reserve kept | 131,072 | |
 | Archive header per archived variable | 23 | measured 22.39/22.34 |
-| Core, last `make packages` (key 23ac858fb7df) | 1,168,036 | [BUDGET_LEDGER.md](../campaign/BUDGET_LEDGER.md) |
+| Core, last `make packages` (key e0a4766f54a3) | 1,203,309 | [BUDGET_LEDGER.md](../campaign/BUDGET_LEDGER.md) |
 | Content room per pack | 1,256,718 | ledger |
-| Pack I counted / margin / earmarked effects / free | 729,134 / 527,584 / 168,000 / 359,584 | ledger, 2026-12-31, measured package + Fort Zeakden |
+| Pack I counted / margin / earmarked effects / free | 746,072 / 475,373 / 168,000 / 307,373 | ledger, 2027-01-01 |
 | Chapters whole: II / III / IV | 744,908 / 733,565 / 1,402,514 | ledger, 2026-12-31; IV alone needs its cut, [CHAPTER_WEIGHTS.md](../campaign/CHAPTER_WEIGHTS.md) (recruits, random fields, effects per pack) |
 | Battle image `fftbat` before packing | 64,640 | 2026-12-15, [RESIDENT_BUDGET.md](../campaign/RESIDENT_BUDGET.md) |
 | TTPack input ceiling (patched pucrunch) | 65,535 | was 64,936; `tools/gcc4ti-patches/` |

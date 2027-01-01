@@ -210,9 +210,9 @@ would visit in turn, take `"split": true` in `encounters.json`; the camera never
 - The film jumps to the scenario with Ramza alone: a guest's line can be missing.
 - Do not flip the view in record 001 by hand: the shipped opening is built from it.
 
-## State (2026-12-31)
+## State (2027-01-01)
 
-In the game, from their stage records: 001, 00D, 018, 01A, 01C (its water moving), 021 (its rain), 025, 02A, 02C, 033, 035, 037, 039, 03B, 044, 04C, 04E's opening (Fort Zeakden in the snow). The other scenes of chapter I
+In the game, from their stage records: 001, 00D, 018, 01A, 01C (its water moving), 021 (its rain), 025, 02A, 02C, 033, 035, 037, 039, 03B, 044, 04C, 04E's opening (Fort Zeakden in the snow), 059 (the chapter's last: blasts, shake, the burning fort). The other scenes of chapter I
 play as films and were reviewed; they enter one by one, with the user.
 **A scene on a map that is fought on carries no picture**: the player reads the battle's own view (018, 021, 033, 03B, 04E).
 **Lines said on the battlefield itself**, before, during or after the fight: skill `fft-battle-dialogues`.

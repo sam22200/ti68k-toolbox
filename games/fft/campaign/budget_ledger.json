@@ -39,7 +39,7 @@
   {
    "id": "I",
    "title": "The Meager, one pack",
-   "status": "in the package, Fort Zeakden left",
+   "status": "in the package",
    "note": "Measured on the package of main 05340c2a (683,483 stored bytes, 2026-12-31). Fort Zeakden and scene 059 are estimated with the rates. The random routes are partly trial battles (8 of 19).",
    "lines": [
     {
@@ -107,10 +107,10 @@
     },
     {
      "name": "scene 059 and its poses",
-     "estimate": 11900,
-     "high": 20665,
-     "measured": null,
-     "source": "rate room_scene; poses: the forecast not yet spent, 38,363 - 26,698 at most"
+     "estimate": 28838,
+     "high": 28838,
+     "measured": 28838,
+     "source": "set 1 of ffsb (two blasts, a still picture), 2027-01-01"
     }
    ],
    "earmarks": [

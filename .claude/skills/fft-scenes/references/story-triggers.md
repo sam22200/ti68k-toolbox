@@ -43,8 +43,8 @@ ships the event ships it too: `TIER_FLAG` in `tools/shop_assets.py`, `rumor_even
 | 044 | scene | Inside of Windmill Shed | 12 | arriving at Fovoham Plains |  | in the game: on arriving at Fovoham Plains |
 | 046 | battle | Windmill Shed | 12 | follows 044 at once |  | in the game |
 | 04C | scene | Inside of Windmill Shed | 12 | follows 046 at once |  | in the game |
-| 04E | battle | Fort Zeakden | 13 | arriving at Fort Zeakden |  | in the game: on arriving at Fort Zeakden (its scene 04F not yet) |
-| 059 | scene | Fort Zeakden | 13 | follows 04E at once | shops: tier 5 |  |
+| 04E | battle | Fort Zeakden | 13 | arriving at Fort Zeakden |  | in the game: on arriving at Fort Zeakden, its scene 04F first |
+| 059 | scene | Fort Zeakden | 13 | follows 04E at once | shops: tier 5 | in the game: the chapter's last scene, then the Save screen |
 
 ## Chapter II
 

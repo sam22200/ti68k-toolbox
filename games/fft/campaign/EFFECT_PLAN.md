@@ -20,7 +20,7 @@ that the factoring table below maps onto it. The 16 effects already shipped
 ## Budget
 
 The rate is 6 KB an effect (5-7 KB, `BUDGET_LEDGER.md`). Chapter I's margin
-is 527,584 bytes (ledger, 2026-12-31), which holds all three tiers before new random fields;
+is 475,373 bytes (ledger, 2027-01-01), which holds all three tiers before new random fields;
 the other packs: [CHAPTER_WEIGHTS.md](CHAPTER_WEIGHTS.md).
 
 | Tier | Assets | At 6 KB | Fits Chapter I |
