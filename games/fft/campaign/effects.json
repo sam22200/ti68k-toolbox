@@ -587,6 +587,17 @@
       "at_hit": true
     },
     {
+      "ability": "0x12e",
+      "name": "Look of Fright",
+      "effect": 353,
+      "kind": "shared",
+      "bank": "ffe322",
+      "of": "0x10f",
+      "head": 36,
+      "why": "joue Goblin Punch (utilisateur, 2027-01-02: « Dash (594) »), prefere a sa propre banque (GIF 592, 593) et a Fire 2 (GIF 595); l'eclat part au tick 18 du geste, comme sur le GIF",
+      "lead": 18
+    },
+    {
       "ability": "0x113",
       "name": "Bite",
       "effect": 326,
