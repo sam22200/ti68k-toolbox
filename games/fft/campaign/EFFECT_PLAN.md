@@ -48,14 +48,14 @@ Flare, Haste (Haste 2 has no index row yet), Holy, Meteor, Cure 2 (also plays Cu
 2026-12-27 at the user's request, ahead of the end-of-chapter freeze. Choco Attack (2,722 bytes),
 Choco Ball (4,880 bytes) and Choco Meteor (5,390 bytes), 2027-01-01: the monsters' techniques started, one by one, six versions each (the user's order).
 Thunder Soul (5,174 bytes, also Aqua, Ice and Wind Soul and Throw Spirit), 2027-01-02.
-Goblin Punch (2,570 bytes, also Tackle, the Squire's Dash, Turn Punch and Eye Gouge), 2027-01-02.
+Goblin Punch (2,570 bytes, also Tackle, the Squire's Dash, Turn Punch, Eye Gouge and Look of Fright), 2027-01-02.
 Tentacle (3,919 bytes, also Bite, Knife Hand, Morbol's Tentacle and Tail Swing), 2027-01-02.
 Scratch Up (883 bytes, the streaks alone, also Scratch and Poison Nail), 2027-01-02.
 Small Bomb (4,186 bytes, bombs and explosions alone, also the Grenade's and the Explosive's), 2027-01-02.
 Self Destruct (6,205 bytes: fireball, flames and embers, one explosion on the caster), 2027-01-02.
 Black Ink (3,078 bytes, the small clear cloud, a jet along the line of two tiles), 2027-01-02.
 
-## Tier 1: nominal (11 left of 30)
+## Tier 1: nominal (10 left of 30)
 
 The "Ch I units" column counts how many Chapter I units carry the technique
 (story battles + random battles, from the disc). It counts carriers, not
@@ -80,7 +80,7 @@ measured casts.
 | 15 | Thunder Soul (E342) | Aqua, Ice, Wind Soul, Throw Spirit | 14 | **shipped 2027-01-02**; skeletons |
 | 16 | Scratch Up (E356) | Scratch, Poison Nail | 13 | **shipped 2027-01-02**; birds |
 | 17 | Feather Bomb (E359) | | 11 | birds |
-| 18 | Look of Fright (E353) | Look of Devil | 8 | floating eyes |
+| 18 | Look of Fright (E353) | | 8 | **shipped 2027-01-02, played by Goblin Punch**; floating eyes |
 | 19 | Potion (E260) | every consumable except Phoenix Down | 5 | **shipped 2026-12-27**, nothing left to point at it |
 | 20 | Raise (E5) | Raise 2, Phoenix Down, Revive, Reraise | 12 | KO recovery, every battle |
 | 21 | Cure 2 (E2) | Cure, Cure 3-4, Regen, Heal, Wish, Choco Cure | 98 | **shipped 2026-12-27** with Cure; the others are index rows only |
@@ -113,7 +113,7 @@ packs or more, IV-A (the tightest) among them. Otherwise: in the packs that meet
 |---|---|---|---|
 | Choco Attack (E316), shipped | Beak | all | core |
 | Choco Ball (E317), shipped | | all (I: one unit) | core |
-| Goblin Punch (E322), shipped | Tackle and the Squire's Dash (the user, 2027-01-02), Turn Punch, Eye Gouge; proposed: Cat Kick, Wing Attack, Dash (dragon), Stab Up, Triple Attack | all | core |
+| Goblin Punch (E322), shipped | Tackle and the Squire's Dash (the user, 2027-01-02), Turn Punch, Eye Gouge, Look of Fright; proposed: Look of Devil, Cat Kick, Wing Attack, Dash (dragon), Stab Up, Triple Attack | all | core |
 | Scratch Up (E356), shipped | Scratch, Poison Nail (the user, 2027-01-02) | all | core |
 | Tentacle (E336), shipped | Morbol's Tentacle, Knife Hand, Tail Swing, Bite; Sudden Cry once its rule exists (formula 0x31, Chapter IV) | all | core |
 | Poison Nail (E334) | Lick | all | core |
@@ -124,7 +124,6 @@ packs or more, IV-A (the tightest) among them. Otherwise: in the packs that meet
 | Feather Bomb (E359) | | all | core |
 | Fire Bracelet (E389) | Ice, Thunder, Triple Bracelet, Blow Fire, Bad Bracelet | all | core |
 | Black Ink (E337) | | I to IV-A | core |
-| Look of Fright (E353) | Look of Devil | all | core |
 | Odd Soundwave (E338) | Mind Blast | I to IV-A | core |
 | Choco Meteor (E318), shipped | | II (Zirekile, Bariaus Hill), III (Grog Hill too), IV-A (23 units), IV-B: the red chocobo | core |
 | Leaf Dance (E366) | Protect, Clam, Magic Spirit, Spirit of Life | III, IV-A | III, IV-A |
@@ -138,7 +137,8 @@ techniques covered instead of thirty.
 and 2 as first written gave the monsters 23). A recruited monster is rare and does not count, in the
 census or in any choice. The fifteen: Choco Attack, Choco Ball, Choco Meteor, Tackle, Goblin Punch,
 Scratch Up, Tentacle, Thunder Soul, Drain Touch, Small Bomb, Self Destruct, Look of Fright, Feather Bomb
-(the user's), Black Ink, Fire Bracelet. Left out unless room is found at the end: Poison Nail (plays
+(the user's), Black Ink, Fire Bracelet. Tackle and Look of Fright play Goblin Punch's bank (the user,
+2027-01-02), so two of the fifteen places are free. Left out unless room is found at the end: Poison Nail (plays
 Scratch Up), Odd Soundwave, Leaf Dance, and the optional row.
 
 **What a recruited monster does**: one brought into a pack without its bank plays its gesture and

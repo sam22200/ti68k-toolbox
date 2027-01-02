@@ -87,7 +87,7 @@ their own, 17 playing another's bank (`shared` rows of `effects.json`; measured 
 | 0x109 Choco Attack (one image a tick, 30 fps) | ffe316 | 2,722 | 19/19 | 19 |
 | 0x10a Choco Ball | ffe317 | 4,880 | 21/21 | 42 |
 | 0x10b Choco Meteor (the camera climbs, then follows it down) | ffe318 | 5,390 | 16/22 | 66 |
-| 0x10f Goblin Punch (also 0x10e Tackle, 0x093 Dash, 0x110 Turn Punch, 0x111 Eye Gouge; one image a tick, on the blow) | ffe322 | 2,570 | 12/12 | 12 |
+| 0x10f Goblin Punch (also 0x10e Tackle, 0x093 Dash, 0x110 Turn Punch, 0x111 Eye Gouge, 0x12e Look of Fright; one image a tick, on the blow) | ffe322 | 2,570 | 12/12 | 12 |
 | 0x114 Small Bomb (also 0x0e1 the Grenade's, 0x0e2 the Explosive's; five bombs leap from the caster, moved by the engine, and burst on the victim) | ffe327 | 4,186 | 37/37 | 74 |
 | 0x115 Self Destruct (one explosion on the caster, `once`) | ffe328 | 6,205 | 11/22 | 44 |
 | 0x11d Tentacle (also 0x113 Bite, 0x122 Knife Hand, 0x145 Morbol's Tentacle, 0x150 Tail Swing; one image a tick, cut after the burst) | ffe336 | 3,919 | 14/14 | 14 |
@@ -162,7 +162,7 @@ RAM, and 18 in 4 gave back 280. `packages/core.json` names the groups: a new hun
 - **Plan V3** (EFFECT_PLAN.md, user 2026-12-14): the 16 shipped are tier 0; then 30
   nominal (monster techniques first: 151 of Chapter I's 156 random-battle units are
   monsters), 20 secondary, 20 optional. No Geomancer, no summons, no Draw Out. Ledger
-  earmark 113,801 bytes in every pack for the 31 still to rip (nominal + secondary of the 48 of the user, 2027-01-01); Chapter I margin 411,636, free 297,835
+  earmark 110,130 bytes in every pack for the 30 still to rip (nominal + secondary of the 48 of the user, 2027-01-01); Chapter I margin 411,624, free 301,494
   (`BUDGET_LEDGER.md`, 2027-01-02; effects per pack: `CHAPTER_WEIGHTS.md`). When an effect ships: move its row to tier 0, record
   its bytes, update the earmark in `budget_ledger.json`.
 - **Adding one**: `effect-to-ti.md` §11m "Adding the fifty-first effect" (catalogue kind,
