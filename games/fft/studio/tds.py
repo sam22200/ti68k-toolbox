@@ -402,7 +402,7 @@ def fx_text(m, rec=None):
         lines.append('E\tw\tbase\t%s\tV\tf\t0\t0\t0\t%s\t%d\t\t1\t1\t2\t2\n' % (
             BASE_FX[0], BASE_FX[1], base_on(m, water)))
     for i, name, what, on in pr['patterns']:     # the « Motif cuit » tab
-        lines.append('M\t%s\t%s\t%s\t%d\n' % (i, _flat(name)[:30], _flat(what)[:60], on))
+        lines.append('M\t%s\t%s\t%s\t%d\n' % (i, _flat(name)[:30], _flat(what.split(' (GIF')[0])[:60], on))
     for menu, e in [(k, e) for k, lst in cat['menus'].items() for e in lst if e['id'] not in fx.BAKED]:
         c = pr['prices'][menu][e['id']]
         if menu == 'fx_water':
