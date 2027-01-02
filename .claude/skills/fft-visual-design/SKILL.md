@@ -165,6 +165,20 @@ camera that climbs to them. How, the maps concerned, the limits to tell the user
 - Igros's citadel (01C), decided 2026-12-26: scenery with edges, light scales, rope falls on the columns
   (`games/fft/WATERFALL.md`).
 
+## How to show the user (2027-01-01)
+
+- **Pictures to compare are sent one by one, in the conversation, each with its number**, never assembled in a montage (the
+  user: « juste print-les ici, ne fais pas un assemblage »). Two exceptions they asked for: the sheet of fifteen looks, and
+  a GIF that holds the PS1 beside our versions.
+- **A GIF of a battle, a dialogue or a turn runs at the calculator's own pace**: each picture lasts what its frame costs
+  there, not one tick. A turn shown at one step a picture looked three times too fast.
+- **A GIF shows today's code.** Film again before sending one made earlier in the day: Mandalia's opening was sent with two
+  people unpainted behind a rock, a fault already corrected.
+- **Watch a film for the empty frames too**: three blank pictures at Mandalia went out in a GIF sent for something else.
+- **A screen about installing, saving or the calculator itself is drawn in the game's medieval world**, never with modern
+  devices: the chapter's end is a parchment between Ramza and Delita (a computer and a calculator were refused).
+- Opening a story or battle film: the checklist of `fft-scenes`, `references/film-checks.md`.
+
 ## Before showing a picture
 
 1. Edges on? The map's four sides without one dot, no line beside water, a black foot where no underside shows? Black and its light grey line around an indoor scene? The same on a scene as on a battle map. Main objects outlined, and does each outline stand out from its background?

@@ -246,6 +246,18 @@ took the resident 82 bytes over AMS's limit, and `vsprintf`'s varargs came out s
 in that build (format by hand). `make packages FFT_DEBUG=-D…` passes a flag to `fftbat`
 only. Prefer §4's RAM readers: they cost the program nothing.
 
+- **A module image (`ffbm`..`ffbq`) is not the core**: it cannot call libc, nor another image. A struct copied with `=` or an
+  array initialiser calls `memcpy` and breaks it: write `memcpy(&a, &b, sizeof a)` or copy by hand; no table of
+  pointers. Each image holds in 9,900 bytes (`MOD_ZONE`), and the resident program in 65,395: what does not fit goes to
+  a cold image (`current/battle-core.md`, `tools/resident_report.py`).
+- **Right on the PC, wrong only at launch on the calculator** (2027-01-01, no sky and nobody hidden at the openings): the
+  launch has its own path there (`scenario_load.inc` `map_start`). `make -C games/fft/campaign opening-check`.
+- **Frames that are entirely blank** (2027-01-01, Mandalia): a camera aimed at somebody still hidden (`x | IN_LATER`) has
+  no place to go and leaves the map. Print `camx`, `camy` and the turn of each frame: -763,512 said it at once.
+- **The heap runs out under `ti-cycles` and not on the calculator**: its `free()` gives nothing back, and it now has all the
+  room up to the VAT. `tools/bin/ti-cycles` is a host build outside git, one per checkout: after a change in
+  `tools/m68kbench`, rebuild it in the main checkout too, the gate's tree links to that one.
+
 ## 5. "It worked before": compare with an older build
 
 Rebuilding an old commit means regenerating its whole data chain (views, actors, opening),

@@ -96,6 +96,12 @@ How to work it out:
 5. Record with `fft-sprites pixels`, on every pose, the user's words in the note. Never while the checks run:
    `studio/test_batch.py` fails when a record changes under it.
 
+**Where a look is judged** (the user, 2027-01-01, on looks approved on a grey sheet that then read badly in the game): on
+**white, in Formation**, and as a **walk GIF**, on every pose. On each of them the face stays white and the same, its eyes
+one straight line, and nothing sticks out of it (a collar pixel read as a nose on the Priests). What they asked for most
+often: darker clothes (Chemists, Summoners), one face for every step of the walk, a wider body when it is lost in its
+outline (the male Geomancer, `wide`), a white robe with black ink (the Priests, `inks`).
+
 ## The knobs (the Studio's « Yeux » list)
 
 `eyes`, `eye_guard`, `eye_mid`, `eye_dx` (-1 ahead, +1 towards the nape: it follows the gaze, so

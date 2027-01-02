@@ -59,6 +59,10 @@ Checked on each new screen, menu or list before it is shown (the user, 2027-01-0
 - **Anything to read stays two seconds at least** (`PICK_FRAMES`). Only a movement ability's small gain keeps one.
 - A found item: in the top bar, who found it, its name **and its icon** (`loot_bar.inc`).
 
+- **A drain, or any action that gives back to its user, plays in two steps** (the user, 2026-12-31): the effect, the
+  victim's number, the screen back on the user, a short rest (about 1.5 s between the two), their "+N" falling from above
+  digit by digit, then EXP and JP. One shared stage, `NUM_SELF` (`campaign/CORE_PERCENT.md`), never a timing of its own.
+
 ## Settings
 
 - **A setting that is saved must be in `SAVE_PREF_MASK`** (or the reserved byte its reader accepts), with a test that

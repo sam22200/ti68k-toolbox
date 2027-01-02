@@ -69,7 +69,7 @@ which, from the decompilation). Frames are TYPE1's, front / back.
 **Medium list (perhaps, with fewer frames):** Repeating Fist `0x68` and Spin Fist `0x67`. Both use
 the plain punch's pictures only; Spin Fist alternates its last front and back frames every 4
 ticks. The same trick on F1's (90 / 139) costs no picture.
-**No art of its own:** Dash `0x6a` (built 2027-01-01, `GEST_DASH`): the guard, then a run shoulder first, the body
+**No art of its own:** Dash `0x6a` (built and approved by the user 2027-01-01, `GEST_DASH`): the guard, then a run shoulder first, the body
 slid onto the target and back (`dodge_slide`); the raised arms it played before are only ever a fallback.
 
 **Accepted as proposed** ("go avec tes recommandations", 2026-12-25):
