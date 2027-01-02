@@ -17,7 +17,7 @@ are `games/fft/campaign/CHOICE_MENU.md`; the end of a battle is the skill `fft-s
 - **Moved and acted: the facing opens by itself**, once a turn (`face_t`); [shift] from it still reads the menu. A
   Settings row turns it off (`FACE_BY_HAND`). Its first `FACE_HOLD` frames ignore [ENTER], so that a key meant for the
   message before does not end the turn. Its keys are `face_keys.inc`, in MOD_EQUIP_UI.
-- **[alpha] (the 3DS's Y) held in Move: the clear view** (`clear_view`): enemies and the one who moves whole, the
+- **[alpha] (the 3DS's Y) held in Move or with the free cursor: the clear view** (`clear_view`): enemies and the one who moves whole, the
   others as white shapes, KO bodies not drawn; crystals and chests stay.
 
 ## Mandatory on every screen of the game, in battle or out of it

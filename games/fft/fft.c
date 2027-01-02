@@ -5157,7 +5157,7 @@ static u8 __attribute__((noinline)) dodge_slide(u8 i)
 }
 
 #ifdef FFT_CHAPTER
-// [alpha] held (the 3DS's Y) over the Move's dots: the clear view (the user, 2027-01-01). The
+// [alpha] held (the 3DS's Y) over the Move's dots, or the free cursor: the clear view (the user, 2027-01-01). The
 // living enemies whole, over walls and units, and the one who moves; the others a white body in its
 // outline, as behind a wall; the KO bodies not drawn. Two bits over the depth (under 64: a map's
 // diagonals) say so (fft.h), which puts them in that order, before nothing of the scenery.

@@ -462,8 +462,8 @@ test: fresh-statics-test
 .PHONY: order-browse-test
 # THE TURN WINDOW'S PAGE WHOLE ON EACH [down], AND THE MAP BROWSED ON ONE'S OWN TURN SHOWS THE
 # CURSOR'S PLATE, NOT THE ACTING UNIT'S (3DS 9e8fdc34, f92ca831); [up]/[down] held scroll it,
-# no tile cursor is drawn while a unit walks, and [alpha] held over the Move's dots is the
-# clear view (fft.c CLEAR_VIEW, 2027-01-01).
+# no tile cursor is drawn while a unit walks, and [alpha] held over the Move's dots, or with
+# the free cursor, is the clear view (fft.c CLEAR_VIEW, 2027-01-01).
 order-browse-test: probe-ship | fxdata
 	$(call probe_cc,ship,x/qa/order-browse,check_order_browse.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../order-browse
