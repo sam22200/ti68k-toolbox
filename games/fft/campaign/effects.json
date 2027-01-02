@@ -587,6 +587,64 @@
       "at_hit": true
     },
     {
+      "ability": "0x113",
+      "name": "Bite",
+      "effect": 326,
+      "kind": "shared",
+      "bank": "ffe336",
+      "of": "0x11d",
+      "head": 35,
+      "why": "joue Tentacle (EFFECT_PLAN.md)"
+    },
+    {
+      "ability": "0x11d",
+      "name": "Tentacle",
+      "effect": 336,
+      "kind": "bank",
+      "bank": "ffe336",
+      "args": [
+        "--keep",
+        "1,2,mesh",
+        "--exact",
+        "--step",
+        "1",
+        "--rim",
+        "black",
+        "--scale",
+        "0.90",
+        "--shift=0,8",
+        "--halo",
+        "26",
+        "--factor",
+        "0.83",
+        "--frames",
+        "0-13",
+        "--speed",
+        "1.43"
+      ],
+      "pool": "fx",
+      "head": 35,
+      "why": "verdict de l'utilisateur 2027-01-02: la version 4, le fouet et l'eclat, contraste fort; le fouet suit le tirage du film PS1; coupe apres l'eclat, la queue etait vide",
+      "sha256": "44f3fc1054bf1b0e6709f64acb4e235df0e99d17250e406351e387db2ed5f539",
+      "bytes": 3919,
+      "images": 14,
+      "images_total": 14,
+      "ticks": 14,
+      "lead": 9,
+      "box": "63x61",
+      "real_head": 35
+    },
+    {
+      "ability": "0x122",
+      "name": "Knife Hand",
+      "effect": 341,
+      "kind": "shared",
+      "bank": "ffe336",
+      "of": "0x11d",
+      "head": 35,
+      "why": "joue Tentacle (EFFECT_PLAN.md)"
+    },
+    {
       "ability": "0x123",
       "name": "Thunder Soul",
       "effect": 342,
@@ -655,6 +713,26 @@
       "head": 40,
       "flight": 108,
       "why": "joue Thunder Soul (utilisateur, 2027-01-02: « prends que Thunder et ça couvrira les trous »)"
+    },
+    {
+      "ability": "0x145",
+      "name": "Tentacle",
+      "effect": 376,
+      "kind": "shared",
+      "bank": "ffe336",
+      "of": "0x11d",
+      "head": 35,
+      "why": "joue Tentacle (EFFECT_PLAN.md)"
+    },
+    {
+      "ability": "0x150",
+      "name": "Tail Swing",
+      "effect": 387,
+      "kind": "shared",
+      "bank": "ffe336",
+      "of": "0x11d",
+      "head": 35,
+      "why": "joue Tentacle (EFFECT_PLAN.md)"
     },
     {
       "ability": "0x170",
