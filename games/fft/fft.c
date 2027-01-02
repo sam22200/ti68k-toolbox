@@ -1815,7 +1815,7 @@ static void dst_screen(s16 camx, s16 camy)
 #define DENY_FRAMES 16                  // the cursor's blinks when [2nd] cannot pick its tile
 #define AI_FAST 3                       // AI turn steps a frame while [2nd] is held
 #ifndef AI_THINK_STEPS
-#define AI_THINK_STEPS 4                // thinking steps a frame, every picture drawn: the
+#define AI_THINK_STEPS 5                // thinking steps a frame, every picture drawn: the
 #endif                                  // units keep breathing (user 2026-12-14: the game first)
 #define FAST_K 10
 // The modes that show st.reach. A function like aiming() below: its six uses paid for the rain.
