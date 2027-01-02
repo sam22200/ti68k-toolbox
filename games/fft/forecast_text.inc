@@ -9,6 +9,7 @@ u8 forecast_text(u8 a, u8 t, AbId ab, char *s)
 #if defined(FFT_CHAPTER) && !defined(FFT_MODULE)
     weapon_preview(a,t,ab);t=W->preview_target;
 #endif
+    if(ab==FORECAST_FAR){u8 n=put_s(s,0,"Too far");s[n]=0;return n;}
     if(t>=NUNIT){u8 n=put_s(s,0,"Miss 0%");s[n]=0;return n;}
 #if defined(__m68k__) && defined(FFT_REACH_CONTOUR)
 #define forecast_status_names CONTOUR_REF_st_names

@@ -51,6 +51,7 @@ static void weapon_preview(u8 a,u8 t,AbId ab)
 {
     u16 mask;u8 i;
     W->preview_target=t;W->preview_count=1;
+    if(ab==FORECAST_FAR)return;
     if(!weapon_order(ab)){
         // A direct non-weapon action previews its actual recipient, as at strike.
         if((i=skill_target(a,t,ab))!=254){W->preview_target=i;W->preview_count=i!=255;}

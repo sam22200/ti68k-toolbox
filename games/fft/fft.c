@@ -274,6 +274,7 @@ static u16 vplane;                      // bytes of one plane of the unpacked ra
 #define FC_ROWS 9                       // the prediction: a white box, black frame, small font
 #define FC_TAG 16                       // the target's reaction tag: bytes 16..25 of the same rows
                                         // (forecast_panel.inc), the box keeping bytes 4..15
+#define FORECAST_FAR ((AbId)0xFFE)      // make_forecast's ability: the target is out of reach
 #define FC_REACT 16                     // W->fc_key: the reaction that fires (an aim's low four bits
                                         // are its target + 1, never 0)
 #define REACT_T 30                      // its name stays up the first second of its action
@@ -7115,8 +7116,8 @@ static void move_cursor(s16 du, s16 dv)
     world_of(st.rot, u, v, &x, &z);
     {
         u16 cell=node_at(x,z,node_layer(CURSOR_CELL));
-        if(cell>=MAP_N)cell=node_at(x,z,0);
-        if(cell<MAP_N)cursor_place((u8)cell);
+        if(cell>=MAP_N||!map_tiles[cell].walk)cell=node_at(x,z,0);   // (menu_input.inc's twin)
+        if(cell<MAP_N&&map_tiles[cell].walk)cursor_place((u8)cell);
     }
 }
 
@@ -8427,7 +8428,7 @@ static void draw_hud(void)
 #endif
                                                ), parts;
     u16 k[3];
-    u8 pre = st.mode == M_WALK && !st.ai, ahead = 0, whole;   // the menu after the walk made during it
+    u8 far = 0, pre = st.mode == M_WALK && !st.ai, ahead = 0, whole;   // the menu after the walk made during it
     u16 forecast_key;
     o = unit_at_cell(CURSOR_CELL);
     pk[0] = hidden ? 0 : st.mode == M_ACT ? st.atk + 1 : st.act + 1;
@@ -8457,8 +8458,9 @@ static void draw_hud(void)
     if(k[0]==M_MENU)k[1]|=(!unit_can_move(&st.unit[st.act]))|(!unit_can_act(&st.unit[st.act])<<1);
 #endif
     k[2] = st.act;
-    if ((st.mode == M_AIM||st.mode==M_CAST_RANGE) && o && st.reach[CURSOR_CELL] == 1 && aim_ok(o - 1)) {
-        k[0] = M_AIM; k[1] = st.act; k[2] = o - 1;
+    if ((st.mode == M_AIM||st.mode==M_CAST_RANGE) && o) {
+        u8 in = st.reach[CURSOR_CELL] == 1;         // out of reach, the player's cursor reads "Too far"
+        if (in ? aim_ok(o - 1) : !st.ai && o - 1 != st.act) { k[0] = M_AIM; k[1] = st.act; k[2] = o - 1; far = !in; }
     }
     // The AI's ability name, on a unit or on the empty centre of an area (3DS ac47a470:
     // Agrias' Stasis Sword aimed at a free tile showed no name).
@@ -8467,7 +8469,7 @@ static void draw_hud(void)
         k[0] = M_ACT; k[1] = st.abil; k[2] = st.act;
     }
     if (k[0] == M_AIM) { forecast = k[2] + 1; k[0] = 0; }
-    forecast_key = forecast ? (u16)((u16)(AbId)(st.abil + 1) << 4 | forecast) : 0;
+    forecast_key = forecast ? (u16)((far ? FORECAST_FAR + 1 : (u16)(AbId)(st.abil + 1)) << 4 | forecast) : 0;
 #ifdef FFT_CHAPTER
     if(forecast&&W->fc_key==forecast_key)pk[1]=(u8)(W->preview_target+1);
 #endif
