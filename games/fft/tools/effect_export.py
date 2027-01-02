@@ -178,6 +178,7 @@ def write_layers(a, raw, fr, seqs, cs, sec, centre, scale, out, feet0, canvas_h)
 
 # `--ball`: 22 images at the usual 15 a second, 44 ticks (fx_play.inc FX_SOUL).
 BALL_IMAGES = 22
+FX_SLOW = 64                           # `land`: with this bit, a slow fall (fx_play.inc fx_sky_high)
 BALL_ARGS = '--exact --step 2 --rim black --halo 26 --factor 1.1'.split()
 
 
@@ -227,6 +228,10 @@ def main():
                     help="a ball thrown by the caster before the effect: two steady pictures of that"
                          " emitter over BALL_IMAGES images, moved by the engine (fx_play.inc FX_SOUL;"
                          " the manifest's `flight` is 64 + its ticks)")
+    ap.add_argument('--glide', default='', metavar='EMITTER:TICKS:I,J',
+                    help="an object that comes down slowly from the sky (Raise's light) moved by the engine:"
+                         " source images I and J in turn for TICKS ticks (62 at most), cut under that emitter's"
+                         " middle and kept where it lands; --frames then picks what follows the landing")
     ap.add_argument('--pin', type=int, default=0, metavar='ROWS',
                     help="every image centred ROWS above the feet, whatever the original's motion: for a"
                          " shape the engine moves itself (the Souls' ball, fx_play.inc FX_SOUL)")
@@ -323,6 +328,17 @@ def main():
                 vals.append(np.percentile(v, 65))
         core = max(a.halo + 4, int(np.mean(vals) * a.factor)) if vals else a.halo + 6
         boxes, blobs, widest, tallest = [], [], 0, 0
+        glide, under, alone = {}, {}, {}
+        if a.glide:
+            em, _t, pair = a.glide.split(':')
+            own, _ = drawn_ims(a, raw, fr, seqs, cs, (A.TI_W, CANVAS_H), feet, scale, sec, True,
+                               effect_id=a.id, eye=not a.still, centre=centre, keep=A.parse_keep(em))
+            for n, im in enumerate(own[::a.step][first:last + 1]):
+                lit = luminance(im) > a.halo
+                rows = np.nonzero(lit.any(1))[0]
+                if rows.size:
+                    under[n], alone[n] = int(rows.max()) + 1, (int(rows.min() + rows.max()) // 2, dilate(lit))
+            glide = {int(v): None for v in pair.split(',')}
         for n, im in enumerate(shown):
             l = tone(a, luminance(im).astype(float), core)
             hm = l > a.halo
@@ -340,6 +356,10 @@ def main():
             if n < a.fall and drawn.any():
                 down = (0 if a.sky else (a.cap + 14) * (n + 1) // a.fall - a.cap - 14) \
                     - (int(np.nonzero(drawn.any(1))[0].max()) + 1 - feet[1])
+            if n in glide:                     # what hangs over the object, set down where it lands
+                mid, body_of = alone[n]
+                drawn[mid:] &= body_of[mid:]
+                down = under[max(under)] - under[n]
             if a.top:
                 drawn[:max(0, feet[1] - a.top - down)] = False
             if not drawn.any():
@@ -381,7 +401,9 @@ def main():
         sx, sy = map(int, a.shift.split(','))
         boxes = [(dx + sx, dy + sy, w, h) if h else (dx, dy, w, h) for dx, dy, w, h in boxes]
         head = max([-dy for _dx, dy, _w, h in boxes if h] or [0])
-        return dict(shown=shown, boxes=boxes, blobs=blobs, widest=widest,
+        for n in glide:
+            glide[n] = (boxes[n], blobs[n])
+        return dict(glide=list(glide.values()), shown=shown, boxes=boxes, blobs=blobs, widest=widest,
                     tallest=tallest, head=head, drop=drop, core=core, first=first, last=last)
 
     # FIT THE EFFECT TO THE SCREEN, NOT TO THE CANVAS.
@@ -448,9 +470,15 @@ def main():
     # The pool is the SAME for every effect, so this scales: fifty banks, one
     # ceiling, no per-effect decision. The engine spreads whatever survives over
     # the wash's own length, so an effect always lasts exactly as long.
+    shown_n = len(boxes)           # before the pool's cut
     pool = [int(v) for v in a.pool.split(',') if v] or ([a.ram] if a.ram else [])
     parts = [list(range(len(boxes)))]
-    ball = []
+    ball, moved = [], BALL_IMAGES
+    if a.glide:
+        moved = int(a.glide.split(':')[1]) // a.step
+        ball = build_out['glide']
+        if pool:
+            pool[0] -= 8 * moved + sum(len(b) for _box, b in ball)
     if a.ball:
         e, em, sc = a.ball.split(':')
         with tempfile.TemporaryDirectory() as t:
@@ -514,14 +542,21 @@ def main():
 
     if ball:
         n = len(boxes)
-        ticks = int(round(ticks * (n + BALL_IMAGES) / n))
-        seq = [ball[k // 2 % 2] for k in range(BALL_IMAGES)]
+        if a.glide:                            # every image lasts as long, before the landing and after
+            fall, rest = moved * a.step, a.step * shown_n
+            ticks, moved = fall + rest, int(round(fall * n / rest))
+        else:
+            ticks = int(round(ticks * (n + moved) / n))
+        seq = [ball[k // 2 % 2] for k in range(moved)]
         boxes = [b for b, _ in seq] + boxes
         blobs = [b for _, b in seq] + blobs
-        origin = [origin[0]] * BALL_IMAGES + origin
-        source_n += BALL_IMAGES
-        parts = [list(range(BALL_IMAGES)) + [i + BALL_IMAGES for i in parts[0]]] \
-            + [[i + BALL_IMAGES for i in p] for p in parts[1:]]
+        origin = [origin[0]] * moved + origin
+        source_n += moved
+        if a.glide:
+            land = FX_SLOW + fall
+            print('  ciel : descente lente, le choc au tick %d' % land)
+        parts = [list(range(moved)) + [i + moved for i in parts[0]]] \
+            + [[i + moved for i in p] for p in parts[1:]]
 
     def one_image(sel):
         """A complete FFX4 image for the frames `sel`: its own header, table and
@@ -586,7 +621,7 @@ def main():
     print('E%03d  %d images sur %d (%.0f%%), %d ticks au total  boite max %dx%d'
           % (a.id, len(boxes), source_n, 100.0 * len(boxes) / source_n,
              ticks, widest, tallest))
-    print('  premiere image au tick %d de l\'effet' % max(0, build_out['first'] * a.step - a.sky * ticks // len(boxes) - a.step * BALL_IMAGES * bool(ball)))
+    print('  premiere image au tick %d de l\'effet' % max(0, build_out['first'] * a.step - a.sky * ticks // len(boxes) - a.step * moved * bool(ball)))
     # What the camera has to keep free above the victim's feet: fx_bank.h's
     # `fxb_head`. Printed because the camera must know it before the bank is
     # opened, so the number lives in a table and a table drifts unless it is said.

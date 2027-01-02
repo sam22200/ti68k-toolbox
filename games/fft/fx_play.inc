@@ -2191,9 +2191,9 @@ static void fx_bank_return(void)
 #define SKY_LEAD 28                     // `ease` runs some 28 rows behind a fall of 8 a tick
 static s16 fx_sky_high(void)            // rows left to fall, 0 once landed or for any other effect
 {
-    u8 land = (u8)(fxb_tail & ~FXI_SKY);
+    u8 land = (u8)(fxb_tail & (FXI_SKY - FXI_SLOW - 1)), k = fxb_tail & FXI_SLOW ? 3 : 16;   // half rows a tick
     if (!(fxb_tail & FXI_SKY) || fxb_prim || !fx_wash_t || fx_wash_t >= land) return 0;
-    return (s16)((land - (u8)fx_wash_t) << 3);
+    return (s16)((u16)((u8)(land - (u8)fx_wash_t) * k) >> 1);
 }
 static s16 fx_sky_rise(void)
 {
