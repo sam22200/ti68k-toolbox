@@ -9570,9 +9570,12 @@ void game_render(void)
 #ifdef FFT_CHAPTER
     if(area_impact_root()&&W->area_impact.centre<MAP_N&&
        st.act_t>=ACT_BLOW&&st.act_t<ACT_HIT+FLASH_FRAMES){
-        Marker mk;u16 centre=W->area_impact.centre;u8 white=(st.act_t&4)!=0;
-        marker(st.rot,(u8)centre,white,&mk);
-        tile_blit(&mk,cursor_mask(&mk,centre|(white?0:0x1000)),0);
+        const u8 *r=cj_range(common,st.abil);
+        if(r&&r[1]){                            // an area: a blow on one unit (Goblin Punch) marks nothing
+            Marker mk;u16 centre=W->area_impact.centre;u8 white=(st.act_t&4)!=0;
+            marker(st.rot,(u8)centre,white,&mk);
+            tile_blit(&mk,cursor_mask(&mk,centre|(white?0:0x1000)),0);
+        }
     }
 #endif
     if (st.mode == M_ACT && st.act_t >= ACT_HIT) draw_number();
