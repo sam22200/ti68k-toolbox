@@ -71,7 +71,7 @@ int main(void)
             checked++;
             printf("ability 0x%03X, job %u: %d frames of effect\n", ab, job, d);
             if (dims > 1) { failures++; printf("FAIL 0x%03X: the map went dark %u times\n", ab, dims); }
-            k = body_gfx[MB_BANKS][MG_BEGINS + ab - MB_ABILITY0];
+            k = body_gfx[MB_BANKS][MG_BEGINS + (ab < MB_ABILITY0 ? MB_SMALL_BOMB : ab - MB_ABILITY0)];
             if (d > 0 && (!k || begun < k || begun > k + 2 || (struck > 10 && (k >= struck || ended <= begun)))) {
                 failures++;
                 printf("FAIL 0x%03X: begun at %u for %u, gesture at %u of %u when it ended\n", ab, begun, k, ended, struck);
