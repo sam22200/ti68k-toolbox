@@ -88,10 +88,11 @@ their own, 17 playing another's bank (`shared` rows of `effects.json`; measured 
 | 0x10a Choco Ball | ffe317 | 4,880 | 21/21 | 42 |
 | 0x10b Choco Meteor (the camera climbs, then follows it down) | ffe318 | 5,390 | 16/22 | 66 |
 | 0x10f Goblin Punch (also 0x10e Tackle, 0x093 Dash, 0x110 Turn Punch, 0x111 Eye Gouge; one image a tick, on the blow) | ffe322 | 2,570 | 12/12 | 12 |
+| 0x11d Tentacle (also 0x113 Bite, 0x122 Knife Hand, 0x145 Morbol's Tentacle, 0x150 Tail Swing; one image a tick, cut after the burst) | ffe336 | 3,919 | 14/14 | 14 |
 | 0x123 Thunder Soul (also 0x124-0x126: Aqua, Ice, Wind Soul; a ball moved by the engine, then the strike) | ffe342 | 5,174 | 44/44 | 88 |
 | 0x170 Potion (also 0x171-0x17c: every consumable but Phoenix Down) | ffe260 | 1,588 | 16/16 | 32 |
 
-Total 76,667 bytes: 20 banks 73,496 (3.7 KB mean), 3 recorded programs 3,171. All are core
+Total 80,586 bytes: 21 banks 77,415 (3.7 KB mean), 3 recorded programs 3,171. All are core
 resources (`FX_BANKS`, index `ffex`), not chapter data. They are installed by the hundred
 (`ffeb0`..`ffeb3`, `tools/effect_group.py`, 2027-01-02): a variable takes ~47 bytes of every battle's
 RAM, and 18 in 4 gave back 280. `packages/core.json` names the groups: a new hundred is a line there.
@@ -157,7 +158,7 @@ RAM, and 18 in 4 gave back 280. `packages/core.json` names the groups: a new hun
 - **Plan V3** (EFFECT_PLAN.md, user 2026-12-14): the 16 shipped are tier 0; then 30
   nominal (monster techniques first: 151 of Chapter I's 156 random-battle units are
   monsters), 20 secondary, 20 optional. No Geomancer, no summons, no Draw Out. Ledger
-  earmark 147,000 bytes in every pack for the 40 still to rip (nominal + secondary of the 48 of the user, 2027-01-01); Chapter I margin 430,275, free 283,275
+  earmark 136,382 bytes in every pack for the 37 still to rip (nominal + secondary of the 48 of the user, 2027-01-01); Chapter I margin 426,289, free 289,907
   (`BUDGET_LEDGER.md`, 2027-01-02; effects per pack: `CHAPTER_WEIGHTS.md`). When an effect ships: move its row to tier 0, record
   its bytes, update the earmark in `budget_ledger.json`.
 - **Adding one**: `effect-to-ti.md` §11m "Adding the fifty-first effect" (catalogue kind,

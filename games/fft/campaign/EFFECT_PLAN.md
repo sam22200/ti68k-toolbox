@@ -38,7 +38,7 @@ Many monster techniques are short hits (claw, bite, beak), and they should come
 in under the 6 KB rate. Measure each one when it is ripped (`effect-to-ti.md`
 §0a) and carry the measured size here.
 
-## Tier 0: shipped (22)
+## Tier 0: shipped (23)
 
 Holy Sword ×5 (Stasis Sword, Split Punch, Crush Punch, Lightning Stab, Holy
 Explosion), Mighty Sword ×4 (Shellbust Stab, Blastar Punch, Hellcry Punch,
@@ -49,8 +49,9 @@ Flare, Haste (Haste 2 has no index row yet), Holy, Meteor, Cure 2 (also plays Cu
 Choco Ball (4,880 bytes) and Choco Meteor (5,390 bytes), 2027-01-01: the monsters' techniques started, one by one, six versions each (the user's order).
 Thunder Soul (5,174 bytes, also Aqua, Ice and Wind Soul and Throw Spirit), 2027-01-02.
 Goblin Punch (2,570 bytes, also Tackle, the Squire's Dash, Turn Punch and Eye Gouge), 2027-01-02.
+Tentacle (3,919 bytes, also Bite, Knife Hand, Morbol's Tentacle and Tail Swing), 2027-01-02.
 
-## Tier 1: nominal (20 left of 30)
+## Tier 1: nominal (17 left of 30)
 
 The "Ch I units" column counts how many Chapter I units carry the technique
 (story battles + random battles, from the disc). It counts carriers, not
@@ -66,12 +67,12 @@ measured casts.
 | 6 | Eye Gouge (E324) | | 17 | **shipped 2027-01-02, played by Goblin Punch**; goblins |
 | 7 | Scratch (E331) | Cat Kick | 20 | red panthers |
 | 8 | Poison Nail (E334) | | 20 | red panthers |
-| 9 | Bite (E326) | | 13 | bombs |
+| 9 | Bite (E326) | | 13 | **shipped 2027-01-02, played by Tentacle**; bombs |
 | 10 | Small Bomb (E327) | Small Bomb E237 (grenade) | 13 | bombs |
 | 11 | Self Destruct (E328) | Flame Attack | 13 | bombs |
-| 12 | Tentacle (E336) | | 16 | squids |
+| 12 | Tentacle (E336) | Bite, Knife Hand, Morbol's Tentacle, Tail Swing | 16 | **shipped 2027-01-02**; squids |
 | 13 | Black Ink (E337) | | 16 | squids |
-| 14 | Knife Hand (E341) | | 14 | skeletons |
+| 14 | Knife Hand (E341) | | 14 | **shipped 2027-01-02, played by Tentacle**; skeletons |
 | 15 | Thunder Soul (E342) | Aqua, Ice, Wind Soul, Throw Spirit | 14 | **shipped 2027-01-02**; skeletons |
 | 16 | Scratch Up (E356) | Beak, Beaking | 13 | birds |
 | 17 | Feather Bomb (E359) | | 11 | birds |
@@ -110,7 +111,7 @@ packs or more, IV-A (the tightest) among them. Otherwise: in the packs that meet
 | Choco Ball (E317), shipped | | all (I: one unit) | core |
 | Goblin Punch (E322), shipped | Tackle and the Squire's Dash (the user, 2027-01-02), Turn Punch, Eye Gouge; proposed: Cat Kick, Wing Attack, Dash (dragon), Stab Up, Triple Attack | all | core |
 | Scratch Up (E356) | Scratch | all | core |
-| Tentacle (E336) | Morbol's Tentacle, Knife Hand, Tail Swing, Bite, Sudden Cry | all | core |
+| Tentacle (E336), shipped | Morbol's Tentacle, Knife Hand, Tail Swing, Bite; Sudden Cry once its rule exists (formula 0x31, Chapter IV) | all | core |
 | Poison Nail (E334) | Lick | all | core |
 | Thunder Soul (E342), shipped | Aqua, Ice, Wind Soul, Throw Spirit (the user, 2027-01-02: Thunder alone covers them) | all | core |
 | Drain Touch (E349) | Sleep, Grease, Zombie Touch | II to IV-B | core |
