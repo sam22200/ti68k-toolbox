@@ -154,6 +154,10 @@ last confirmation — once the action has started it is too late, and
 * **A script that moves the world map's hand waits for the map first** (2027-01-01): since the roads are unveiled one by one,
   keys sent at once are eaten by the unveiling (`check_audio.py` waits 800 frames), and a hand travelling past a place is
   drawn to it: count a few frames more than the exact distance (`HAND` in `tools/ti3ds_ram.py`).
+* **`check_audio.py` red after an unrelated change: try the phase before blaming the build** (2027-01-01). Any change moves
+  the frame on which a key or a poke lands. Play it on the previous build's state too, and with `gap=29/31/33` in
+  `story()`: that day the build before failed at all three and the new one passed at 33. The weak step is the hand from
+  Igros to Mandalia for the reed flute (`HAND`), still to be made robust; this check is not in the gate.
 * **`check_equipment_ui.py` on the 68000 is not in the gate and its harness is stale** (18 failures that the shipped build
   has not): judge Equip Change on the packages under ti3ds-pc.
 
