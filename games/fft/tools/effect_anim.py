@@ -1421,9 +1421,11 @@ def mesh_actors(raw, sec, cur, effect_id=None):
                     continue
                 more = (dict(velocity=_velocity, offset=_spawn_offset, seed=kf['emitter'])
                         if family.startswith('ribbons') else {})
+                stack = effect_mesh.FAMILY[family](rec, bright, cur, **more)
+                if family.startswith('ribbons'):
+                    stack.SALT = stack.DRAWS.get(effect_id, stack.SALT)
                 out.append(dict(frm=base + kf['frm'], to=base + kf['to'],
-                                name='mesh%d' % len(out),
-                                stack=effect_mesh.FAMILY[family](rec, bright, cur, **more)))
+                                name='mesh%d' % len(out), stack=stack))
     return out
 
 

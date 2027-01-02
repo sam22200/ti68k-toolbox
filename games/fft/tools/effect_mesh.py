@@ -443,6 +443,7 @@ class Ribbons:
     SCREEN = False
     SLOTS, POINTS = 8, 9
     SALT = 154      # the draw whose fan is the one filmed for Choco Ball: left, up, right
+    DRAWS = {336: 2819}     # Tentacle's: up left, up right, down right (best of the 65,536 on its film)
 
     def __init__(self, raw, bright, curves=(), velocity=None, offset=None, seed=0):
         self.raw, self.bright, self.curves = raw, bright, curves
