@@ -151,7 +151,8 @@ static void fx_slide_rows(s16 y0, s16 n)
         if (sy < 0) {
             memset(bl, 0, RT_W / 8); memset(bd, 0, RT_W / 8);
         } else {
-            const u8 *sl = scene_l + (long)sy * SC_BYTES + wb, *sd = scene_d + (long)sy * SC_BYTES + wb;
+            long o = muls16(sy, SC_BYTES) + wb;
+            const u8 *sl = scene_l + o, *sd = scene_d + o;
             for (j = 0; j < RT_W / 16; j++) {
                 WR16(bl, j, (u16)((RD32(sl, j) << sh) >> 16));
                 WR16(bd, j, (u16)((RD32(sd, j) << sh) >> 16));
