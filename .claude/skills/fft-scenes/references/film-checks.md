@@ -40,11 +40,19 @@ make -C games/fft/campaign scene-staging-test scene-test scene-pack-test pose-do
     Whoever stands still has both feet down. Whoever comes in walks in, drawn whole: a white body on open floor is
     a depth too small for that tile (00D's Ramza, 2027-01-01).
 12. Around each change of pose, every frame: no stray strip, no body missing for a frame.
+13. **A replaced gesture is still that gesture** (2027-01-02, from the console): the pilot swaps the poses it does not keep for
+    the nearest battle pose, however far it is. Put each swap held over ~1 s beside the PS1's picture. Algus introducing
+    himself (018) did something odd instead of his nod; the stone's ripples (01C) had become a crouched Zalbag.
+    An effect's picture (stone, ripple) is never replaced by a person.
+14. **Nobody is mid-walk or mid-leap when a line opens** (a line freezes everyone), and a line that answers people leaving
+    waits until they are off the picture (01C's Alma spoke with Teta and Delita still there).
+15. A walk down a slope leaps where the PS1's does: four short beats with the pose held (a fourth field `false`).
+16. A split picture shows both speakers' heads: look at each half, not at the cut alone.
 
 ## The camera and the ends
 
-13. No move around a dialogue; a vertical move goes further than the PS1's.
+17. No move around a dialogue; a vertical move goes further than the PS1's.
     No black in the middle that the PS1's film has not.
-14. The first and the last ten frames: a full fade, no text left over, nobody popping in.
+18. The first and the last ten frames: a full fade, no text left over, nobody popping in.
 
 Tell the user which of these were looked at on the real player and which on a picture redrawn on the PC.
