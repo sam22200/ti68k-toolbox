@@ -52,8 +52,9 @@ Goblin Punch (2,570 bytes, also Tackle, the Squire's Dash, Turn Punch and Eye Go
 Tentacle (3,919 bytes, also Bite, Knife Hand, Morbol's Tentacle and Tail Swing), 2027-01-02.
 Scratch Up (883 bytes, the streaks alone, also Scratch and Poison Nail), 2027-01-02.
 Small Bomb (4,186 bytes, bombs and explosions alone, also the Grenade's and the Explosive's), 2027-01-02.
+Self Destruct (6,205 bytes: fireball, flames and embers, one explosion on the caster), 2027-01-02.
 
-## Tier 1: nominal (13 left of 30)
+## Tier 1: nominal (12 left of 30)
 
 The "Ch I units" column counts how many Chapter I units carry the technique
 (story battles + random battles, from the disc). It counts carriers, not
@@ -71,7 +72,7 @@ measured casts.
 | 8 | Poison Nail (E334) | | 20 | **shipped 2027-01-02, played by Scratch Up** (the user); red panthers |
 | 9 | Bite (E326) | | 13 | **shipped 2027-01-02, played by Tentacle**; bombs |
 | 10 | Small Bomb (E327) | the Grenade's and the Explosive's (E237, E238) | 13 | **shipped 2027-01-02**; bombs |
-| 11 | Self Destruct (E328) | Flame Attack | 13 | bombs |
+| 11 | Self Destruct (E328) | | 13 | **shipped 2027-01-02**; bombs |
 | 12 | Tentacle (E336) | Bite, Knife Hand, Morbol's Tentacle, Tail Swing | 16 | **shipped 2027-01-02**; squids |
 | 13 | Black Ink (E337) | | 16 | squids |
 | 14 | Knife Hand (E341) | | 14 | **shipped 2027-01-02, played by Tentacle**; skeletons |
@@ -118,7 +119,7 @@ packs or more, IV-A (the tightest) among them. Otherwise: in the packs that meet
 | Thunder Soul (E342), shipped | Aqua, Ice, Wind Soul, Throw Spirit (the user, 2027-01-02: Thunder alone covers them) | all | core |
 | Drain Touch (E349) | Sleep, Grease, Zombie Touch | II to IV-B | core |
 | Small Bomb (E327), shipped | the Grenade's and the Explosive's Small Bomb; proposed: Shine Lover | all | core |
-| Self Destruct (E328) | Shake Off, Spark | all | core |
+| Self Destruct (E328), shipped | proposed: Shake Off, Spark, Flame Attack | all | core |
 | Feather Bomb (E359) | | all | core |
 | Fire Bracelet (E389) | Ice, Thunder, Triple Bracelet, Blow Fire, Bad Bracelet | all | core |
 | Black Ink (E337) | | I to IV-A | core |
