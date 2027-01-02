@@ -51,6 +51,26 @@ ti-3ds bugs verify-push ID...                   # fixed bugs' states to the Corr
 fft-studio push-3ds 22; fft-studio 3ds state    # the FFT map Studio mode (Studios > Cartes, skill fft-studio)
 ```
 
+## An FFT build on the player's console: keep their saves (2026-12-30, scripted 2027-01-01)
+
+`push` starts from a base state, so a plain push leaves the player with no save. Only on their word, the application open
+and the game out of a battle; never press a key on their console.
+
+```sh
+K=.claude/skills/ti-3ds/scripts/keep_saves.py; P=tools/pyenv/bin/python    # from the worktree that made the build
+ti-3ds state save avant-MMDD; ti-3ds state pull avant-MMDD avant-MMDD.t3s  # their machine as it is, kept for good
+$P $K take $PWD/avant-MMDD.t3s DIR                    # the game in progress, the slots, the last slot used
+$P $K base fft-core.89g chapter-01.89g DIR            # a base holding them, and the build tried on it on the PC
+ti-3ds push fft-core.89g chapter-01.89g --base DIR/saves-base.t3s --name main-<hash> --run 'fftstory()'
+ti-3ds state save apres-MMDD; ti-3ds state pull apres-MMDD apres-MMDD.t3s
+$P $K same $PWD/apres-MMDD.t3s DIR                    # each save identical, byte for byte
+ti-3ds audio; ti-3ds update                           # the sounds, then the application: the user starts it again
+```
+
+- Take the saves **just before** the push: the user may have played since. Sounds need `make -C games/fft audio` first.
+- The sounds follow the program's structures by offset: the game and the application are pushed together.
+- The saves go back archived: in RAM, a battle would not find its room.
+
 ## Bug reports from the console
 
 Circle pad up on the console: capture, pause, name `<archive>_<DD-MM>_<XYZ>_<NN>`, screenshot box,

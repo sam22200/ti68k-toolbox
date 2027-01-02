@@ -331,7 +331,10 @@ try:
     kept = emu.get(f"/fs/bug-reports/{r['report_id']}/report.json")['journal']
     check('a bug report ends with it', [kept[-1].split('s  ', 1)[1]], [hurt])
     for end, want in ((1, ['fade 120']), (2, ['fade 90', 'music 50'])):
-        back(); poke('end', end); emu.frames(1)
+        for w in (20, 21):                       # on one frame in two the battle has already gone on to its last lines
+            back(wait=w); poke('end', end); emu.frames(1)
+            if emu.read('end') == end:
+                break
         got = [e for e in heard() if not e.startswith('env')]   # the opening lines' ambience may still be fading
         check(['', 'victory at Orbonne: no tune', 'defeat: Game Over\'s tune'][end], got, want)
     # a real blow: the AI plays both sides until a unit attacks, then hit, crit... are written in State

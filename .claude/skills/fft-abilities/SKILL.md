@@ -17,6 +17,14 @@ Three separate things make a technique. Say which one is missing; "not done" alo
 A technique without its rule is **silent, not broken**: its record is disabled (kind 255), so the menu
 greys it and the AI never picks it. The monster still fights with its others. Nothing warns.
 
+## Read the source first, but a measure wins
+
+Every rule of a battle, of the AI and of progression is the original's (the user, 2026-12-31); riding a chocobo and the
+view that stays still on the player's turn are the only wanted gaps. Any doubt is settled in `sources/fft_decomp`, never
+guessed. **Where the original was measured (`oracle.py`'s move ranges and AI turns, held by `test_fft.c`), the measure
+wins over a reading**: a re-read water cost (2027-01-01) put 3 tiles of reach wrong and was taken back. Run `fft_test` and
+`make -C games/fft/campaign ai-rules-test` after any change to a rule.
+
 ## At the start of a chapter
 
 1. `games/fft/tools/ability_gaps.py` rewrites [missing.md](references/missing.md): by formula, then by the
