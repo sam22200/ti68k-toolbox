@@ -441,7 +441,9 @@ def build(args):
             # The original starts the effect with the animation, and its first picture comes
             # `lead` ticks later: never after the strike, where the gesture would stand waiting.
             if ab in leads:
-                begins[ab] = max(1, min(ready+leads[ab], strike))
+                # No effect starts before the action's own ten ticks (ACT_WIND to ACT_HIT - 1): named
+                # earlier (the skeletons' gesture strikes on 6), the map went dark, lit again, dark.
+                begins[ab] = max(10, min(ready+leads[ab], strike))
         for ab in (a for k in range(3*f, 3*f+3) for a in sets[action_anims.HUMAN_SET_COUNT+k] if a in own):
             anim = own[ab]
             if anim == ATTACK and job not in PREPARE:

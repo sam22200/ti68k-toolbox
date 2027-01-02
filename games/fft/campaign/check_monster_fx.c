@@ -3,7 +3,8 @@
 // The effect index is walked for the abilities a monster job carries. For each one Orbonne's
 // enemies become that monster, the AI plays both sides, and the first cast must have the
 // effect's pictures in place, begun DURING the gesture on the tick the bank names and with the
-// gesture going on under it (the original starts both together), the map dimmed once. Built with the shipping flags and banks.
+// gesture going on under it (the original starts both together), the map dimmed once; a gesture
+// over before the action's own ten ticks (the skeletons') has its effect right behind it. Built with the shipping flags and banks.
 #include <stdio.h>
 #include "../../../runtime/platform-sw/rt_sw.h"
 #define FFT_CAMPAIGN_FLOW
@@ -70,7 +71,7 @@ int main(void)
             printf("ability 0x%03X, job %u: %d frames of effect\n", ab, job, d);
             if (dims > 1) { failures++; printf("FAIL 0x%03X: the map went dark %u times\n", ab, dims); }
             k = body_gfx[MB_BANKS][MG_BEGINS + ab - MB_ABILITY0];
-            if (d > 0 && (!k || k >= struck || begun < k || begun > k + 2 || ended <= begun)) {
+            if (d > 0 && (!k || begun < k || begun > k + 2 || (struck > 10 && (k >= struck || ended <= begun)))) {
                 failures++;
                 printf("FAIL 0x%03X: begun at %u for %u, gesture at %u of %u when it ended\n", ab, begun, k, ended, struck);
             }
