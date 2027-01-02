@@ -62,8 +62,8 @@ when the command is given. The user's picks, on films beside the PS1's:
 
 The battle program `fftbat` is built with `-DFFT_SURFACE -DFFT_COMBAT_FX -DFFT_FX_KEEP
 -DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE` (campaign Makefile): the layer is on and the
-battle starts with it on. 34 abilities have an effect: 20 of
-their own, 14 playing another's bank (`shared` rows of `effects.json`; measured bytes):
+battle starts with it on. 38 abilities have an effect: 21 of
+their own, 17 playing another's bank (`shared` rows of `effects.json`; measured bytes):
 
 | ability | kind | bytes | images kept | ticks |
 |---|---|---:|---|---:|
@@ -87,9 +87,10 @@ their own, 14 playing another's bank (`shared` rows of `effects.json`; measured 
 | 0x109 Choco Attack (one image a tick, 30 fps) | ffe316 | 2,722 | 19/19 | 19 |
 | 0x10a Choco Ball | ffe317 | 4,880 | 21/21 | 42 |
 | 0x10b Choco Meteor (the camera climbs, then follows it down) | ffe318 | 5,390 | 16/22 | 66 |
+| 0x123 Thunder Soul (also 0x124-0x126: Aqua, Ice, Wind Soul; a ball moved by the engine, then the strike) | ffe342 | 5,174 | 44/44 | 88 |
 | 0x170 Potion (also 0x171-0x17c: every consumable but Phoenix Down) | ffe260 | 1,588 | 16/16 | 32 |
 
-Total 68,923 bytes: 18 banks 65,752 (3.7 KB mean), 3 recorded programs 3,171. All are core
+Total 74,097 bytes: 19 banks 70,926 (3.7 KB mean), 3 recorded programs 3,171. All are core
 resources (`FX_BANKS`, index `ffex`), not chapter data. They are installed by the hundred
 (`ffeb0`..`ffeb3`, `tools/effect_group.py`, 2027-01-02): a variable takes ~47 bytes of every battle's
 RAM, and 18 in 4 gave back 280. `packages/core.json` names the groups: a new hundred is a line there.
