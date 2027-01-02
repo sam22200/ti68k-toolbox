@@ -230,6 +230,9 @@ def main():
     ap.add_argument('--pin', type=int, default=0, metavar='ROWS',
                     help="every image centred ROWS above the feet, whatever the original's motion: for a"
                          " shape the engine moves itself (the Souls' ball, fx_play.inc FX_SOUL)")
+    ap.add_argument('--on-body', action='store_true',
+                    help="every image centred on the target's column: a burst whose smoke drifts"
+                         " sideways stays on the body")
     ap.add_argument('--frames', default=None, metavar='0,2,5-9',
                     help="the source images kept (the Effects Studio's choice), before the"
                          " pool's own decimation; the pace is kept. None: every image")
@@ -352,6 +355,9 @@ def main():
             if a.pin:                          # its middle held still: the engine moves it
                 cy, cx = (int(round(v.mean())) for v in np.nonzero(hm))
                 boxes[-1] = (x0 - cx, y0 - cy - a.pin, w, h)
+            if a.on_body:
+                cols = np.nonzero(hm.any(0))[0]
+                boxes[-1] = (x0 - int(cols[0] + cols[-1] + 1) // 2, *boxes[-1][1:])
         # A GROUND-ANCHORED effect ends at the tile surface. The decoder's origin
         # is the unit's own screen point, not the ground, so the lowest drawn row
         # sits BELOW it -- 19 px for Stasis Sword, 21 for Night Sword -- and the

@@ -25,13 +25,14 @@ static int first_cast(u8 job, u16 ab)
 {
     unsigned f;
     int drawn = 0;
-    u8 i, acting = 0, dim = 0;
+    u8 i, k, acting = 0, dim = 0;
     dims = begun = struck = ended = 0;
+    for (k = 0; SET_ABILITY(job_sets[job], k) != ab; k++) ;   // its only technique: the AI would choose another
     sw_init(101);
     for (i = 0; i < NUNIT; i++) {
         Unit *u = &st.unit[i];
         if (u->team != TEAM_ENEMY) { u->hp = u->max_hp = 900; st.auto_units |= (u16)(1U << i); continue; }
-        u->job = job; u->set = job_sets[job]; u->learned = 7; u->gfx = 255;
+        u->job = job; u->set = job_sets[job]; u->learned = (u8)(1U << k); u->gfx = 255;
         memset(u->eq, 255, EQ_N);
     }
     for (f = 0; f < LIMIT && !st.end; f++) {

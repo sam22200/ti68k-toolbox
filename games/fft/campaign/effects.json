@@ -393,6 +393,16 @@
       "real_head": 78
     },
     {
+      "ability": "0x093",
+      "name": "Dash",
+      "effect": 154,
+      "kind": "shared",
+      "bank": "ffe322",
+      "of": "0x10f",
+      "head": 36,
+      "why": "joue Goblin Punch (utilisateur, 2027-01-02: « choisis 560 pour les 3 »)"
+    },
+    {
       "ability": "0x109",
       "name": "Choco Attack",
       "effect": 316,
@@ -506,6 +516,75 @@
       "land": 42,
       "box": "115x95",
       "real_head": 62
+    },
+    {
+      "ability": "0x10e",
+      "name": "Tackle",
+      "effect": 321,
+      "kind": "shared",
+      "bank": "ffe322",
+      "of": "0x10f",
+      "head": 36,
+      "why": "joue Goblin Punch (utilisateur, 2027-01-02: « choisis 560 pour les 3 »)",
+      "at_hit": true
+    },
+    {
+      "ability": "0x10f",
+      "name": "Goblin Punch",
+      "effect": 322,
+      "kind": "bank",
+      "bank": "ffe322",
+      "args": [
+        "--keep",
+        "0",
+        "--exact",
+        "--step",
+        "1",
+        "--rim",
+        "black",
+        "--scale",
+        "0.90",
+        "--halo",
+        "20",
+        "--factor",
+        "1.60",
+        "--shift=0,8",
+        "--on-body"
+      ],
+      "pool": "fx",
+      "head": 36,
+      "at_hit": true,
+      "why": "verdict de l'utilisateur 2027-01-02: la version 5, l'eclat seul, contraste doux, recentre sur la victime; il part quand le goblin touche",
+      "sha256": "83da18a666e315497a1a917d767a8e516078261d27d605e578ae9d5e2086ecf7",
+      "bytes": 2570,
+      "images": 12,
+      "images_total": 12,
+      "ticks": 12,
+      "lead": 8,
+      "box": "39x38",
+      "real_head": 28
+    },
+    {
+      "ability": "0x110",
+      "name": "Turn Punch",
+      "effect": 323,
+      "kind": "shared",
+      "bank": "ffe322",
+      "of": "0x10f",
+      "head": 36,
+      "why": "meme coup que Goblin Punch (EFFECT_PLAN.md)",
+      "at_hit": true
+    },
+    {
+      "ability": "0x111",
+      "name": "Eye Gouge",
+      "effect": 324,
+      "kind": "shared",
+      "bank": "ffe322",
+      "of": "0x10f",
+      "head": 36,
+      "why": "meme coup que Goblin Punch (EFFECT_PLAN.md)",
+      "at_hit": true
     },
     {
       "ability": "0x123",
