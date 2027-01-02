@@ -151,6 +151,7 @@ class Run:
         import ti3ds_fft as t3
         self.emu, self.t3, self.shots, self.n, self.work, self.keymap = emu, t3, shots, 0, None, {}
         self.M, self.A = t3._fftmem().MODES, t3._fftmem().AI
+        self.walls = set()                    # the tiles the cursor cannot enter, met so far
 
     def frame(self, k=1):
         for _ in range(k):
