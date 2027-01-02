@@ -17,7 +17,7 @@ def test_plan():
     assert [r['n'] for r in by[1]] == list(range(1, 31))
     choco = by[1][0]
     assert (choco['name'], choco['effect'], choco['units']) == ('Choco Attack', 316, 40), choco
-    assert by[1][4]['also'] == ['Turn Punch']
+    assert by[1][4]['also'] == ['Tackle', 'Dash', 'Turn Punch', 'Eye Gouge']
     steal = next(r for r in by[1] if r['name'] == 'Steal')
     assert steal['effect'] == 103 and steal['note'] == 'E103-E110'
     names = [r['name'] for r in by[3]]

@@ -73,7 +73,7 @@ hits) or the record is missing. "New": nothing of it is written.
 | 0x112 | Mutilate | 0x4d | Gobbledeguck | E325 ripped |
 | 0x11a | Blaster | 0x3d | Cuar, Vampire | E333 ripped |
 | 0x11c | Blood Suck | 0x47 | Vampire | E335 ripped |
-| 0x127 | Throw Spirit | 0x01 | Ghoul, Gust, Revnant | will play Thunder Soul (user, 2027-01-02): one `shared` row in `effects.json`, copied from 0x126 |
+| 0x127 | Throw Spirit | 0x01 | Ghoul, Gust, Revnant | E346 ripped |
 | 0x129 | Sleep Touch | 0x50 | Ghoul | E348 ripped |
 | 0x12a | Drain Touch | 0x4d | Gust, Revnant | E349 ripped |
 | 0x12b | Grease Touch | 0x50 | Ghoul, Gust | E350 ripped |
