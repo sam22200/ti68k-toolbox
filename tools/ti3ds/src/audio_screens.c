@@ -151,7 +151,7 @@ static uint32_t handles(uint32_t a)                  /* the next used slot of th
 #define UP(f) (!O(f) && N(f))                        /* it opens */
 
 enum { T_TITLE = 100, T_SAVE = 41, T_DEPLOY = 42, T_MAP = 27, T_SHOP = 28, T_OFFICE = 29, T_FUR = 30, T_BAR = 33, T_FORM = 31, T_CARD = 3, T_JOB = 49, T_PROLOGUE = 34, T_ENDED = 79 };
-enum { S_DISMISS = 9, S_EQUIP = 0x0A, S_SWAP = 0x11, S_HELP = 0x12, S_TAKEN = 0x3C, S_ARRIVE = 0x43, S_LEAVE = 0x6C, S_PATH = 0x76, S_GIL = 0x97, S_LEARNED = 0x98 };
+enum { S_DISMISS = 9, S_EQUIP = 0x0A, S_SWAP = 0x11, S_HELP = 0x12, S_TAKEN = 0x3C, S_ARRIVE = 0x43, S_LEAVE = 0x6C, S_STORY = 0x6D, S_PATH = 0x76, S_PLACE = 0x77, S_GIL = 0x97, S_LEARNED = 0x98 };
 
 static int key;                                      /* the last key pressed, until something answered it */
 static uint32_t key_at, held;
@@ -229,7 +229,7 @@ static int title(void)
     if (UP(Title__result)) return N(Title__action) ? S_DONE : S_CONFIRM;
     if (UP(Title__notice)) return S_ERROR;
     if (UP(Title__help)) return S_HELP;
-    return MOVED(L_Title__screen, L_Title__row, L_Title__answer, L_Title__notice, L_Title__help) ? answer() : 0;
+    return MOVED(L_Title__screen, L_Title__row, L_Title__answer, L_Title__notice, L_Title__help, L_Title__quit) ? answer() : 0;
 }
 
 static int deploy(void)
@@ -246,14 +246,14 @@ static int deploy(void)
 
 /* worldmap.c's screens: map, town, store, shop, fitting, office, hire, rename, fur shop, bar, rumors, rumor, a random
    battle met: its effect, wldcore_menu_step_event_transition_level: the music leaves, one sound at its fourth step */
-enum { SC_SHOP = 3, SC_BAR = 9, SC_MET = 12, MET_SOUND = 16, MAP_NOTE_SAVED = 4 };
+enum { SC_SHOP = 3, SC_BAR = 9, SC_MET = 12, SC_STORY = 13, MET_SOUND = 16, MAP_NOTE_SAVED = 4 };
 static int map(void)
 {
     static const uint8_t tune[12] = { T_MAP, T_MAP, T_SHOP, T_SHOP, T_SHOP, T_OFFICE, T_OFFICE, T_OFFICE, T_FUR, T_BAR, T_BAR, T_BAR };
     static int calm, came;
     int sc = N(Map__screen), result = (int)au_rd16(s + L_Map__result), was = old[L_Map__result] << 8 | old[L_Map__result + 1];
     calm = sc == O(Map__screen) ? calm + 1 : 0;      /* its fade draws with the screen that is left (worldmap.c) */
-    if (sc == SC_MET) { came = 0; au_play(0, 60); key = TIKEY_VOID; return calm == MET_SOUND ? S_LEAVE : 0; }
+    if (sc == SC_MET || sc == SC_STORY) { came = 0; au_play(0, 60); key = TIKEY_VOID; return calm != MET_SOUND ? 0 : sc == SC_MET ? S_LEAVE : S_STORY; }
     if (N(Map__handoff) && N(Map__chapter)) {        /* the chapter is over: the burning fort's tune goes on, until the map */
         au_play(T_ENDED, 16);
         return N(Map__handoff) != O(Map__handoff) ? answer() : 0;
@@ -263,7 +263,10 @@ static int map(void)
     if (O(Map__moving) && !N(Map__moving)) came = 1;   /* the arrival waits: the game saves before it says a battle is met */
     if (result) came = 0;
     if (result != was) return result >= 100 ? S_LEAVE : S_CONFIRM;
-    if (au_won && !result && calm >= 6) { au_won = 0; return S_PATH; }   /* wldcore_menu_step_map_path_level: a way opens, after a won battle */
+    if (N(Map__road) != O(Map__road)) {              /* wldcore_menu_step_map_path_level: a road is drawn, then its place appears */
+        if (O(Map__road) == 1) au_put(AU_OFF, S_PATH, 0);
+        if (N(Map__road)) return N(Map__road) == 1 ? S_PATH : S_PLACE;
+    }
     if (came && ++came > 8) { came = 0; return S_ARRIVE; }
     if (UP(Map__note)) return N(Map__note) == MAP_NOTE_SAVED ? S_DONE : S_REFUSED;
     if (UP(Map__help) || UP(Map__detail) || UP(Map__who)) return S_HELP;
@@ -274,7 +277,7 @@ static int map(void)
 }
 
 /* manage.c's screens */
-enum { M_LEARN = 5, M_PICK = 7 };
+enum { M_LEARN = 5, M_PICK = 7, M_ITEM = 8 };
 static int manage(void)
 {
     int sc = N(Manage__screen), was = O(Manage__screen), a = answer();
@@ -285,6 +288,7 @@ static int manage(void)
     if (O(Manage__remove) == 1 && N(Manage__remove) == 2) return S_DISMISS;
     if (O(Manage__confirm) == 1 && !N(Manage__confirm) && sc == M_LEARN && a == S_CONFIRM) return S_LEARNED;
     if (was == M_PICK && sc != was && a == S_CONFIRM) return S_EQUIP;
+    if (O(Manage__confirm) == 1 && !N(Manage__confirm) && sc == M_ITEM && a == S_CONFIRM) return S_EQUIP;   /* Best, Remove all: Yes */
     if (sc != was && a == S_CURSOR) return S_PAGE;   /* the sheet's tabs */
     return MOVED(L_Manage__screen, L_Manage__unit, L_Manage__row, L_Manage__top, L_Manage__confirm, L_Manage__note, L_Manage__detail, L_Manage__help,
                  L_Manage__job_pos, L_Manage__remove, L_Manage__remove_row, L_Manage__lcat, L_Manage__inv_all) ? a : 0;

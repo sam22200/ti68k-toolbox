@@ -9,8 +9,9 @@ static void tap(u32 key){assert(sw_step(key));assert(sw_step(0));}
 int main(int argc,char **argv)
 {
     Save initial,back;u8 n;assert(argc==3);sw_init(0);assert(bank&&shop&&service_gates);
-    save.flags[0]|=12;save.flags[1]|=1;     // the father's scene seen, Mandalia's and Dorter's battles won: the story no longer stops the party there
+    save.flags[0]|=14;save.flags[1]|=1;memset(save.flags+MAP_SEEN/8,255,4);     // the father's scene seen, Mandalia's and Dorter's battles won: the story no longer stops the party there
     for(n=0;n<FSH_ROLLS;n++)((u8 *)shop)[FSH_ROLL+6*n]=255;   // no random battle on these journeys (test_worldmap.c has them)
+    while(road_now!=ROAD_NONE)tap(K_ENTER);      // the roads of this story, all shown
     initial=save;
     if(!strcmp(argv[1],"travel")) {
         for(n=0;n<10;n++) {
@@ -40,7 +41,7 @@ int main(int argc,char **argv)
         fail_replace=0;tap(K_ENTER);tap(K_ENTER);
         assert(gil()==funds-(item_price(item)>>1)&&save.poach[item]==stock-1&&save.inv[item]==owned+1);
         assert(save_load(&back)&&back.poach[item]==1&&back.inv[item]==2);
-        tap(K_LEFT);assert(!wm.buy);while(shop_nth(wm.trow)!=item)tap(K_DOWN);
+        tap(K_B);assert(wm.screen==SC_FUR);tap(K_DOWN);tap(K_ENTER);assert(wm.screen==SC_SHOP&&wm.fur&&!wm.buy);while(shop_nth(wm.trow)!=item)tap(K_DOWN);
         game_render();{char p[512];snprintf(p,sizeof p,"%s/fur-sell.png",argv[2]);assert(!sw_write_png(p,1));}
         tap(K_ENTER);assert(gil()==funds&&save.poach[item]==stock&&save.inv[item]==owned);
         save.poach[item]=255;tap(K_ENTER);assert(save.poach[item]==255&&save.inv[item]==0);

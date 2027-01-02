@@ -14,7 +14,7 @@ typedef unsigned char u8;typedef unsigned short u16;typedef short s16;typedef un
 #define NAP() (*(volatile u8 *)0x600005=0x1D)       // sleep until an interrupt
 #include "data/now_loading.h"
 enum { P_SCENE=1, P_BATTLE, P_DEPLOY, P_TITLE, P_MAP, P_MANAGE };   // pack_story.h's programs
-enum { BLACK, PULSE, NAME };
+enum { BLACK, PULSE, NAME, DARK };                   // DARK: a pulse's black and fade in, no word
 enum { STEP_TITLE=1, STEP_OVERLAY=5 };               // scene.c: the steps that show a name
 static volatile u16 now;                             // 256 Hz
 static u8 *volatile light,*dark;                     // the gray planes; 0: LCD_MEM, no gray yet
@@ -58,13 +58,14 @@ __attribute__((__interrupt_handler__)) void interrupt(void){tick();}
 
 // The next program, before its launch. set: the scene's, its steps from 12 or 20 (scene.c); none:
 // one of a chapter's stories, kept together in one variable (scenes.py CHAPTER).
+// save: 1 a save asked for (the title's), 2 a scene that goes on from the battle it follows.
 API void enter(u16 program,u16 save,const u8 *set,u16 chance)
 {
     u8 was=held;u16 n;
     held=0;mode=BLACK;
     if(program==P_SCENE){
         u8 step=set?set[set[3]=='2'?20:12]:0;
-        if(step!=STEP_TITLE&&step!=STEP_OVERLAY)mode=PULSE;
+        if(step!=STEP_TITLE&&step!=STEP_OVERLAY)mode=save&2?DARK:PULSE;
         else held=step==STEP_OVERLAY&&set[11]==1;   // only a name: it stays up while the next loads
     }else if(program==P_BATTLE)mode=was?NAME:PULSE;
     else if(program==P_DEPLOY||(program==P_MAP&&last!=P_MANAGE))mode=PULSE;

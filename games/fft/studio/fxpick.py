@@ -184,6 +184,7 @@ def pool(m):
     anim = ms.decision(m, 'water') in ('still', 'rapid', 'falls')
     mine = {str(i): None for i in ms.decision(m, 'fx_water') or []}      # the user's picks on m
     mine.update({str(e['id']): e for e in ms.decision(m, 'fx_weather') or []})
+    pattern = ms.decision(m, 'water_pattern')
     s = fx.screen(m)
     env = fx.map_envs(m)
     where = cells(m)
@@ -202,6 +203,8 @@ def pool(m):
             continue
         if menu == 'fx_water':
             if not (anim and s['water'] > 0) or not fx.core_ok(m, i):   # a core: its wide water
+                continue
+            if not fx.suits(i, pattern):     # a mirror only ripples the baked reflection: none, nothing seen
                 continue
             if fx.glintless(i) and i not in mine and ms.scales(m):   # the scales keep their glints
                 continue                     # (user 2026-12-27): no drawn effect takes them off

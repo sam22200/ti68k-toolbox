@@ -22,8 +22,9 @@ enum {
     CONFIG_FX,
 #endif
     CONFIG_CYCLE,
-    CONFIG_CAMERA,                 // the camera dynamic (the default: actions and the Move), for the
+    CONFIG_CAMERA,                 // the AI's turns turn the view: dynamic (the default: actions and walks),
                                    // actions only (fft.h CAM_NO_MOVE), or still (SCENERY_CAM_STILL)
+    CONFIG_FACE,                   // moved and acted: the facing opens by itself (the default), or the menu
     // the surface effects drawn at battle entry (surface_pick.inc): forced from here
     CONFIG_WEATHER, CONFIG_DESIGN, CONFIG_SCROLL, CONFIG_MOMENT,
     // read-only: how many effects this battle shows; ENTER lists them (CONFIG_LIST)
@@ -34,7 +35,7 @@ enum {
 #endif
     CONFIG_ROWS
 };
-// Eleven rows: 8 pixels apart under the title, a 10-pixel bar (the Camera row, 2026-12-17)
+// Twelve rows: 7 pixels apart under the title, a 9-pixel bar (the Facing row, 2027-01-01)
 #define CONFIG_TIGHT (CONFIG_ROWS > 10)
 #ifdef FFT_CHAPTER
 // The surface effects' four rows (CONFIG_WEATHER + k): Weather in fx_opt bits 0-3 (9 values),
@@ -234,6 +235,7 @@ static u8 config_update(void)
             if(st.config_row==CONFIG_FX){st.scenery^=SCENERY_NO_FX;hl_seq++;}
 #endif
             if(st.config_row==CONFIG_CYCLE)st.scenery^=SCENERY_CYCLE_LIVE;   // kept by a won battle's save
+            if(st.config_row==CONFIG_FACE)st.dbg^=FACE_BY_HAND;
             // dynamic -> actions only -> still, LEFT back; the save keeps it (save.inc)
             if(st.config_row==CONFIG_CAMERA){
                 u8 v=st.scenery&SCENERY_CAM_STILL ? 2 : st.dbg&CAM_NO_MOVE ? 1 : 0;
@@ -301,6 +303,7 @@ static u8 config_update(void)
     return 0;
 }
 
+static void __attribute__((noinline)) config_line(u8 y,const char *t){draw_text(8,y,t,F_SMALL,C_BLACK);}
 static void config_draw(void)
 {
 #ifndef FFT_CONFIG
@@ -308,7 +311,7 @@ static void config_draw(void)
 #if defined(__m68k__) && defined(FFT_REACH_CONTOUR)
 #define chapter_ui CONTOUR_REF_chapter_ui
 #else
-    static const char chapter_ui[48][24]={"SETTINGS","Move: full tiles","Move: contour","ENTER:toggle  ESC:back",
+    static const char chapter_ui[50][24]={"SETTINGS","Move: full tiles","Move: contour","ENTER:toggle  ESC:back",
         "Edges: 1px","Edges: 2px","Edges: unavailable","Hidden tiles: inverted","Tiles: over scenery",
         "Status icons: shown","Status icons: hidden","Effects: decoded","Effects: plain",
         "F2/F4: every unit","F2/F4: living units","Move: dots",
@@ -319,7 +322,8 @@ static void config_draw(void)
         "Scroll: all effects","Scroll: smooth only","Scroll: smooth, light",
         "Moment: auto","Moment: day","Moment: night","Hidden tiles: whole",
         "Effects shown:","EFFECTS SHOWN","ESC:back","Original rain","No effect",
-        "Camera: dynamic","Camera: still","Camera: actions only"};
+        "Camera: dynamic","Camera: still","Camera: actions only",
+        "Facing: automatic","Facing: from the menu"};
 #endif
 #ifdef FFT_CHAPTER
     if (st.config == CONFIG_LIST) {              // one line per effect shown, the Studio's names
@@ -330,17 +334,17 @@ static void config_draw(void)
         draw_text(4,1,chapter_ui[41],F_MEDIUM,C_BLACK);
         if (s && (s[2] & 0x80)) {
             if ((f = rt_file("ffsurf1", RT_NULL)) != RT_NULL) nm = (const char *)f + RD16(f, 4) + SURF_NAMES_AT;
-            if (s[1] < 8) { draw_text(8,y,chapter_ui[17+s[1]],F_SMALL,C_BLACK); y += 7; }   // Weather: ...
-            if (s[2] & 2) { draw_text(8,y,chapter_ui[38],F_SMALL,C_BLACK); y += 7; }        // Moment: night
-            if (s[2] & 1) { draw_text(8,y,chapter_ui[43],F_SMALL,C_BLACK); y += 7; }
+            if (s[1] < 8) { config_line(y,chapter_ui[17+s[1]]); y += 7; }   // Weather: ...
+            if (s[2] & 2) { config_line(y,chapter_ui[38]); y += 7; }        // Moment: night
+            if (s[2] & 1) { config_line(y,chapter_ui[43]); y += 7; }
             for (i = 0; i < s[0] && i < 8; i++) {
                 const char *t = nm;
                 u8 k = s[3 + i];
                 if (t) while (k--) while (*t++) ;
-                draw_text(8,y,t ? t : "?",F_SMALL,C_BLACK); y += 7;
+                config_line(y,t ? t : "?"); y += 7;
             }
         }
-        if (!config_shown()) draw_text(8,y,chapter_ui[44],F_SMALL,C_BLACK);
+        if (!config_shown()) config_line(y,chapter_ui[44]);
         draw_text(4,93,chapter_ui[42],F_SMALL,C_BLACK);
         return;
     }
@@ -352,7 +356,7 @@ static void config_draw(void)
         u8 row;
         for(row=0;row<CONFIG_ROWS;row++) {
             u8 label=st.reach_contour==REACH_DOTS ? 15 : st.reach_contour ? 2 : 1,
-               y=CONFIG_TIGHT ? 11+8*row : CONFIG_ROWS>8 ? 12+9*row : CONFIG_ROWS>5 ? 13+10*row : 28+(CONFIG_ROWS>4?14:18)*row;   // nine rows fit above the footer at 9 pixels
+               y=CONFIG_TIGHT ? 11+7*row : CONFIG_ROWS>8 ? 12+9*row : CONFIG_ROWS>5 ? 13+10*row : 28+(CONFIG_ROWS>4?14:18)*row;   // nine rows fit above the footer at 9 pixels
 #ifdef FFT_EDGE_WIDTH_REVIEW
             if(row==CONFIG_EDGE)label=(st.scenery&2) ? 4+(st.scenery&1) : 6;
 #endif
@@ -365,19 +369,20 @@ static void config_draw(void)
 #endif
             if(row==CONFIG_CYCLE)label=(st.scenery&SCENERY_CYCLE_LIVE) ? 14 : 13;
             if(row==CONFIG_CAMERA)label=(st.scenery&SCENERY_CAM_STILL) ? 46 : st.dbg&CAM_NO_MOVE ? 47 : 45;
+            if(row==CONFIG_FACE)label=(st.dbg&FACE_BY_HAND) ? 49 : 48;
             if((u8)(row-CONFIG_WEATHER)<CONFIG_FX_ROWS)label=(u8)(config_fx_lab[row-CONFIG_WEATHER]+config_fx((u8)(row-CONFIG_WEATHER)));
 #ifdef FFT_CHAPTER
             if(row==CONFIG_SHOWN){                // read-only, inverted: white on black
                 char b[24]; const char *l=chapter_ui[40]; u8 j=0,n=config_shown();
                 while(l[j]&&j<20){b[j]=l[j];j++;}
                 b[j++]=' ';if(n>9)b[j++]=(char)('0'+n/10);b[j++]=(char)('0'+n%10);b[j]=0;
-                draw_rect(3,y-3+CONFIG_TIGHT,154,12-2*CONFIG_TIGHT,row==st.config_row ? C_LGRAY : C_WHITE);draw_rect(4,y-2+CONFIG_TIGHT,152,10-2*CONFIG_TIGHT,C_BLACK);
+                draw_rect(3,y-3+CONFIG_TIGHT,154,12-3*CONFIG_TIGHT,row==st.config_row ? C_LGRAY : C_WHITE);draw_rect(4,y-2+CONFIG_TIGHT,152,10-3*CONFIG_TIGHT,C_BLACK);
                 ui_text(8,y,b,C_WHITE,RT_W);     // (draw_text only ORs: no white)
                 continue;
             }
 #endif
-            if(row==st.config_row){draw_rect(3,y-3+CONFIG_TIGHT,154,12-2*CONFIG_TIGHT,C_BLACK);draw_rect(4,y-2+CONFIG_TIGHT,152,10-2*CONFIG_TIGHT,C_LGRAY);}
-            draw_text(8,y,chapter_ui[label],F_SMALL,C_BLACK);
+            if(row==st.config_row){draw_rect(3,y-3+CONFIG_TIGHT,154,12-3*CONFIG_TIGHT,C_BLACK);draw_rect(4,y-2+CONFIG_TIGHT,152,10-3*CONFIG_TIGHT,C_LGRAY);}
+            config_line(y,chapter_ui[label]);
         }
     }
 #else
@@ -411,7 +416,7 @@ static void config_draw(void)
             draw_rect(3,y-3,154,12,C_BLACK); draw_rect(4,y-2,152,10,C_LGRAY);
         }
         draw_rect(7,y-1,7,7,C_BLACK); draw_rect(8,y,5,5,C_WHITE);
-        if(values[i])draw_text(8,y,"x",F_SMALL,C_BLACK);
+        if(values[i])config_line(y,"x");
         draw_text(21,y,labels[i],F_SMALL,C_BLACK);
 #ifdef FFT_REACH_CONTOUR
         y+=18;
@@ -421,7 +426,7 @@ static void config_draw(void)
     }
 #endif
 #ifndef FFT_CONFIG
-    draw_text(4,93,chapter_ui[3],F_SMALL,C_BLACK);
+    if(!CONFIG_TIGHT)draw_text(4,93,chapter_ui[3],F_SMALL,C_BLACK);   // twelve rows leave it no room
 #else
     draw_text(4,93,"ENTER:toggle  ESC:back",F_SMALL,C_BLACK);
 #endif

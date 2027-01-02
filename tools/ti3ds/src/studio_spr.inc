@@ -472,7 +472,7 @@ static int spr_get_look(SprLook *k, const double *v)
     k->scale = spr_val("scale", v); k->fill = spr_val("fill", v);
 #define K(f) k->f = (int)spr_val(#f, v)
     K(light); K(contrast); K(vote); K(line); K(ffline); K(skin); K(eyes); K(eye_guard); K(eye_mid);
-    K(hair); K(clothes); K(materials); K(eye_h); K(eye_gap); K(eye_dx); K(eye_dy); K(glint);
+    K(hair); K(clothes); K(materials); K(eye_h); K(eye_gap); K(eye_dx); K(eye_dy); K(glint); K(inks); K(wide);
     K(m_eyes); K(m_style); K(m_ring); K(m_dx); K(m_dy); K(mat1); K(mat2); K(mat3);
 #undef K
     return k->scale > 0;

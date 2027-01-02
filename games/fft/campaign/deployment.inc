@@ -59,7 +59,12 @@ static void deploy_init(void)
         if(!save_world_valid(&save))save_init(&save);
         save.n=boot[0];memcpy(save.money,boot+1,4);memcpy(save.inv,boot+5,256);
         memcpy(save.unit,boot+261,(u16)save.n*sizeof(SaveUnit));
-        memcpy(save.magic,SAVE_MAGIC,4);save_generic_legacy(&save);
+        memcpy(save.magic,SAVE_MAGIC,4);
+        {   // a new campaign: its own recruits, its own world (a seeded check keeps the source's: ti3ds_ram.py SEED)
+            u16 seed=rt_file("fftseed",RT_NULL)?0:luck_clock();
+            first_party_roll(&save,boot+262+(u16)save.n*sizeof(SaveUnit),seed);
+        }
+        save_generic_legacy(&save);
     }
     dp.row=2;dp.col=2;
     // Restore only a placement for this encounter; never commit a default party.

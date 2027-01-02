@@ -48,9 +48,14 @@ static int st_fx_dirty;                       /* the page's choice differs from 
 static StFxSet st_fxs[FX_SETS];
 static StFxCombo st_fxc[FX_COMBOS];
 static int st_nfxs, st_nfxc, st_fx_tab, st_fx_pg[2], st_fx_focus = -1, st_fx_cfoc = -1, st_fx_cpg, st_fx_key = -1;
-/* the tabs, left to right: water, its duos, weather, Claude (st_fx_tab 0, 3, 1, 2) */
-static const struct { int x, w, tab; const char *label; } ST_FX_TABS[4] = {
-    { 82, 36, 0, "Eau" }, { 120, 42, 3, "Duos" }, { 164, 48, 1, "Météo" }, { 214, 48, 2, "Claude" } };
+/* the tabs, left to right: the baked pattern, water, its duos, weather, Claude (st_fx_tab 4, 0, 3, 1, 2) */
+#define ST_FX_NTAB 5
+static const struct { int x, w, tab; const char *label; } ST_FX_TABS[ST_FX_NTAB] = {
+    { 76, 36, 4, "Motif" }, { 113, 27, 0, "Eau" }, { 141, 34, 3, "Duos" }, { 176, 41, 1, "Météo" }, { 218, 45, 2, "Claude" } };
+/* the pattern baked in the map's water (studio/effects.py patterns, the user 2027-01-01) */
+typedef struct { char id[16], name[32], what[64], on; } StFxPat;
+static StFxPat st_fxm[8];
+static int st_nfxm;
 static StFxAnim st_fxa[FX_CACHE];
 static int st_fx_use;
 static const char *const ST_FX_ZONE[4] = { "", "sol", "bas", "haut" };
@@ -116,7 +121,7 @@ static void st_fx_load(void)
     int i;
     static int map = -1;
     if (st_map != map) { map = st_map; st_fx_dirty = 0; st_fx_focus = st_fx_cfoc = -1; st_fx_pg[0] = st_fx_pg[1] = st_fx_cpg = 0; }
-    st_nfx = st_nfxs = st_nfxc = 0;
+    st_nfx = st_nfxs = st_nfxc = st_nfxm = 0;
     st_fx_dw[0] = 0;
     if (!(f = fopen(ROOT "/studio/fx.txt", "r"))) return;
     while (fgets(line, sizeof line, f)) {
@@ -138,6 +143,12 @@ static void st_fx_load(void)
               e->ok = o[0] ? o[0] == '1' : !e->why[0]; e->dz = (char)(z[0] >= '1' && z[0] <= '3' ? z[0] - '0' : 1);
               e->lay = (char)(l[0] >= '0' && l[0] <= '2' ? l[0] - '0' : 0); }
             { const char *r = st_field(&p); e->rank = (char)(r[0] >= '0' && r[0] <= '4' ? r[0] - '0' : 2); }
+        } else if (line[0] == 'M' && line[1] == '\t' && st_nfxm < 8) {
+            StFxPat *q = &st_fxm[st_nfxm++];
+            snprintf(q->id, sizeof q->id, "%s", st_field(&p));
+            snprintf(q->name, sizeof q->name, "%s", st_field(&p));
+            snprintf(q->what, sizeof q->what, "%s", st_field(&p));
+            q->on = st_field(&p)[0] == '1';
         } else if (line[0] == 'P' && line[1] == '\t' && st_nfxs < FX_SETS) {
             StFxSet *s = &st_fxs[st_nfxs++];
             char *e;
@@ -416,16 +427,18 @@ static void st_fxl_poll(void)
     }
 }
 
-/* a mirror chosen (studio/effects.py MIRRORS): the views bake the shore's reflection, a battle
+/* an effect over a baked pattern the map does not have (studio/effects.py NEEDS): the views bake the shore's reflection, a battle
    only the PC builds (fxprev.route mirror=True); the console's own battle (fxprev.push) has
    none, so its film would ripple plain water (user 2026-12-20: "ça ne rend pas du tout un
    mirroir") */
 static int st_fx_mirrored(const signed char *sel)
 {
-    int i;
+    int i, own = 0;                           /* what the pushed battle has baked: 1 the shore, 2 pebbles */
+    for (i = 0; i < st_nfxm; i++)
+        if (st_fxm[i].on) own = !strncmp(st_fxm[i].id, "mirror", 6) ? 1 : strstr(st_fxm[i].id, "pebbles") ? 2 : 0;
     for (i = 0; i < st_nfx; i++)
         if (sel[i] > 0 && st_fx[i].menu == 'w'
-            && (!strcmp(st_fx[i].id, "29") || !strcmp(st_fx[i].id, "29b") || !strcmp(st_fx[i].id, "29c"))) return 1;
+            && ((own != 1 && !strncmp(st_fx[i].id, "29", 2)) || (own != 2 && (!strcmp(st_fx[i].id, "11") || !strcmp(st_fx[i].id, "32"))))) return 1;
     return 0;
 }
 
@@ -679,10 +692,20 @@ static void studio_draw_fx(void)
     char t[120];
     int i;
     header("Effets", C_ACCENT);
-    for (i = 0; i < 4; i++) button(ST_FX_TABS[i].x, 3, ST_FX_TABS[i].w, 20, ST_FX_TABS[i].label, st_fx_tab == ST_FX_TABS[i].tab ? 1 : 0);
+    for (i = 0; i < ST_FX_NTAB; i++) button(ST_FX_TABS[i].x, 3, ST_FX_TABS[i].w, 20, ST_FX_TABS[i].label, st_fx_tab == ST_FX_TABS[i].tab ? 1 : 0);
     button(264, 3, 52, 20, "Retour", 0);
     if (!st_nfx) {
         text_wrap(&font_body, 10, 40, 300, 3, "Pas de catalogue d'effets pour cette carte : le PC ne l'a pas encore envoyé.", C_MUTED);
+        return;
+    }
+    if (st_fx_tab == 4) {                    /* the baked pattern: one a map */
+        for (i = 0; i < st_nfxm; i++) {
+            int y = 30 + i * 27;
+            round_border(4, y, 312, 25, 6, st_fxm[i].on ? C_BORDER : C_SURF, st_fxm[i].on ? C_OK : C_BORDER);
+            text(&font_bold, 10, y + 5, st_fxm[i].name, st_fxm[i].on ? C_OK : C_TXT);
+            text_wrap(&font_small, 136, y + 6, 176, 1, st_fxm[i].what, C_MUTED);
+        }
+        text_wrap(&font_small, 8, 222, 304, 1, "Peint dans l'eau des vues : toujours là, sans coût.", C_MUTED);
         return;
     }
     if (st_fx_tab == 2) {                    /* Claude's sets (effects.propose): preview, then pick */
@@ -953,9 +976,20 @@ static void st_fx_leave(void) { st_fx_send(); st_fxp_ask(st_fx_sel); }   /* the 
 static void studio_touch_fx(int x, int y)
 {
     int i, back;
-    for (i = 0; i < 4; i++)
+    for (i = 0; i < ST_FX_NTAB; i++)
         if (hit(x, y, ST_FX_TABS[i].x, 3, ST_FX_TABS[i].w, 20)) { st_fx_tab = ST_FX_TABS[i].tab; st_dirty_top = 1; return; }
     if (hit(x, y, 264, 3, 52, 20)) { st_fx_leave(); st_page = 0; st_dirty_top = 1; return; }
+    if (st_fx_tab == 4) {                    /* a pattern: the PC bakes it, and takes off what does not play over it */
+        i = (y - 30) / 27;
+        if (y < 30 || i >= st_nfxm || st_fxm[i].on) return;
+        st_fx_send();                        /* (the page's effects first: the PC pairs both) */
+        if (st_out("pattern", "value", st_fxm[i].id, NULL, NULL, 0, NULL)) { st_say("écriture SD impossible"); return; }
+        for (back = 0; back < st_nfxm; back++) st_fxm[back].on = back == i;
+        st_fxp_route_set("?");
+        st_say("Motif envoyé : le PC refait l'eau des vues");
+        st_dirty_top = 1;
+        return;
+    }
     if (st_fx_tab == 3) {                    /* a duo: one tap sets the water to it, the next takes it off */
         int nc = st_fxc_count();
         if (st_fx_footer_touch(x, y, &st_fx_cpg, (nc + 8) / 9)) return;
@@ -1049,7 +1083,7 @@ static void studio_keys_fx(u32 down)
     unsigned long long k = osGetTime() / 70;
     if ((int)(k & 0x7FFFFFFF) != st_fx_key) {   /* the tiles' next frame (the GIFs' 70 ms) */
         st_fx_key = (int)(k & 0x7FFFFFFF);
-        if (st_fx_tab != 2) bot_dirty = 1;
+        if (st_fx_tab != 2 && st_fx_tab != 4) bot_dirty = 1;
         st_dirty_top = 1;                     /* the top's film: the tile's, or the map's */
     }
     if (st_fxp_due && osGetTime() >= st_fxp_due) { st_fxp_due = 0; st_fxp_ask(st_fx_sel); }
@@ -1070,8 +1104,8 @@ static void studio_keys_fx(u32 down)
     }
     if (down & (KEY_DUP | KEY_DDOWN)) {      /* the tabs in their order on the screen */
         int i = 0;
-        while (i < 3 && ST_FX_TABS[i].tab != st_fx_tab) i++;
-        st_fx_tab = ST_FX_TABS[(i + (down & KEY_DUP ? 3 : 1)) % 4].tab;
+        while (i < ST_FX_NTAB - 1 && ST_FX_TABS[i].tab != st_fx_tab) i++;
+        st_fx_tab = ST_FX_TABS[(i + (down & KEY_DUP ? ST_FX_NTAB - 1 : 1)) % ST_FX_NTAB].tab;
         bot_dirty = 1; st_dirty_top = 1;
     }
 }

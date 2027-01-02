@@ -12,7 +12,7 @@ static void impact_fixture(u8 kind)
     impact_fx.camx=(s16)RD16(p,2);impact_fx.camy=(s16)RD16(p,3);
     fixture_ui.enemy[0]=p[8];fixture_ui.enemy[1]=p[9];fixture_ui.ally=p[10];
     st.act=U_RAMZA;st.ai=st.auto_units=st.ai_all=st.banner=0;
-    st.moved=0;st.acted=1;st.mode=M_BROWSE;st.turn=0;st.want=st.prot=255;st.scene_hide=0;
+    st.moved=0;st.acted=1;st.mode=M_BROWSE;st.turn=0;st.want=255;st.scene_hide=0;
     p+=12;for(i=0;i<14;i++)st.bag[i]=*p++;
     for(i=0;i<NUNIT;i++,p+=38){
         Unit *u=&st.unit[i];u->x=p[0];u->z=p[1];u->cell=p[2];u->dc=p[3];

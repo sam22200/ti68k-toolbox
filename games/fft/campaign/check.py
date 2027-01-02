@@ -211,14 +211,14 @@ def worldmap(pc_save,ti_save):
     choose=script('map-choose.keys',[])
     walk=script('map-walk.keys',[(f,'ENTER'),(f+1,'')])
     trip=script('map-trip.keys',[(f,'ENTER'),(f+1,''),(f+400,'ENTER'),(f+401,''),
-                               (f+402,'B'),(f+403,''),(f+404,'ESC'),(f+405,'')])
+                               (f+402,'B'),(f+403,''),(f+404,'ESC'),(f+405,''),(f+406,'DOWN'),(f+407,''),(f+408,'ENTER'),(f+409,'')])
     def mandalia(s): assert s['location']==24,'Ramza at Mandalia'
     menu=keys(OUT/'map-menu.keys',[(2,'C')]);last=keys(OUT/'map-menu-last.keys',[(2,'C'),(4,'UP')])
     blank=OUT/'map-blank.keys';blank.write_text('0 LEFT UP\n60\n64 ENTER\n65\n')
     # Gariland's own services: its battle is won, so ENTER opens the town instead.
     town=keys(OUT/'map-town.keys',[(2,'ENTER')])
     shop=keys(OUT/'map-shop.keys',[(2,'ENTER'),(4,'ENTER'),(6,'ENTER')])
-    sell=keys(OUT/'map-sell.keys',[(2,'ENTER'),(4,'ENTER'),(6,'ENTER'),(8,'ENTER'),(10,'LEFT')])
+    sell=keys(OUT/'map-sell.keys',[(2,'ENTER'),(4,'ENTER'),(6,'DOWN'),(8,'ENTER'),(10,'ENTER')])
     office=keys(OUT/'map-office.keys',[(2,'ENTER'),(4,'DOWN'),(6,'ENTER')])
     hire=keys(OUT/'map-hire.keys',[(2,'ENTER'),(4,'DOWN'),(6,'ENTER'),(8,'ENTER')])
     card=keys(OUT/'map-card.keys',[(2,'ENTER'),(4,'DOWN'),(6,'ENTER'),(8,'ENTER'),

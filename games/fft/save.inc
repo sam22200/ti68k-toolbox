@@ -50,7 +50,8 @@ static void funds_load(void)
 #ifdef FFT_CHAPTER
     st.scenery=(u8)((st.scenery&~(SCENERY_CYCLE_LIVE|SCENERY_HIDDEN_WHOLE|SCENERY_CAM_STILL))|(save.prefs&SAVE_PREF_CYCLE_LIVE?SCENERY_CYCLE_LIVE:0)
         |(save.prefs&SAVE_PREF_HIDDEN?SCENERY_HIDDEN_WHOLE:0)|(save.prefs&SAVE_PREF_CAM_STILL?SCENERY_CAM_STILL:0));
-    st.dbg=(u8)((st.dbg&~CAM_NO_MOVE)|(save.guest_raw&SAVE_RAW_NO_MOVE?CAM_NO_MOVE:0));
+    st.dbg=(u8)((st.dbg&~(CAM_NO_MOVE|FACE_BY_HAND))|(save.guest_raw&SAVE_RAW_NO_MOVE?CAM_NO_MOVE:0)
+        |(save.guest_reserved&SAVE_RES_FACE_HAND?FACE_BY_HAND:0));
     {u8 s=(u8)((save.prefs&SAVE_PREF_MOVE)>>1);st.reach_contour=s==1 ? 0 : s==2 ? 1 : REACH_DOTS;}
     // the surface effects' draw (surface.inc surf_begin, Settings): Weather, Scroll, Design
     st.fx_opt=WORLD_FX_OPT_VALID(save.world.fx_opt) ? save.world.fx_opt : 0;
@@ -69,11 +70,8 @@ static void funds_load(void)
 #include "batch_commit.inc"
 #endif
 #include "job_share.inc"
-#include "campaign/start_jp.h"
+#include "unit_career.inc"
 #include "brave_faith.h"                 // permanent_stat; the Brave/Faith departures
-
-static void be16(u8 *p, u16 v) { p[0] = (u8)(v >> 8); p[1] = (u8)v; }
-static void learn(u8 *bits, u8 p) { bits[p >> 3] |= (u8)(0x80 >> (p & 7)); }
 
 #if MOD_CORE
 #include "reward_prepare.inc"
@@ -174,38 +172,18 @@ static void party_update(void)
 
 static void save_new_unit(SaveUnit *s,Unit *u,u8 i,u8 slot)
 {
-    const u8 *rsm=cdesc+CD(RSM_POS);u8 c,k;
+    u8 k;
     memset(s,0,sizeof *s);
     world_party_clear_slot(&save.world,slot);
-    s->job = u->job;
-    c = (u8)(s->job - 0x4A);           // its career row (another job: the Squire's)
-    if (c >= CAREER_N) c = 0;
-    s->gfx = UNIT_NAMED(u->gfx)?u->gfx:255;   // (a generic's follows his job: job_bodies)
-    s->type = unit_monster(u)?3:(u8)(i == U_RAMZA && u->team == TEAM_PLAYER ? 2 : u->female); s->name = u->name;
+    unit_career(s,u,i);
     s->level = u->level; s->exp = u->exp; save_permanent_stats(s,u,i,slot);
     if(slot<PARTY_MAX)save_generic_set(&save,slot,s->type<2&&s->gfx==255&&s->job>=74&&s->job<=93);
     s->zodiac = u->zodiac;
     be16(s->reaction,st.reaction[i]);
     if(st.movement[i])be16(s->movement,(u16)(485+st.movement[i]));
     for (k = 0; k < EQ_N; k++) s->eq[k] = u->eq[k] == 0xFF ? 0 : u->eq[k];
-    be16(s->jp[c], u->jp); be16(s->tjp[c], u->tjp);
-    save_start_jp(s);
-    for (k = 0; k < SET_N; k++) if (u->learned & (1U << k)) learn(s->learned[c], k);
     if(st.support[i])be16(s->support,st.support[i]);
-    if ((i == U_RAMZA&&u->team==TEAM_PLAYER)||unit_monster(u)) return;
-    be16(s->support,st.support[i]?st.support[i]:(u->defend ? CD(DEFEND_ID) : W->guest_key[i]?0:CD(EQUIP_CHANGE_ID)));
-    if (c) {                           // another job: the Squire's drawn too
-        be16(s->jp[0], u->sq_jp); be16(s->tjp[0], u->sq_tjp);
-        for (k = 0; k < SET_N; k++)
-            if (u->sq_learned & (1U << k)) learn(s->learned[0], k);
-    }
-    for (k = 0; k < NRSM_PRE; k++) if (u->rsm & (1 << k)) learn(s->learned[0], rsm[k]);
-    if (u->rsm & 0x80) learn(s->learned[0], rsm[NRSM_PRE]);
-    if(!W->guest_key[i])learn(s->learned[1], (u8)CD(EQUIP_CHANGE_POS));
-    if(u->set2)for(c=0;c<CAREER_N;c++)if(job_sets[0x4A+c]==u->set2) {   // the Secondary command he was drawn with
-        s->secondary=u->set2;
-        for(k=0;k<SET_N;k++)if(u->learned2&(1U<<k))learn(s->learned[c],k);
-    }
+    else if(s->type<2)be16(s->support,u->defend ? CD(DEFEND_ID) : W->guest_key[i]?0:CD(EQUIP_CHANGE_ID));
 }
 static void guests_update(void)
 {
@@ -262,6 +240,7 @@ static void save_campaign(void)
         |(st.scenery&SCENERY_HIDDEN_WHOLE?SAVE_PREF_HIDDEN:0)|(st.scenery&SCENERY_CAM_STILL?SAVE_PREF_CAM_STILL:0)
         |(u8)((st.scenery&SCENERY_DESIGN)>>2)
         |(u8)(((st.reach_contour+1)%3)<<1));
+    save.guest_reserved=st.dbg&FACE_BY_HAND?SAVE_RES_FACE_HAND:0;
     save.guest_raw=(u8)((save.guest_raw&~(SAVE_RAW_NO_MOVE|SAVE_RAW_WEATHER))|(st.dbg&CAM_NO_MOVE?SAVE_RAW_NO_MOVE:0)
         |(st.weather>4?st.weather-3:st.weather)<<4);
 #endif
@@ -357,6 +336,10 @@ static void guests_restore(void)
     }
 }
 
+#ifndef FFT_MODULE                              // (modules: scenario_load.inc scen_party)
+#include "names_apart.inc"
+#endif
+
 static void party_load(void)
 {
     u8 i, k, r, o;
@@ -400,6 +383,9 @@ static void party_load(void)
         if(place){unit_place(u,(u8)(place[2]*MAP_W+place[1]));u->face=place[3];}
         saved_unit_load(i,s,n);
     }
+#ifndef FFT_MODULE
+    names_apart();
+#endif
     for (k = 0; k < BAG_MAX; k++) st.bag[k] = save.inv[0xF0 + k];
     monster_refresh();
 }
@@ -420,7 +406,7 @@ static u8 scenario_prepare(u8 n)
 #ifdef FFT_CONFIG
     st.pzoom=st.psolid=1;
 #endif
-    st.want=st.prot=st.ai_view=255;
+    st.want=st.ai_view=255;
 #endif
 #ifndef FFT_MODULE                             // (modules: scenario_load.inc scen_party)
     const UnitDef *source=unit_defs;UnitDef defs[UNIT_CAPACITY];const u8 *who[FIELD_MAX];
@@ -446,7 +432,7 @@ static u8 scenario_prepare(u8 n)
 static void opening_setup(u8 letter)
 {
     u8 i;char name[6];
-    funds_load();st.want=st.prot=st.ai_view=255;
+    funds_load();st.want=st.ai_view=255;
     name[0]='f';name[1]='f';name[2]=(char)letter;name[3]='s';name[4]='t';name[5]=0;
     opening_story=resource_file(name,RT_NULL);pgfx=rt_file("ffcp",RT_NULL);
     if(opening_story)opening_story+=2;

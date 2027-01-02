@@ -177,6 +177,11 @@ one round what three stills had not: the user saw the rotation bug was gone.
   function's calls per frame (2026-12-15); `make resident-prof` keeps three such profiles
   (walk, AI, scroll) for `tools/resident_report.py` and `tools/placement.py functions`:
   which resident code is never called, and where it could go (`RESIDENT_BUDGET.md`).
+- **An "Address Error" on a `short` stored in a borrowed byte buffer** (2027-01-01, every battle line that turned the
+  view: the camera's steps were written into `W->dialog`, a `char` array at an odd offset). The PC and its checksums
+  never see it. A buffer of bytes reused for words gets `__attribute__((aligned(2)))` where it is declared; the proof is
+  `fluidity-check` (it plays Gariland up to the player's menu, through the first dialogue), not `ram-check`, which wins
+  each battle at its banner and never reaches a line.
 - **An "Address Error" from an inline asm loop that just grew** (2026-12-31, the snow after ~10 s): a `.s` branch over
   127 bytes, which the assembler wraps without a word. `tools/module.py` `short_branches` refuses it at the build;
   write `.w` (`ti68k-asm.md` §2).
@@ -240,6 +245,18 @@ is no longer drawn, a 2 KB one stops the battle with "Missing data". Three `tilo
 took the resident 82 bytes over AMS's limit, and `vsprintf`'s varargs came out shifted
 in that build (format by hand). `make packages FFT_DEBUG=-D…` passes a flag to `fftbat`
 only. Prefer §4's RAM readers: they cost the program nothing.
+
+- **A module image (`ffbm`..`ffbq`) is not the core**: it cannot call libc, nor another image. A struct copied with `=` or an
+  array initialiser calls `memcpy` and breaks it: write `memcpy(&a, &b, sizeof a)` or copy by hand; no table of
+  pointers. Each image holds in 9,900 bytes (`MOD_ZONE`), and the resident program in 65,395: what does not fit goes to
+  a cold image (`current/battle-core.md`, `tools/resident_report.py`).
+- **Right on the PC, wrong only at launch on the calculator** (2027-01-01, no sky and nobody hidden at the openings): the
+  launch has its own path there (`scenario_load.inc` `map_start`). `make -C games/fft/campaign opening-check`.
+- **Frames that are entirely blank** (2027-01-01, Mandalia): a camera aimed at somebody still hidden (`x | IN_LATER`) has
+  no place to go and leaves the map. Print `camx`, `camy` and the turn of each frame: -763,512 said it at once.
+- **The heap runs out under `ti-cycles` and not on the calculator**: its `free()` gives nothing back, and it now has all the
+  room up to the VAT. `tools/bin/ti-cycles` is a host build outside git, one per checkout: after a change in
+  `tools/m68kbench`, rebuild it in the main checkout too, the gate's tree links to that one.
 
 ## 5. "It worked before": compare with an older build
 

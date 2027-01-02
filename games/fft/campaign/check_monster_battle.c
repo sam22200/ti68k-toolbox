@@ -63,6 +63,9 @@ static void initial_checks(void)
             CHECK(u->job==monster_jobs[i-7]&&unit_monster(u));
             CHECK(u->team==TEAM_ENEMY&&u->zodiac==12&&u->learned==7);
             CHECK(u->set==job_sets[u->job]);
+            // its own name, not its kind's, and nobody else's of the battle
+            CHECK(unit_name(i)[0]&&strcmp(unit_name(i),JOB_NAME(u->job)));
+            for(k=0;k<NUNIT;k++)CHECK(k==i||strcmp(unit_name(i),unit_name(k)));
             for(k=0;k<EQ_N;k++)CHECK(u->eq[k]==255);
             for(k=0;k<3;k++)if(HAS_ABILITY(SET_ABILITY(u->set,k)))
                 CHECK(abilities[SET_ABILITY(u->set,k)].kind!=255);

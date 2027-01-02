@@ -138,7 +138,7 @@ static void trials(void)
         if(i==3)world.egg[1]=0x20;
         if(i==4)world.egg[1]=0x23;
         if(i==5)world.egg[2]=0x22;
-        if(i==6)save.guest_reserved=1;
+        if(i==6)save.guest_reserved=2;
         if(i==7)save.unit[1].level=0;
         before=save;prior=world;CHECK(world_party_day(&world,&save,rules,draw,RT_NULL),WB_INVALID);unchanged();
     }

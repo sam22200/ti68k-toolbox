@@ -54,16 +54,9 @@ TITLE, STORY, CARD, NARRATE, OVERLAY, CHOICE, BRANCH, WATER, PLAY, FLAG, RAIN, V
 def beats(story):
     """ffost's beats: (event, raw bytes) in order."""
     count = struct.unpack_from('>H', story, 0)[0]
-    offs = struct.unpack_from('>%dH' % count, story, 2) + (None,)
-    out = []
-    for i in range(count):
-        a = offs[i]
-        n = story[a + 1]
-        end = a + 4 + 8 * n
-        end = story.index(b'\0', end) + 1
-        end = story.index(b'\0', end) + 1
-        out.append((story[a], story[a:end]))
-    return out
+    offs = struct.unpack_from('>%dH' % count, story, 2) + (len(story),)
+    # (to the next one: a map beat has its staging behind its two texts, tools/event_staging.py)
+    return [(story[a], story[a:b]) for a, b in zip(offs, offs[1:])]
 
 
 def beat_block(items):
@@ -106,7 +99,7 @@ def linked(scenes):
     offsets there. A picture a later scene shows too is stored in that one only: the earlier
     set's offset runs past its own end (044 and 04c, the same mill before and after the battle)."""
     even = lambda b: b + bytes(len(b) & 1)                                                         # noqa: E731
-    shown = lambda s: s[0] == PLAY and isinstance(s[2][0], bytes)                                   # noqa: E731
+    shown = lambda s: s[0] in (PLAY, NARRATE) and isinstance(s[2][0], bytes)                                   # noqa: E731
     last = {s[2][0]: (i, j) for i, steps in enumerate(scenes) for j, s in enumerate(steps) if shown(s)}
     away = {(i, j): last[s[2][0]] for i, steps in enumerate(scenes) for j, s in enumerate(steps)
             if shown(s) and last[s[2][0]][0] != i}
@@ -154,17 +147,28 @@ def opening():
     print('ffost', len(rest) + 2, 'bytes,', count, 'map beats')
 
 
-def academy(pool):
-    """ffs1, the Academy (event 8), from its stage record: the narration over the darkened hall, the
-    chapter's and the place's names over the same picture, then the scene; its poses in ffsr."""
+# The names the original writes in white over the darkened picture once the narration is read: the
+# place's (SHOW_MAP_TITLE, event op 0x91: EVENT/MAPTITLE.BIN's picture of the map; in chapter I events
+# 008 and 00E only), the chapter's before it (SHOW_GRAPHIC 1, 008). Per scene, its OVERLAY steps:
+# (title of shared_font_assets.py TEXTS, its row) each.
+PLACES = {'007': [[(5, 29), (6, 49)], [(7, 36), (8, 53)]], '00d': [[(17, 36), (18, 53)]]}
+
+
+def named(sid, event, lines, pool):
+    """A scene that opens on a narration (its record's `narration`: how many beats): the steps of the
+    narration over the darkened picture and of the names over the same one, then scene_stage.compiled of the rest."""
     import scene_stage
+    n = scene_stage.record(sid)['narration']
+    first, last = (scene_stage.compiled(sid, event, lines, 'ffsr', pool, part) for part in (slice(0, n), slice(n, None)))
+    return [(NARRATE, 5, first[1])] + [(OVERLAY, 4, [0, 0, bytes([len(t)] + [v for p in t for v in p])]) for t in PLACES[sid]], last
+
+
+def academy(pool):
+    """ffs1, the Academy (event 8), from its stage record; its poses in ffsr."""
     import scenestudio
-    n = scene_stage.record('007')['narration']
     lines = {m: scenestudio.line_text(8, m) for m in range(15)}
-    first, last = (scene_stage.compiled('007', 8, lines, 'ffsr', pool, part)[:2] for part in (slice(0, n), slice(n, None)))
-    chapter, location = bytes((2, 5, 29, 6, 49)), bytes((2, 7, 36, 8, 53))
-    out = scene_set('', [(NARRATE, 5, first[1]), (OVERLAY, 4, [0, 0, chapter]), (OVERLAY, 4, [0, 0, location]),
-                         (PLAY, *last)])
+    steps, last = named('007', 8, lines, pool)
+    out = scene_set('', steps + [(PLAY, *last[:2])])
     (HERE / 'campaign/data/ffs1.bin').write_bytes(out)
     print('ffs1', len(out), 'bytes')
 
@@ -211,7 +215,11 @@ def chapter():
         steps = []
         for shot in scene_stage.shots(sid):
             ids = {b[5][0] for b in scene_stage.record(shot)['beats'] if b[5]}
-            pan, fields, poses, water = scene_stage.compiled(shot, event, {m: scenestudio.line_text(event, m) for m in ids}, 'ffsr', pool)
+            lines, names = {m: scenestudio.line_text(event, m) for m in ids}, []
+            if shot in PLACES:
+                names, (pan, fields, poses, water) = named(shot, event, lines, pool)
+            else:
+                pan, fields, poses, water = scene_stage.compiled(shot, event, lines, 'ffsr', pool)
             blast = blast_assets.step(shot)
             rain, view = scene_stage.record(shot).get('rain'), scene_stage.battle_view(shot)
             if not view:                        # one map, one view: one picture (the user, 2026-12-28)
@@ -219,7 +227,7 @@ def chapter():
                 other, picture = pictures.setdefault(where, (shot, fields[0]))
                 assert picture == fields[0], ('scenes %s and %s store two pictures of map %d, view %d: give them the same trim, '
                                               'outline and window (fft-scenes owned %s)' % (other, shot, *where, shot))
-            steps += (scene_stage.turn(shot) + scene_stage.split(shot) + ([(WATER, 0, [water])] if water else []) +
+            steps += (names + scene_stage.turn(shot) + scene_stage.split(shot) + ([(WATER, 0, [water])] if water else []) +
                       ([(BLAST, 0, [blast])] if blast else []) + ([(RAIN, scene_stage.record(shot).get('snow', 0), [rain])] if rain is not None else []) + ([(VIEW, view[0], view[1:])] if view else []) + [(PLAY, pan, fields)])
         sets.append(steps + still_picture.step(sid) + ([(FLAG, weather[event], [flag])] if flag else []))
     academy(pool)

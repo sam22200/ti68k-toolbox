@@ -40,7 +40,8 @@ int main(void)
     assert(i<4000&&chapter_completed());
     sw_init(0);for(i=0;i<110;i++)assert(sw_step(0));press(K_ENTER);
     for(i=0;i<40&&st.open_stage==OPEN_TITLE;i++)assert(sw_step(0));   // the wipe
-    assert(!sw_step(K_B)&&chapter_completed());   // SHIFT skips the chapel
+    press(K_B);assert(st.skip_ask==1&&!chapter_completed());   // SHIFT asks as ESC does: no scene is cut by one key
+    press(K_B);assert(!st.skip_ask);press(K_B);press(K_UP);assert(!sw_step(K_ENTER)&&chapter_completed());
     // ESC asks "Skip scene?": No (default) or SHIFT/ESC resumes, Yes ends it as played through.
     sw_init(0);assert(sw_step(K_ESC)&&st.skip_ask==1);assert(sw_step(0));
     press(K_ENTER);assert(!st.skip_ask&&!chapter_completed());
@@ -55,7 +56,7 @@ int main(void)
     assert(!chdir("../../campaign/data"));
     sw_init(1);assert(st.open_stage==OPEN_CHAPEL&&!st.open_fade);   // (the loading picture fades it in)
     assert(vbuf&&picture_bytes==6U*23*108);
-    assert(st.open_pan==24&&st.open_vpan==8); // its first beat's window; the fade-in flag must never become a camera offset
+    assert(!st.open_pan&&st.open_vpan==8); // its first beat's window; the fade-in flag must never become a camera offset
     assert(step_at(0)[0]==STEP_NARRATE&&step_at(1)[0]==STEP_OVERLAY);
     assert(step_at(2)[0]==STEP_OVERLAY&&step_at(3)[0]==STEP_PLAY);
     for(i=0;i<10;i++)assert(sw_step(0));
@@ -86,7 +87,7 @@ int main(void)
     assert(i<2000&&chapter_completed());
     {   // ffsa, then ffsb, the chapter's stories, sixteen a variable: fftscn(16), (17)...; none past the last
         u8 k,n=0;
-        for(k=0;k<32;k++){game_scenario((u16)(16+k));if(!set)break;assert(st.step<RD16(set,5)&&step_at(st.step)[0]==STEP_PLAY&&!scene_water==(step_at((u8)(step_at(0)[0]==STEP_SPLIT))[0]!=STEP_WATER));
+        for(k=0;k<32;k++){game_scenario((u16)(16+k));if(!set)break;assert(st.step<RD16(set,5)&&(step_at(st.step)[0]==STEP_PLAY||step_at(st.step)[0]==STEP_NARRATE)&&!scene_water==(step_at((u8)(step_at(0)[0]==STEP_SPLIT))[0]!=STEP_WATER));
             for(i=st.step;i<RD16(set,5)&&step_at((u8)i)[0]!=STEP_FLAG;i++){}
             assert(i>=RD16(set,5)-1);n++;   // (Wiegraf's sets no flag; the abduction plays five shots)
             for(i=0;i<20000&&sw_step(i%2?0:K_ENTER);i++){}assert(i>100&&i<20000&&chapter_completed());}   // each plays to its end

@@ -22,15 +22,14 @@ static u8 status_magic_evade(const Unit *u)
     (void)u; return 0;                // the tech demo's item table carries none
 #endif
 }
-// The sheet's own three tabs, in the order a battle wants them: what it carries first.
+// The sheet's own tabs, in the order a battle wants them: what it carries first.
 // The page body under the plate and the bar is the management sheet's own (unit_sheet.inc).
 // The plate and the tab bar are built on separate frames (draw_status): together with
 // the sheet's own first render they came to 476,894 cycles, over the 360k budget, and
 // the plate is 196,704 of that.
-static void status_plate(u8 i)
+static void status_fill(UnitSheet *d, u8 i)
 {
     const Unit *u = &st.unit[i];
-    UnitSheet sheet, *d = &sheet;
     u8 gfx = u->gfx;
 #ifdef FFT_CHAPTER
     gfx = GFX_PORTRAIT(gfx); d->job = JOB_NAME(u->job);
@@ -46,7 +45,8 @@ static void status_plate(u8 i)
     d->name = unit_name(i);
     d->shown = US_ALL;
     d->max_hp = u->max_hp; d->max_mp = u->max_mp;
-    d->v[US_LV] = u->level;  d->v[US_HP] = u->hp;     d->v[US_MP] = u->mp;
+    d->v[US_LV] = u->level;  d->v[US_XP] = u->exp;
+    d->v[US_HP] = u->hp;     d->v[US_MP] = u->mp;
     d->v[US_PA] = u->pa;     d->v[US_MA] = u->ma;
     d->v[US_AT] = u->eq[EQ_WEAPON] == 255 ? 0 : items[u->eq[EQ_WEAPON]].wp;
     d->v[US_BRAVE] = u->brave; d->v[US_FAITH] = u->faith;
@@ -57,13 +57,25 @@ static void status_plate(u8 i)
     d->v[US_AEV] = status_item_evade(u, EQ_ACC);
     d->v[US_WEV] = status_item_evade(u, EQ_WEAPON);
     d->v[US_MEV] = status_magic_evade(u);
-    unit_sheet_plate(d, 0, 0);
 }
-static void status_bar(u8 tab, u8 slots)
+static void status_plate(u8 i)
 {
-    const char *name[3];                  // built here: a module image has no relocations
+    UnitSheet sheet;
+    status_fill(&sheet, i);
+    unit_sheet_plate(&sheet, 0, 0);
+}
+static void status_bar(u8 i, u8 tab, u8 slots)
+{
+    const char *name[4];                  // built here: a module image has no relocations
+    u8 n = 3;
     name[0] = "Eqp."; name[1] = "Abil."; name[2] = "Status";
-    unit_sheet_tabs(US_PLATE_H, name, 3, tab, 0);
+#ifdef FFT_CHAPTER
+    if (unit_shows_jobs(&st.unit[i])) { name[3] = "Jobs"; n = 4; }
+    if (tab > 3) { unit_sheet_tabs(US_PLATE_H, name, n, 3, "F1 F5"); return; }   // a job's abilities: their kinds
+#else
+    (void)i;
+#endif
+    unit_sheet_tabs(US_PLATE_H, name, n, tab, 0);
     // The keys live at the bar's free right end, which frees the whole body for the page.
     ui_text(108, US_PLATE_H + 1, slots ? "2nd ESC" : "ESC back", C_LGRAY, 158);
 }
@@ -72,6 +84,6 @@ static void status_bar(u8 tab, u8 slots)
 static void status_header(u8 i, u8 tab, u8 slots)
 {
     if (W->status_n > 2) { status_plate(i); return; }
-    status_bar(tab, slots);
+    status_bar(i, tab, slots);
 }
 #endif

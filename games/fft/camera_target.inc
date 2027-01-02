@@ -37,6 +37,9 @@ static void cam_target(s16 *tx, s16 *ty)
         x = f.x; y = f.y;
     } else if (st.banner == BN_START) {           // the objective: the enemies it lights up
         s16 sx = 0, sy = 0, n = 0, i;
+#ifdef FFT_CHAPTER
+        if (st.open_seen) { *tx = st.camx; *ty = st.camy; return; }   // ...or on from a line: as the source, no move
+#endif
         for (i = 0; i < NUNIT; i++)
             if (st.unit[i].team == TEAM_ENEMY && st.unit[i].hp) { Feet f = unit_feet(st.rot, (u8)i); sx += f.x; sy += f.y; n++; }
         if (n) { *tx = sx / n - RT_W / 2; *ty = sy / n - 68; cam_clamp(tx, ty); return; }

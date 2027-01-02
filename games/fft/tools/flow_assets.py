@@ -2,8 +2,8 @@
 """Source-backed campaign flow bank: observed seven-member roster, deployment and rewards.
 
 The recruitment state is oracle.boot's unmodified Gariland deployment door.
-Its generated names/stats are a fixed native starting-party fixture, not a claim
-of reproducing FFT's random recruitment generator. Existing artwork is reused.
+Its generated names/stats are what the PC and the seeded checks start with; on the calculator
+campaign/first_party.h draws them for each campaign, with the rules behind the roster. Existing artwork is reused.
 FQF1: seven u16 section offsets: roster, deployment, rewards, title strips, prices,
 Gariland beats/script. Derived data remain local; no source code is translated.
 """
@@ -21,6 +21,7 @@ import extract
 import interface
 import oracle
 import scenes
+import event_staging
 import story_encounter
 import story_text
 
@@ -75,6 +76,24 @@ def roster(p):
     inventory=bytes(p.read(0x800596e0+i) for i in range(256))
     money=oracle.var(p,0x2c);assert money==2000
     return bytes((len(out),))+struct.pack('>I',money)+inventory+b''.join(out)
+
+
+def first_party_rules(d):
+    """What campaign/first_party.h draws the six recruits with, from the disc, big-endian: the base and the variance of
+    the raw stats (man, woman, Ramza), the zodiac's first days, the innate abilities of a Squire and a Chemist, then for
+    each of these two jobs a count and its abilities: bit, learn rate, JP, id (0 for an action)."""
+    gen=[d.gen(t) for t in range(3)]
+    out=bytearray(b''.join(bytes(g[0]) for g in gen)+b''.join(bytes(g[1]) for g in gen))
+    out+=struct.pack('>12H',*struct.unpack('<12H',d.at(battle.ZODIAC,24)))
+    for job in (0x4A,0x4B):out+=struct.pack('>4H',*d.job(job)['innate'])
+    for job in (0x4A,0x4B):
+        b=d.at(battle.SKILLSETS+25*d.job(job)['set'],25);hi=int.from_bytes(b[:3],'big');rows=[]
+        for i in range(22):
+            a=b[3+i]|(0x100 if hi>>(23-i)&1 else 0)
+            if a:
+                jp,rate=struct.unpack('<HB',d.at(battle.ABILITY+8*a,3));rows.append(struct.pack('>2B2H',i,rate,jp,a if i>15 else 0))
+        out+=struct.pack('>H',len(rows))+b''.join(rows)
+    return bytes(out)
 
 
 def deploy_cells(raw):
@@ -135,6 +154,7 @@ def main():
                 source='oracle.boot Gariland deployment door (mandalia_preflight.py), frozen',
                 state_sha256=state_sha,roster=boot.hex(),deploy=deploy.hex(),deployment=info),indent=1)+'\n')
     disk,files=extract.disc_files(args.disc);d=battle.Disc(args.disc)
+    boot+=bytes(len(boot)&1)+first_party_rules(d)
     # Orbonne has no result sequence. Gariland metadata follows native unit order.
     rewards=bytearray((0,4,3))+bytes(22)+bytes((1,255,255))
     for i in range(11):
@@ -142,15 +162,18 @@ def main():
         rewards+=bytes((rec[0x1e],rec[0x1f]))
     prices=b''.join(struct.pack('>H',int.from_bytes(d.at(battle.ITEMS+12*i+8,2),'little')>>2) for i in range(256))
     titles=legacy_titles() if args.legacy_serif else b''
-    evt=disk.read(*files['EVENT/TEST.EVT']);beats=[]
+    evt=disk.read(*files['EVENT/TEST.EVT']);beats=[];staging=event_staging.Staging()
+    views={(q['event'],q['message']):q['view'] for q in staging.lines(event_staging.GARILAND,[10])[0]}
     # events 10 and 11 name their speaker, slot + 1 (mapbeats.inc BEAT_WHO): the camera, who turns
     for mid,(event,who) in enumerate(((10,2),(11,1),(11,7),(11,2),(11,7),(11,2),(12,0))):
         name,text=story_text.message(evt,10,mid)
         if name=='Thief':name='Thief '                       # his portrait: common_portraits.SCENE_PORTRAITS
-        beats.append(bytes((event,who<<4,0,0))+name.encode()+b'\0'+text.encode()+b'\0')
+        beats.append(bytes((event,who<<4,0,0))+name.encode()+b'\0'+text.encode()+b'\0'+
+                     (bytes((views[event,mid],0)) if event==10 else b''))      # mapcold.inc line_staged
     # Q_STAGED (campaign/flow.h): Gariland's row, then manifest/encounters.json's; its offsets
     # are the bank's, written once every part has its place
     staged=[dict(door=200,location=7,won=2,title='Deploy: Gariland')]
+    gone=story_encounter.leaves(args.disc)
     for e in story_encounter.encounters():
         zones=b''
         attack=disk.read(*files['EVENT/ATTACK.OUT']);squads=story_encounter.squads(attack,e)
@@ -162,7 +185,7 @@ def main():
             two=128 if len(squads)>1 and not k else 0                  # flow.h QD_TWO: a second one follows
             zones+=deploy_bytes(e['door'],raw[8],face|two,coords,first)
         staged.append(dict(e,title='Deploy: '+e['name'],deploy=zones,
-                           beats=scenes.beat_block(story_encounter.beats(e,evt))))
+                           beats=scenes.beat_block(story_encounter.beats(e,evt,gone,staging.staged(e)))))
     empty=scenes.beat_block([])                    # a field's random battles: a row per road, no beats
     for f in story_encounter.fields(disk,files):
         for e in f['formations']:
@@ -193,7 +216,7 @@ def main():
     report=dict(source='Unmodified original recruitment/deployment state; disc ENTD/text/price tables',
                 state_sha256=state_sha,
                 starting_money=2000,party_members=7,deployment=info,bytes=len(body),
-                starting_party='Fixed observed source roster; no claim of native random recruitment equality')
+                starting_party='The observed source roster (checks), then the rules each campaign draws its own with')
     report_path=HERE/'campaign/x/qa/flow-source.json';report_path.parent.mkdir(parents=True,exist_ok=True)
     report_path.write_text(json.dumps(report,indent=2)+'\n')
     print('ffflow:',len(body),'bytes; Ramza plus six recruits, legal five-unit grid, source rewards/dialogue and reviewed serif titles')

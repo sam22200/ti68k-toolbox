@@ -250,7 +250,9 @@ original-function oracle for 0x4E and its area/line shapes.
   29c (`effects.MIRRORS`) bakes the shore's reflection into the map's views at build time
   (`look.water_mirror`, `build.planes`): 22 rows down from each wet run's top, the source
   row's tone (dark on a light/dark checker), half faded past 16. Static, on every water
-  tile (canals too), per map, not dynamic. The battle only ripples it (`k_rowshift`, a row
+  tile (canals too), per map, not dynamic. So the engine's draw offers a mirror only on a map
+  whose choice baked one (`fxpick.pool`, 2027-01-01: on eleven maps it rippled flat grey, the
+  user's "on ne voit pas du tout l'aspect miroir agité" at Orbonne). The battle only ripples it (`k_rowshift`, a row
   shifted 1 px at its sine's crests): 29 calm and 29b discreet on the top 22 wet rows
   (18.7k, 14.2k a still frame on Gariland), **29c agitated** a core: the rows of the 2x2
   water only (`fx_core_ripple`, the wide tiles' rows merged into at most 8 runs; a canal

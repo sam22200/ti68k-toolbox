@@ -25,14 +25,7 @@ OUT = ms.WORK / 'build'
 REV = np.array([int('{:08b}'.format(i)[::-1], 2) for i in range(256)], np.uint8)
 
 
-BOTTOM = None      # the same for the baked bottoms (bottoms.py): the water effects previewed
-MIRROR = None      # fxprev's override (a preview's own choice); None: the map's fx_water decision
-
-
-def mirrored(m):
-    """True when the views bake the shore's reflection (effects.MIRRORS, look.water_mirror)."""
-    import effects
-    return effects.mirrored(ms.decision(m, 'fx_water')) if MIRROR is None else MIRROR
+PATTERN = None     # fxprev's override (a preview's own choice); None: the map's water_pattern
 
 
 def painted(m, rot, params):
@@ -42,9 +35,10 @@ def painted(m, rot, params):
     wet = look.kit(m, rot)['drawn']['water'][top:top + rows]   # the water's surface baked: the battle only adds glints
     g = look.water_surface(v['grey'].copy(), wet, ms.decision(m, 'water_tone'),
                            look.water_scale(top, rows, wet.shape[1]))
-    bottoms.paint(g, wet, ms.decision(m, 'fx_water') or () if BOTTOM is None else BOTTOM, top)
-    if mirrored(m):                                   # a mirror chosen: the shore baked in the water
-        look.water_mirror(g, wet)
+    pattern = PATTERN or ms.decision(m, 'water_pattern')
+    bottoms.paint(g, wet, pattern, top)
+    if pattern.startswith('mirror'):                  # the shore baked in the water
+        look.water_mirror(g, wet, pattern == 'mirror-dark', pattern == 'mirror-light')
     return g, v
 
 

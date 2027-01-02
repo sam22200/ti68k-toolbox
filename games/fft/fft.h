@@ -151,6 +151,7 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
 #define MOD_SAVE 4                            // the campaign save, after a victory (save.inc)
 #define MOD_FORMULA 5                          // formula evaluation, also compiled into the AI
 #define MOD_AI_SETUP 14                       // candidate preparation/facing, separate from evaluation
+#define REWARD_STEP 16                        // the trophies come up one by one, this many frames apart
 #define MOD_RESULTS 34                         // result pages, separate to bound the resident overlay zone
 #define MOD_PARTY 16                          // encounter/party initialization, no save writes
 #define MOD_ACTION 21                           // primary commit and bounded secondary execution
@@ -197,7 +198,9 @@ typedef struct { char name[12]; u8 abil[SET_N]; } SkillSet;   // abilities[] ind
                                            // NUMBERS moved to 34: the banks are contiguous ranges
 #define MOD_STAGE 35                       // the map beats' rare parts (mapcold.inc): the face to face's
                                            // framing, its menus -- BEATS alone set the zone's size
-#define MOD_COUNT 36
+#define MOD_EQUIP_UI 36                    // the battle's Equip Change screen (equipment_ui.inc): the unit's
+                                           // plate and Formation's list; its rules stay MOD_EQUIPMENT's
+#define MOD_COUNT 37
 #define AI_BAD (-0x7FFF)
 // The units' extra records (unit_extra.inc, field_battle.inc; PARTY bit 16)
 #define FIELD_GEAR_DRAWN 0xFE                // UnitDef.eq: an item drawn at the unit's level (field_gear)
@@ -246,6 +249,7 @@ extern u16 sc_bytes, sc_plane;
 // The casting lights before a spell's or a summon's effect (fx_charge.inc): W->gest[1] while
 // W->charge is set, when it is no pose (gest[0] is 0).
 enum { CHARGE_SPELL = 1, CHARGE_SUMMON };
+#define GEST_DASH 9                             // W->gest[0] of Dash: the tick its run starts (ACT_BLOW)
 #define P_GEST 32                               // + a body's block picture (GP_*): a gesture's own pose
 #undef ACTOR_OBJECTS
 #define UNIT_CAPACITY FFT_CORE_UNIT_MAX        // bounded storage; encounter may contain fewer
@@ -378,6 +382,8 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #else
 #define TURN_FRAMES 3                  // existing portable / TI turn path
 #endif
+// A dialogue's turn glides to who will talk. About 0.7 s on the calculator (2.2M cycles a step), as the source's.
+#define TURN_PATH ((s16 *)W->dialog)    // its camera at each step (no box is open then)
 #define WALK_FRAMES 5                  // frames per tile when a unit walks (FFT: 7 of ours; faster on
                                        // the user's word, 2026-12-25: « 30 % plus rapide »)
 #define CLIMB_FRAMES 8                 // a step up, down or over a tile (FFT: ~10 of ours)
@@ -410,9 +416,20 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #define DC_CRYSTAL 0xFD
 #define DC_CHEST 0xFE
 #define DC_GONE 0xFF
+// the clear view (fft.c clear_view): two bits over a unit's depth
+#define CLEAR_VIEW() (st.mode == M_TARGET && input_held(K_D))
+#define CLEAR_FOE 0xC0
+#define CLEAR_ALLY 0x80
+#define CLEAR_WHITE(d) ((d) >> 6 == CLEAR_ALLY >> 6)
 #define DC_OBJ(d) ((d) >= DC_CRYSTAL)          // out of the battle: its clock stopped
 #define EXP_LEVEL 100                  // EXP to the next level
-#define PICK_FRAMES 30                 // M_PICK: the message about what was picked up
+#define PICK_FRAMES 64                 // M_PICK: the message about what was picked up, 2 s at least (the user,
+                                       // 2027-01-01); a movement ability's gain, after every walk, keeps 1 s
+#ifdef FFT_CHAPTER
+#define PICK_LAST (st.pick == 254 && !W->trap_message ? 30 : PICK_FRAMES)
+#else
+#define PICK_LAST PICK_FRAMES
+#endif
 #define MORPH_FRAMES 56                // KO-to-loot dissolve (the first 32), its message read; tactics pause meanwhile
 // an attack's frames, FFT's at 30 fps (RE_NOTES.md § Pace): the attacker standing, its wind-up
 // from ACT_WIND, the blow from ACT_BLOW, the target hit (its HP lost, the number shown) at
@@ -563,8 +580,8 @@ typedef struct {
 
 typedef struct {
     u8 rot;                            // orientation 0..3 (F5 +1, F1 -1)
-    u8 want, prot;                     // the orientation to turn to; the player's (F1 / F5), the
-                                       // view back on the player's turns after an AI turned it
+    u8 want, free_want;                // the orientation an AI turn asks for (0xFF: none); a free
+                                       // byte (State keeps its layout: the 3DS app reads it)
     u8 over;                           // [MODE]: the reach tiles drawn over the scenery in front
                                        // of them (else hidden by it but for dashes, as in FFT)
     s8 turn;                           // rotation in progress: +1 / -1, 0 none
@@ -619,8 +636,8 @@ typedef struct {
                                        // tile to act from, the target's tile, to act before moving
     u8 ai_view;                        // the view it acts in (0xFF: the current one)
     u8 ai_all;                         // the AI plays the player's units too (a test scenario)
-    u8 cam_hand;                       // the player turned the view by hand this turn: the Move camera
-                                       // leaves it (ai_camera.inc, 3DS report 3a0d79f3)
+    u8 face_t;                         // the facing opened by itself this turn: its frames up to
+                                       // FACE_HOLD (0: not opened)
     u16 auto_units;                    // player-unit bits delegated to the ordinary AI
     u8 ai_nosup;                       // FFT's sticky flag: the enemies have lost their support
                                        // (fewer than two, or all Critical): no more retreats
@@ -672,7 +689,7 @@ typedef struct {
                                       // status pictograms' CATALOG switch here, rather than grow
                                       // State by four bytes and move MOD_SIG for one bit.
 #define SCENERY_CAM_STILL 1           // Settings: the camera still, not dynamic (camera_target.inc,
-                                      // ai_camera.inc cam_want; the save's prefs): bit0, the edge
+                                      // ai_camera.inc; the save's prefs): bit0, the edge
                                       // review's 2px flag when FFT_EDGE_WIDTH_REVIEW is defined
 #define SCENERY_NO_PICTO 4            // CATALOG: draw no status pictogram above a unit
 #define SCENERY_NO_FX 8               // CATALOG: no decoded effects, the plain action instead
@@ -723,8 +740,11 @@ enum { BN_NONE, BN_START, BN_VICTORY, BN_DEFEAT };
 #define DBG_GOD 1                      // allied blows kill, enemy actions on allies miss
 #define DBG_FAST 2                     // AI turns run as with [2nd] held, without the 1.5 s hold
 #define DBG_HEAP 4                     // one-shot native heap log on the next cached command window
-#define CAM_NO_MOVE 0x80               // Settings' Camera "actions only": no Move camera (ai_camera.inc
-                                       // move_step), in st.dbg's free top bit: State keeps its size
+#define FACE_BY_HAND 0x40              // Settings' Facing "by hand": a turn moved and acted comes back to the
+                                       // menu instead of opening the facing at once (menu_input.inc)
+#define FACE_HOLD 10                   // frames the facing opened by itself ignores [2nd] / [ENTER]
+#define CAM_NO_MOVE 0x80               // Settings' Camera "actions only": an AI turn that only walks keeps
+                                       // the view (ai_camera.inc), in st.dbg's free top bit
 #ifdef FFT_CHAPTER
 #include "campaign/save_types.h"
 // What a battle keeps of the campaign save (save.inc, funds.inc): the fields it changes,

@@ -1570,16 +1570,27 @@ def water_surface(g, wet, tone, scale=None):
 MIRROR_ROWS, MIRROR_FADE = 22, 16
 
 
-def water_mirror(g, wet):
+def water_mirror(g, wet, deep=False, light=False):
     """The shore's mirror baked on the water (user 2026-12-18, "comme dans un lac avec
     montagne"; the Lenalia mock-up 29, water10.py p29): down each column, a wet run shows the
     scenery standing above its far edge upside down, MIRROR_ROWS deep, a grey darker (white
     stays white, light grey stays light, dark grey a light/dark checker, black dark grey) and
     half of it gone past MIRROR_FADE. The battle ripples it (surface effect 29, k_rowshift).
+    `deep` (the pattern mirror-dark, Orbonne: user 2027-01-01): white becomes light grey too,
+    so that a pale shore still reads in the water, and the white page around the map is no shore.
+    `light` (mirror-light, user 2027-01-01, GIF 492: "il y a trop de noir"): dark grey becomes light
+    grey and black the light/dark checker.
     In place on g (0 white .. 3 black), which it returns."""
     h, w = g.shape
     src = g.copy()
-    tone = (0, 1, 2, 2)
+    tone = (1, 1, 2, 2) if deep else (0, 1, 1, 2) if light else (0, 1, 2, 2)
+    checker = 3 if light else 2           # the source grey drawn as a light/dark checker
+    page = np.zeros(g.shape, bool)
+    if deep:
+        from scipy import ndimage
+        part = ndimage.label(g == 0)[0]
+        rim = np.concatenate([part[0], part[-1], part[:, 0], part[:, -1]])
+        page = np.isin(part, rim[rim > 0])
     for c in range(w):
         col = wet[:, c]
         r = 0
@@ -1591,9 +1602,9 @@ def water_mirror(g, wet):
             while r < h and col[r]:
                 d = r - s0
                 s = s0 - d - 1
-                if d < MIRROR_ROWS and s >= 0 and not wet[s, c]:
+                if d < MIRROR_ROWS and s >= 0 and not wet[s, c] and not page[s, c]:
                     v = tone[src[s, c]]
-                    if src[s, c] == 2 and (r + c) & 1:
+                    if src[s, c] == checker and (r + c) & 1:
                         v = 1
                     if d >= MIRROR_FADE and (r + c) & 1:
                         v = g[r, c]

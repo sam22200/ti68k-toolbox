@@ -16,10 +16,12 @@ enum { CHOICE_TAB,CHOICE_PANEL,CHOICE_TAB_PLAIN,CHOICE_BARE };
 // not the fist -- sits on the label's own middle row.
 #define CHOICE_HAND_X(text_x) ((s8)((text_x)-21))
 #define CHOICE_HAND_Y(row_y)  ((s8)((row_y)-2))
+#include "list_repeat.h"
 static u8 choice_move(u8 row,u8 count,u32 pressed)
 {
     if(!count)return 0;
     if(row>=count)row=0;
+    if(count==2&&LIST_REP==3)return row;    // (Yes / No under a held arrow: it stays where it went)
     if(pressed&K_UP)row=row?row-1:count-1;
     if(pressed&K_DOWN)row=row+1<count?row+1:0;
     return row;

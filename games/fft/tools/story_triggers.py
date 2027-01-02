@@ -34,6 +34,30 @@ TI = {'001': 'in the game', '003': 'in the game', '007': 'in the game (fixed pic
       '04C': 'in the game', '04E': 'in the game: on arriving at Fort Zeakden, its scene 04F first', '059': "in the game: the chapter's last scene, then the Save screen"}
 
 
+PLACE_SEEN, ROAD_SEEN = 0x200, 0x22c               # script variables: the place shows, the road is drawn
+MAP_OPS = {0x20: 'road %s - %s', 0x21: 'road %s - %s closed', 0x22: '%s', 0x23: '%s gone'}
+
+
+def unveils(c, place, last):
+    """Per chapter, what the map draws by itself once the story counter is there, in the disc's order."""
+    steps = defaultdict(list)
+    for loc, conds, op, a in c.world_entries():
+        p = [v for o, (x, v) in [(o, v) for o, v in conds if o == 1] if x == cc.STORY]
+        if op in MAP_OPS and p:
+            steps[p[0], 'at ' + place[loc]].append(MAP_OPS[op] % tuple(place[x] for x in a))
+    for ev, s in c.scripts.items():                # an event opens or closes some itself, without a drawing
+        for v, x in sorted((s or {'writes': {}})['writes'].items()):
+            r = v - ROAD_SEEN
+            w = '**road %s - %s**' % tuple(place[n] for n in c.routes()[r]) if 0 <= r < 48 else '**%s**' % place[v - PLACE_SEEN] if 0 <= v - PLACE_SEEN < 43 else ''
+            if w and cc.STORY in s['writes']:
+                steps[s['writes'][cc.STORY], 'event %03X, with no drawing' % ev].append(w + ('' if x else ' closed'))
+    text = defaultdict(list)
+    for (p, where), what in sorted(steps.items()):
+        k = next(k for k, top in last if p <= top)
+        text[k].append('| %d | %s | %s |' % (p, where, ', then '.join(what)))
+    return text
+
+
 def main():
     c = cc.Census(sys.argv[1])
     who, place = cc.identity_names(), c.loc_names
@@ -115,8 +139,12 @@ def main():
            'On the TI both are one `from_map` step of the chapter package (`worldmap.c` `story_door`).', '',
            '**Opens in the towns**: what the event writes for the shops (0x6f, the stock tier) and the bar. The step that',
            'ships the event ships it too: `TIER_FLAG` in `tools/shop_assets.py`, `rumor_events` in the chapter file.', '']
+    roads = unveils(c, place, ((1, 13), (2, 29), (3, 40), (4, 99)))
     for k, title in ((1, 'Chapter I'), (2, 'Chapter II'), (3, 'Chapter III'), (4, 'Chapter IV'), ('side', 'Side content (no story step waits for it)')):
         out += ['## ' + title, '', head + '\n'.join(text[k]), '']
+        if roads[k]:
+            out += ['**The map unveils**, one after the other, the first time it is seen with that count (`world_assets.py` `reveals`):', '',
+                    '| 0x6e | Where the party stands | What is drawn |\n|---|---|---|\n' + '\n'.join(roads[k]), '']
     body = '\n'.join(out)
     if '--check' in sys.argv:
         sys.exit(0 if OUT.read_text() == body else 'story-triggers.md is stale: run story_triggers.py')

@@ -2,8 +2,232 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "fixed_male_summoner",
  "disc": "7af579c7bcfd46f2",
- "converter": "62fae39464faabfc",
- "poses": {},
+ "converter": "a330bbe34f3bdb97",
+ "poses": {
+  "11": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": 1,
+      "contrast": 2,
+      "skin": 0
+     },
+     "px": [
+      [
+       8,
+       9,
+       0
+      ],
+      [
+       9,
+       5,
+       2
+      ],
+      [
+       9,
+       6,
+       0
+      ],
+      [
+       9,
+       7,
+       0
+      ],
+      [
+       9,
+       8,
+       0
+      ],
+      [
+       9,
+       9,
+       1
+      ],
+      [
+       10,
+       6,
+       3
+      ],
+      [
+       10,
+       7,
+       0
+      ],
+      [
+       10,
+       8,
+       1
+      ]
+     ]
+    },
+    "state": "approved",
+    "by": "user",
+    "at": "2027-01-01T14:48:48-06:00",
+    "note": "retouche proposée par Claude, validée par l'utilisateur dans la conversation, 2027-01-01 (GIF 453) : « Bcp mieux »"
+   }
+  },
+  "10": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": 1,
+      "contrast": 2,
+      "skin": 0
+     },
+     "px": [
+      [
+       9,
+       9,
+       0
+      ],
+      [
+       9,
+       10,
+       2
+      ],
+      [
+       10,
+       6,
+       0
+      ],
+      [
+       10,
+       7,
+       0
+      ],
+      [
+       10,
+       8,
+       0
+      ],
+      [
+       10,
+       9,
+       1
+      ],
+      [
+       11,
+       7,
+       0
+      ]
+     ]
+    },
+    "state": "approved",
+    "by": "user",
+    "at": "2027-01-01T14:48:48-06:00",
+    "note": "retouche proposée par Claude, validée par l'utilisateur dans la conversation, 2027-01-01 (GIF 453) : « Bcp mieux »"
+   }
+  },
+  "12": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": 1,
+      "contrast": 2,
+      "skin": 0
+     },
+     "px": [
+      [
+       9,
+       9,
+       0
+      ],
+      [
+       9,
+       10,
+       2
+      ],
+      [
+       10,
+       8,
+       0
+      ],
+      [
+       10,
+       9,
+       1
+      ],
+      [
+       11,
+       7,
+       0
+      ]
+     ]
+    },
+    "state": "approved",
+    "by": "user",
+    "at": "2027-01-01T14:48:48-06:00",
+    "note": "retouche proposée par Claude, validée par l'utilisateur dans la conversation, 2027-01-01 (GIF 453) : « Bcp mieux »"
+   }
+  },
+  "13": {
+   "pixels": {
+    "value": {
+     "look": {
+      "light": 1,
+      "contrast": 2,
+      "skin": 0
+     },
+     "px": [
+      [
+       9,
+       9,
+       0
+      ],
+      [
+       9,
+       10,
+       2
+      ],
+      [
+       10,
+       5,
+       2
+      ],
+      [
+       10,
+       6,
+       0
+      ],
+      [
+       10,
+       8,
+       0
+      ],
+      [
+       10,
+       9,
+       1
+      ],
+      [
+       11,
+       5,
+       2
+      ],
+      [
+       11,
+       6,
+       3
+      ],
+      [
+       11,
+       7,
+       0
+      ],
+      [
+       11,
+       8,
+       1
+      ]
+     ]
+    },
+    "state": "approved",
+    "by": "user",
+    "at": "2027-01-01T14:48:48-06:00",
+    "note": "retouche proposée par Claude, validée par l'utilisateur dans la conversation, 2027-01-01 (GIF 453) : « Bcp mieux »"
+   }
+  }
+ },
  "costumes": {},
  "notes": [],
  "look": {
@@ -19,5 +243,283 @@
  },
  "sheets": [
   "SYOU_M"
- ]
+ ],
+ "undo": [
+  {
+   "at": "2027-01-01T14:48:48-06:00",
+   "what": "pixels 11",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "11"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": 1,
+         "contrast": 2,
+         "skin": 0
+        },
+        "px": [
+         [
+          8,
+          9,
+          0
+         ],
+         [
+          9,
+          5,
+          2
+         ],
+         [
+          9,
+          6,
+          0
+         ],
+         [
+          9,
+          7,
+          0
+         ],
+         [
+          9,
+          8,
+          0
+         ],
+         [
+          9,
+          9,
+          1
+         ],
+         [
+          10,
+          6,
+          3
+         ],
+         [
+          10,
+          7,
+          0
+         ],
+         [
+          10,
+          8,
+          1
+         ]
+        ]
+       },
+       "state": "approved",
+       "by": "user",
+       "at": "2027-01-01T14:48:48-06:00",
+       "note": "retouche proposée par Claude, validée par l'utilisateur dans la conversation, 2027-01-01 (GIF 453) : « Bcp mieux »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2027-01-01T14:48:48-06:00",
+   "what": "pixels 10",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "10"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": 1,
+         "contrast": 2,
+         "skin": 0
+        },
+        "px": [
+         [
+          9,
+          9,
+          0
+         ],
+         [
+          9,
+          10,
+          2
+         ],
+         [
+          10,
+          6,
+          0
+         ],
+         [
+          10,
+          7,
+          0
+         ],
+         [
+          10,
+          8,
+          0
+         ],
+         [
+          10,
+          9,
+          1
+         ],
+         [
+          11,
+          7,
+          0
+         ]
+        ]
+       },
+       "state": "approved",
+       "by": "user",
+       "at": "2027-01-01T14:48:48-06:00",
+       "note": "retouche proposée par Claude, validée par l'utilisateur dans la conversation, 2027-01-01 (GIF 453) : « Bcp mieux »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2027-01-01T14:48:48-06:00",
+   "what": "pixels 12",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "12"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": 1,
+         "contrast": 2,
+         "skin": 0
+        },
+        "px": [
+         [
+          9,
+          9,
+          0
+         ],
+         [
+          9,
+          10,
+          2
+         ],
+         [
+          10,
+          8,
+          0
+         ],
+         [
+          10,
+          9,
+          1
+         ],
+         [
+          11,
+          7,
+          0
+         ]
+        ]
+       },
+       "state": "approved",
+       "by": "user",
+       "at": "2027-01-01T14:48:48-06:00",
+       "note": "retouche proposée par Claude, validée par l'utilisateur dans la conversation, 2027-01-01 (GIF 453) : « Bcp mieux »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2027-01-01T14:48:48-06:00",
+   "what": "pixels 13",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "13"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "light": 1,
+         "contrast": 2,
+         "skin": 0
+        },
+        "px": [
+         [
+          9,
+          9,
+          0
+         ],
+         [
+          9,
+          10,
+          2
+         ],
+         [
+          10,
+          5,
+          2
+         ],
+         [
+          10,
+          6,
+          0
+         ],
+         [
+          10,
+          8,
+          0
+         ],
+         [
+          10,
+          9,
+          1
+         ],
+         [
+          11,
+          5,
+          2
+         ],
+         [
+          11,
+          6,
+          3
+         ],
+         [
+          11,
+          7,
+          0
+         ],
+         [
+          11,
+          8,
+          1
+         ]
+        ]
+       },
+       "state": "approved",
+       "by": "user",
+       "at": "2027-01-01T14:48:48-06:00",
+       "note": "retouche proposée par Claude, validée par l'utilisateur dans la conversation, 2027-01-01 (GIF 453) : « Bcp mieux »"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "redo": []
 }

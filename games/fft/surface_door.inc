@@ -124,7 +124,7 @@ static void surf_frame(void)
         // again: mod_id 0), then only what the frames run, up to `surf_cold` (op 10, tools/module.py),
         // goes into its heap block, taken first: the setup code (~2.6 KB) costs the heap nothing.
         u16 cut;
-        if (surf_tried == W && surf_tkey == want) return;
+        if (st.open_stage || (surf_tried == W && surf_tkey == want)) return;   // (a dialogue's turn: the battle's RAM is not free yet)
         surf_tried = W; surf_tkey = want;
         if (!st.dbg_surf && !CD(SURF_FX)) return;
         SURF_SEED_TAKE();

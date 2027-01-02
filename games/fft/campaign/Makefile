@@ -146,6 +146,7 @@ campaign-monster-formation-check:
 .PHONY: scene-staging-test
 scene-staging-test:                     # MS_FACE from the scene records (tools/scene_staging.py), <1 s
 	$(PY) -m unittest discover -s ../tools -p 'test_scene_*.py'
+	$(PY) ../tools/story_faithful.py
 test: scene-staging-test
 
 # THE OPENING'S OWN CHECKS (../opening `make check`; the user, 2026-12-20: "ajoute-le"): its
@@ -460,11 +461,20 @@ test: fresh-statics-test
 
 .PHONY: order-browse-test
 # THE TURN WINDOW'S PAGE WHOLE ON EACH [down], AND THE MAP BROWSED ON ONE'S OWN TURN SHOWS THE
-# CURSOR'S PLATE, NOT THE ACTING UNIT'S (3DS 9e8fdc34, f92ca831).
+# CURSOR'S PLATE, NOT THE ACTING UNIT'S (3DS 9e8fdc34, f92ca831); [up]/[down] held scroll it,
+# no tile cursor is drawn while a unit walks, and [alpha] held over the Move's dots is the
+# clear view (fft.c CLEAR_VIEW, 2027-01-01).
 order-browse-test: probe-ship | fxdata
 	$(call probe_cc,ship,x/qa/order-browse,check_order_browse.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../order-browse
 test: order-browse-test
+
+.PHONY: battle-after-test
+# After a victory: the enemies stay until the source's event removes them; Orbonne's first lines.
+battle-after-test: probe-ship | fxdata
+	$(call probe_cc,ship,x/qa/battle-after,check_battle_after.c)
+	cd x/qa/fxdata && $(RUN_LOCK) ../battle-after
+test: battle-after-test
 
 .PHONY: battle-keys-test
 # The battle's keys as README.md's Controls table states them (QA.md B12).
@@ -474,20 +484,20 @@ battle-keys-test: probe-keep | fxdata
 test: battle-keys-test
 
 .PHONY: cam-dynamic-test
-# The dynamic camera (Settings, LDA_04): a hidden actor's action turns first, every action framed;
+# The camera turns by itself on the AI's turns only, never on the player's; every action framed;
 # an AI move alone turns to its hidden unit's best view before the walk (33ec1740).
 cam-dynamic-test: probe-keep | fxdata
 	$(call probe_cc,keep,x/qa/cam-dynamic,check_cam_dynamic.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../cam-dynamic
 test: cam-dynamic-test
 
-.PHONY: move-cam-test
-# The Move camera (Settings' Camera row, 6e0c6cf3): Move opens in the view showing most of its
-# dots: its MOVE_SEEN table against every view's depth on Orbonne and Gariland, every pick, the game.
-move-cam-test: probe-keep | fxdata
-	$(call probe_cc,keep,x/qa/move-cam,check_move_cam.c)
-	cd x/qa/fxdata && $(RUN_LOCK) ../move-cam
-test: move-cam-test
+.PHONY: move-seen-test
+# A map's MOVE_SEEN table (a dialogue's view, mapcold.inc map_view) against every view's depth on
+# Orbonne and Gariland, by the rings' own rule.
+move-seen-test: probe-keep | fxdata
+	$(call probe_cc,keep,x/qa/move-seen,check_move_seen.c)
+	cd x/qa/fxdata && $(RUN_LOCK) ../move-seen
+test: move-seen-test
 
 .PHONY: turn-actions-test
 # The Turn window's deferred actions (3DS KCK_19): a charged Fire's row, [diamond] held on it,
@@ -499,9 +509,10 @@ turn-actions-test: probe-keep | fxdata
 test: turn-actions-test
 
 .PHONY: job-mastery-test
-# The battle's read-only job mastery (3DS lot 6, mastery.inc: the source's JOBSTTS): opened for
-# Ramza and a guest, refused for an enemy and a monster, its rows against the record, its keys,
-# nothing changed. SHOT_LOT6=<dir> writes the review PNGs there.
+# The battle's read-only job mastery (3DS lot 6, mastery.inc: the source's JOBSTTS), the sheet's
+# Jobs tab: there for Ramza, a guest and Orbonne's six (the PS1's jobs and levels, the plate's
+# too), not for an enemy nor a monster; its rows against the record, its keys, held arrows, a
+# bow's range on its page, nothing changed. SHOT_LOT6=<dir> writes the review PNGs there.
 job-mastery-test: | fxdata
 	$(CC) $(PC_CFLAGS) -w -DRT_DRAW_ROWS=100 -DFFT_COMBAT_FX -DFFT_FX_KEEP -DFFT_FX_BAKED \
 	  -o x/qa/job-mastery check_job_mastery.c $(RT_CORE) $(RT_SW)
@@ -699,12 +710,11 @@ guard: effect-pool-test fx-navbuf-test fx-twice-test monster-fx-test fx-parade-t
 	@echo "guard: every battle rule holds"
 
 .PHONY: move-turn-check
-# THE MOVE CAMERA'S TURN COSTS NO MORE THAN AN [F1] QUARTER TURN (3DS 6e0c6cf3; the user's
-# "Oui, dans la gate", 2026-12-20): on the shipped packages (ti3ds-pc, datasheet cycles), at
-# Orbonne, an [F1] turn, the Move camera's own turn and a half turn started as move_step
-# starts it; each must take no more animation frames than [F1] and at most 10 % more cycles
-# (check_move_turn.py TOLERANCE). fluidity-check plays with "Camera: actions only", so this
-# is where the Move turn's cost is held. ~1 min.
+# ON THE PLAYER'S TURN ONLY [F1] / [F5] TURN THE VIEW (the user, 2027-01-01), AND A HALF TURN COSTS
+# NO MORE THAN AN [F1] QUARTER TURN (3DS 6e0c6cf3; "Oui, dans la gate", 2026-12-20): on the shipped
+# packages (ti3ds-pc, datasheet cycles), at Orbonne, an [F1] turn, Move opened (no turn) and a half
+# turn (a dialogue's, st.turn 2): no more animation frames than [F1] and at most 10 % more cycles
+# (check_move_turn.py TOLERANCE). ~1 min.
 move-turn-check: packages ti3ds-pc
 	$(PY) check_move_turn.py $(PACKAGE_OUTPUT)/fft-core.89g $(PACKAGE_OUTPUT)/chapter-01.89g --keep x/move-turn
 
@@ -901,8 +911,9 @@ test: ability-gaps-test
 # render, took it to 476,894 -- over the 360k budget. The settled picture is the same
 # (core-capacity-render-check's FD25 and E2C3 are unchanged); the first two frames show
 # the tab bar and the page before the plate arrives.
+# 0x57512F12 until 2027-01-01: a fourth tab (Jobs) and the experience beside the level.
 status-frames-test: data/ffcj.bin data/ffgd.bin
-	$(CC) $(PC_CFLAGS) -w -DSTATUS_FRAMES_HASH=0x57512F12UL -o x/qa/status-frames-test \
+	$(CC) $(PC_CFLAGS) -w -DSTATUS_FRAMES_HASH=0x50A51F76UL -o x/qa/status-frames-test \
 	  check_status_frames.c $(RT_CORE) $(RT_SW)
 	cd data && $(RUN_LOCK) ../x/qa/status-frames-test
 test: status-frames-test
@@ -918,6 +929,8 @@ deploy-test: data/ffflow.bin data/ffmg.bin data/ffcj.bin
 	@mkdir -p x/qa
 	$(CC) $(PC_CFLAGS) -o x/qa/deploy-test test_deploy.c $(RT_CORE) $(RT_SW)
 	$(RUN_LOCK) ./x/qa/deploy-test
+	$(CC) $(PC_CFLAGS) -O2 -o x/qa/first-party-check check_first_party.c $(RT_CORE) $(RT_SW)
+	$(RUN_LOCK) ./x/qa/first-party-check
 .PHONY: flow-menus-test
 # Deployment and the scene player replayed with real keys on the PC and the 68000: the
 # committed party, its save and the screens must match (check_flow_menus.py, ~21 s).
@@ -1042,7 +1055,7 @@ ffttitle_pc: title.c pc_title_entry.c over_code.h ../portrait32.inc data/ffcp.bi
 	$(CC) $(PC_CFLAGS) $(SDL_CFLAGS) -o $@ title.c $(RT_CORE) $(RT_SW) pc_title_entry.c $(SDL_LIBS)
 fftbatflow_pc: flow_battle.c ../fft.c ../fft.h save.h flow.h
 	$(CC) $(PC_CFLAGS) $(SDL_CFLAGS) -o $@ flow_battle.c $(RT_CORE) $(RT_SW) pc_entry.c $(SDL_LIBS)
-fftdep_pc: deploy.c manage.c deployment.inc save.h flow.h
+fftdep_pc: deploy.c manage.c deployment.inc save.h flow.h first_party.h luck.h start_jp.h
 	$(CC) $(PC_CFLAGS) $(SDL_CFLAGS) -o $@ deploy.c $(RT_CORE) $(RT_SW) pc_entry.c $(SDL_LIBS)
 fftmap_pc: worldmap.c save.h
 	$(CC) $(PC_CFLAGS) $(SDL_CFLAGS) -o $@ worldmap.c $(RT_CORE) $(RT_SW) pc_map_entry.c $(SDL_LIBS)
@@ -1513,7 +1526,7 @@ effects-check: $(FX_MANIFEST)
 
 
 data/ffgd.bin: data/ffgv0.bin data/ffgv1.bin data/ffgv2.bin data/ffgv3.bin   # its SC_H and surface pool read them
-data/ffgd.bin: water_dump.c ../ring_scene.inc   # its glints and Move camera table (seen.bin)
+data/ffgd.bin: water_dump.c ../ring_scene.inc   # its glints and MOVE_SEEN table (seen.bin)
 # (that dump compiles fft.c: the bodies' names, ../units.h, first -- the gate, 2026-12-26, a new one)
 # ... and it copies data/actors.h's numbers, which the opening's assets write (common_actors.py)
 data/ffgd.bin: ../fftu.bin ../fftw.bin ../opening/data/assets.stamp
@@ -1524,7 +1537,7 @@ data/ffgd.bin: ../tools/chapter_desc.py ../tools/scene_staging.py ../tools/sky_o
 # from before a new pose compiled the modules on the old ones (the gate, 2026-12-25)
 data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/ffbq.bin: ../fftu.bin ../fftw.bin ../opening/data/assets.stamp
 data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/ffbq.bin &: data/surface_set.h data/surface_parts.h ../tools/module.py battle.c ../fft.c ../fft.h ../core_limits.h ../chapter.h ../module.h ../unit_card.h ../choice_menu.h ../action_effect.h ../status_rules.h ../status_policy.h ../status_unit.h ../status_lifetime.h ../status_control.h ../reflect_rules.h ../common.h $(wildcard ../*.inc ../*.h *.inc *.h) ../opening/opening.inc
-	$(PY) ../tools/module.py data/ffbm.bin battle.c 36 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --fifth data/ffbq.bin --companion MOD_COMPANION --companion-peer MOD_SAVE_READER,MOD_BODY --own MOD_SURF,MOD_SCENARIO
+	$(PY) ../tools/module.py data/ffbm.bin battle.c 37 --second data/ffbn.bin --third data/ffbo.bin --fourth data/ffbp.bin --fifth data/ffbq.bin --companion MOD_COMPANION --companion-peer MOD_SAVE_READER,MOD_BODY --own MOD_SURF,MOD_SCENARIO
 	@touch data/ffbm.bin data/ffbn.bin data/ffbo.bin data/ffbp.bin data/ffbq.bin data/modules.h
 # MOD_SURF's parts, from the same sources (the base, in ffbm, reads surface_parts.h)
 data/ffsurf1.bin data/ffsurf2.bin data/surface_parts.h &: ../tools/surface_parts.py ../tools/surface_fx.py ../tools/module.py ../surface_ids.h battle.c ../fft.c ../fft.h ../core_limits.h ../module.h $(wildcard ../*.inc ../*.h *.inc *.h)
@@ -1638,11 +1651,11 @@ $(FLOW_STATE):
 # frozen in the manifest: the extractor reads only the disc. `make flow-fixture`
 # re-freezes them from the emulator's Gariland door (STUDIO_PLAN.md P1).
 FLOW_FIXTURE := ../manifest/flow-roster.json
-$(STORY_BANKS:%=data/%.bin) &: ../tools/story_encounter.py ../tools/unit_draws.py ../manifest/encounters.json ../tools/battle.py ../tools/chapter_desc.py ../tools/sky_openings.py ../tools/units.py ../tools/surface_data.py $(STORY_MAPS)
+$(STORY_BANKS:%=data/%.bin) &: ../tools/story_encounter.py ../tools/event_staging.py ../tools/unit_draws.py ../manifest/encounters.json ../tools/battle.py ../tools/chapter_desc.py ../tools/sky_openings.py ../tools/units.py ../tools/surface_data.py $(STORY_MAPS)
 	$(PY) ../tools/story_encounter.py "$(DISC)"
 data/ffgo.bin: ../tools/objective_bank.py ../tools/banner.py ../manifest/objectives.json
 	$(PY) ../tools/objective_bank.py ../manifest/objectives.json $@
-data/ffflow.bin: ../tools/story_encounter.py ../manifest/encounters.json data/ffdd.bin data/ffkd.bin data/ffld.bin data/ffud.bin data/ffnd.bin data/ffqd.bin data/ffvd.bin data/ff1d.bin data/ffhd.bin data/ffjd.bin
+data/ffflow.bin: ../tools/story_encounter.py ../tools/event_staging.py ../manifest/encounters.json data/ffdd.bin data/ffkd.bin data/ffld.bin data/ffud.bin data/ffnd.bin data/ffqd.bin data/ffvd.bin data/ff1d.bin data/ffhd.bin data/ffjd.bin
 data/ffflow.bin: ../tools/flow_assets.py ../tools/common_portraits.py ../tools/scene_staging.py $(wildcard ../manifest/scenes/*.json) ../tools/shared_font_assets.py $(ROOT)/lib/bitmap_font.py $(FLOW_FIXTURE)
 	$(PY) ../tools/flow_assets.py "$(DISC)" --fixture $(FLOW_FIXTURE)
 .PHONY: flow-fixture
@@ -1661,7 +1674,11 @@ data/ffs2.bin: ../tools/scenes.py
 # records, the looks of their people, and the common banks they borrow poses from; a scene on a map
 # that is fought on reads that battle's views (scene_stage.battle_view)
 STAGES := $(filter-out ../manifest/scenes/stages/001.json,$(wildcard ../manifest/scenes/stages/*.json))   # (001: the opening's)
-data/ffsa.bin data/ffsb.bin data/ffsr.bin data/ffs1.bin &: ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../tools/band_views.py ../tools/still_picture.py ../tools/blast_assets.py ../tools/effect_anim.py packages/shipped.json $(STORY_MAPS) ../studio/look.py $(STAGES) ../tools/igros_scene.py $(SPRITE_LOOKS) ../opening/data/assets.stamp
+# (Orbonne's views are the opening's: remade first when its record or the look changed, or the
+# scenes on it compare themselves with yesterday's water)
+../opening/data/ffov0.bin: ../manifest/maps/056.json ../studio/build.py ../studio/look.py
+	$(MAKE) -C ../opening data/ffov0.bin
+data/ffsa.bin data/ffsb.bin data/ffsr.bin data/ffs1.bin &: ../opening/data/ffov0.bin ../tools/scenes.py ../tools/scene_pack.py ../tools/scene_stage.py ../tools/scene_picture.py ../tools/band_views.py ../tools/still_picture.py ../tools/blast_assets.py ../tools/effect_anim.py packages/shipped.json $(STORY_MAPS) ../studio/look.py $(STAGES) ../tools/igros_scene.py $(SPRITE_LOOKS) ../opening/data/assets.stamp
 	$(PY) ../tools/scenes.py chapter
 # ffs9, Alazlam's introduction, before Orbonne (tools/prologue.py)
 data/ffs9.bin: ../tools/prologue.py ../tools/scenes.py ../manifest/prologue_words.json data/ffcu.bin

@@ -4,7 +4,7 @@ static void scenario_finish(u8 n)
     if (n >= 61 && n <= 68) {                 // direct Ramza; the three shoulder views
         st.ai = AI_OFF; st.mode = M_MENU; st.act = st.sel = U_RAMZA;
         cursor_place(UNIT_CELL(&st.unit[U_RAMZA]));
-        st.want = st.prot = 0xFF; st.turn = 0;
+        st.want = 0xFF; st.turn = 0;
 #ifdef FFT_EXPLORATION
         if (n >= 62 && n <= 64) perspective_enter((u8)(n - 61));
 #ifdef FFT_CINEMA

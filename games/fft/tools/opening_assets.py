@@ -10,7 +10,7 @@ import argparse, contextlib, hashlib, json, os, struct, sys
 import numpy as np
 from scipy import ndimage
 from PIL import Image
-import extract, units, weapons, interface, battle, management_research as text
+import extract, units, weapons, interface, battle, management_data, management_research as text
 
 HERE=Path(__file__).resolve().parents[1]; OUT=HERE/'opening/data'; REF=HERE/'x/opening/reference'
 # Canonical indices preserve the renderer's two fixed-hero identities.
@@ -207,7 +207,7 @@ def dialogue(disc,files,chapel_tiles,cam,scene_pose):
         return lines
     for q in records:
         event,mid=q['event'],q['message'];key=(event,mid)
-        if key in seen or event==6:continue     # event 6, the abduction: the chapter's scene 003@6 (tools/scenes.py)
+        if key in seen or event==6 and mid not in (8,9):continue   # the abduction: its first two lines, then the chapter's scene 003@6 (tools/scenes.py)
         seen.add(key)
         b=raw[event*8192:(event+1)*8192];at=struct.unpack_from('<I',b)[0]
         starts=[at]+[i+1 for i in range(at,8192) if b[i]>=254]
@@ -215,7 +215,7 @@ def dialogue(disc,files,chapel_tiles,cam,scene_pose):
         if name=='Ramza':pass
         if not lines:continue
         body=' '.join(s.strip() for s in lines if s!='|').strip().replace('Rad, Ramza','Rad, Ramza')
-        beats.append(dict(event=event,message=mid,speaker=name,text=body,actors=[],duration=0,pan=0))
+        beats.append(dict(event=event,message=mid,speaker=name,text=body,actors=[],duration=0,pan=0,who=2 if key==(6,9) else 0))       # who: the speaker's slot + 1, the camera on her (BEAT_WHO)
     scene_rows=json.loads((HERE/'x/opening/choreography/scene-02.json').read_text())
     direction=((2,1,0,3),(0,3,1,2),(1,2,3,0),(3,0,2,1))
     sheet_gfx={2:0,5:1,52:2,23:3,101:4,100:5,102:6,98:7,96:8,12:9,19:10}
@@ -247,15 +247,19 @@ def dialogue(disc,files,chapel_tiles,cam,scene_pose):
             beat['actors']=stage(row,True)
             # 160 of the window's 224 pixels, in steps of 8, the people in the middle
             xs=[a[1] for a in beat['actors']];beat['pan']=max(0,min(64,round(((min(xs)+max(xs))/2-80)/8)*8))
+    import event_staging                            # (it reads modules that read this one)
+    staged=event_staging.Staging().orbonne()
+    for beat in beats:                              # before the fight: who speaks, and the original's staging behind the text
+        if (beat['event'],beat['message']) in staged:beat['who'],way=staged[beat['event'],beat['message']];beat['way']=list(way)
     # Preserve the same source art/title strip that the management prototype uses.
     title=source_title(disc,files)
     # Bank: beat count, directory; each beat has event, actor count, actors, two NUL strings.
     out=bytearray(2+2*len(beats));struct.pack_into('>H',out,0,len(beats))
     for i,b in enumerate(beats):
         if len(out)&1:out.append(0)
-        struct.pack_into('>H',out,2+2*i,len(out));out+=bytes((b['event'],len(b['actors']),b['duration'],b['pan']))
+        struct.pack_into('>H',out,2+2*i,len(out));out+=bytes((b['event'],b['who']<<4|len(b['actors']),b['duration'],b['pan']))
         for gfx,x,y,face,pose in b['actors']:out+=struct.pack('>BBhhH',gfx,face,x,y,pose)
-        out+=b['speaker'].encode('ascii')+b'\0'+b['text'].encode('ascii')+b'\0'
+        out+=b['speaker'].encode('ascii')+b'\0'+b['text'].encode('ascii')+b'\0'+bytes(b.get('way',()))
     chapel=(OUT/'ffoch.bin').read_bytes()
     (OUT/'ffost.bin').write_bytes(struct.pack('>H',len(out)+2)+out+chapel+title);(OUT/'story.json').write_text(json.dumps(beats,indent=2)+'\n')
     return beats
@@ -424,12 +428,22 @@ def main():
         if m[1] in ('MALE','FEMALE'):part=b''
         hdr=hdr.replace(m[0],'#define UI_%s %dUL'%(m[1],len(rebuilt)));rebuilt+=part
     (OUT/'interface.h').write_text(hdr);(OUT/'ffoi.bin').write_bytes(rebuilt);(OUT/'ffti.bin').unlink()
-    # Read immutable byte-only combat tables directly from archive. UnitDef's
-    # sole 16-bit field (birthday) is unused here and serialized as zero.
+    # Read immutable byte-only combat tables directly from archive. UnitDef's sole 16-bit field
+    # (birthday) is unused here: it carries the ENTD record's job level (bytes 8, 9: the job
+    # unlocked and its level), which the job mastery reads (mastery.inc mastery_live), and in the
+    # first byte's top three bits the level - 1 that makes of the unit's own job (fixed_units):
+    # the unlocked job's own, or what that job asks of it.
+    require=bd.at(management_data.REQUIRE,19*10)
+    def job_level(job,unlock,level):
+        own=job-0x4A if 0x4A<=job<0x5E else 0
+        if own==unlock:return max(level,1)
+        need=require[(unlock-1)*10+(own>>1)]>>(0 if own&1 else 4)&15 if unlock else 0
+        return max(need,1)
     tables={}
     ud=bytearray()
     for i,u in enumerate(source):
-        ud+=bytes((u['gfx'],u['job'],u['type'],u['level'],u['brave'],u['faith'],0,0,u['x'],u['z'],u['face'],u['team']))
+        entd=bd.entd(0x183,i);assert entd[10]==u['job'],i
+        ud+=bytes((u['gfx'],u['job'],u['type'],u['level'],u['brave'],u['faith'],entd[8]|job_level(u['job'],entd[8],entd[9]&15)-1<<5,entd[9]&15,u['x'],u['z'],u['face'],u['team']))
         ud+=bytes(v for eq in u['eq'] for v in (eq,255))   # FFT's ids (ffcj: tools/common_tables.py)
         ud+=bytes((unitsets[i],learned[i]))
     assert len(ud)==11*24
@@ -473,7 +487,7 @@ if __name__=='__main__':
     # once common_ui has moved the tile table to its final place (interface.h UI_TILES)
     subprocess.run([sys.executable,HERE/'tools/record_views.py','56','--tiles',OUT/'ffoi.bin'],check=True)
     subprocess.run([sys.executable,HERE/'tools/common_actors.py'],check=True)  # ffca/ffcb/ffcw, shared
-    # its descriptor, without the Move camera table: the opening's data/ffod.bin rule adds it
+    # its descriptor, without the MOVE_SEEN table: the opening's data/ffod.bin rule adds it
     # once the campaign's headers exist (chapter_desc.py --no-move-seen)
     subprocess.run([sys.executable,HERE/'tools/sky_art.py','56','2',str(OUT/'sky_art.bin')],check=True)
     subprocess.run([sys.executable,HERE/'tools/chapter_desc.py','opening','--no-move-seen'],check=True)

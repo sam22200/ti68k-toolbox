@@ -67,7 +67,8 @@ the resident drains it only after the executing image returns. No overlay
 loads another executing overlay. Unit and State/save layouts stay fixed;
 Work adds one halfword. ABI65 rejects old images; context remains360 bytes.
 The module zone stays within the former8640-byte ceiling.
-Equip Change reuses the idle Status planes. The measured drawing peak is293060 cycles (first-frame cache construction),
+Equip Change is drawn as Formation's Eqp. page since 2027-01-01 (`equipment_ui.inc` in its own image, `MOD_EQUIP_UI` 36;
+`UNIT_SHEET.md`); nearly every Gariland recruit has the command, as in the original. It reuses the idle Status planes. The measured drawing peak is293060 cycles (first-frame cache construction),
 steady construction101868; the exercised command-update peak is302986.
 These are bounded UI zones, not tactical whole-frame certification.
 The frame/selected row appears

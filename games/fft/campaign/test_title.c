@@ -78,7 +78,7 @@ int main(void)
     assert(sw_step(0));
     press(K_ENTER);assert(title.screen==TITLE_FILES);
     press(K_UP);assert(title.row==1);
-    press(K_ENTER);assert(title.screen==TITLE_OVERWRITE);press(K_UP);
+    press(K_ENTER);assert(title.screen==TITLE_OVERWRITE);press(K_DOWN);
     assert(!sw_step(K_A));finish(3);
     assert(save_load_from("ffsave2",&back)&&back.unit[0].level==40&&save_raw_current(&back,0));
     assert(save_profile(&back,8)==1&&save_profile(&back,9)==2);
@@ -87,6 +87,18 @@ int main(void)
     assert(prop_date(back.missions.treasure_date,5)==3*32+20);
     assert(save_load_from("ffsave3",&sample)&&sample.unit[0].level==31);
     sw_init(3);assert(!sw_step(K_B)&&!title.result);title_cleanup();
+    // The world map's Load, ffttitle(4): asked first, [SHIFT] back to the map with nothing done.
+    sw_init(4);assert(title.screen==TITLE_FILES&&title.action==1&&title.row==1);
+    press(K_DOWN);press(K_ENTER);assert(title.screen==TITLE_OVERWRITE&&title.answer==1&&!title.result);
+    if(getenv("SHOT_LOAD"))sw_write_png(getenv("SHOT_LOAD"),6);
+    press(K_ENTER);assert(title.screen==TITLE_FILES&&save_load(&back)&&back.unit[0].level==40);
+    press(K_UP);press(K_UP);press(K_ENTER);assert(title.notice==1&&!title.result);press(K_B);press(K_UP);
+    press(K_ENTER);press(K_DOWN);assert(!sw_step(K_ENTER));finish(2);
+    assert(save_load(&back)&&back.unit[0].level==31);
+    sw_init(4);assert(!sw_step(K_B)&&!title.result);title_cleanup();
+    // [ESC] on the title asks too: No first and selected, Yes under it.
+    sw_init(0);press(K_ESC);assert(title.quit==1);press(K_ENTER);assert(!title.quit);
+    press(K_ESC);press(K_B);assert(!title.quit);press(K_ESC);press(K_DOWN);assert(title.quit==2&&!sw_step(K_ENTER)&&!title.result);title_cleanup();
     // An old-format slot is converted into the session on Continue, the slot left as it was.
     reset_files();memcpy(sample.magic,"FSV2",4);sample.unit[0].level=22;
     assert(rt_save("ffsave1",&sample,SAVE_V2_BYTES));sw_init(2);

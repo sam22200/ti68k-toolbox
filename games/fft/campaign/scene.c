@@ -445,7 +445,14 @@ static void caption_layout(void)
 #endif
 }
 static void text_layout(void){if(CAPTION)caption_layout();else opening_layout();}
-static void next_step(void) { st.step++; step_start(); }
+static void placed(void);
+static void next_step(void)
+{
+    st.step++; step_start();
+    // a PLAY lights up whole: its people decoded before its first picture, not one a frame (the
+    // user, 2027-01-01, on the Academy after its titles)
+    if (set && st.open_stage == OPEN_CHAPEL && step_at(st.step)[0] == STEP_PLAY) placed();
+}
 #define DISSOLVE 32                      // open_fade from here: the rows replaced so far
 #define CAPTION_ROWS 72                  // tools/prologue.py's H
 static void transition(void)
@@ -490,8 +497,8 @@ static void advance(void)
         }
         st.open_beat--;                 // another event's: never seen in this one's fade
     }
-    if(turn_step){next_step();if(set&&!st.done)placed();}     // (the turn's last picture stays while it loads)
-    else if(step_at(st.step)[0]==STEP_NARRATE&&!CAPTION)next_step();else transition();
+    // (a turn's last picture stays while the next PLAY loads)
+    if(turn_step||(step_at(st.step)[0]==STEP_NARRATE&&!CAPTION))next_step();else transition();
 }
 
 u8 chapter_completed(void) { return st.done == 1; }
@@ -823,7 +830,6 @@ u8 game_update(void)
     if(blast_step)fire_tick();
     if (input_pressed(K_CATALOG)) { st.open_white ^= 1; W->dialog_key = 0xFFFF; }
     if (input_pressed(DLG_TOP_KEY)) { st.open_top ^= 1; W->dialog_key = 0xFFFF; }
-    if (input_pressed(K_B)) { transition(); return !st.done; }
     if (opening_beat()[2]) {
         if (st.open_clock >= opening_beat()[2]) advance();
         return !st.done && !input_pressed(K_ESC);

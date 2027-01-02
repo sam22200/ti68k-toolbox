@@ -6,6 +6,7 @@
 // (ScenRefs, module.h): the macros below turn the original source's names into those cells.
 // It runs from the view buffer, not the zone, since it calls RESOURCES, PARTY and NATURE there;
 // the core's door (scen_call, fft.c) composes the view and the scene again afterwards.
+#include "campaign/luck.h"
 #define SR (M.scen_refs)
 #undef W
 #undef igfx
@@ -136,6 +137,7 @@ static u8 scen_chapter(u8 c)
 #include "campaign/save.h"
 #include "field_battle.inc"
 #include "unit_extra.inc"
+#include "names_apart.inc"
 // the chapter's guests and objective (objective_bind; the opening's too): 0 when it has none
 static u8 scen_objective(void)
 {
@@ -155,6 +157,7 @@ static u8 scen_party(u8 n)
     u8 manual,road=ROAD_BATTLE!=0,drawn=road||(CD(PARTY)&16);
     if(drawn){mod_call(MOD_PARTY,11,0);if(road)field_draw(defs,who);else party_levels(defs);unit_defs=defs;mod_id=0;}   // (11: the save read)
     manual=(u8)mod_call(MOD_PARTY,13,n);
+    if(CD(PARTY)&2||STAGED)names_apart();
     if(drawn){unit_defs=source;mod_id=0;if(road)field_done(who);}
     if(W->nature_units)mod_call(MOD_NATURE,1,0);
     return scen_objective()?manual:0xFF;
@@ -171,10 +174,12 @@ static u8 scen_party(u8 n)
 #define rand_seed(v) SR->rand_seed(v)
 #define objective_bind() scen_objective()
 #define bn_start(k) mod_call(MOD_PARTY, 7, (k))
+#include "camera_clamp.h"
 static void opening_battle(u8 direct);
 static void map_start(u8 after)                 // the resident's, with the launch called here: a
 {                                               // scen_call from inside this image would copy it
     mod_call(MOD_BEATS, 2, after);              // over itself
+    if (W->f2f_on & 0x80) mod_call(MOD_STAGE, 0, 0);   // map_framing: the sky's fall, who comes in later hidden
     if (st.open_stage == OPEN_BEGIN) opening_battle(0);
 }
 #include "opening/opening_launch.inc"
@@ -203,7 +208,7 @@ static void scen_launch(u16 n)
         // fftseed's first word (ti3ds_ram.py SEED: fluidity and ram-check play the same rolls
         // whatever the packages' sizes do to the clock; absent on a player's calculator)
         const u16 *f = (const u16 *)rt_file("fftseed", RT_NULL);
-        rt_seed = n ? n : f ? *f : SR->rt_ticks();
+        rt_seed = n ? n : f ? *f : (u16)(SR->rt_ticks() + luck_clock());
     }
     rand_seed(rt_seed);
     save_view_find();manual=scen_party((u8)n);  // the party, monsters and objective

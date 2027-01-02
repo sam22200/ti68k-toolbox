@@ -58,6 +58,10 @@ art/content. Existing human parties and deployment remain unchanged.
 
 ## Move-Find Item and saves
 
+What a unit finds, or takes from a chest, is told in the top bar that announces a crystal or a chest: the unit, the
+item and its icon, 64 frames (2.1 s) at least (`loot_bar.inc`, `item_icon.inc`; the user, 2027-01-01: "on n'a pas le
+temps de lire"). A movement ability's own gain (Exp, JP, HP, MP) keeps its one second over the unit.
+
 The common archive exports all128 source maps' four hidden-item records,
 including position, layer, rare/common IDs and the original flags. The current
 chapter aliases are source Gariland22 and opening Orbonne56, verified against

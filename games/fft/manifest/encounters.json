@@ -13,8 +13,7 @@
    "watch": 1,
    "view": 2,
    "script": [
-    {"when": "before", "event": 16, "messages": [0, 1, 2, 3], "look": 1},
-    {"when": "before", "event": 16, "messages": [4], "choice": 5, "answers": ["Destroy the Death Corps", "Save him first"], "look": 0},
+    {"when": "before", "event": 16, "messages": [0, 1, 2, 3, 4], "speakers": {"0": "Thief 1", "1": "Thief 2", "2": "Thief 1", "3": "Thief 2"}, "choice": 5, "answers": ["Destroy the Death Corps", "Save him first"], "look": 1},
     {"when": "before", "event": 17, "messages": [6, 7, 8, 9], "answer": 0, "look": 8},
     {"when": "before", "event": 18, "messages": [10], "answer": 1, "look": 8},
     {"when": "during", "event": 19, "messages": [11], "watched": "up", "look": 1},
@@ -52,7 +51,8 @@
    "watch": 0,
    "view": 3,
    "script": [
-    {"when": "before", "event": 34, "messages": [9, 10, 11, 12, 13], "look": 0},
+    {"when": "before", "event": 34, "messages": [9, 10, 11, 12], "look": 0},
+    {"when": "before", "event": 34, "messages": [13], "look": 0},
     {"when": "during", "event": 35, "messages": [14, 15, 16], "who": {"Delita": 0, "Algus": 1}, "split": true, "look": 0}
    ]
   },
@@ -86,7 +86,7 @@
    "placed": {"0": [1, 4, 3], "1": [7, 9, 0]},
    "view": 1,
    "script": [
-    {"when": "before", "event": 40, "messages": [0, 1, 2, 3, 4, 5], "view": 2, "look": 2},
+    {"when": "before", "event": 40, "messages": [0, 1, 2, 3, 4, 5], "look": 2},
     {"when": "before", "event": 40, "messages": [6], "look": 8},
     {"when": "after", "event": 41, "messages": [7], "look": 8}
    ]
@@ -105,7 +105,7 @@
    "view": 0,
    "script": [
     {"when": "before", "event": 47, "messages": [0, 1, 2, 3, 4], "look": 2},
-    {"when": "before", "event": 47, "messages": [5], "view": 2, "look": 1},
+    {"when": "before", "event": 47, "messages": [5], "look": 1},
     {"when": "during", "event": 48, "messages": [6, 7, 8, 9, 10, 11, 12], "turn": 2, "hp": 75, "who": {"Algus": 1, "Miluda": 2}, "split": true, "look": 2},
     {"when": "during", "event": 49, "messages": [13], "turn": 0, "next": true, "look": 0},
     {"when": "after", "event": 50, "messages": [14], "look": 8}

@@ -19,20 +19,6 @@ static void move_cursor(s16 du, s16 dv)
     }
 }
 
-// a step (du, dv) in the view as a facing (world +x, -x, +z, -z), and back
-static u8 face_of(s16 du, s16 dv)
-{
-    // Cardinal unit steps only (the four Wait keys). Jacobian of core_grid_world;
-    // independent of map dimensions, with the source-camera swap kept below.
-    static const u8 face[16]={0,1,2,3, 3,2,0,1, 1,0,3,2, 2,3,1,0};
-    u8 direction;
-#ifdef FFT_SOURCE_CAMERA
-    s16 swap=du;du=dv;dv=swap;
-#endif
-    direction=du>0?0:du<0?1:dv>0?2:3;
-    return face[((u16)st.rot<<2)+direction];
-}
-
 static void to_menu(void){st.mode=M_MENU;cursor_place(UNIT_CELL(&st.unit[st.act]));}
 
 static void auto_control(u8 choice)

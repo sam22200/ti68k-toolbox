@@ -31,7 +31,7 @@ from pathlib import Path
 import ti3ds_fft as t3
 from ti3ds_states import to_ramza_menu
 
-KEYS = ('SHIFT', 'ENTER', 'ALPHA', 'ENTER')   # ti3ds_ram.py's cycle: skip, place, confirm, results
+KEYS = ('SHIFT', 'UP', 'ENTER', 'ALPHA', 'ENTER')   # ti3ds_ram.py's cycle: skip, place, confirm, results
 RAM = 256 * 1024
 HANDLES = 0x7FCE                                 # AMS: the handle table's pointer
 ARCHIVED = 0x0200

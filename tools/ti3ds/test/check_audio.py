@@ -123,19 +123,21 @@ def story():
             won = False
         elif not won and emu.read('open_stage') == 0 and emu.read('banner') and not emu.read('end'):
             emu.frames(120); emu.post('/state/save?name=fight'); poke('end', 1); won = True
-        emu.keys(ti3ds_story.KEYS[i % 4], gap=30); listen()
+        # no skip before Orbonne's scene has its tune
+        emu.keys(ti3ds_story.KEYS[i % len(ti3ds_story.KEYS)] if tunes[-1:] != ['music 34'] else 'ENTER', gap=30); listen()
         if tunes[-1:] == ['music 27']:
             break
     # Orbonne's scene, its battle map's, its battle; the Academy; save, deployment; Gariland, its victory; the map
     check('every tune from the title to the map', tunes, [f'music {n}' for n in (100, 34, 51, 52, 12, 53, 41, 42, 3, 43, 27)])
     check('the dialogues type', [f'{dialogue > 30}'], ['True'])
     check('no page sound in any of them', [f"{noises.count('sfx 45')}"], ['0'])
-    emu.frames(400)
+    emu.frames(900)                                             # Mandalia's road, then Igros's, each with its place
     for _ in range(10):                                         # the finished chapter's panel, once the map has loaded
         emu.keys('SHIFT', gap=60)
         if listen():
             break
-    check('a path opens, once', [f"{noises.count('sfx 118')}"], ['1'])
+    listen()
+    check('two roads, two places', [n for n in noises if n in ('sfx 118', 'sfx 119')], ['sfx 118', 'sfx 119'] * 2)
     for name, keys, want in (('a town', 'ENTER', ['sfx 1']), ('its store', 'ENTER', ['sfx 1', 'fade 16', 'music 28']),
                              ('the store left', 'SHIFT', ['sfx 2', 'fade 16', 'music 27']), ('the town left', 'SHIFT', ['sfx 2']),
                              ('the map\'s menu', 'DIAMOND', ['sfx 1']), ('its next entry', 'DOWN', ['sfx 3'])):
@@ -168,7 +170,7 @@ def story():
         elif not won and emu.read('open_stage') == 0 and emu.read('banner') and not emu.read('end'):
             emu.frames(120); poke('end', 1); won = True
         # no skip from the victory on, until the scene's tune: on its first frame it has none yet
-        emu.keys(ti3ds_story.KEYS[i % 4] if tunes[-1:] != ['music 43'] else 'ENTER', gap=30); listen()
+        emu.keys(ti3ds_story.KEYS[i % len(ti3ds_story.KEYS)] if tunes[-1:] != ['music 43'] else 'ENTER', gap=30); listen()
         if tunes[-1:] == ['music 27']:
             break
     check('its tunes, from the deployment back to the map', tunes, [f'music {n}' for n in (73, 27, 42, 6, 43, 40, 27)])
@@ -200,7 +202,7 @@ def story():
             won = False
         elif not won and emu.read('open_stage') == 0 and emu.read('banner') and not emu.read('end'):
             emu.frames(120); poke('end', 1); won = True
-        emu.keys(ti3ds_story.KEYS[i % 4], gap=30); listen()
+        emu.keys(ti3ds_story.KEYS[i % len(ti3ds_story.KEYS)], gap=30); listen()
         if tunes[-1:] == ['music 27']:
             break
     emu.frames(400); listen()
@@ -233,13 +235,15 @@ def story():
                 over |= won and band == 18; won = False
             elif not won and emu.read('open_stage') == 0 and emu.read('banner') and not emu.read('end'):
                 emu.frames(120); poke('end', 1); won = True
-            emu.keys(ti3ds_story.KEYS[i % 4] if not over and tunes[-1:] not in (['music 59'], ['music 57'], ['music 63'], ['music 68'], ['music 54'], ['music 6'], ['music 79']) and not (band == 22 and tunes[-1:] == ['music 43']) else 'ENTER', gap=30); listen()
+            emu.keys(ti3ds_story.KEYS[i % len(ti3ds_story.KEYS)] if not over and tunes[-1:] not in (['music 59'], ['music 57'], ['music 63'], ['music 68'], ['music 54'], ['music 6'], ['music 79']) and not (band == 22 and tunes[-1:] == ['music 43']) else 'ENTER', gap=30); listen()
             if tunes[-1:] in (['music 57'], ['music 76']) and not hut:
                 hut = len(noises)
             if tunes[-1:] == ['music 27']:
                 break
-        if tunes[-6:-2] == ['music 7', 'music 43'] * 2:           # won by hand before Delita's first turn: its lines come after
-            del tunes[-6:-4]
+        for k in range(len(tunes) - 3):                           # won by hand before a first turn's lines: they come after, then the victory again
+            if tunes[k + 1] == 'music 43' and tunes[k:k + 2] == tunes[k + 2:k + 4]:
+                del tunes[k:k + 2]
+                break
         check('its tunes', tunes[-len(want):], want)
         if band == 22:
             check('the shot in the snow: the order, the bolt, the fall', [e for e in noises if e in ('sfx 76', 'sfx 59', 'sfx 125', 'sfx 120')][:4],
@@ -256,7 +260,8 @@ def story():
                                                ('the reed flute at Mandalia', ti3ds_ram.MANDALIA, 1048576, ['music 61'])]}.get(band, ()):
             after, place_after = {17: (18, ti3ds_ram.FORT), 18: (20, ti3ds_ram.LENALIA)}[band]
             for _ in range(8):                                      # a random battle met on the way is won, the way taken again
-                emu.frames(400); listen(); del tunes[:]
+                emu.frames(800); emu.keys('SHIFT', gap=30)                # (the map in, then the roads it unveils, all at once)
+                listen(); del tunes[:]
                 for key, n in ti3ds_ram.HAND[ti3ds_story.variable(emu, 'ffsave')[ti3ds_story.LOC], spot]:
                     emu.post(f'/hold?key={key}&down=1'); emu.frames(n); emu.post(f'/hold?key={key}&down=0'); emu.frames(4)
                 emu.frames(60); emu.keys('ENTER', gap=30); won = False
@@ -265,7 +270,7 @@ def story():
                     if not won and emu.find_state() is not None and emu.read('open_stage') == 0 and emu.read('banner'):
                         emu.frames(120); poke('end', 1); won = True
                     if 'music 42' in tunes:
-                        emu.keys(ti3ds_story.KEYS[i % 4], gap=30)
+                        emu.keys(ti3ds_story.KEYS[i % len(ti3ds_story.KEYS)], gap=30)
                     elif tunes:
                         emu.keys('ENTER', gap=80)
                     else:
@@ -293,9 +298,8 @@ try:
     emu.post('/state/save?name=menu'); heard()
     emu.post('/state/load?name=menu'); emu.frames(60)
     check('a state loaded: no phantom sound, the same tune goes on', heard(), [])
-    # (here [Move] also turns the view: the reach reads better from the next one)
-    for keys, want in (('DOWN', ['sfx 3']), ('UP', ['sfx 3']), ('ENTER', ['sfx 1', 'sfx 12', 'off 12', 'sfx 13']), ('ESC', ['sfx 2'])):
-        emu.keys(keys, gap=150)                  # the view turned by [Move] ends first
+    for keys, want in (('DOWN', ['sfx 3']), ('UP', ['sfx 3']), ('ENTER', ['sfx 1']), ('ESC', ['sfx 2'])):
+        emu.keys(keys, gap=150)
         check(f'the turn menu, [{keys}]', heard(), want)
     back()
     emu.keys('ESC', gap=60); heard()
@@ -327,7 +331,10 @@ try:
     kept = emu.get(f"/fs/bug-reports/{r['report_id']}/report.json")['journal']
     check('a bug report ends with it', [kept[-1].split('s  ', 1)[1]], [hurt])
     for end, want in ((1, ['fade 120']), (2, ['fade 90', 'music 50'])):
-        back(); poke('end', end); emu.frames(1)
+        for w in (20, 21):                       # on one frame in two the battle has already gone on to its last lines
+            back(wait=w); poke('end', end); emu.frames(1)
+            if emu.read('end') == end:
+                break
         got = [e for e in heard() if not e.startswith('env')]   # the opening lines' ambience may still be fading
         check(['', 'victory at Orbonne: no tune', 'defeat: Game Over\'s tune'][end], got, want)
     # a real blow: the AI plays both sides until a unit attacks, then hit, crit... are written in State

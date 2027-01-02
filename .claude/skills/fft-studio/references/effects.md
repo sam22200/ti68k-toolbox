@@ -21,10 +21,27 @@ one at the limits).
   `CORE_ONLY` effect from the pool on a map whose stretches are too small (the sun needs
   9), and `fxpick.pick(cores=)` caps the cores of a set. Details: `SURFACE_FX.md`
   "Wide water: the cores".
-- **Mirrors** 29, 29b, 29c (`effects.MIRRORS`, `mirrored()`): choosing one bakes the shore's
-  reflection into the views (`look.water_mirror` in `build.planes`; `build.MIRROR` forces it
-  for a preview); the battle only ripples it. 29c is a core (2x2 water rows only). `fxprev`
-  films a mirrored route of its own (`ti-miroir`, key suffix `-miroir`).
+- **Baked pattern** (decision `water_pattern`, `effects.PATTERNS`; the user, 2027-01-01: "un nouveau
+  menu motif cuit"): what is painted in the water of the views, one per map, always there, 0 cycle:
+  none, mirror, mirror-light, mirror-dark (white shores one grey darker; dropped), pebbles, depth, depth-pebbles. It is apart
+  from the animated effects, which play over it and are not cancelled by it; `effects.NEEDS` says which
+  ones need one (29, 29b, 29c: a mirror; 11, 32: pebbles) and `suits` keeps the others out of the pool.
+  A record without the decision has the one its `fx_water` carried (`pattern_of`). Keep it discreet: a
+  loud pattern spoils the effects over it. **The reflection has two versions, for
+  good (the user, 2027-01-01: "ça se jouera toujours entre 488 et 492"): `mirror` (GIF 488: dark grey
+  shores on a light/dark checker, black ones dark grey) and `mirror-light` (GIF 492: dark grey shores light
+  grey, black ones on the checker, so no dark patch low in the water). Show both on each new wet map,
+  rippling, and let the user pick; never the dark one again ("ça fait eau croupie").** The rest of
+  the taste: with the glints or 29c over it; pebbles in marshes and special places only (pretty under
+  scales, 11); depth alone is weak; scales (1) repaint the water and hide any other pattern; no mirror
+  where there is no 2x2 water (Gariland keeps plain water: 29c never ripples on canals). Orbonne (56): mirror-light (the user, GIF 496), no pebbles. Both clients list it as
+  « Motif cuit » (web: the first section of Effets; 3DS: the tab « Motif », outbox type `pattern`; the
+  baked-only entries 2, 8, 30 left the Eau list, `effects.BAKED`). On a user's choice `effects.paired`
+  keeps both sides true: an effect that needs a pattern bakes it, a pattern takes off the effects that
+  do not play over it (`mapstudio.decide`; Claude's proposals change one key only). `fxprev` films a route
+  of its own when an effect needs another pattern than the map's (`ti-<pattern>`, `build.PATTERN`).
+- **Mirrors** 29, 29b, 29c (`effects.MIRRORS`): they ripple the shore's
+  reflection baked in the views, and need it. 29c is a core (2x2 water rows only).
 - **Eau** (`fx_water`, effect ids) and **Météo** (`fx_weather`, `{id, zone}` with zone
   all / low / high, or `{id, tiles}` for chimney smoke): the terrain effects are weather,
   and they are placed in a zone, not spread everywhere. The Météo menu also holds the

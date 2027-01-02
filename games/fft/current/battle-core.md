@@ -31,7 +31,7 @@ RAM, archive and resident-program budgets belong to the campaign domain ([campai
   replays check the modules.
 - `MOD_ABI` **103** (`module.h`, 2026-12-31); `MOD_SIG` hashes the State/Work/ModCtx/Save/BattleBag sizes, and
   a bank built for another ABI is refused before it runs. Changing any of those sizes, or a layout at the same size, bumps the ABI.
-- 34 module ids (`fft.h`, `MOD_COUNT` 35): TURN 1, SCREENS 2, BEATS 3, SAVE 4, FORMULA 5,
+- 37 module ids (`fft.h`, `MOD_COUNT` 37, the numbers there; STAGE 35 and EQUIP_UI 36 came last): TURN 1, SCREENS 2, BEATS 3, SAVE 4, FORMULA 5,
   AREA_UI 6, RESULTS 7, ORDER 8, ACTION 9, COMMAND 10, RESPONSE 11, TARGETS 12, AREA_AI 13,
   AI_SETUP 14, SCENARIO 15, PARTY 16, PERFORMANCE 17, MOVEMENT 18, EQUIPMENT 19, COMBAT 20,
   NATURE 21, WEAPON 22, STATUS 23, PLANNER 24, AI_PREP 25, RESOURCES 26, COMPANION 27,

@@ -1363,7 +1363,7 @@ and packed cores have the archive attribute; do not move all of them into RAM.
 Retail art, text, binary data and captures remain generated/ignored.
 
 On the calculator, send that group and run **`fftstory()`**. ENTER/2nd advances
-dialogue; SHIFT skips the current Orbonne section; CATALOG inverts its dialogue
+dialogue; SHIFT or ESC asks "Skip scene?"; CATALOG inverts its dialogue
 window. During battle, CATALOG selects **Move: dots / full tiles / contour**
 (default dots, kept in the save); ENTER steps it and ESC/CATALOG closes settings. Ordinary Gariland controls apply after the Academy. In scenario scenes,
 ESC asks Skip scene? with No selected; No/ESC resumes, Yes skips to the normal
@@ -1481,7 +1481,7 @@ rebuilt, because they were mostly white and wasted rows.
 - **Learn** opens the job table (Job, Lv, the JP the job can spend, the JP its next level
   needs, or Master; their headings **Lv / JP / Next** ride on a black plate on the list's
   first row, so they cost no line), then that job's abilities with their costs, under the
-  source's four tabs (**Act. React. Supp. Move**, [F2]/[F4] turn them; the source draws
+  source's four tabs (**Act. React. Supp. Move**, left/right or [F2]/[F4] turn them; the source draws
   icons, the user chose names at this size, 2026-12-06). An ability its job's JP cannot pay
   yet is grey. [MODE] opens the ability's own description -- name, kind, JP and FFT's own
   text -- and over a job, FFT's own description of it. **JP rides on a floating black

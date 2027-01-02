@@ -22,7 +22,7 @@ GK_AIM, NEED = 9, {3: 20, 9: 23, 10: 50, 11: 61, 12: 50}      # fft.c: GK_*, mon
 # ability (None: the plain Attack), the weapon's range in tiles (0: bare hands)
 CASES = [(None, 1), (None, 0), (None, 4), (None, 5), (None, 8), (None, 3), (138, 1), (169, 1), (102, 0), (148, 1),
          (108, 1), (150, 1), (116, 1), (86, 3), (146, 1), (153, 1), (181, 1), (1, 1), (368, 1),
-         (17, 1), (63, 1), (75, 1), (234, 1)]
+         (17, 1), (63, 1), (75, 1), (234, 1), (147, 1)]
 
 
 def kind(ability, reach, table):

@@ -31,7 +31,7 @@ static void trials(void)
  const u16 ids[4]={488,506,507,498};u8 kind,rot,i;u16 c;Unit *u;u32 seed;
  equal(W!=0,1);if(!W)return;
  for(kind=0;kind<4;kind++)for(rot=0;rot<4;rot++){
-  game_scenario(61);st.act=st.sel=U_RAMZA;st.ai=AI_OFF;st.banner=0;st.mode=M_TARGET;st.rot=rot;st.want=st.prot=255;
+  game_scenario(61);st.act=st.sel=U_RAMZA;st.ai=AI_OFF;st.banner=0;st.mode=M_TARGET;st.rot=rot;st.want=255;
   st.tick=0;rt_frame=200;u=&st.unit[U_RAMZA];st.movement[U_RAMZA]=(u8)(ids[kind]-485);
 #ifdef FFT_MODULES
   mod_call(MOD_PARTY,255,0);mod_context(MOD_PARTY)->stats_unit=u;mod_call(MOD_PARTY,9,0);

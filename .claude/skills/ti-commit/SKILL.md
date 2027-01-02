@@ -161,6 +161,9 @@ Example: `feat(runtime): add TileMap engine to the TI backend`
    merged branches on origin; a red batch is bisected to the first branch that turns it red,
    the green prefix is pushed, the rest stays queued. Do not push after `submit`: a branch
    that moves is refused (its card covered the submitted commit); fix, push, card, submit again.
+   **A red: read the step's own log**, in the keeper's tree: `~/workspace/.fft-gate/tree/games/fft/campaign/x/ship-gate/*.log`
+   (grep `make\[1\]: \*\*\*`); the batch's log is cut short. A check that is green in the branch's worktree and red there
+   points at what git does not carry: on 2027-01-01 the keeper's tree used the main checkout's older `tools/bin/ti-cycles`.
    The gate's lane comes from the batch's diff (`games/fft/tools/gate_classify.py`; unsure = full):
    - **light** (seconds): only docs (Markdown), the Studios' web clients and servers
      (`games/fft/studio/web/`, `hub items server sprite_server sceneserver fxserver tds

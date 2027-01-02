@@ -30,7 +30,7 @@
   },
   "games/fft/campaign/data/bar-source.json": {
    "bytes": 5303,
-   "sha256": "9fecc9e702b31ac77d26332f115b9ee10e24285c8dc2ae6d409f9dd8946b571a"
+   "sha256": "e482c8d394f17900f801093102a6e005663a571afe66ed3ad7ea673351537f88"
   },
   "games/fft/campaign/data/battle.h": {
    "bytes": 4079,
@@ -45,12 +45,12 @@
    "sha256": "395b46daaf2151dd36eaa2b2d910d5ead4701a062df7238366fd48050f0b1cc8"
   },
   "games/fft/campaign/data/ff1d.89y": {
-   "bytes": 5368,
-   "sha256": "a2b35072245e114483496acffd1aa4b59d1bf1fc341f7d6fc9de47d209d06055"
+   "bytes": 5356,
+   "sha256": "414efb9197bc2dccf5b8696337080f4c3981f47b43e5527f49c5fd41949c372b"
   },
   "games/fft/campaign/data/ff1d.bin": {
-   "bytes": 5272,
-   "sha256": "21a574191591cd3e6a443ed709a505cdbf505c29f7014727c8df41bd6f4092ee"
+   "bytes": 5260,
+   "sha256": "4d4df81992876b9612ad76033ab8c8982a145fa97ccae101860d27f58b4cdd14"
   },
   "games/fft/campaign/data/ff1i.89y": {
    "bytes": 3852,
@@ -101,12 +101,12 @@
    "sha256": "395b46daaf2151dd36eaa2b2d910d5ead4701a062df7238366fd48050f0b1cc8"
   },
   "games/fft/campaign/data/ff4d.89y": {
-   "bytes": 8272,
-   "sha256": "1c8e9a6fb98e3b6c6dcf9fd5d71cba4a19ee5e5756b81957d57dfd3d1b7c73d8"
+   "bytes": 8250,
+   "sha256": "1f1e15ba345d178953973511089de05076da0436b05722d5f4b247887fad82e6"
   },
   "games/fft/campaign/data/ff4d.bin": {
-   "bytes": 8176,
-   "sha256": "40a1962905e787e394d3da0c6c87fe4d79e96209123813c16424baf1c3bcbc59"
+   "bytes": 8154,
+   "sha256": "4f0942b896df375e0ba95be8893dea1678310330499e304c64a637ad6fc0febb"
   },
   "games/fft/campaign/data/ff4i.89y": {
    "bytes": 4032,
@@ -157,12 +157,12 @@
    "sha256": "395b46daaf2151dd36eaa2b2d910d5ead4701a062df7238366fd48050f0b1cc8"
   },
   "games/fft/campaign/data/ff5d.89y": {
-   "bytes": 6634,
-   "sha256": "2e4b548f1066ff903103ef85c4f98656ec3bf153cf34be8c4061168da8556561"
+   "bytes": 6636,
+   "sha256": "c83d0c78c58408d9386ac4487997254b289886da2e918c66edd0966a69f9f4bb"
   },
   "games/fft/campaign/data/ff5d.bin": {
-   "bytes": 6538,
-   "sha256": "0162dc673d319e6976aab0fb95d02c7af8425e29b9adacf67c03f9fb6995c2c4"
+   "bytes": 6540,
+   "sha256": "a1b0c051b39c4ffba7b4cddbf39c272a253fb899a7d1e8482595d550bc96ac0c"
   },
   "games/fft/campaign/data/ff5i.89y": {
    "bytes": 4368,
@@ -217,20 +217,20 @@
    "sha256": "b80008dff0d6ae8094408d2182b4e5df3a4533da9be71c8fce012799a39bc46a"
   },
   "games/fft/campaign/data/ffca.89y": {
-   "bytes": 65011,
-   "sha256": "ab7f0d0f8210da4ff52bfcbb38b9668cab80326fc278ae0dbae20f7faffe73ed"
+   "bytes": 64998,
+   "sha256": "e6f71f76da910a736ede5c5547f3d1c3bc2f80d7ffc637eb48b6f1f323ad8c91"
   },
   "games/fft/campaign/data/ffca.bin": {
-   "bytes": 64915,
-   "sha256": "3b7f5e769cab1a1b5133cae1c427355222785aa29fa63f1d4fdb03477ef163bd"
+   "bytes": 64902,
+   "sha256": "dd916c1a5f02578c720524d4e825508355e44b3008c3eb330d0db71f6e022661"
   },
   "games/fft/campaign/data/ffcb.89y": {
-   "bytes": 65088,
-   "sha256": "133a6ede651b8db89487968b1f3432fff5fa145f4348a9aba3f700910ad58092"
+   "bytes": 65024,
+   "sha256": "dc287a2bf62fd09e3a966cb360f5f366709e291628c035053ef314c8ccc20775"
   },
   "games/fft/campaign/data/ffcb.bin": {
-   "bytes": 64992,
-   "sha256": "14886e5673216f2a713fe0d19902919030d819266029e78c45112c893e3be635"
+   "bytes": 64928,
+   "sha256": "05e84cfc36dc44d2a38f82a102eb1cdd28b5e9be92250b17274adf65a192d1ff"
   },
   "games/fft/campaign/data/ffcj.89y": {
    "bytes": 51947,
@@ -241,12 +241,12 @@
    "sha256": "748a6dbbfbca223167f101145a9b8379d7de19e2cc2cf6019b8d56c863f230f4"
   },
   "games/fft/campaign/data/ffcp.89y": {
-   "bytes": 25311,
-   "sha256": "672da5ee79eb38cf18429e0650e40d51e295d42d94ac152844c5eeebe16894a5"
+   "bytes": 25377,
+   "sha256": "e48cfadd5301b2b60dce723265d536a07074994b4fef091ac1d1327ebda8a5e2"
   },
   "games/fft/campaign/data/ffcp.bin": {
-   "bytes": 25215,
-   "sha256": "76aa1672c8503e3a888e6d8e7f67104d91c2e37c4e7eef7fe416b83029ea1f73"
+   "bytes": 25281,
+   "sha256": "2af399e84d245a6231fa0c61d46cab2ed87756a2c8d11165ae9fb4711fd76fe8"
   },
   "games/fft/campaign/data/ffcu.89y": {
    "bytes": 8012,
@@ -273,12 +273,12 @@
    "sha256": "395b46daaf2151dd36eaa2b2d910d5ead4701a062df7238366fd48050f0b1cc8"
   },
   "games/fft/campaign/data/ffdd.89y": {
-   "bytes": 5994,
-   "sha256": "5d85e690c83b23299f62c97f2e73c6626016819d2b4ba192f02f8e666f9c287d"
+   "bytes": 5982,
+   "sha256": "f0c45b320f2fe4db26a03c4914c58db05cf3000b7cb4a0b49304b015d7688c21"
   },
   "games/fft/campaign/data/ffdd.bin": {
-   "bytes": 5898,
-   "sha256": "b4de84147bace63b3ec200271b2edfa7b7d115c34d60db59e0564a35a17827f4"
+   "bytes": 5886,
+   "sha256": "156a215e5e512d526ff82468ecee63fa424939cc2840f43eb64445accbd5786b"
   },
   "games/fft/campaign/data/ffdi.89y": {
    "bytes": 4476,
@@ -433,12 +433,12 @@
    "sha256": "395b46daaf2151dd36eaa2b2d910d5ead4701a062df7238366fd48050f0b1cc8"
   },
   "games/fft/campaign/data/ffed.89y": {
-   "bytes": 8284,
-   "sha256": "9990a2480699501e4abc84f2cae79b62df32e5ec47e478ce5e6d0709dff2a87f"
+   "bytes": 8272,
+   "sha256": "74f118643d6b9e50dc596956552608f7e67a0efd46b2bf7eb4440c5794de2553"
   },
   "games/fft/campaign/data/ffed.bin": {
-   "bytes": 8188,
-   "sha256": "9988dc4cf09cf85a35ae69079539ad1124408703e74f71de3236369e88375202"
+   "bytes": 8176,
+   "sha256": "446e2e7b18bee67cca182bb4728648dca92894ca514b8ddc23d8eb4a7baff4ec"
   },
   "games/fft/campaign/data/ffeg.89y": {
    "bytes": 736,
@@ -501,12 +501,12 @@
    "sha256": "7e79065160acb4dcb0adc6604e2e33a38c04b9a8b45b1e03d770b7501a8df149"
   },
   "games/fft/campaign/data/ffflow.89y": {
-   "bytes": 24092,
-   "sha256": "38fbdf224f07b211b48feaa3f5ae53c725150c6757101f317aece9ffe79e7071"
+   "bytes": 25334,
+   "sha256": "dda322ed1df052ae4ae1f297e3657bafe368105a4747c772da0847fb35c48d2b"
   },
   "games/fft/campaign/data/ffflow.bin": {
-   "bytes": 23996,
-   "sha256": "a981f8097e42cfa82821b5de20067eaf45605c2d224fef889d650add780da416"
+   "bytes": 25238,
+   "sha256": "cbfd764a20737a63fa0eea3abf6bee39a7d9c31c29b2eeef6ad739e883c613bc"
   },
   "games/fft/campaign/data/ffga.89y": {
    "bytes": 6838,
@@ -517,12 +517,12 @@
    "sha256": "395b46daaf2151dd36eaa2b2d910d5ead4701a062df7238366fd48050f0b1cc8"
   },
   "games/fft/campaign/data/ffgd.89y": {
-   "bytes": 4880,
-   "sha256": "482d672a32cd5124dcd2a931623c770608912fdeaf5e00cbdf004706a1d461e5"
+   "bytes": 4868,
+   "sha256": "88254c98f268e97b044421578667f528ced1430d0103fc0790b3b550cda37615"
   },
   "games/fft/campaign/data/ffgd.bin": {
-   "bytes": 4784,
-   "sha256": "8d0d387edbcb17ff88fa0450980fc32dde2b464a4111783d304b9ca891be51c0"
+   "bytes": 4772,
+   "sha256": "b7f1b1709d32da29929e81fd619ac6376cc8bd4974a4710c9777acd272300f10"
   },
   "games/fft/campaign/data/ffgi.89y": {
    "bytes": 2448,
@@ -541,12 +541,12 @@
    "sha256": "39fa3cee7c05f5975b6f9aa2b08a346c23208bd3a88182551efffb195b56614c"
   },
   "games/fft/campaign/data/ffgv0.89y": {
-   "bytes": 21400,
-   "sha256": "f9c5d7561c6785c03aed87921373f2abc9d3d0501a37132cad3de009036c8745"
+   "bytes": 21448,
+   "sha256": "2bd94ac087fe50a0b384a85368b6711c33b54136b517a3f57868ae3779cff2dc"
   },
   "games/fft/campaign/data/ffgv0.bin": {
-   "bytes": 21304,
-   "sha256": "e9c92f4ba44b19ad72cd91bd894670e167b340dada0fee31d9cd846608b10387"
+   "bytes": 21352,
+   "sha256": "d27c2a337722f61d2b15bf1fbe64c7d227a7573e74432fc487749baf2cfd5c15"
   },
   "games/fft/campaign/data/ffgv1.89y": {
    "bytes": 8878,
@@ -581,12 +581,12 @@
    "sha256": "395b46daaf2151dd36eaa2b2d910d5ead4701a062df7238366fd48050f0b1cc8"
   },
   "games/fft/campaign/data/ffhd.89y": {
-   "bytes": 6784,
-   "sha256": "aeae26691f6b0a470402c1d0249fa6b333f360a5b3b6d1ee9828c307cc70e278"
+   "bytes": 6754,
+   "sha256": "ac9c7cd3687d783a9dd2f317dac2dfba631f9431c8aedaa064a3dc8259cc6bd1"
   },
   "games/fft/campaign/data/ffhd.bin": {
-   "bytes": 6688,
-   "sha256": "f6283fa7c9871e4eadc812d46aa410e19a9fb0a1b30663c1ccb026c6dfd76464"
+   "bytes": 6658,
+   "sha256": "3af1e36c43b98c3098f986227da6bb8360cba1db13c8b0e96f2c45eb76dae092"
   },
   "games/fft/campaign/data/ffhi.89y": {
    "bytes": 3960,
@@ -613,12 +613,12 @@
    "sha256": "91f0d55218e945b1b280dd1f8208239592cef8ba955fa54e1c4b456d79195518"
   },
   "games/fft/campaign/data/ffid.89y": {
-   "bytes": 53684,
-   "sha256": "820ef2fbdeb6622572d6fbf64215f6e8493b18cf21faaef3ddbf51e0ec905856"
+   "bytes": 59901,
+   "sha256": "da21e8d30fa76bcff694419fcce25b7c38712866173973514cf328eb8f0dc839"
   },
   "games/fft/campaign/data/ffid.bin": {
-   "bytes": 53588,
-   "sha256": "c71cfed00a80594917c762f256b4b0b61010ee91ef0300258697fa7e97833987"
+   "bytes": 59805,
+   "sha256": "8cae05671ca264d587925b8891843914d161417d5539f539890a11dbd77d2898"
   },
   "games/fft/campaign/data/ffja.89y": {
    "bytes": 6838,
@@ -629,12 +629,12 @@
    "sha256": "395b46daaf2151dd36eaa2b2d910d5ead4701a062df7238366fd48050f0b1cc8"
   },
   "games/fft/campaign/data/ffjd.89y": {
-   "bytes": 6130,
-   "sha256": "d4d69fe9376a7e7274e6c17bcbd6b4ad4b90392640a00fb6de417cd5408188e5"
+   "bytes": 6118,
+   "sha256": "1b2d0145e6acf40255848ae65931a356ae0287dd1d4f374d7a56f942d0cbe44e"
   },
   "games/fft/campaign/data/ffjd.bin": {
-   "bytes": 6034,
-   "sha256": "fe05b34c9c36e4b8cab4afe165507776e4f6ad4dc5a932ccaf386ccbb4b16498"
+   "bytes": 6022,
+   "sha256": "fa6d8d2fc262763ba990ec6124fc9d315f90a00da413c1525ce9b7ed79ddb7dc"
   },
   "games/fft/campaign/data/ffji.89y": {
    "bytes": 4608,
@@ -685,12 +685,12 @@
    "sha256": "395b46daaf2151dd36eaa2b2d910d5ead4701a062df7238366fd48050f0b1cc8"
   },
   "games/fft/campaign/data/ffkd.89y": {
-   "bytes": 7762,
-   "sha256": "076e55bb97cc1a2338af508fe245c76d770deab7036eaf1dd582c69ecbccb38b"
+   "bytes": 7732,
+   "sha256": "2436252112b2af5d066cb612cf4734941c34c034b33264632e4fcb0c9f18696d"
   },
   "games/fft/campaign/data/ffkd.bin": {
-   "bytes": 7666,
-   "sha256": "d4ac2329fb57519f16348570746f6196f007acca83089d63fcd5d52312cd029f"
+   "bytes": 7636,
+   "sha256": "de6d1900745667d42a3d474d188842f0873fd535f2556d8c24a2dd739248df80"
   },
   "games/fft/campaign/data/ffki.89y": {
    "bytes": 4032,
@@ -741,12 +741,12 @@
    "sha256": "395b46daaf2151dd36eaa2b2d910d5ead4701a062df7238366fd48050f0b1cc8"
   },
   "games/fft/campaign/data/ffld.89y": {
-   "bytes": 6016,
-   "sha256": "f415a44c949f554aa795d98684c725d1a04bdc43890c13785472e01df9b86c4f"
+   "bytes": 5998,
+   "sha256": "47259ccb4f42c7508e64aa5dc91f53e0c348b8510c45c37e8929dffcb47fc515"
   },
   "games/fft/campaign/data/ffld.bin": {
-   "bytes": 5920,
-   "sha256": "8379d61c4a5dc9ef55417a53d10f26ceb3e94dd5accccfec13b839983c6482bb"
+   "bytes": 5902,
+   "sha256": "1e4145791c3629b2d0c3e6716d184f67d49d6b55c696931771a571e5cb585318"
   },
   "games/fft/campaign/data/ffli.89y": {
    "bytes": 4368,
@@ -758,11 +758,11 @@
   },
   "games/fft/campaign/data/ffload.89y": {
    "bytes": 3296,
-   "sha256": "2f55bc8460d4c5567c8f2a07ec2fc6bd80063bc2da4722bfe5745c9753e910a1"
+   "sha256": "ead0d9fa25af8ed673160265a5d8c4f9a3ca4dbe894fee52292d8d679c6d5219"
   },
   "games/fft/campaign/data/ffload.bin": {
    "bytes": 3200,
-   "sha256": "1582f72428875de0dd6a0f03aea82682f40f318bf35e14fd9628ace953422778"
+   "sha256": "38fadb19fa44b779c5bf63c830e6217fb19e359fce4bb958e4f17b4bebe80f8d"
   },
   "games/fft/campaign/data/fflv0.89y": {
    "bytes": 6245,
@@ -838,11 +838,11 @@
   },
   "games/fft/campaign/data/ffmg.89y": {
    "bytes": 29288,
-   "sha256": "13e2770e61b93ddadb088b4e1c93c2f40ac733eda02e5230ae23d7de799147da"
+   "sha256": "6951bf10e3e48d1d24766d42c5abb37b8be63db19373e3af3f2442d92feea933"
   },
   "games/fft/campaign/data/ffmg.bin": {
    "bytes": 29192,
-   "sha256": "caab838e71050775d2a08568d3c838336d2ca6e8c2d46a0a1371023be3c5f83c"
+   "sha256": "b74f4d1785a475b6f5ce58e9621d726621df497b2a0ee4ab666d60dfdb1c8ccc"
   },
   "games/fft/campaign/data/ffna.89y": {
    "bytes": 6838,
@@ -853,12 +853,12 @@
    "sha256": "395b46daaf2151dd36eaa2b2d910d5ead4701a062df7238366fd48050f0b1cc8"
   },
   "games/fft/campaign/data/ffnd.89y": {
-   "bytes": 5256,
-   "sha256": "c154282ba8a2d5717e8fb16b204d590233b5cc9958f47773ec712df2eb0ed078"
+   "bytes": 5244,
+   "sha256": "d2ff6e0d2332cb4129169f2a45107d51de621ca0c6919867db4fc34064ea77f9"
   },
   "games/fft/campaign/data/ffnd.bin": {
-   "bytes": 5160,
-   "sha256": "11a226b8983124ce70c879dfc24ea008273406281c281efbf0630b5e9539e63f"
+   "bytes": 5148,
+   "sha256": "2d0e10dee639dc1e8cb2500dfbba71405cf3bb5c6cf17eaa2af843f1312d92cb"
   },
   "games/fft/campaign/data/ffni.89y": {
    "bytes": 3768,
@@ -945,12 +945,12 @@
    "sha256": "395b46daaf2151dd36eaa2b2d910d5ead4701a062df7238366fd48050f0b1cc8"
   },
   "games/fft/campaign/data/ffqd.89y": {
-   "bytes": 8088,
-   "sha256": "ab119615ca0993d40cd5c30c84ad1eb3498f62ff29b5f858101c4095b9901caf"
+   "bytes": 8052,
+   "sha256": "a39611d1a7661dd7ad88e7f179ddce085cefd172a59fb4d3c82d7952746cfa1c"
   },
   "games/fft/campaign/data/ffqd.bin": {
-   "bytes": 7992,
-   "sha256": "be84dc26a27c48e1cad7dbc1d7fc8314e554a7d2439ebf8ebc166d885079f895"
+   "bytes": 7956,
+   "sha256": "c815586ac33f330440879536ccd10bf373d84fe6cc0d10715fd93f6f8b9fa295"
   },
   "games/fft/campaign/data/ffqi.89y": {
    "bytes": 3888,
@@ -1001,12 +1001,12 @@
    "sha256": "a72d9388bd19e22111fd8efd98b77888c5c593117a8a06ad4a3a92d44e0c330a"
   },
   "games/fft/campaign/data/ffs1.89y": {
-   "bytes": 5053,
-   "sha256": "b0147998df217de66a3a9bfd3e7c70114ff91a0b41f01eac0ee84c475ecdf8cc"
+   "bytes": 5083,
+   "sha256": "690102b4473ad7b296e8ab706f5c390dc9c393ae04a897c655fe07057c44a1b0"
   },
   "games/fft/campaign/data/ffs1.bin": {
-   "bytes": 4957,
-   "sha256": "37ca475236a5a15076f2c388d56f1a3df63c37f9978aab73eff21320686da04b"
+   "bytes": 4987,
+   "sha256": "9e6a8b090bd35cfce6ad0edaa297675f9c405ccc865af783d7c6d9178b303e58"
   },
   "games/fft/campaign/data/ffs2.89y": {
    "bytes": 131,
@@ -1029,12 +1029,12 @@
    "sha256": "1f454d611c5a0e97e219ee58b74fcf962bcc073c14d30f3b0d4051a351e45152"
   },
   "games/fft/campaign/data/ffsa.89y": {
-   "bytes": 65406,
-   "sha256": "4d8bfe3704206426c79720bb49d2e0ae52d2148aa70791a9573ee06e4e594f7e"
+   "bytes": 65156,
+   "sha256": "82b9a253b73f7c3ff515f66a52529f7e15c41afe456bab8b95448212aab83ef9"
   },
   "games/fft/campaign/data/ffsa.bin": {
-   "bytes": 65310,
-   "sha256": "ba35ddd6d1ee5b2866268c285c58adc1bd14f2d262b3685f3a916c01efc4f9c7"
+   "bytes": 65060,
+   "sha256": "98fc41ba0924e2404be4f1c7f51e52df47b8fca213c68ff96583d83944deb4e3"
   },
   "games/fft/campaign/data/ffsh.89y": {
    "bytes": 2094,
@@ -1061,20 +1061,20 @@
    "sha256": "1ffbca2d8aa351d40821c1a5972b7a9206190377e40aaa3501f5f25947f405a4"
   },
   "games/fft/campaign/data/ffsr.89y": {
-   "bytes": 27666,
-   "sha256": "e01abf6e6b38a4287494f14783d15aad652a4663d7ee760b8e00af0c1691afa9"
+   "bytes": 27684,
+   "sha256": "e46cef94e302343d3dc7653c21bbfb3304ac91ad1b7fd62fb7dbd63aff257a5d"
   },
   "games/fft/campaign/data/ffsr.bin": {
-   "bytes": 27570,
-   "sha256": "b2a283490c1f8f97da54410feb7ca0ed7dfe594156faf771c1d30393e50d7614"
+   "bytes": 27588,
+   "sha256": "f7eac5c6f60f4784bcae91006415d85c3d4f4ab5c9fe54f98e180e1f0ef41efb"
   },
   "games/fft/campaign/data/ffsurf1.89y": {
    "bytes": 59674,
-   "sha256": "487d293c158b6be8fedc3354bd98f36145bb37323d46bed944b0d14736baf7be"
+   "sha256": "4bb0205ecf405d3eafc1321018992ee46ccdd0cd7825be89f56f4a2106556b16"
   },
   "games/fft/campaign/data/ffsurf1.bin": {
    "bytes": 59578,
-   "sha256": "cb8a3735c732c75fbba8cd1453734d797bf619ae91ae33ec04de78b88afde7c8"
+   "sha256": "cda45935e902dc3168d091ef2b40bb5a0b73fae135e3f4e5d157945f475525f5"
   },
   "games/fft/campaign/data/ffsurf2.89y": {
    "bytes": 106,
@@ -1102,11 +1102,11 @@
   },
   "games/fft/campaign/data/fftu.bin": {
    "bytes": 57200,
-   "sha256": "f6981f0046469900edc353bdce89c4c0aba974166eae7020772e3a75393f2bd7"
+   "sha256": "34808d0cde462a9c01fbc8303ccceb4a474ebb10f2d819b9564e104bc155ba50"
   },
   "games/fft/campaign/data/fftw.bin": {
    "bytes": 59789,
-   "sha256": "033fc953ee4626d3cded092dd4ea0ab3c81fcd7f9b7fb3a5a91c7e0737b2b3b1"
+   "sha256": "1cb3346869cd0a40de168f7b65efc43c77a570d84ff4d05dc5842f00843846e8"
   },
   "games/fft/campaign/data/ffva.89y": {
    "bytes": 6838,
@@ -1117,12 +1117,12 @@
    "sha256": "395b46daaf2151dd36eaa2b2d910d5ead4701a062df7238366fd48050f0b1cc8"
   },
   "games/fft/campaign/data/ffvd.89y": {
-   "bytes": 8046,
-   "sha256": "9301a1973b411944a04f820d5370e84c3962a3ad5550c04d02c91ade7d570f67"
+   "bytes": 8016,
+   "sha256": "0ded7a11d241d4368991c757ad55f150bf07cb50c8a3ed9155da5415833f9f51"
   },
   "games/fft/campaign/data/ffvd.bin": {
-   "bytes": 7950,
-   "sha256": "8230fe72247ec92e7872853f4d8e73ae23a33b206b93cc0da793c4313e88b0e3"
+   "bytes": 7920,
+   "sha256": "b239129b1810796519cbdea318e903fbe4f286ae20b6528f2dfa0f13f07cd291"
   },
   "games/fft/campaign/data/ffvi.89y": {
    "bytes": 3900,
@@ -1177,12 +1177,12 @@
    "sha256": "205524993f464d32f7cb6d1702de85d3072dec9d1e9760bfd60ed8ddd6e5234e"
   },
   "games/fft/campaign/data/ffwm.89y": {
-   "bytes": 17810,
-   "sha256": "fe54484e40996c81a22ba5fa87735c93340a6ef93d44d75430de230e9afd9115"
+   "bytes": 17834,
+   "sha256": "9d864623b368174bce16e08bd3d81729092f462a43840d76f959056c2c9e707e"
   },
   "games/fft/campaign/data/ffwm.bin": {
-   "bytes": 17714,
-   "sha256": "b879f7408a807bb980ea854e99e9e123d51b2549dd8764ad43d4f9b1825fdf21"
+   "bytes": 17738,
+   "sha256": "93eb7ec43ff1e09d8b411f864d5c905fd4029dbd7cf2e3dcf6e6603b49995a51"
   },
   "games/fft/campaign/data/ffxa.89y": {
    "bytes": 6838,
@@ -1193,12 +1193,12 @@
    "sha256": "395b46daaf2151dd36eaa2b2d910d5ead4701a062df7238366fd48050f0b1cc8"
   },
   "games/fft/campaign/data/ffxd.89y": {
-   "bytes": 9228,
-   "sha256": "98b9d9587306bc144684a45806f51a3298f808110a96ceaca2e79a7d31498d9b"
+   "bytes": 9198,
+   "sha256": "b3ca5015468d725b95fe659cf13d5590a79742f36f555a271366010b0365da76"
   },
   "games/fft/campaign/data/ffxd.bin": {
-   "bytes": 9132,
-   "sha256": "25204b2858ef1e671a115034f491d47791cc66c1ab133523a1af0701890ca149"
+   "bytes": 9102,
+   "sha256": "8f6add3a9c78b81195c63203ece362a77b3e6fe41a9d229cb43f1474d9cdc04a"
   },
   "games/fft/campaign/data/ffxi.89y": {
    "bytes": 4032,
@@ -1249,12 +1249,12 @@
    "sha256": "395b46daaf2151dd36eaa2b2d910d5ead4701a062df7238366fd48050f0b1cc8"
   },
   "games/fft/campaign/data/ffyd.89y": {
-   "bytes": 6640,
-   "sha256": "0f39aaaa0c734a7f93021b81046eda4b09bf641641395fb84e2c37be25d59ed2"
+   "bytes": 6652,
+   "sha256": "96bf555d41c53fe15ac12103399a7f8a7e30d25674d5fdb080e0e3cc0c18decc"
   },
   "games/fft/campaign/data/ffyd.bin": {
-   "bytes": 6544,
-   "sha256": "9a041027f056818860c9fe051bb3b70f9ef26df02d389d896d43754e03671941"
+   "bytes": 6556,
+   "sha256": "1b5c631569d5a97015247893a8e633074cb62db5a834efc9978e6d35aaa06baf"
   },
   "games/fft/campaign/data/ffyi.89y": {
    "bytes": 4476,
@@ -1298,11 +1298,11 @@
   },
   "games/fft/campaign/data/interface.h": {
    "bytes": 444,
-   "sha256": "57736bf5a5c7b6c627df2cff70c0f542a29a2a5fcb25844954910cdb0ea1f764"
+   "sha256": "89fb14ce829de9e8863a3fc912002d8ee2aa3f6265646f452cd5f73d54487cf1"
   },
   "games/fft/campaign/data/modules.json": {
-   "bytes": 3367,
-   "sha256": "b7b00c3cdef3f9ae65bf7a7ee33a6bccedcc24150ae7ee8c03773e38dcf1a2e4"
+   "bytes": 3451,
+   "sha256": "6d350a6d24c984d843768fee9a3287b55f69b501d8a93d47b284fe872fe8da9a"
   },
   "games/fft/campaign/data/now_loading.h": {
    "bytes": 489,
@@ -1337,12 +1337,12 @@
    "sha256": "848ba03bffd4c7303589906d320b1198aba386dc675b292b53047fbcacf6775e"
   },
   "games/fft/campaign/data/weapons.h": {
-   "bytes": 1514,
-   "sha256": "b1f5488543e55e06d85d71ec2b662248916d279778b6e626ae848916c3515ef4"
+   "bytes": 1518,
+   "sha256": "7d535bc017e6b098daeba7e3bef1ae347c710997dc50275ac71014bbf35557c2"
   },
   "games/fft/contour.h": {
    "bytes": 214,
-   "sha256": "d5d072567df65408d610e66cffee53ecd16b780066d3482d48bb7e1bb88187bd"
+   "sha256": "5192b6a83c74f88314cc3f8619fd0300d37493f83bb902acc75c23134c3d1c93"
   },
   "games/fft/contour_art.inc": {
    "bytes": 3284,
@@ -1353,8 +1353,8 @@
    "sha256": "c7ddf1a3212abaef5ea46684ff6a03557321e51e41261d4af3bbd2002a9b8428"
   },
   "games/fft/fftcont.bin": {
-   "bytes": 12888,
-   "sha256": "509ad0841582caefc11caa729bb5e2739a1ebd38b4d1aa56d8b1bc98506b09a1"
+   "bytes": 12936,
+   "sha256": "b388fbf82e8c7aa3536511c88d2b53b8aa4667ade659ac35646a426c4e7aa745"
   },
   "games/fft/ffti.bin": {
    "bytes": 16284,
@@ -1370,7 +1370,7 @@
   },
   "games/fft/fftu.bin": {
    "bytes": 57200,
-   "sha256": "f6981f0046469900edc353bdce89c4c0aba974166eae7020772e3a75393f2bd7"
+   "sha256": "34808d0cde462a9c01fbc8303ccceb4a474ebb10f2d819b9564e104bc155ba50"
   },
   "games/fft/fftv0.bin": {
    "bytes": 9518,
@@ -1390,7 +1390,7 @@
   },
   "games/fft/fftw.bin": {
    "bytes": 59789,
-   "sha256": "033fc953ee4626d3cded092dd4ea0ab3c81fcd7f9b7fb3a5a91c7e0737b2b3b1"
+   "sha256": "1cb3346869cd0a40de168f7b65efc43c77a570d84ff4d05dc5842f00843846e8"
   },
   "games/fft/interface.h": {
    "bytes": 321,
@@ -1425,20 +1425,20 @@
    "sha256": "47c2fa141a30700cd0af65cf6d010a3dfd479e4a3766e71d1af259e30e7c621c"
   },
   "games/fft/opening/data/ffca.89y": {
-   "bytes": 65011,
-   "sha256": "ab7f0d0f8210da4ff52bfcbb38b9668cab80326fc278ae0dbae20f7faffe73ed"
+   "bytes": 64998,
+   "sha256": "e6f71f76da910a736ede5c5547f3d1c3bc2f80d7ffc637eb48b6f1f323ad8c91"
   },
   "games/fft/opening/data/ffca.bin": {
-   "bytes": 64915,
-   "sha256": "3b7f5e769cab1a1b5133cae1c427355222785aa29fa63f1d4fdb03477ef163bd"
+   "bytes": 64902,
+   "sha256": "dd916c1a5f02578c720524d4e825508355e44b3008c3eb330d0db71f6e022661"
   },
   "games/fft/opening/data/ffcb.89y": {
-   "bytes": 65088,
-   "sha256": "133a6ede651b8db89487968b1f3432fff5fa145f4348a9aba3f700910ad58092"
+   "bytes": 65024,
+   "sha256": "dc287a2bf62fd09e3a966cb360f5f366709e291628c035053ef314c8ccc20775"
   },
   "games/fft/opening/data/ffcb.bin": {
-   "bytes": 64992,
-   "sha256": "14886e5673216f2a713fe0d19902919030d819266029e78c45112c893e3be635"
+   "bytes": 64928,
+   "sha256": "05e84cfc36dc44d2a38f82a102eb1cdd28b5e9be92250b17274adf65a192d1ff"
   },
   "games/fft/opening/data/ffcj.89y": {
    "bytes": 51947,
@@ -1449,12 +1449,12 @@
    "sha256": "748a6dbbfbca223167f101145a9b8379d7de19e2cc2cf6019b8d56c863f230f4"
   },
   "games/fft/opening/data/ffcp.89y": {
-   "bytes": 25311,
-   "sha256": "672da5ee79eb38cf18429e0650e40d51e295d42d94ac152844c5eeebe16894a5"
+   "bytes": 25377,
+   "sha256": "e48cfadd5301b2b60dce723265d536a07074994b4fef091ac1d1327ebda8a5e2"
   },
   "games/fft/opening/data/ffcp.bin": {
-   "bytes": 25215,
-   "sha256": "76aa1672c8503e3a888e6d8e7f67104d91c2e37c4e7eef7fe416b83029ea1f73"
+   "bytes": 25281,
+   "sha256": "2af399e84d245a6231fa0c61d46cab2ed87756a2c8d11165ae9fb4711fd76fe8"
   },
   "games/fft/opening/data/ffcu.89y": {
    "bytes": 8012,
@@ -1485,80 +1485,80 @@
    "sha256": "2de2930652ed64d948342ba11fa5dfba0c2badb6c7efcdcc64df50b61e699a83"
   },
   "games/fft/opening/data/ffod.89y": {
-   "bytes": 5638,
-   "sha256": "95eae180f75adac0c7877274010d71ff45c4e047098f4c1d8d34783c232005e1"
+   "bytes": 5652,
+   "sha256": "2b6f3e94cdd3caeb0d6e5abf6344f7751ddb258ccbd83dbdb039109ce05dc737"
   },
   "games/fft/opening/data/ffod.bin": {
-   "bytes": 5542,
-   "sha256": "0356c41308058432e28aa18cc9fc0945ba04b57559c8032a2159863071780d86"
+   "bytes": 5556,
+   "sha256": "a446d528c4d10afb53ca56d4d4f0700b64165f8f13c503d82635fecd56854ec1"
   },
   "games/fft/opening/data/ffoi.89y": {
    "bytes": 4252,
-   "sha256": "e710979fe2d6e9729f1a5a00627c10e7f8a8e26aa40c7254638c306346c0ac18"
+   "sha256": "0a9070ee544c1498dff94e56a96ab0f4f703ca36cb57c8a76fedcc209fa473f0"
   },
   "games/fft/opening/data/ffoi.bin": {
    "bytes": 4156,
-   "sha256": "d25363d56cf3cc13cfed43b3d459767af00593c7c491fdfc974bb125702f19ba"
+   "sha256": "d0c73e475f9df12b32aa0ef521b42d1226e49814f9ff26483bd461b6d534c9d7"
   },
   "games/fft/opening/data/ffost.89y": {
-   "bytes": 735,
-   "sha256": "78a0ab537f46b97ec0a53086f779dc691d0c8b8f45099099f936eeafb0dbd04d"
+   "bytes": 816,
+   "sha256": "184d49e2972922eda295134f3e7d55d4a6cc1dcea15e86f9309e9a2213527790"
   },
   "games/fft/opening/data/ffost.bin": {
-   "bytes": 639,
-   "sha256": "9d03b04382afdb9e083dafbf89da4f98a7e1310fe47c9bed27685a687df2165d"
+   "bytes": 720,
+   "sha256": "d4665a0da1132187f08a53633a8a094c96b87f5eb624d82e619baecbdce4ec40"
   },
   "games/fft/opening/data/ffov0.89y": {
-   "bytes": 20826,
-   "sha256": "43a81b123c810d03c08785ef3522e49573e64f69ed41456616d7170cc1600597"
+   "bytes": 20920,
+   "sha256": "9ae5a7abeba64def3a242939217c526e1a655368de14b6c6a15c626c070657ee"
   },
   "games/fft/opening/data/ffov0.bin": {
-   "bytes": 20730,
-   "sha256": "ef2eb89972aa6ca5940419823583166f45e8e9b97118a981394c1b1f0dd9e7ed"
+   "bytes": 20824,
+   "sha256": "0e22dd16e6258dbdf44f04ef7411be564ca3b56edc740ffc0f500a44a919f066"
   },
   "games/fft/opening/data/ffov1.89y": {
-   "bytes": 7753,
-   "sha256": "0255ff467e111ef995e05950ac2444031c904e5214e641258b675cfcd7f2c582"
+   "bytes": 7785,
+   "sha256": "aa49ab424a4ded750ff368bd8f4d7b8ed5c0291d1a6013bf626d74e939ce7745"
   },
   "games/fft/opening/data/ffov1.bin": {
-   "bytes": 7657,
-   "sha256": "25544aeb6140856488351fe33dc5cbfafbf25cb472098c8e2accede9b366b4d9"
+   "bytes": 7689,
+   "sha256": "53b7065b5374346e5d04dd3a6cfa597d8c3b3fa503c518b8bfde47850b079365"
   },
   "games/fft/opening/data/ffov2.89y": {
-   "bytes": 7729,
-   "sha256": "e422abb7894cf3c5315291db941423673bda715d5540772b589b73fd221fe5b4"
+   "bytes": 8054,
+   "sha256": "a47f16d0b19f587459325c94e5949dac812681fd7d80f9e65e59540257fa73ef"
   },
   "games/fft/opening/data/ffov2.bin": {
-   "bytes": 7633,
-   "sha256": "3112d92fecab618d139868487ef6e0130601141e04dee7395123e6f6b97b9fd0"
+   "bytes": 7958,
+   "sha256": "56736a3c32937f5b652e93d95a91e1dd09fcd09dcc20d4e074f1b1344dcc0ccf"
   },
   "games/fft/opening/data/ffov3.89y": {
-   "bytes": 8623,
-   "sha256": "e4de02dc9cc56da457d66d01774607efef341717325fb41533b3d5eca065c29d"
+   "bytes": 8799,
+   "sha256": "289a81e4cd47aaa7e84e5c4e6bf0df832464e46ebd818def11597c75f3ff6760"
   },
   "games/fft/opening/data/ffov3.bin": {
-   "bytes": 8527,
-   "sha256": "5986534d58cffce167812046fd81467359c237634bb02deb0f67f57416ca6cbf"
+   "bytes": 8703,
+   "sha256": "9ea2ed7592c2972bdbc13b75b372f1a6264da935ef1c9e7e0af487a7502e5cc5"
   },
   "games/fft/opening/data/ffs0.89y": {
-   "bytes": 8301,
-   "sha256": "0c5a6ab8ef209a0ac47f239c39bcca0632f6d52fab1ac0c6f612c95df4c9e743"
+   "bytes": 8317,
+   "sha256": "bc005101386a36a5d7b18c9e2f8c81045b7c3db99d26fe26b746ae3997260f5c"
   },
   "games/fft/opening/data/ffs0.bin": {
-   "bytes": 8205,
-   "sha256": "cfe7e2961a71365e88c9019a5d904af582b19dfcd57c136a57383180234c3fc2"
+   "bytes": 8221,
+   "sha256": "e6dda73a209ddfae558d343d6ffe69c3158446c10fddc1f6ad7677b1e08e4ee9"
   },
   "games/fft/opening/data/ffsq.89y": {
-   "bytes": 1610,
-   "sha256": "626be41c2a40e9b07374462691917d629cf5c6debf73186e4ab4897180247003"
+   "bytes": 2036,
+   "sha256": "2d5b48d77f549fef59615f77876d4efdc33c59b7df7cb312f449efba777fa2b9"
   },
   "games/fft/opening/data/ffsq.bin": {
-   "bytes": 1514,
-   "sha256": "a1a40121eaded78bc4cbcabf101e55c2daab3666a3e074b54d44c22b772c3816"
+   "bytes": 1940,
+   "sha256": "e19835a62999b8cd3f5884f14ba6802fdcd9750383c7f8a5d5a1a047fea91965"
   },
   "games/fft/opening/data/interface.h": {
    "bytes": 444,
-   "sha256": "e31bbf3735a0df8de3cb92f68cfc683138bb3048c762c1b474e27d017720e536"
+   "sha256": "2bb47c17494f7c1e5621ce540f57baaf58263e9d4a1cf26462874ea2c2a8f1ca"
   },
   "games/fft/opening/data/map.h": {
    "bytes": 76,
@@ -1573,12 +1573,12 @@
    "sha256": "dab27c2dda3481a5fcc03d06eb58080043ecc489601fe77ab9243a21185ab13b"
   },
   "games/fft/opening/data/story.h": {
-   "bytes": 91,
-   "sha256": "fe0d3e0b0565a5c84ae752e95c9135befe2c3bf68d27027674d9353332f99826"
+   "bytes": 92,
+   "sha256": "63c7b26c1eb235f32e61bba592422e125144b9577d106ffcf42cacbfaac0b764"
   },
   "games/fft/opening/data/story.json": {
-   "bytes": 13292,
-   "sha256": "af339ea953206b306751b0ed6aec81732e0f31e339b70624ea206d0e80a2953a"
+   "bytes": 14380,
+   "sha256": "73f60df730e9bb677b33303da89dd6a003d4f1e56aaae081b3667faf3dbdf416"
   },
   "games/fft/opening/data/surface_set.h": {
    "bytes": 283,
@@ -1605,8 +1605,8 @@
    "sha256": "65f5e18cc9bcdc4a58c548b5a5fc053b2b6dcb7716abaacb9cdc5b5b73fd7e3d"
   },
   "games/fft/opening/data/weapons.h": {
-   "bytes": 1514,
-   "sha256": "b1f5488543e55e06d85d71ec2b662248916d279778b6e626ae848916c3515ef4"
+   "bytes": 1518,
+   "sha256": "7d535bc017e6b098daeba7e3bef1ae347c710997dc50275ac71014bbf35557c2"
   },
   "games/fft/oracle.h": {
    "bytes": 72796,
@@ -1625,8 +1625,8 @@
    "sha256": "9fd6507166ad0d85b22d97dbfe3a9a1930478ccb11e7fd9aab987c5766bf66e2"
   },
   "games/fft/weapons.h": {
-   "bytes": 1522,
-   "sha256": "acd742490c9a8125250b3815b01fcb413317fb3e768466a24cc2a8a5458875d7"
+   "bytes": 1526,
+   "sha256": "51e9ff05bb71279a42dfb75e1d39fcf35041b753479d730a82e3baeabf6425b3"
   }
  },
  "schema": "FFT_GOLDEN_1",

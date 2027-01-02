@@ -36,7 +36,7 @@ static Unit *visit(const u8 *e,u8 movement,u8 brave)
     sw_init(200);CHECK(W!=RT_NULL,1);from=MAP_N;
     st.open_stage=st.open_fade=st.banner=st.open_handoff=st.end=0;
     st.morph_mask=st.scene_hide=0;st.act=st.sel=U_RAMZA;st.ai=AI_OFF;st.mode=M_MENU;
-    st.moved=st.acted=st.pick_t=0;st.want=st.prot=255;
+    st.moved=st.acted=st.pick_t=0;st.want=255;
     u=&st.unit[U_RAMZA];memset(&u->statuses,0,sizeof u->statuses);unit_status_refresh(u);
     u->hp=u->max_hp=100;u->brave=brave;st.movement[U_RAMZA]=movement;st.reaction[U_RAMZA]=0;
     to=cell_at(e[0],e[1],e[2]);CHECK(to<MAP_N,1);if(to==MAP_N)return u;

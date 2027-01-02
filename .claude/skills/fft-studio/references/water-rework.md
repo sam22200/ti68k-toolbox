@@ -15,6 +15,7 @@ here each time one is redone.
 | 2 Galets (and 30, 32) | "mal rendu" | nothing drew the pebbles any more | baked in the view, `studio/bottoms.py` | done, look OK |
 | 8 Profondeur (and 30) | - | same | same file | done, not shown to the user |
 | 5b, 32 Caustiques | the 3DS preview is wrong, the engine was not to change; it needs a white background | the preview dots the net | engine left as it was | white background: mock-up only (E2) |
+| Orbonne (56), reflection baked | "bcp plus beau avec l'eau cuite", "sans les galets" (2027-01-01) | plain flat grey | `water_pattern` mirror-light (GIF 495, 496) | done |
 | 29, 29b Miroir de la rive | "bizarre" | none found: the bank's scenery reflected upside down, rippling | nothing | explained, the user's view awaited |
 | the three dark "leaves" by Sweegy's rock | "3 feuilles / 3 cœurs" | `look.water_stones` took the blue between the marsh's green for stones | hues 5 and 6 are water | done |
 

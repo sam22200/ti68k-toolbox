@@ -18,7 +18,7 @@
 typedef struct {
     double scale, fill;
     int light, contrast, vote /* 0 majority, 1 dark, 2 mean */, line, ffline, skin, eyes, eye_guard;
-    int hair, clothes, materials, eye_h, eye_gap, eye_dy, glint, eye_mid, eye_dx;
+    int hair, clothes, materials, eye_h, eye_gap, eye_dy, glint, eye_mid, eye_dx, inks, wide;
     int m_eyes, m_style /* 0 the family's own, 1 upright, 2 slanted in black, 3 in grey */, m_ring, m_dx, m_dy, mat1, mat2, mat3;   /* a monster's */
 } SprLook;
 
@@ -123,7 +123,7 @@ static int sl_cells(const unsigned char *cv, const unsigned char *skin, int w, i
     for (y = 0; y < SL_H; y++) for (x = 0; x < SL_W; x++) {
         int *t = hist[y][x], s, v, isskin;
         m[y + 1][x + 1] = n[y][x] > 0 && (k->fill != .5 ? opq[y][x] >= n[y][x] * k->fill : opq[y][x] * 2 >= n[y][x]);
-        if (k->vote == 1) { t[2] *= 2; t[3] *= 3; }
+        if (k->vote == 1 && !(k->inks && y < chin)) { t[2] *= 2; t[3] *= 3; }   /* (an inked face stays white) */
         s = t[0] + t[1] + t[2] + t[3];
         if (!s) v = 3;
         else if (k->vote == 2) v = (int)rint((double)(t[1] + 2 * t[2] + 3 * t[3]) / s);
@@ -139,6 +139,28 @@ static int sl_cells(const unsigned char *cv, const unsigned char *skin, int w, i
         g[y][x] = (signed char)v;
     }
     return 1;
+}
+
+/* units.widened: the body under the chin k source columns wider, in place on a drawing padded for it */
+#define SL_PAD 4
+static void sl_widen(unsigned char *cv, int w, int h, int ox, int top, int k, double scale)
+{
+    static unsigned char o[SL_MAX * SL_MAX];
+    int x, y, left, right;
+    for (; k; k--) {
+        int a = (k + 1) / 2, b = k / 2;
+        memcpy(o, cv, (size_t)w * h);
+        for (y = top + 14; y < h; y++) for (x = 0; x < w; x++) {
+            int q = x < ox - a ? x + a : x < ox + b ? ox : x - b;
+            o[y * w + x] = q >= 0 && q < w ? cv[y * w + q] : 0;
+        }
+        for (x = left = right = 0; x < w; x++) {
+            int t = (int)floor((x - ox + .5) * scale) + SL_W / 2;
+            for (y = 0; y < h && !o[y * w + x]; y++) ;
+            if (y < h) { left += t < 1; right += t >= SL_W - 1; }
+        }
+        if (left < 2 && right < 2) {                    /* (one source column alone fills no cell) */ memcpy(cv, o, (size_t)w * h); return; }
+    }
 }
 
 /* cv: w x h palette indices (0 transparent), the feet anchor at (ox, oy) of it; pal: BGR555.
@@ -164,15 +186,23 @@ static int spr_look_render(const unsigned char *src, int w, int h, int ox, int o
         lum[i] = (pal[i] & 31) * .299 + (pal[i] >> 5 & 31) * .587 + (pal[i] >> 10 & 31) * .114;
         grey[i] = lum[i] <= cut[0] ? 3 : lum[i] <= cut[1] ? 2 : lum[i] <= cut[2] ? 1 : 0;
     }
+    if (k->inks > 0 && k->inks < 3) {                   /* units.INKS */
+        static const char INKS[2][17] = {"---2100333321100", "---2100333211100"};
+        for (i = 0; i < 16; i++) if (INKS[k->inks - 1][i] != '-') grey[i] = INKS[k->inks - 1][i] - '0';
+    }
     if (k->ffline) grey[1] = 3;
     ramp[0] = ramp[1] = ramp[2] = -1;                   /* units.ramps */
     for (i = 3, j = 0; i < 16; i++) { if (i > 3 && (lum[i] < lum[i - 1] || i == 13)) j++; ramp[i] = j; }
-    memcpy(cv, src, (size_t)w * h);
+    i = k->wide && !lift && w + 2 * SL_PAD <= SL_MAX ? SL_PAD : 0;     /* room on both sides to widen it */
+    memset(cv, 0, (size_t)(w + 2 * i) * h);
+    for (y = 0; y < h; y++) memcpy(cv + y * (w + 2 * i) + i, src + y * w, (size_t)w);
+    w += 2 * i; ox += i;
     for (y = 0; y < h && top < 0; y++) {
         for (x = j = 0; x < w; x++) j += cv[y * w + x] > 0;
         if (j > 2) top = y;
     }
     if (top < 0) return 0;
+    if (i) sl_widen(cv, w, h, ox, top, k->wide, k->scale);
     if (k->glint && !lift)
         for (y = top + 5; y < top + 14 && y < h; y++) for (x = 0; x < w; x++) if (cv[y * w + x] == 2) cv[y * w + x] = 14;
     for (y = 0; y < h; y++) for (x = 0; x < w; x++)

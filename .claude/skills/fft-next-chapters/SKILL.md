@@ -50,6 +50,10 @@ A chapter pack cannot fill these alone: **the core is rebuilt and both are sent 
   by Chapter I). The rest is read from the disc (`campaign/TOWN_SERVICES.md`).
 - Shops: `TIER_FLAG` in `tools/shop_assets.py`, one story flag a stock level (II: levels 5 to 8).
 - Story triggers, conditions and the map's places: skill `fft-scenes`, `references/story-triggers.md`.
+- The roads the map unveils: `REVEAL_FLAG` in `tools/world_assets.py`, one line a step (skill `fft-scenes`). Some come from
+  events instead (075 opens Igros-Zeakden and Dorter-Orbonne), and some close again (Orbonne, Bethla, Zigolis): not coded.
+- White names over a dark picture: events 09A, 0C9, 0CB, 0FF, 12C, 14B (`PLACES` in `tools/scenes.py`, skill `fft-scenes`).
+- Monsters with a name of their own (Boco...): `unit_name` draws generic names only; theirs is in the ENTD record.
 - Objectives (who must fall, who must live): `campaign/OBJECTIVES.md`.
 - Techniques a monster gains: the core's catalogue (`campaign/ABILITIES.md`).
 
@@ -71,7 +75,7 @@ A named person speaks with a portrait: the census's `speaker_portraits` gives th
 
 ## Gestures and effects not built
 
-- Bodies: the parries, Confusion, a hidden item found, the samurai's raised katana, Spin Fist's turn, Dash's slide.
+- Bodies: the parries, Confusion, a hidden item found, the samurai's raised katana, Spin Fist's turn.
 - Effects: every effect of the disc is ripped except Mustadio's three shots (0x0d5 to 0x0d7); what the
   calculator holds is chosen one by one (`campaign/EFFECT_CHOICES.md`).
 - No casting lights on a monster that casts.
@@ -79,6 +83,10 @@ A named person speaks with a portrait: the census's `speaker_portraits` gives th
 ## Decided by the user
 
 - One pack each for II and III, two for IV (2026-12-31).
+- The end of every battle as its script plays it (who stops, gets up, turns, vanishes): `fft-story-battle`, "The end of
+  every battle"; its table gets a row per battle (2027-01-01).
+- The battle screens, the player's turn, jobs and JP: `fft-battle-ui` (2027-01-01).
+- Water baked into a map (reflection, pebbles, depth) is a choice of its own, map by map, discreet (2027-01-01).
 - Riding a chocobo is out, on purpose. Never report it as missing.
 - The later characters' looks approved in a batch on 2026-12-25 are to be **improved when their battles come**.
 - Effects come last. Scenes are made one by one with the user.

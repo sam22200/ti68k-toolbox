@@ -139,7 +139,7 @@ camera that climbs to them. How, the maps concerned, the limits to tell the user
   look they were drawn on; the same fault on the walk's other frames is corrected with it, or the face flickers;
   gestures as in [fft-unit-gestures](../fft-unit-gestures/SKILL.md): few frames, first and last kept.
 - A known speaker has their **portrait and name** beside the box.
-- Menus: the eleven rules of `games/fft/campaign/CHOICE_MENU.md`; a full-screen view replaces the one it opens from.
+- Menus: the twelve rules of `games/fft/campaign/CHOICE_MENU.md`; a full-screen view replaces the one it opens from.
 - **Reuse the animation the game already has** (the user, 2026-12-28), in scenes as in battle: whoever moves walks,
   with the battle's walk; nobody slides on one still picture. Check it on the film beside the PS1's: same gesture,
   and it looks good; otherwise propose, with and without.
@@ -147,6 +147,8 @@ camera that climbs to them. How, the maps concerned, the limits to tell the user
   fixed picture or on a battle map, between two shots, two scenes or two programs, the picture goes down to **full
   black through the greys** and comes up the same way (`games/fft/scene_fade.inc`, `campaign/loading.c`). Never the
   old dotted fade (`fade.inc`), never a plain cut.
+  - **Only where the original fades** (the user, 2027-01-01). In a battle: one black at the very start, one at the very end.
+    Between two groups who talk the camera turns or glides; to BATTLE START, a plain cut.
   - The dotted fade is for the **town's services only** (bar, shop, fur shop, soldier office): those stay as they are.
   - One exception, asked by the user: Alazlam's introduction, whose pictures replace each other without black.
   - "Now Loading" pulses on the black, never beside a place's name.
@@ -162,6 +164,20 @@ camera that climbs to them. How, the maps concerned, the limits to tell the user
   2026-12-27; one flat grey is the default), always with at least the base glints moving over them. Falls: white ropes that wave.
 - Igros's citadel (01C), decided 2026-12-26: scenery with edges, light scales, rope falls on the columns
   (`games/fft/WATERFALL.md`).
+
+## How to show the user (2027-01-01)
+
+- **Pictures to compare are sent one by one, in the conversation, each with its number**, never assembled in a montage (the
+  user: « juste print-les ici, ne fais pas un assemblage »). Two exceptions they asked for: the sheet of fifteen looks, and
+  a GIF that holds the PS1 beside our versions.
+- **A GIF of a battle, a dialogue or a turn runs at the calculator's own pace**: each picture lasts what its frame costs
+  there, not one tick. A turn shown at one step a picture looked three times too fast.
+- **A GIF shows today's code.** Film again before sending one made earlier in the day: Mandalia's opening was sent with two
+  people unpainted behind a rock, a fault already corrected.
+- **Watch a film for the empty frames too**: three blank pictures at Mandalia went out in a GIF sent for something else.
+- **A screen about installing, saving or the calculator itself is drawn in the game's medieval world**, never with modern
+  devices: the chapter's end is a parchment between Ramza and Delita (a computer and a calculator were refused).
+- Opening a story or battle film: the checklist of `fft-scenes`, `references/film-checks.md`.
 
 ## Before showing a picture
 

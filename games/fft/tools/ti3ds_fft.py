@@ -77,7 +77,13 @@ def story_to_battle(installed, out):
                 emu.find_state()
             if emu.state is not None and emu.read('open_stage') == 0 and emu.read('banner'):
                 break
-            emu.keys('ENTER', gap=40)
+            if emu.state is None or not emu.read('open_stage'):
+                emu.keys('ENTER', gap=40); continue
+            emu.keys('ENTER', gap=2)                      # a line: the battle may follow at once (no fade between)
+            for _ in range(19):
+                if not emu.read('open_stage'):
+                    break
+                emu.frames(2)
         else:
             sys.exit('story_to_battle: the battle never started')
         emu.save(out)

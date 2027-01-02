@@ -17,7 +17,7 @@ static u8 battle_outcome(void)
     // Preserve the current campaign's mandatory-Ramza permanent-loss contract.
     gone=DC_OBJ(st.unit[U_RAMZA].dc);
     if(goal){
-        // the protected unit's last words come before the defeat (map_cue.inc, mapbeats.inc map_resume)
+        // the protected unit's last words come before the defeat (map_cue.inc, mapcold.inc map_resume)
         if(lost&GO_PROTECT(goal)&&blue&&!gone&&map_cue(255))return END_NONE;
         return core_objective_result(GO_TARGET(goal),GO_PROTECT(goal),lost,0,
             gone,!blue?END_DEFEAT:foes?END_NONE:END_VICTORY);

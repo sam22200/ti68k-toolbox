@@ -1,6 +1,6 @@
 # One engine for every chapter
 
-Superseded figures: today `MOD_ABI` 101 (`module.h`, 2026-12-15), 35 image ids
+Superseded figures: today `MOD_ABI` 101 (`module.h`, 2026-12-15), 37 image ids (2027-01-01)
 (`MOD_COUNT`, `fft.h`), zone 9,900 (`zone_baseline.json`), actor cache 32 frames
 (`AC_N`, `actors.h`, 2026-12-11), FSV9 Save 4,684 (`save_types.h`); current state in
 [../current/battle-core.md](../current/battle-core.md). The dated entries below are
@@ -1341,7 +1341,7 @@ constant offsets.
   ENTER travels there along the cheapest chain of shown routes (Dijkstra on FFT's costs, two
   pixels a frame, the camera following) or enters the location Ramza stands on: its battle
   (fftbat's door) until that battle is won, else "Not ripped yet"; ALPHA / DIAMOND the menus,
-  ESC quits; the save keeps the location (`loc`, also written by a battle's victory: descriptor
+  ESC asks "Quit?"; the save keeps the location (`loc`, also written by a battle's victory: descriptor
   `LOCATION`). What shows comes from the bank's story list: after Gariland, Gariland and
   Mandalia Plains with their route, as on the original's map then. `fftstory` loops on the map
   after Gariland: 0 quits, 1 opens fftmng, a door runs fftbat, then the map again. Bank `ffwm`
@@ -1349,7 +1349,7 @@ constant offsets.
   Mandalia, its notice, the save, the menus' and a battle's codes), campaign `check.py` (five
   map cases: PC and 68000 screens, states and the written save identical). TiEmu Titanium, with
   the save a Gariland victory wrote: `fftstory()` opens the map at Gariland, Ramza walks to
-  Mandalia, ALPHA opens the menus and ESC returns to the map, ESC quits, `fftstory()` reopens
+  Mandalia, ALPHA opens the menus and ESC returns to the map, ESC quits (asked first since 2027-01-01), `fftstory()` reopens
   the map at Mandalia. The original was driven headless to its map after Gariland
   (`sources/fft_ps1/world/world.state`, local) for the texture and the screen check.
 - One Status page: every chapter shows the full page (portrait, gauges, stats, equipment and

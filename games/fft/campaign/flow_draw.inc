@@ -11,7 +11,7 @@ static void qtitle_reveal(const u8 *bank,u8 title,s16 y,u16 sweep)
 {
     const u8 *p=qpart(bank,Q_TITLES);
     if(title>=p[0])return;
-    p+=1+(u16)title*25;
+    p+=1+(u16)title*32;
     qfont_text(bank,p[0],(const char *)p+1,y,sweep,0);
 }
 #else

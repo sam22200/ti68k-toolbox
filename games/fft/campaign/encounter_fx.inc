@@ -1,8 +1,10 @@
 // The effect of a random encounter on the world map, the original's
 // (wldcore_menu_step_event_transition_level, mode 0; filmed on the disc, 2026-12-26): the
-// picture spins and shrinks towards a corner over its own trail, as if drawn in along a curve,
-// then comes back out of it, turning the other way and past its own size, as light added to the
+// picture spins and shrinks over its own trail, then comes back out of it, turning the other way and past its own size, as light added to the
 // trail (the source keeps its blue alone), until only the ink is left, and goes to black.
+// It is drawn into the party's place (the user, 2027-01-01: "elle doit atterrir dans le point où on
+// est"); the source turns about a fixed point of its screen and drifts to a random corner.
+// A story battle's (mode 1): drawn in, and to black from there, without the way back.
 // Its 28 steps (encounter_steps.h). The picture is kept a byte a point (light plane bit 0, dark
 // plane bit 4: four points shifted together make a nibble of each plane), the screen's two planes
 // after it: the trail is what the earlier steps left there. The source mixes each picture half and
@@ -12,11 +14,11 @@
 enum { ENC_IN = 16, ENC_STEPS = 28, ENC_SHOWN = 26, ENC_DARK = 4, ENC_FRAMES = 2, ENC_W = 160, ENC_H = 100,
        ENC_ROW = 20, ENC_PLANE = ENC_ROW * ENC_H, ENC_PIC = ENC_W * ENC_H, ENC_BYTES = ENC_PIC + 2 * ENC_PLANE,
        ENC_MX = 24, ENC_MY = 15,         // what is left around the turning picture
-       ENC_PX0 = 100, ENC_PY0 = 63,      // the source's pivot, right of and below the centre
        ENC_END = ENC_SHOWN + ENC_DARK };
 static u8 *enc_pic;                      // the byte picture, then the two planes
 static u8 enc_step_n, enc_wait;          // the steps drawn, the frames since the last
-static u8 enc_spin, enc_drift;           // the two random choices
+static u8 enc_spin;                      // turning left or right: random
+static s16 enc_px, enc_py;               // the pivot: the place on the screen
 
 // `bytes` times eight points of the picture, through the step's table of column offsets; the points
 // of m1, then of m2, a grey darker.
@@ -104,6 +106,7 @@ static u8 encounter_start(void)
     u8 y, k;
     rt_clamp_cam(&map, &cx, &cy);
     map_background(cx, cy, 0);
+    enc_px = (s16)(wm.x - cx); enc_py = (s16)(wm.y - cy);
     release_map();
     enc_pic = malloc(ENC_BYTES);
     if (!enc_pic) return 0;              // no room: the battle, without its effect
@@ -116,7 +119,7 @@ static u8 encounter_start(void)
         }
         memcpy(s, l, ENC_ROW); memcpy(s + ENC_PLANE, d, ENC_ROW);
     }
-    enc_spin = (u8)(roll & 1); enc_drift = (u8)(roll >> 1 & 3);
+    enc_spin = (u8)(roll & 1);
     return 1;
 }
 
@@ -130,19 +133,17 @@ static void enc_darken(void)             // each point a grey darker
 // the way out. The user chose its size (2026-12-26); the source turns the whole screen.
 static void enc_paint(u8 step)
 {
-    s16 off[ENC_W], c = enc_step[step][0], n = enc_step[step][1], px, py, i;
+    s16 off[ENC_W], c = enc_step[step][0], n = enc_step[step][1], px = enc_px, py = enc_py, i;
     u8 k = (u8)(step < ENC_IN ? step + 1 : 2 * ENC_IN - 1 - step), burst = (u8)(step >= ENC_IN), y;
     s32 u, v, x0[4], dx[4], rim, edge = burst ? 0 : (s32)2 << 16;
     u8 *row = enc_pic + ENC_PIC;
     if (enc_spin) n = (s16)-n;
-    px = (s16)((k * 15) >> 3); py = (s16)((k * 5) >> 2);           // a point a frame of its 256x240
-    px = (s16)(ENC_PX0 + (enc_drift & 1 ? px : -px)); py = (s16)(ENC_PY0 + (enc_drift & 2 ? py : -py));
     if (step < 3) enc_darken();                                    // what is around it goes
     // offsets from the pivot's column: short wherever the picture is, whatever its scale
     for (i = 0, u = -(s32)px * c, v = (s32)px * n; i < ENC_W; i++, u += c, v -= n)
         off[i] = (s16)((s16)(u >> 8) + (s16)(v >> 8) * ENC_W);
-    u = ((s32)ENC_PX0 << 8) - (s32)px * c - (s32)py * n + 128;     // the picture under the screen's corner
-    v = ((s32)ENC_PY0 << 8) + (s32)px * n - (s32)py * c + 128;
+    u = ((s32)px << 8) - (s32)px * c - (s32)py * n + 128;          // the picture under the screen's corner
+    v = ((s32)py << 8) + (s32)px * n - (s32)py * c + 128;
     // u + x c in [MX, W - MX[ and v - x n in [MY, H - MY[: the row's four bounds, 16.16, each a line down the rows.
     x0[0] = (((s32)ENC_MX << 8) - u) * 256 / c * 256; x0[1] = (((s32)(ENC_W - 1 - ENC_MX) << 8) - u) * 256 / c * 256;
     x0[2] = (v - ((s32)ENC_MY << 8)) * 256 / n * 256; x0[3] = (v - ((s32)(ENC_H - 1 - ENC_MY) << 8)) * 256 / n * 256;
@@ -184,6 +185,7 @@ static void encounter_draw(void)
     u8 step = enc_step_n, y, *s;
     if (!enc_pic && !encounter_start()) { enc_step_n = ENC_END; return; }
     s = enc_pic + ENC_PIC;
+    if (step == ENC_IN && wm.screen == SC_STORY) step = enc_step_n = ENC_SHOWN;
     if ((!step || enc_wait >= ENC_FRAMES) && step < ENC_END) {
         enc_wait = 0; enc_step_n++;
         // the last steps, full screen and nearly alike, one in two

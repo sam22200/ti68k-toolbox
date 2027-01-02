@@ -55,6 +55,8 @@ The active supervisor sequence is:
 5. `fftscn(2)`: Gariland location title.
 6. `fftbat(200)`: pre-battle dialogue, battle, post-battle dialogue,
    congratulations, bonus money, war trophies with item icons, then world map.
+7. The world map draws what the story just opened, road by road, as the original (skill `fft-scenes`): `worldmap.c`
+   `road_step`. Story flags 128 + n remember that step n's roads were shown.
 
 The native wrapper and `flow_battle.c` enable `FFT_CAMPAIGN_FLOW`. Historical
 direct Gariland/opening controls do not enable it; their old results are not a
@@ -229,8 +231,9 @@ the engine names a battle: `STAGED` (`fft.c`) is the descriptor's PARTY bit 2.
   stays to speak, back on his feet with 1 HP if one blow took him to 0; `who` and `split` as in a cue.
   `falls` (Lenalia Plateau, 2026-12-31): the beaten enemy says the first line on one knee, then lies there, on the
   rewards screen too.
-- **A view per sequence** (the cellar, 2026-12-28): `view` beside a sequence's `look` turns the map for it alone. The
-  picture fades out and in between two of them (the original turns there; `MOD_ZONE` has no room for the short turn).
+- **A view per line** before the battle (2027-01-01): the original's, with its scrolls and gazes, read from the disc
+  (`tools/event_staging.py`); the map turns in three low-poly steps while the camera glides to who will talk. No black
+  between two groups, none before BATTLE START. `view` is only for a split opening (the Windmill).
 - **Gariland's three moments** (2026-12-27, `chapter_desc.SCRIPT`), as the disc's events: the thief's
   line before the battle (10), the quarrel as Ramza's first turn starts (11, a cue: Delita and the
   thief must stand, the slots of the cue's last word), Ramza's word after it (12). All six lines were

@@ -46,11 +46,11 @@ static u8 auto_pick(u8 step)
 static u8 modal_keys(void)
 {
     if (st.mode == M_QUIT) {
-        if (input_pressed(K_UP | K_DOWN)) st.quit ^= 1;
+        st.quit = choice_move(st.quit, 2, rt_keys & ~rt_prev);
 #ifdef FFT_CHAPTER
         if (st.back == M_PICK) { if (input_pressed(K_A | K_ENTER)) crystal_answer(); return 0; }
 #endif
-        if (input_pressed(K_A | K_ENTER)) { if (!st.quit) return 1; st.mode = st.back==M_CLOCK?M_CLOCK:M_BROWSE; }
+        if (input_pressed(K_A | K_ENTER)) { if (st.quit) return 1; st.mode = st.back==M_CLOCK?M_CLOCK:M_BROWSE; }
         else if (input_pressed(K_ESC | K_B)) st.mode = st.back==M_CLOCK?M_CLOCK:M_BROWSE;
     } else {
         u8 pick=st.sub&AUTO_PICK;

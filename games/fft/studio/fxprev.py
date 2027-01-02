@@ -88,20 +88,28 @@ def _pad(data):
     return bytes(body[:16])              # its head: found in the archive by these bytes
 
 
-def folder(m, mirror=False):
-    """The route's folder; `mirror`: the views with the shore's reflection baked (a mirror
-    effect chosen, effects.MIRRORS: a route of its own, build.MIRROR forced while it is made)."""
-    return CACHE / ('%03d' % m) / ('ti-miroir' if mirror else 'ti')
+def baked(m, water):
+    """The pattern a preview of map m with these water effects must have baked, None for the map's
+    own: another one only when an effect needs it (effects.NEEDS)."""
+    import effects
+    own = ms.decision(m, 'water_pattern')
+    return next((effects.NEEDS[i][0] for i in water or () if not effects.suits(i, own)), None)
 
 
-def route(m, mirror=False):
+def folder(m, pattern=None):
+    """The route's folder; `pattern`: another baked water than the map's (baked), a route of its
+    own, build.PATTERN forced while it is made."""
+    return CACHE / ('%03d' % m) / ('ti-' + pattern if pattern else 'ti')
+
+
+def route(m, pattern=None):
     """x/fxprev/NNN/ti: map m's battle on ti3ds-pc ready to film (ready.t3s) and meta.json: the
     descriptor's Flash address, SURF_FX's offset, State's fields, the views and their windows,
     the idle loop."""
     import trial
     import build
-    out = folder(m, mirror)
-    key = _key(m) + ('-miroir' if mirror else '')
+    out = folder(m, pattern)
+    key = _key(m) + ('-' + pattern if pattern else '')
     with LOCK:
         meta = out / 'meta.json'
         if meta.exists():
@@ -115,11 +123,11 @@ def route(m, mirror=False):
         data = out / 'data'
         data.mkdir(exist_ok=True)
         with trial.LOCK:
-            build.MIRROR = mirror
+            build.PATTERN = pattern
             try:
                 trial.route(m, data, 'claude', prefix=trial.PREFIX, record=False)
             finally:
-                build.MIRROR = None
+                build.PATTERN = None
         head = _pad(data)
         keep = trial.kept(m)
         chapter, _ = trial.package(m, out, keep)
@@ -395,10 +403,10 @@ def effect_lines(m, spots=None, keep=None):
     return L
 
 
-def plan(m, spots=None, mirror=False):
+def plan(m, spots=None, pattern=None):
     """fxfilm.c's plan text for map m (route() made): `spots` {id: [cell...]} for the spot
-    effects (default: each one's tiles as the Studio places it); `mirror` the mirror route's."""
-    d = route(m, mirror)
+    effects (default: each one's tiles as the Studio places it); `pattern` that route's."""
+    d = route(m, pattern)
     F = d['fields']
     L = ['FXP1', 'key %s' % d['key'], 'state studio/fxprev/%03d/ready.t3s' % m,
          'desc %d %d %d' % (d['desc'], d['surf'], d['pad']), 'field state %d' % F['state']]
@@ -476,16 +484,16 @@ def view(m, rot, water, weather, frames=FRAMES, idle=True):
     _tools()
     import ti3ds_fft as t3
     import effects
-    mirror = effects.mirrored(water)              # the shore's reflection baked in the views
-    d = route(m, mirror)
+    pattern = baked(m, water)
+    d = route(m, pattern)
     if rot not in d['keep']:
         raise ValueError('map %d: view %d is not kept' % (m, rot))
     text = plan(m, {e['id']: [z * ms.geometry(m)['nx'] + x for x, z in e['tiles']]
-                    for e in weather if 'tiles' in e} or None, mirror)
+                    for e in weather if 'tiles' in e} or None, pattern)
     if not idle:
         text = '\n'.join(l for l in text.split('\n') if not l.startswith('idle ')) + '\n'
     ws, ts = choice(water, weather)
-    emu = t3.Emu.start(str(folder(m, mirror) / 'ready.t3s'))
+    emu = t3.Emu.start(str(folder(m, pattern) / 'ready.t3s'))
     try:
         emu.datasheet(False)             # the console's timings (TiEmu's): the same frames
         t = time.time()

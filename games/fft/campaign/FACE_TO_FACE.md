@@ -174,7 +174,7 @@ disc leave their speakers where the fight did, and which of ours still lack this
 
 **The view first** (`map_view`, `mapcold.inc`; the user, 2026-12-31: never on speakers hidden by a building). Before a
 cue's first line, and as a sequence after the battle (or with `who`) opens, the view is the one whose `MOVE_SEEN` nibbles
-(the Move camera's table, no byte more) show the most of the speakers; the current one on a tie. In a cue the battle's own
+(the map's `MOVE_SEEN` table, no byte more) show the most of the speakers; the current one on a tie. In a cue the battle's own
 turn plays first (half a turn in one pass), then the lines; the battle goes on in that view. Elsewhere the scene opens on
 it. The table says whether a tile's ground shows: it agrees with the Studio's body measure on 87 to 96 % of tiles and
 views of seven maps, and misses a hidden body on 2.5 %.
