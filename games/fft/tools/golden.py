@@ -35,7 +35,7 @@ SCHEMA = 'FFT_GOLDEN_1'
 # hashed by mistake until 2026-12-06 and went stale on each merge that touched the game
 # storage.json: the opening's report of its own sizes, read by nothing. A build that remakes one of
 # its banks alone does not write it again: a fresh clone's never matched (2026-12-27, a red gate)
-SKIP = re.compile(r'(^|/)x/|\.(89z|9xz|v2z|log|sav|stamp|o|s)$|_(test|pc)$|(^|/)-$'
+SKIP = re.compile(r'(^|/)(x|__pycache__)/|\.(89z|9xz|v2z|log|sav|stamp|o|s)$|_(test|pc)$|(^|/)-$'
                   r'|^games/fft/campaign/ff[a-z]*core\.89y$'
                   r'|^games/fft/campaign/data/(ffb[m-q]\.(bin|89y)|modules\.h)$'
                   r'|^games/fft/opening/data/storage\.json$')
@@ -100,7 +100,8 @@ def check(args):
     if tc != record['toolchain']:
         print('toolchain differs:', json.dumps({k: (record['toolchain'].get(k), v)
                                                 for k, v in tc.items() if record['toolchain'].get(k) != v}))
-    ok = not (missing or differ)  # extra: a dev tree's labs and stale banks (docstring)
+    # extra: a dev tree's labs and stale banks (docstring); in from-iso's empty tree, a file without a reference
+    ok = not (missing or differ or (args.complete and extra))
     print(f'golden: {len(want) - len(missing) - len(differ)}/{len(want)} identical, '
           f'{len(missing)} missing, {len(differ)} different, {len(extra)} extra')
     sys.exit(0 if ok else 1)
@@ -122,6 +123,7 @@ def main():
     p.add_argument('--tree', default=REPO)
     p.add_argument('--disc', default=DISC)
     p.add_argument('--out', default=GOLDEN)
+    ap.add_argument('--complete', action='store_true', help='check: an extra file fails too (an empty tree)')
     args = p.parse_args()
     {'write': write, 'check': check, 'disc': disc}[args.action](args)
 
