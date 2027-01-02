@@ -20,7 +20,7 @@ import sprite_tds as st           # noqa: E402
 
 SRC = ss.ROOT / 'tools/ti3ds/src/studio_sprlook.inc'
 INTS = ('light', 'contrast', 'vote', 'line', 'ffline', 'skin', 'eyes', 'eye_guard', 'hair', 'clothes', 'materials',
-        'eye_h', 'eye_gap', 'eye_dy', 'glint', 'eye_mid', 'eye_dx')
+        'eye_h', 'eye_gap', 'eye_dy', 'glint', 'eye_mid', 'eye_dx', 'inks', 'wide')
 BODY = ('m_eyes', 'm_style', 'm_ring', 'm_dx', 'm_dy', 'mat1', 'mat2', 'mat3')      # a monster's alone
 
 

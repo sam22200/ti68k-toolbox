@@ -2,7 +2,7 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "fixed_male_geomancer",
  "disc": "7af579c7bcfd46f2",
- "converter": "f2adea073e174cc6",
+ "converter": "d7ba59f09db06ff6",
  "poses": {},
  "costumes": {},
  "notes": [],
@@ -10,12 +10,13 @@
   "value": {
    "light": -3,
    "contrast": 2,
-   "hair": 1
+   "hair": 1,
+   "wide": 3
   },
   "state": "approved",
   "by": "user",
-  "at": "2026-12-31T09:51:25-06:00",
-  "note": "utilisateur, 2026-12-28 : « geomancer homme F » (planche 227 ; le 9 était trop clair à côté de la femme) ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
+  "at": "2027-01-01T15:23:36-06:00",
+  "note": "choix de l'utilisateur dans la conversation, 2027-01-01 (GIF 466) : « Geo H -> 2 »"
  },
  "sheets": [
   "FUSUI_M"
@@ -49,6 +50,40 @@
       "by": "user",
       "at": "2026-12-31T09:51:25-06:00",
       "note": "utilisateur, 2026-12-28 : « geomancer homme F » (planche 227 ; le 9 était trop clair à côté de la femme) ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2027-01-01T15:23:36-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {
+       "light": -3,
+       "contrast": 2,
+       "hair": 1
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-31T09:51:25-06:00",
+      "note": "utilisateur, 2026-12-28 : « geomancer homme F » (planche 227 ; le 9 était trop clair à côté de la femme) ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
+     },
+     "after": {
+      "value": {
+       "light": -3,
+       "contrast": 2,
+       "hair": 1,
+       "wide": 3
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2027-01-01T15:23:36-06:00",
+      "note": "choix de l'utilisateur dans la conversation, 2027-01-01 (GIF 466) : « Geo H -> 2 »"
      }
     }
    ]

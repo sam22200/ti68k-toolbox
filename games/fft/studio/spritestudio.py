@@ -691,6 +691,10 @@ LOOK_KNOBS = [
          help='tout le corps sous le menton plus foncé de N gris'),
     dict(key='materials', label='Matières marquées', values=[0, 1, 2], names=['non', '1 gris', '2 gris'],
          help='là où deux matières se touchent (tissu, cuir, métal, cheveux), la case foncée de N gris'),
+    dict(key='inks', label='Cape blanche, rouge noir', values=[0, 1, 2], names=['non', 'oui', 'oui, mèches claires'],
+         help='pour un mage blanc : sa cape en blanc et son rouge en noir, au lieu des gris que donnent les seuils'),
+    dict(key='wide', label='Corps élargi', values=[0, 2, 3, 4], names=['non', '+2', '+3', '+4'],
+         help='le corps sous le menton plus large de N pixels PS1 (moins si une main sortait de la case)'),
     # the « Yeux » list (S8, S9, S10; gathered 2026-12-23): `adv` knobs are the eyes'
     dict(key='eyes', label='Yeux replacés', values=[True, False], names=['oui', 'non'], adv=True,
          help='les yeux redessinés un par un (la réduction les fond en barre)'),
