@@ -29,6 +29,8 @@ their techniques are what the player sees most). The answers go in the effect's 
    else. None: not ripped.**
 3. **What does the body do before and during it?** The gesture is part of the technique: wing
    beat, two pecks, recoil (skill `fft-unit-gestures`, "The monsters"). Film it with the effect.
+   A short blow starts on the contact (`at_hit`), and a burst that drifts off the body is exported
+   `--on-body` (every image centred on the victim's column: the user, 2027-01-02, Goblin Punch).
    **A monster's effect starts with the attack animation, never after it**: its own empty lead
    (`lead` in `effects.json`, recorded from the disc) says on which tick of the gesture the
    first picture comes, and the gesture goes on underneath.
@@ -36,6 +38,10 @@ their techniques are what the player sees most). The answers go in the effect's 
    `0x400` caster, `0x600` target; homing `0x80` towards the target. An effect that leaves the
    caster needs no more pictures: bake it on the target and give its `flight` in `effects.json`,
    the ticks of its life: the engine slides the same pictures from one to the other (Choco Ball).
+   A ball that rises from the caster then flies to the target (the Souls): `--ball ID:EMITTER:SCALE`
+   puts two steady pictures of it before the effect, `flight` 64 + 44; the engine moves it on every
+   frame. Baked frames of a small ball jump about: never ship them. Film both sides with the target
+   three tiles away, at 30 images/s.
    **Does it fall from the sky?** Export with `--fall N --sky M`: `land`, the tick it lands on, is
    recorded, and the engine gives the fall and the camera from it (`fx_sky_high`, Choco Meteor): the
    camera climbs to fetch it, then comes down with it, at 30 a second. Read the original's move first

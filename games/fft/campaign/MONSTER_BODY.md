@@ -92,12 +92,15 @@ gestures of the techniques 0x109..0x155 that are not the family's attack, and Ch
   gesture has struck or, for a technique with an effect, until the tick the effect begins: the
   gesture's preparation + `lead` of `effects.json` (Choco Attack 10 + 12, its first peck; Choco
   Ball 10 + 24), never past the strike. The gesture goes on under the effect to its strike,
-  holds it, and ends over the result (`check_monster_fx.c`; until 2027-01-01 the effect waited
+  holds it, and ends over the result. `at_hit` in `effects.json` starts it on the blow instead
+  (Goblin Punch, Tackle, Turn Punch, Eye Gouge), and never before the action's ten ticks (`check_monster_fx.c`; until 2027-01-01 the effect waited
   for the whole gesture, which the user saw was wrong). An action therefore lasts as long as its gesture: a Chocobo's peck lands after 13 ticks, a
   technique strikes after 6 to 70.
 - The original plays a preparation first (SEQ `0x2a`). Only the Chocobo has it so far (2027-01-01):
   `PREPARE` puts a wing beat in front of each of its gestures, 10 ticks, drawn with Choco Meteor's
   wings; `MUST` keeps the two pictures of the wing at the very bottom. 790 bytes.
+- `LUNGE` replaces the disc's animation with the user's (2027-01-02): Goblin Punch and Tackle step
+  back, run at the victim, strike at tick 10 and come home. On the disc Goblin Punch never leaves its tile.
 - `draw_monster_gesture` picks the slot of the running tick. A gesture has no family box: its
   own rows are read against the scenery.
 - A picture `ffmb`..`ffmd` already hold is read there; a new one (139) is unpacked on the

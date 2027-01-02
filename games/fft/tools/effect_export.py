@@ -176,6 +176,11 @@ def write_layers(a, raw, fr, seqs, cs, sec, centre, scale, out, feet0, canvas_h)
     print('  couches : %d -> %s' % (len(insts), a.layers))
 
 
+# `--ball`: 22 images at the usual 15 a second, 44 ticks (fx_play.inc FX_SOUL).
+BALL_IMAGES = 22
+BALL_ARGS = '--exact --step 2 --rim black --halo 26 --factor 1.1'.split()
+
+
 def main():
     import numpy as np
     ap = argparse.ArgumentParser(description=__doc__,
@@ -218,6 +223,16 @@ def main():
                          " la meme chose -- --ram paie en images par seconde,\n"
                          " --speed ne paie qu'en duree. Plancher: un tick par\n"
                          " image, sous lequel des images ne seraient jamais vues.")
+    ap.add_argument('--ball', default='', metavar='ID:EMITTER:SCALE',
+                    help="a ball thrown by the caster before the effect: two steady pictures of that"
+                         " emitter over BALL_IMAGES images, moved by the engine (fx_play.inc FX_SOUL;"
+                         " the manifest's `flight` is 64 + its ticks)")
+    ap.add_argument('--pin', type=int, default=0, metavar='ROWS',
+                    help="every image centred ROWS above the feet, whatever the original's motion: for a"
+                         " shape the engine moves itself (the Souls' ball, fx_play.inc FX_SOUL)")
+    ap.add_argument('--on-body', action='store_true',
+                    help="every image centred on the target's column: a burst whose smoke drifts"
+                         " sideways stays on the body")
     ap.add_argument('--frames', default=None, metavar='0,2,5-9',
                     help="the source images kept (the Effects Studio's choice), before the"
                          " pool's own decimation; the pace is kept. None: every image")
@@ -337,6 +352,12 @@ def main():
             widest, tallest = max(widest, w), max(tallest, h)
             boxes.append((x0 - feet[0], y0 - feet[1] + down, w, h))
             blobs.append(rows_of(level, drawn, rim, x0, y0, w, h, body))
+            if a.pin:                          # its middle held still: the engine moves it
+                cy, cx = (int(round(v.mean())) for v in np.nonzero(hm))
+                boxes[-1] = (x0 - cx, y0 - cy - a.pin, w, h)
+            if a.on_body:
+                cols = np.nonzero(hm.any(0))[0]
+                boxes[-1] = (x0 - int(cols[0] + cols[-1] + 1) // 2, *boxes[-1][1:])
         # A GROUND-ANCHORED effect ends at the tile surface. The decoder's origin
         # is the unit's own screen point, not the ground, so the lowest drawn row
         # sits BELOW it -- 19 px for Stasis Sword, 21 for Night Sword -- and the
@@ -429,6 +450,19 @@ def main():
     # the wash's own length, so an effect always lasts exactly as long.
     pool = [int(v) for v in a.pool.split(',') if v] or ([a.ram] if a.ram else [])
     parts = [list(range(len(boxes)))]
+    ball = []
+    if a.ball:
+        e, em, sc = a.ball.split(':')
+        with tempfile.TemporaryDirectory() as t:
+            f = Path(t) / 'ball.bin'
+            subprocess.run([sys.executable, __file__, e, '--keep', em, '--scale', sc, '--pin', '12', '--out', str(f)]
+                           + BALL_ARGS, stdout=subprocess.DEVNULL, check=True)
+            raw = f.read_bytes()
+        n = struct.unpack_from('>H', raw, 4)[0]
+        rows = [struct.unpack_from('>hhBBH', raw, 8 + 8 * k) for k in range(n)] + [(0, 0, 0, 0, len(raw) - 8 - 8 * n)]
+        ball = [(rows[k][:4], raw[8 + 8 * n + rows[k][4]:8 + 8 * n + rows[k + 1][4]]) for k in (n // 2, n // 2 + 1)]
+        if pool:
+            pool[0] -= 8 * BALL_IMAGES + sum(len(b) for _box, b in ball)
     if pool:
         def part_size(sel):
             return 8 + 8 * len(sel) + sum(len(blobs[i]) for i in sel)
@@ -478,13 +512,28 @@ def main():
         parts = [list(range(a.sky)) + [i + a.sky for i in parts[0]]] + [[i + a.sky for i in p] for p in parts[1:]]
         print('  ciel : %d images vides, le choc au tick %d' % (a.sky, land))
 
+    if ball:
+        n = len(boxes)
+        ticks = int(round(ticks * (n + BALL_IMAGES) / n))
+        seq = [ball[k // 2 % 2] for k in range(BALL_IMAGES)]
+        boxes = [b for b, _ in seq] + boxes
+        blobs = [b for _, b in seq] + blobs
+        origin = [origin[0]] * BALL_IMAGES + origin
+        source_n += BALL_IMAGES
+        parts = [list(range(BALL_IMAGES)) + [i + BALL_IMAGES for i in parts[0]]] \
+            + [[i + BALL_IMAGES for i in p] for p in parts[1:]]
+
     def one_image(sel):
         """A complete FFX4 image for the frames `sel`: its own header, table and
         pixels, so each part of a split bank stands on its own and the blit needs
         nothing but the block it was unpacked into."""
-        tb, bd = bytearray(), bytearray()
+        tb, bd, at = bytearray(), bytearray(), {}
         for i in sel:
             dx, dy, w, h = boxes[i]
+            if ball and blobs[i] in at:                 # the ball's two pictures, stored once
+                tb += struct.pack('>hhBBH', dx, dy, w, h, at[blobs[i]])
+                continue
+            at[blobs[i]] = len(bd)
             if len(bd) > 0xffff:
                 # The offset is a u16 and this part has outgrown it. That is not a
                 # format limit to raise: a bank is for a picture that stays SMALL,
@@ -537,7 +586,7 @@ def main():
     print('E%03d  %d images sur %d (%.0f%%), %d ticks au total  boite max %dx%d'
           % (a.id, len(boxes), source_n, 100.0 * len(boxes) / source_n,
              ticks, widest, tallest))
-    print('  premiere image au tick %d de l\'effet' % max(0, build_out['first'] * a.step - a.sky * ticks // len(boxes)))
+    print('  premiere image au tick %d de l\'effet' % max(0, build_out['first'] * a.step - a.sky * ticks // len(boxes) - a.step * BALL_IMAGES * bool(ball)))
     # What the camera has to keep free above the victim's feet: fx_bank.h's
     # `fxb_head`. Printed because the camera must know it before the bank is
     # opened, so the number lives in a table and a table drifts unless it is said.

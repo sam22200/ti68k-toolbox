@@ -1815,7 +1815,7 @@ static void dst_screen(s16 camx, s16 camy)
 #define DENY_FRAMES 16                  // the cursor's blinks when [2nd] cannot pick its tile
 #define AI_FAST 3                       // AI turn steps a frame while [2nd] is held
 #ifndef AI_THINK_STEPS
-#define AI_THINK_STEPS 4                // thinking steps a frame, every picture drawn: the
+#define AI_THINK_STEPS 5                // thinking steps a frame, every picture drawn: the
 #endif                                  // units keep breathing (user 2026-12-14: the game first)
 #define FAST_K 10
 // The modes that show st.reach. A function like aiming() below: its six uses paid for the rain.
@@ -9570,9 +9570,12 @@ void game_render(void)
 #ifdef FFT_CHAPTER
     if(area_impact_root()&&W->area_impact.centre<MAP_N&&
        st.act_t>=ACT_BLOW&&st.act_t<ACT_HIT+FLASH_FRAMES){
-        Marker mk;u16 centre=W->area_impact.centre;u8 white=(st.act_t&4)!=0;
-        marker(st.rot,(u8)centre,white,&mk);
-        tile_blit(&mk,cursor_mask(&mk,centre|(white?0:0x1000)),0);
+        const u8 *r=cj_range(common,st.abil);
+        if(r&&r[1]){                            // an area: a blow on one unit (Goblin Punch) marks nothing
+            Marker mk;u16 centre=W->area_impact.centre;u8 white=(st.act_t&4)!=0;
+            marker(st.rot,(u8)centre,white,&mk);
+            tile_blit(&mk,cursor_mask(&mk,centre|(white?0:0x1000)),0);
+        }
     }
 #endif
     if (st.mode == M_ACT && st.act_t >= ACT_HIT) draw_number();

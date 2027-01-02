@@ -38,7 +38,7 @@ Many monster techniques are short hits (claw, bite, beak), and they should come
 in under the 6 KB rate. Measure each one when it is ripped (`effect-to-ti.md`
 §0a) and carry the measured size here.
 
-## Tier 0: shipped (20)
+## Tier 0: shipped (22)
 
 Holy Sword ×5 (Stasis Sword, Split Punch, Crush Punch, Lightning Stab, Holy
 Explosion), Mighty Sword ×4 (Shellbust Stab, Blastar Punch, Hellcry Punch,
@@ -47,8 +47,10 @@ Flare, Haste (Haste 2 has no index row yet), Holy, Meteor, Cure 2 (also plays Cu
 3,965 bytes) and Potion (also plays every consumable but Phoenix Down; 1,588 bytes), both
 2026-12-27 at the user's request, ahead of the end-of-chapter freeze. Choco Attack (2,722 bytes),
 Choco Ball (4,880 bytes) and Choco Meteor (5,390 bytes), 2027-01-01: the monsters' techniques started, one by one, six versions each (the user's order).
+Thunder Soul (5,174 bytes, also Aqua, Ice and Wind Soul and Throw Spirit), 2027-01-02.
+Goblin Punch (2,570 bytes, also Tackle, the Squire's Dash, Turn Punch and Eye Gouge), 2027-01-02.
 
-## Tier 1: nominal (25 left of 30)
+## Tier 1: nominal (20 left of 30)
 
 The "Ch I units" column counts how many Chapter I units carry the technique
 (story battles + random battles, from the disc). It counts carriers, not
@@ -59,9 +61,9 @@ measured casts.
 | 1 | Choco Attack (E316) | | 40 | **shipped 2027-01-01**; chocobos, the commonest monster |
 | 2 | Choco Ball (E317) | | 17 | **shipped 2027-01-01**; black chocobos |
 | 3 | Choco Meteor (E318) | | 17 | **shipped 2027-01-01**; red chocobos |
-| 4 | Tackle (E321) | | 34 | goblins |
-| 5 | Goblin Punch (E322) | Turn Punch | 34 | goblins |
-| 6 | Eye Gouge (E324) | | 17 | goblins |
+| 4 | Tackle (E321) | | 34 | **shipped 2027-01-02, played by Goblin Punch**; goblins |
+| 5 | Goblin Punch (E322) | Tackle, Dash, Turn Punch, Eye Gouge | 34 | **shipped 2027-01-02**; goblins |
+| 6 | Eye Gouge (E324) | | 17 | **shipped 2027-01-02, played by Goblin Punch**; goblins |
 | 7 | Scratch (E331) | Cat Kick | 20 | red panthers |
 | 8 | Poison Nail (E334) | | 20 | red panthers |
 | 9 | Bite (E326) | | 13 | bombs |
@@ -70,7 +72,7 @@ measured casts.
 | 12 | Tentacle (E336) | | 16 | squids |
 | 13 | Black Ink (E337) | | 16 | squids |
 | 14 | Knife Hand (E341) | | 14 | skeletons |
-| 15 | Thunder Soul (E342) | Aqua Soul, Ice Soul (recoloured) | 14 | skeletons |
+| 15 | Thunder Soul (E342) | Aqua, Ice, Wind Soul, Throw Spirit | 14 | **shipped 2027-01-02**; skeletons |
 | 16 | Scratch Up (E356) | Beak, Beaking | 13 | birds |
 | 17 | Feather Bomb (E359) | | 11 | birds |
 | 18 | Look of Fright (E353) | Look of Devil | 8 | floating eyes |
@@ -83,7 +85,7 @@ measured casts.
 | 25 | Protect (E9) | Protect 2, Wall with Shell | 2 | standard buff |
 | 26 | Shell (E11) | Shell 2, Wall with Protect | 2 | standard buff |
 | 27 | Accumulate (procedural) | Yell, Cheer Up, Scream, Gather Power | 57 | Squire/Guts sets; Accumulate has no effect file on the disc, so the plan uses Yell's (E157) |
-| 28 | Dash (E154) | Wing Attack (same file) | 61 | Squire/Guts sets and floating eyes |
+| 28 | Dash (E154) | Wing Attack (same file) | 61 | **shipped 2027-01-02, played by Goblin Punch**, Wing Attack not decided; Squire/Guts sets and floating eyes |
 | 29 | Steal (E103-E110) | every Steal and Gil Taking | 9 | Thieves |
 | 30 | Chakra (E101) | | 5 | Monks, a player favourite |
 
@@ -106,12 +108,11 @@ packs or more, IV-A (the tightest) among them. Otherwise: in the packs that meet
 |---|---|---|---|
 | Choco Attack (E316), shipped | Beak | all | core |
 | Choco Ball (E317), shipped | | all (I: one unit) | core |
-| Tackle (E321) | Dash (dragon), Stab Up, Triple Attack; not the Squire's Dash nor Wing Attack, which play E154 | all | core |
-| Goblin Punch (E322) | Turn Punch, Eye Gouge, Cat Kick | all | core |
+| Goblin Punch (E322), shipped | Tackle and the Squire's Dash (the user, 2027-01-02), Turn Punch, Eye Gouge; proposed: Cat Kick, Wing Attack, Dash (dragon), Stab Up, Triple Attack | all | core |
 | Scratch Up (E356) | Scratch | all | core |
 | Tentacle (E336) | Morbol's Tentacle, Knife Hand, Tail Swing, Bite, Sudden Cry | all | core |
 | Poison Nail (E334) | Lick | all | core |
-| Ice Soul (E344) | Thunder, Aqua, Wind Soul, Throw Spirit | all | core |
+| Thunder Soul (E342), shipped | Aqua, Ice, Wind Soul, Throw Spirit (the user, 2027-01-02: Thunder alone covers them) | all | core |
 | Drain Touch (E349) | Sleep, Grease, Zombie Touch | II to IV-B | core |
 | Small Bomb (E327) | the Grenade's Small Bomb, Shine Lover | all | core |
 | Self Destruct (E328) | Shake Off, Spark | all | core |
@@ -125,13 +126,13 @@ packs or more, IV-A (the tightest) among them. Otherwise: in the packs that meet
 | the heroes' | Choco Cure on Cure 2, Choco Esuna on Esuna, Gather Power on Accumulate, Giga Flare on Flare, Triple Flame on Fire 2, Triple Thunder on Bolt 2 | | core |
 | optional | Blaster, Death Sentence, Wave Around, Hurricane, Ulmaguest | IV only | IV |
 
-Seventeen banks left for the monsters instead of the 22 rows of tiers 1 and 2, and some sixty
+Sixteen banks left for the monsters instead of the 22 rows of tiers 1 and 2, and some sixty
 techniques covered instead of thirty.
 
 **The cap (user, 2027-01-01): 15 banks for the monsters**, so 33 of the 48 for the heroes (tiers 1
 and 2 as first written gave the monsters 23). A recruited monster is rare and does not count, in the
 census or in any choice. The fifteen: Choco Attack, Choco Ball, Choco Meteor, Tackle, Goblin Punch,
-Scratch Up, Tentacle, Ice Soul, Drain Touch, Small Bomb, Self Destruct, Look of Fright, Feather Bomb
+Scratch Up, Tentacle, Thunder Soul, Drain Touch, Small Bomb, Self Destruct, Look of Fright, Feather Bomb
 (the user's), Black Ink, Fire Bracelet. Left out unless room is found at the end: Poison Nail (plays
 Scratch Up), Odd Soundwave, Leaf Dance, and the optional row.
 

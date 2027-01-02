@@ -2495,6 +2495,9 @@ static u8 fx_bank_blit(const u8 *base, u16 frame, s16 fx, s16 fy)
 
 // The drawing half. Everything below `fx_table` is reached from here and from
 // nowhere else, which is what makes the cut possible at all.
+#define FX_SOUL 64                      // the flight byte's bit: a ball that rises, then flies
+#define FX_SOUL_FLY 24                  // its flight, the last ticks of (byte & 63)
+#define FX_SOUL_UP 22                   // the rows from the chest to above the head
 static void fx_image(const FxArgs *A)
 {
 #ifdef FFT_FX_BANKS
@@ -2505,11 +2508,25 @@ static void fx_image(const FxArgs *A)
         // cosine over their life draws them onto the target, head = flight + w(t) * (target -
         // flight). The same pictures slid by (1 - w) of the way between the two are that very
         // formula; w is its 3u2 - 2u3 in 32nds (Choco Ball: a flight of 25 ticks).
-        if (u < A->dt) {
-            u = (u16)(32 * u / A->dt);
-            u = (u16)((32768U - (u16)(u * u) * (u16)(96 - 2 * u)) >> 9);
-            x = (s16)(x + ((s16)(A->ax - x) * (s16)u >> 6));
-            y = (s16)(y + ((s16)(A->ay - y) * (s16)u >> 6));
+        // FX_SOUL: the Souls' ball. It rises from the caster's chest to above the head, then flies:
+        // at rest when it leaves, pulled by a force that grows by the same 68/4096 a tick (emitters
+        // 342:4, 343:5, 344:10, homing 0x80; battle_effect_integrate_particle_motion), so the way
+        // done is the cube of the time: 21 ticks for one tile, 26 for three, FX_SOUL_FLY here.
+        if (u < (A->dt & (FX_SOUL - 1))) {
+            s16 k, up = 0;
+            if (A->dt & FX_SOUL) {
+                u16 h = (u16)((A->dt & (FX_SOUL - 1)) - FX_SOUL_FLY), v;
+                if (u < h) { v = (u16)(32 * (h - u) / h); k = 256; up = (s16)(FX_SOUL_UP - (FX_SOUL_UP * (v * v) >> 10)); }
+                else {
+                    v = (u16)(64 * (u - h) / FX_SOUL_FLY);
+                    k = (s16)(256 - ((u16)(v * v >> 4) * v >> 6)); up = (s16)(FX_SOUL_UP * k >> 8);
+                }
+            } else {
+                u = (u16)(32 * u / A->dt);
+                k = (s16)((u16)(32768U - (u16)(u * u) * (u16)(96 - 2 * u)) >> 7);
+            }
+            x = (s16)(x + ((long)(s16)(A->ax - x) * k >> 8));
+            y = (s16)(y + ((long)(s16)(A->ay - y) * k >> 8) - up);
         }
         fx_bank_blit(A->bank, A->bframe, x, y);
         return;

@@ -57,6 +57,22 @@ static const Unit *reach_target(void)
     }
     return b;
 }
+// A blow (Dash) needs a neighbour: with nobody in reach, an enemy is put on a free tile of it.
+static void bring_target(void)
+{
+    unsigned c;
+    u8 i, k;
+    for (i = 0; i < NUNIT && (i == st.act || st.unit[i].team != TEAM_ENEMY || !st.unit[i].hp); i++) ;
+    if (i == NUNIT) return;
+    for (c = 0; c < (unsigned)MAP_N; c++) {
+        for (k = 0; k < NUNIT && UNIT_CELL(&st.unit[k]) != c; k++) ;
+        if (st.reach[c] == 1 && map_tiles[c].walk == 1 && k == NUNIT) {
+            st.unit[i].x = (u8)(c % MAP_W); st.unit[i].z = (u8)(c / MAP_W);
+            st.unit[i].cell = (u8)c;
+            return;
+        }
+    }
+}
 // One cast of `entry` by whoever has the turn; -1 when it could not be cast at all.
 static int cast(unsigned entry)
 {
@@ -67,6 +83,7 @@ static int cast(unsigned entry)
     while (st.config == 4 && st.dbg_row != entry && st.dbg_row < 60) press(K_RIGHT);
     if (st.config != 4 || st.dbg_row != entry) { while (st.config) press(K_ESC); return -1; }
     press(K_ENTER); reach_force();
+    if (!reach_target()) bring_target();
     if (!(t = reach_target())) { press(K_ESC); press(K_ESC); return -1; }
     walk_to(t);
     drawing = 0;

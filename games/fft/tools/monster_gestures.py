@@ -56,6 +56,19 @@ PREPARE = {94: (((32, 2), (91, 3), (32, 1), (93, 4)),     # job: (front, back), 
                 ((35, 2), (97, 3), (35, 1), (36, 4)))}
 MUST = {94: (93, 36)}                           # kept whatever they weigh: the wing's blow ends at the
                                                 # bottom (the user saw it missing, 2027-01-01)
+# The user's own gesture for a technique, in place of the disc's: (job, animation) -> front and
+# back (SHP frame, source ticks, source units forward), the ticks of the blow and of the strike.
+# Goblin Punch on the disc spins on its tile then strikes there; the user wants it to run at its
+# victim (2027-01-02). Tackle is the disc's dash with a start: an effect cannot begin before ten ticks.
+LUNGE = {(97, 125): (((92, 4, 0), (93, 8, -2), (92, 2, 3), (92, 2, 7), (97, 2, 10), (98, 2, 13),
+                      (99, 16, 15), (98, 2, 11), (97, 2, 7), (92, 2, 3), (92, 2, 0)),
+                     ((141, 4, 0), (142, 8, -2), (141, 2, 3), (141, 2, 7), (146, 2, 10), (147, 2, 13),
+                      (148, 16, 15), (147, 2, 11), (146, 2, 7), (141, 2, 3), (141, 2, 0)), 20, 34),
+         (97, 106): (((92, 2, 0), (93, 8, -2), (92, 2, 3), (92, 2, 6), (92, 2, 8), (92, 2, 11), (92, 2, 14),
+                      (100, 10, 14), (100, 2, 10), (100, 2, 7), (100, 2, 3), (100, 2, 0)),
+                     ((141, 2, 0), (142, 8, -2), (141, 2, 3), (141, 2, 6), (141, 2, 8), (141, 2, 11), (141, 2, 14),
+                      (149, 10, 14), (149, 2, 10), (149, 2, 7), (149, 2, 3), (149, 2, 0)), 20, 28)}
+TOUCH = {(97, 103): 18}                         # a blow the script does not mark: Turn Punch's first
 SHOWN = 24                                      # source ticks a loop only the effect ends is played before it
 OPERANDS = {0xc0: 1, 0xc1: 2, 0xc4: 2, 0xc6: 1, 0xc7: 2, 0xc8: 2, 0xc9: 2, 0xca: 1, 0xd3: 1, 0xd4: 1,
             0xd6: 1, 0xd7: 1, 0xd8: 1, 0xd9: 2, 0xdb: 1, 0xdd: 1, 0xe2: 1, 0xe3: 1, 0xe4: 1, 0xe5: 2,
@@ -232,7 +245,11 @@ class Family:
 
     def gesture(self, index, out, stem):
         """One facing: [(PNG name, feet row and column shifts, wait)] and the strike, in game ticks."""
-        steps, _, strike = timeline(self.seq, index, SHOWN)
+        steps, hit, strike = timeline(self.seq, index, SHOWN)
+        if (self.job, index >> 1) in LUNGE:
+            *sides, hit, strike = LUNGE[self.job, index >> 1]
+            steps = [(f, w, 0, ahead, 0) for f, w, ahead in sides[index & 1]]
+        self.hit = (hit or TOUCH.get((self.job, index >> 1), strike))//2
         waits, back = ticks(steps), index & 1
         if not steps[-1][1]:
             waits[-1] = 4                        # held: the engine stays on the last picture
@@ -413,10 +430,11 @@ def validate(raw):
 
 
 def effect_leads():
-    """ability -> ticks from the start of its effect to its first picture (campaign/effects.json)."""
+    """ability -> ticks from the start of its effect to its first picture, -1: on the blow (campaign/effects.json)."""
     rows = json.loads((body.HERE/'campaign/effects.json').read_text())['effects']
     own = {e['ability']: e['lead'] for e in rows if 'lead' in e}
-    return {int(e['ability'], 16): own[e.get('of', e['ability'])] for e in rows if e.get('of', e['ability']) in own}
+    return {int(e['ability'], 16): -1 if e.get('at_hit') else own[e.get('of', e['ability'])]
+            for e in rows if e.get('of', e['ability']) in own}
 
 
 def build(args):
@@ -437,15 +455,17 @@ def build(args):
         strikes.append((strike+1)//2)
         seen, first = {}, len(gestures)
 
-        def begin(ab, ready, strike):
+        def begin(ab, ready, strike, hit):
             # The original starts the effect with the animation, and its first picture comes
             # `lead` ticks later: never after the strike, where the gesture would stand waiting.
             if ab in leads:
-                begins[ab] = max(1, min(ready+leads[ab], strike))
+                # No effect starts before the action's own ten ticks (ACT_WIND to ACT_HIT - 1): named
+                # earlier (the skeletons' gesture strikes on 6), the map went dark, lit again, dark.
+                begins[ab] = max(10, min(ready+(hit if leads[ab] < 0 else leads[ab]), strike))
         for ab in (a for k in range(3*f, 3*f+3) for a in sets[action_anims.HUMAN_SET_COUNT+k] if a in own):
             anim = own[ab]
             if anim == ATTACK and job not in PREPARE:
-                begin(ab, 0, strikes[-1])
+                begin(ab, 0, strikes[-1], lands[-1])
                 continue                         # the family's attack, as its body bank plays it
             if anim not in seen:
                 sides = []
@@ -462,9 +482,9 @@ def build(args):
                     sides.append(row)
                 gestures.append((*sides, strike))
                 seen[anim] = len(gestures)
-                report.append(dict(job=job, animation=anim, strike=strike,
+                report.append(dict(job=job, animation=anim, strike=strike, hit=fam.hit,
                                    ticks=[sum(s[2] for s in side) for side in sides]))
-            begin(ab, sum(w for _, w in PREPARE.get(job, ((),))[0]), report[seen[anim]-1]['strike'])
+            begin(ab, sum(w for _, w in PREPARE.get(job, ((),))[0]), report[seen[anim]-1]['strike'], report[seen[anim]-1]['hit'])
             if index.setdefault(ab, seen[anim]) != seen[anim]:
                 raise ValueError('ability %x: two families, two gestures' % ab)
         count = list(index.values())
