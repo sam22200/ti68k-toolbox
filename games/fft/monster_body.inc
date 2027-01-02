@@ -15,17 +15,23 @@ static u8 monster_body_active(u8 i)
 {
     return (u8)(!DC_OBJ(st.unit[i].dc)&&monster_body_of(st.unit[i].job)!=RT_NULL);
 }
+// The technique's row in ffme. The Grenade's and the Explosive's Small Bomb (0xE1, 0xE2), the only
+// monster abilities numbered below the block, are the Bomb's (0x114): same gesture, same effect.
+static u16 monster_ability(void)
+{
+    return (u16)(st.abil<MB_ABILITY0?MB_SMALL_BOMB:st.abil-MB_ABILITY0);
+}
 // The technique unit i is performing has its own gesture: its row in ffme, or null.
 static const u8 *monster_gesture(void)
 {
-    const u8 *b=body_gfx[MB_BANKS];u16 k=(u16)(st.abil-MB_ABILITY0);
+    const u8 *b=body_gfx[MB_BANKS];u16 k=monster_ability();
     return b&&st.abil!=NO_ABIL&&k<MB_ABILITIES&&b[8+k]?b+MG_ROWS+MG_ROW*(b[8+k]-1):RT_NULL;
 }
 // The attacker's gesture begins (attack_step, MOD_BODY op 250): its length each way, and the
 // tick the action waits for. Without ffme nothing waits: the old eleven ticks.
 static u8 monster_body_start(u8 i)
 {
-    const u8 *b=body_gfx[MB_BANKS],*bank=monster_body_of(st.unit[i].job),*g;u8 f;u16 k=(u16)(st.abil-MB_ABILITY0);
+    const u8 *b=body_gfx[MB_BANKS],*bank=monster_body_of(st.unit[i].job),*g;u8 f;u16 k=monster_ability();
     if(!b||!bank||st.abil==ABIL_DEFEND)return 0;
     W->body_who=(u8)(i+1);
     g=monster_gesture();

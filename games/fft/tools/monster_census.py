@@ -4,7 +4,7 @@
 Counts, per content pack, the monsters of the story battles and of the random formations of the
 fields that pack carries (PACKS, campaign/CHAPTER_WEIGHTS.md), from chapter_census.py's JSON
 (make it first) and the disc's ENTD. A job counts for every technique of its set: the fourth,
-which needs Monster Skill, is marked '*'. A monster the player recruited is not counted: it
+which needs Monster Skill beside it, is marked '*' and not counted. A monster the player recruited is not counted: it
 can carry its technique into any later pack.
 
 usage: monster_census.py CENSUS_DIR [--json OUT]
@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import battle                                                      # noqa: E402
 import core_audit                                                  # noqa: E402
 import management_data                                             # noqa: E402
-from chapter_audit import set_actions                              # noqa: E402
+from chapter_audit import MONSTER                                  # noqa: E402
 
 # pack: (chapter, first and last story progress, its random fields)
 PACKS = {
@@ -30,6 +30,13 @@ PACKS = {
     'IV-B': (4, 50, 999, ('Germinas', 'Poeskas', 'Bed', 'Mandalia')),
 }
 JOB0, JOB1 = 94, 141
+
+
+def monster_set(d, k):
+    """The four places of a monster set, 0 an empty one: only the fourth needs Monster Skill, and a
+    family's first monster has it behind an empty third (the Bomb's Small Bomb)."""
+    b = d.at(MONSTER + 5 * (k - 0xB0), 5)
+    return [b[1 + i] | (0x100 if b[0] & 0x80 >> i else 0) if b[1 + i] else 0 for i in range(4)]
 
 
 def census(folder):
@@ -69,7 +76,9 @@ def main():
                                   for v in packs.values()))
     uses, who = defaultdict(lambda: dict.fromkeys(packs, 0)), defaultdict(list)
     for j in range(JOB0, JOB1+1):
-        for k, a in enumerate(set_actions(d, d.job(j)['set'])):
+        for k, a in enumerate(monster_set(d, d.job(j)['set'])):
+            if not a:                      # an empty place: the fourth keeps its number
+                continue
             who[a].append(jobn[j]+('*' if k == 3 else ''))
             for p, v in packs.items():
                 uses[a][p] += v['story'][j]+v['field'][j] if k < 3 else 0

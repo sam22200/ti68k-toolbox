@@ -38,7 +38,7 @@ Many monster techniques are short hits (claw, bite, beak), and they should come
 in under the 6 KB rate. Measure each one when it is ripped (`effect-to-ti.md`
 §0a) and carry the measured size here.
 
-## Tier 0: shipped (22)
+## Tier 0: shipped (24)
 
 Holy Sword ×5 (Stasis Sword, Split Punch, Crush Punch, Lightning Stab, Holy
 Explosion), Mighty Sword ×4 (Shellbust Stab, Blastar Punch, Hellcry Punch,
@@ -48,9 +48,15 @@ Flare, Haste (Haste 2 has no index row yet), Holy, Meteor, Cure 2 (also plays Cu
 2026-12-27 at the user's request, ahead of the end-of-chapter freeze. Choco Attack (2,722 bytes),
 Choco Ball (4,880 bytes) and Choco Meteor (5,390 bytes), 2027-01-01: the monsters' techniques started, one by one, six versions each (the user's order).
 Thunder Soul (5,174 bytes, also Aqua, Ice and Wind Soul and Throw Spirit), 2027-01-02.
-Goblin Punch (2,570 bytes, also Tackle, the Squire's Dash, Turn Punch and Eye Gouge), 2027-01-02.
+Goblin Punch (2,570 bytes, also Tackle, the Squire's Dash, Turn Punch, Eye Gouge and Look of Fright), 2027-01-02.
+Tentacle (3,919 bytes, also Bite, Knife Hand, Morbol's Tentacle and Tail Swing), 2027-01-02.
+Scratch Up (883 bytes, the streaks alone, also Scratch and Poison Nail), 2027-01-02.
+Small Bomb (4,186 bytes, bombs and explosions alone, also the Grenade's and the Explosive's), 2027-01-02.
+Self Destruct (6,205 bytes: fireball, flames and embers, one explosion on the caster), 2027-01-02.
+Black Ink (3,078 bytes, the small clear cloud, a jet along the line of two tiles), 2027-01-02.
+Feather Bomb (1,647 bytes, the spinning feather and its burst), 2027-01-02.
 
-## Tier 1: nominal (20 left of 30)
+## Tier 1: nominal (9 left of 30)
 
 The "Ch I units" column counts how many Chapter I units carry the technique
 (story battles + random battles, from the disc). It counts carriers, not
@@ -64,18 +70,18 @@ measured casts.
 | 4 | Tackle (E321) | | 34 | **shipped 2027-01-02, played by Goblin Punch**; goblins |
 | 5 | Goblin Punch (E322) | Tackle, Dash, Turn Punch, Eye Gouge | 34 | **shipped 2027-01-02**; goblins |
 | 6 | Eye Gouge (E324) | | 17 | **shipped 2027-01-02, played by Goblin Punch**; goblins |
-| 7 | Scratch (E331) | Cat Kick | 20 | red panthers |
-| 8 | Poison Nail (E334) | | 20 | red panthers |
-| 9 | Bite (E326) | | 13 | bombs |
-| 10 | Small Bomb (E327) | Small Bomb E237 (grenade) | 13 | bombs |
-| 11 | Self Destruct (E328) | Flame Attack | 13 | bombs |
-| 12 | Tentacle (E336) | | 16 | squids |
-| 13 | Black Ink (E337) | | 16 | squids |
-| 14 | Knife Hand (E341) | | 14 | skeletons |
+| 7 | Scratch (E331) | | 20 | **shipped 2027-01-02, played by Scratch Up** (the user, although its own film is a burst); red panthers |
+| 8 | Poison Nail (E334) | | 20 | **shipped 2027-01-02, played by Scratch Up** (the user); red panthers |
+| 9 | Bite (E326) | | 13 | **shipped 2027-01-02, played by Tentacle**; bombs |
+| 10 | Small Bomb (E327) | the Grenade's and the Explosive's (E237, E238) | 13 | **shipped 2027-01-02**; bombs |
+| 11 | Self Destruct (E328) | | 13 | **shipped 2027-01-02**; bombs |
+| 12 | Tentacle (E336) | Bite, Knife Hand, Morbol's Tentacle, Tail Swing | 16 | **shipped 2027-01-02**; squids |
+| 13 | Black Ink (E337) | | 16 | **shipped 2027-01-02**; squids |
+| 14 | Knife Hand (E341) | | 14 | **shipped 2027-01-02, played by Tentacle**; skeletons |
 | 15 | Thunder Soul (E342) | Aqua, Ice, Wind Soul, Throw Spirit | 14 | **shipped 2027-01-02**; skeletons |
-| 16 | Scratch Up (E356) | Beak, Beaking | 13 | birds |
-| 17 | Feather Bomb (E359) | | 11 | birds |
-| 18 | Look of Fright (E353) | Look of Devil | 8 | floating eyes |
+| 16 | Scratch Up (E356) | Scratch, Poison Nail | 13 | **shipped 2027-01-02**; birds |
+| 17 | Feather Bomb (E359) | | 11 | **shipped 2027-01-02**; birds |
+| 18 | Look of Fright (E353) | | 8 | **shipped 2027-01-02, played by Goblin Punch**; floating eyes |
 | 19 | Potion (E260) | every consumable except Phoenix Down | 5 | **shipped 2026-12-27**, nothing left to point at it |
 | 20 | Raise (E5) | Raise 2, Phoenix Down, Revive, Reraise | 12 | KO recovery, every battle |
 | 21 | Cure 2 (E2) | Cure, Cure 3-4, Regen, Heal, Wish, Choco Cure | 98 | **shipped 2026-12-27** with Cure; the others are index rows only |
@@ -108,18 +114,16 @@ packs or more, IV-A (the tightest) among them. Otherwise: in the packs that meet
 |---|---|---|---|
 | Choco Attack (E316), shipped | Beak | all | core |
 | Choco Ball (E317), shipped | | all (I: one unit) | core |
-| Goblin Punch (E322), shipped | Tackle and the Squire's Dash (the user, 2027-01-02), Turn Punch, Eye Gouge; proposed: Cat Kick, Wing Attack, Dash (dragon), Stab Up, Triple Attack | all | core |
-| Scratch Up (E356) | Scratch | all | core |
-| Tentacle (E336) | Morbol's Tentacle, Knife Hand, Tail Swing, Bite, Sudden Cry | all | core |
+| Goblin Punch (E322), shipped | Tackle and the Squire's Dash (the user, 2027-01-02), Turn Punch, Eye Gouge, Look of Fright; proposed: Look of Devil, Cat Kick, Wing Attack, Dash (dragon), Stab Up, Triple Attack | all | core |
+| Scratch Up (E356), shipped | Scratch, Poison Nail (the user, 2027-01-02) | all | core |
+| Tentacle (E336), shipped | Morbol's Tentacle, Knife Hand, Tail Swing, Bite; Sudden Cry once its rule exists (formula 0x31, Chapter IV) | all | core |
 | Poison Nail (E334) | Lick | all | core |
 | Thunder Soul (E342), shipped | Aqua, Ice, Wind Soul, Throw Spirit (the user, 2027-01-02: Thunder alone covers them) | all | core |
-| Drain Touch (E349) | Sleep, Grease, Zombie Touch | II to IV-B | core |
-| Small Bomb (E327) | the Grenade's Small Bomb, Shine Lover | all | core |
-| Self Destruct (E328) | Shake Off, Spark | all | core |
-| Feather Bomb (E359) | | all | core |
-| Fire Bracelet (E389) | Ice, Thunder, Triple Bracelet, Blow Fire, Bad Bracelet | all | core |
-| Black Ink (E337) | | I to IV-A | core |
-| Look of Fright (E353) | Look of Devil | all | core |
+| Drain Touch (E349), look chosen 2027-01-02, wired with its rule (formula 0x4d, Chapter II) | proposed: Sleep, Grease, Zombie Touch | II to IV-B | core |
+| Small Bomb (E327), shipped | the Grenade's and the Explosive's Small Bomb; proposed: Shine Lover | all | core |
+| Self Destruct (E328), shipped | proposed: Shake Off, Spark, Flame Attack | all | core |
+| Feather Bomb (E359), shipped | | all | core |
+| Black Ink (E337), shipped | the dragons' breath: Ice, Fire, Thunder Bracelet (the user, 2027-01-02), wired with their rule (formula 0x4e, Chapter III); proposed: Triple Bracelet, Blow Fire, Bad Bracelet | all | core |
 | Odd Soundwave (E338) | Mind Blast | I to IV-A | core |
 | Choco Meteor (E318), shipped | | II (Zirekile, Bariaus Hill), III (Grog Hill too), IV-A (23 units), IV-B: the red chocobo | core |
 | Leaf Dance (E366) | Protect, Clam, Magic Spirit, Spirit of Life | III, IV-A | III, IV-A |
@@ -133,7 +137,8 @@ techniques covered instead of thirty.
 and 2 as first written gave the monsters 23). A recruited monster is rare and does not count, in the
 census or in any choice. The fifteen: Choco Attack, Choco Ball, Choco Meteor, Tackle, Goblin Punch,
 Scratch Up, Tentacle, Thunder Soul, Drain Touch, Small Bomb, Self Destruct, Look of Fright, Feather Bomb
-(the user's), Black Ink, Fire Bracelet. Left out unless room is found at the end: Poison Nail (plays
+(the user's), Black Ink, Fire Bracelet. Tackle and Look of Fright play Goblin Punch's bank and the
+Bracelets Black Ink's (the user, 2027-01-02), so three of the fifteen places are free. Left out unless room is found at the end: Poison Nail (plays
 Scratch Up), Odd Soundwave, Leaf Dance, and the optional row.
 
 **What a recruited monster does**: one brought into a pack without its bank plays its gesture and

@@ -49,7 +49,10 @@ replayed on 22939659 (8e9f3921 merged, its own trial) is red on map 34 alone, ro
 **Golden per merge.** The generated files the inputs rebuilt, in this run or in a red one
 before it (`x/ship-gate/owed.json`), or whose golden entry the merge changed, are compared with `golden.json`; one the build moved is re-recorded and the
 keeper commits it on the merge (`chore(fft): golden.json after BRANCH`); the moved list is in
-`x/ship-gate/result.json`. A golden entry the merge changed for a file the build did not
+`x/ship-gate/result.json`. A file the build makes for the
+first time enters `golden.json` the same way, and from-iso in its empty tree is red on a file
+without an entry (2027-01-02: 137 had none; `ffac.bin`, which no check reads, had gone stale and
+turned two nights red: the inputs build it now). A golden entry the merge changed for a file the build did not
 remake is red: a missing make dependency or a stale tree, which from-iso would not reproduce.
 
 ## Using it

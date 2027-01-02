@@ -309,7 +309,7 @@ static void fx_beam(s16 x0, s16 y0, s16 x1, s16 y1, u8 white)
 {
     s16 dx = (s16)(x1 - x0), dy = (s16)(y1 - y0), i;
     for (i = 0; i <= 32; i++)
-        fx_dot((s16)(x0 + (s16)(((s32)dx * i) >> 5)), (s16)(y0 + (s16)(((s32)dy * i) >> 5)), white);
+        fx_dot((s16)(x0 + (s16)(muls16(dx, i) >> 5)), (s16)(y0 + (s16)(muls16(dy, i) >> 5)), white);
 }
 
 // A column coming down onto the target: Bolt, Holy and Raise.
@@ -1610,8 +1610,8 @@ static void fx_slash(s16 x0, s16 y0, s16 x1, s16 y1, u8 phase, u8 white)
     for (i = 0; i < 6; i++) {
         s16 t = (s16)(phase * 4 + i * 2);           // 0..64 along the sweep
         if (t > 64) break;
-        fx_dot((s16)(x0 + (s16)(((s32)dx * t) >> 6)), (s16)(y0 + (s16)(((s32)dy * t) >> 6)), white);
-        fx_dot((s16)(x0 + (s16)(((s32)dx * t) >> 6)), (s16)(y0 + (s16)(((s32)dy * t) >> 6) - 1), white);
+        fx_dot((s16)(x0 + (s16)(muls16(dx, t) >> 6)), (s16)(y0 + (s16)(muls16(dy, t) >> 6)), white);
+        fx_dot((s16)(x0 + (s16)(muls16(dx, t) >> 6)), (s16)(y0 + (s16)(muls16(dy, t) >> 6) - 1), white);
     }
 }
 
@@ -2498,6 +2498,15 @@ static u8 fx_bank_blit(const u8 *base, u16 frame, s16 fx, s16 fy)
 #define FX_SOUL 64                      // the flight byte's bit: a ball that rises, then flies
 #define FX_SOUL_FLY 24                  // its flight, the last ticks of (byte & 63)
 #define FX_SOUL_UP 22                   // the rows from the chest to above the head
+// FX_SOUL's bit with FX_JET or less under it: A JET ALONG A LINE (Black Ink, a line of two
+// tiles). The original spawns it at the caster's mouth and throws it ahead with a drag, whoever
+// stands there: half a tile out at first, two tiles at the end, over 4 * (byte & 63) ticks.
+// From FX_JET + 1 to FX_SOUL_FLY: FROM THE VICTIM TO THE CASTER (Drain Touch: the blood leaves the
+// one, arches over and falls on the other, which glows). On the victim at first, it flies for
+// FX_DRAIN ticks and lands at tick 8 * (that - FX_JET), where it stays.
+#define FX_JET 16
+#define FX_DRAIN 16                     // a power of two: the way done in 32nds is a product
+#define FX_DRAIN_UP 14                  // the top of its arch, in rows
 static void fx_image(const FxArgs *A)
 {
 #ifdef FFT_FX_BANKS
@@ -2512,22 +2521,39 @@ static void fx_image(const FxArgs *A)
         // at rest when it leaves, pulled by a force that grows by the same 68/4096 a tick (emitters
         // 342:4, 343:5, 344:10, homing 0x80; battle_effect_integrate_particle_motion), so the way
         // done is the cube of the time: 21 ticks for one tile, 26 for three, FX_SOUL_FLY here.
-        if (u < (A->dt & (FX_SOUL - 1))) {
-            s16 k, up = 0;
-            if (A->dt & FX_SOUL) {
-                u16 h = (u16)((A->dt & (FX_SOUL - 1)) - FX_SOUL_FLY), v;
+        u8 d = A->dt;
+        s16 k = 0, up = 0;                              // its way back to the caster (256ths), its height
+        if ((u8)(d - FX_SOUL - 1) < FX_JET) {
+            s16 dx = (s16)(x - A->ax), dy = (s16)(y - A->ay);
+            s16 n = (u16)(dx + HW * 3 / 2) > HW * 3 ? 64 : 32, w;              // the victim on the second tile, or the first
+            w = (s16)(8 * u / (u16)(d - FX_SOUL));
+            w = w < 32 ? (s16)(32 - w) : 0;
+            w = (s16)(64 - ((u16)(3 * w * w) >> 6));                            // 32nds of a tile
+            x = (s16)(A->ax + (s16)(dx * w) / n);
+            y = (s16)(A->ay + (s16)(dy * w) / n);
+        } else if ((u8)(d - FX_SOUL - 1) < FX_SOUL_FLY) {
+            s16 v = (s16)(8 * (d - FX_SOUL - FX_JET) - (s16)u);                   // the ticks before it lands
+            if (v < FX_DRAIN) {
+                u = v > 0 ? (u16)(v * (32 / FX_DRAIN)) : 0;                       // the same flight, backwards
+                up = (s16)(FX_DRAIN_UP * u * (32 - u) >> 8);
+                goto cosine;
+            }
+        } else if (u < (d & (FX_SOUL - 1))) {
+            if (d & FX_SOUL) {
+                u16 h = (u16)((d & (FX_SOUL - 1)) - FX_SOUL_FLY), v;
                 if (u < h) { v = (u16)(32 * (h - u) / h); k = 256; up = (s16)(FX_SOUL_UP - (FX_SOUL_UP * (v * v) >> 10)); }
                 else {
                     v = (u16)(64 * (u - h) / FX_SOUL_FLY);
                     k = (s16)(256 - ((u16)(v * v >> 4) * v >> 6)); up = (s16)(FX_SOUL_UP * k >> 8);
                 }
             } else {
-                u = (u16)(32 * u / A->dt);
+                u = (u16)(32 * u / d);
+            cosine:
                 k = (s16)((u16)(32768U - (u16)(u * u) * (u16)(96 - 2 * u)) >> 7);
             }
-            x = (s16)(x + ((long)(s16)(A->ax - x) * k >> 8));
-            y = (s16)(y + ((long)(s16)(A->ay - y) * k >> 8) - up);
         }
+        x = (s16)(x + (muls16((s16)(A->ax - x), k) >> 8));
+        y = (s16)(y + (muls16((s16)(A->ay - y), k) >> 8) - up);
         fx_bank_blit(A->bank, A->bframe, x, y);
         return;
     }

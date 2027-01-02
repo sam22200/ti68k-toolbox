@@ -430,10 +430,12 @@ def validate(raw):
 
 
 def effect_leads():
-    """ability -> ticks from the start of its effect to its first picture, -1: on the blow (campaign/effects.json)."""
+    """ability -> ticks from the start of its effect to its first picture, -1: on the blow (campaign/effects.json).
+    A technique playing another's bank keeps the lead of its own file when its row names it (Scratch);
+    `begin` is the tick read on the PS1 film of the real monster, when the file's lead is not it (Small Bomb)."""
     rows = json.loads((body.HERE/'campaign/effects.json').read_text())['effects']
-    own = {e['ability']: e['lead'] for e in rows if 'lead' in e}
-    return {int(e['ability'], 16): -1 if e.get('at_hit') else own[e.get('of', e['ability'])]
+    own = {e['ability']: e.get('begin', e['lead']) for e in rows if 'lead' in e}
+    return {int(e['ability'], 16): -1 if e.get('at_hit') else own.get(e['ability'], own[e.get('of', e['ability'])])
             for e in rows if e.get('of', e['ability']) in own}
 
 

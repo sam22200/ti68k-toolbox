@@ -32,7 +32,7 @@ from-iso:
 	$(MAKE) -C opening assets
 	$(MAKE) -C campaign assets
 	$(MAKE) -C campaign packages
-	$(PY) tools/golden.py $(GOLDEN)
+	$(PY) tools/golden.py $(GOLDEN) --complete
 # from-iso on the committed HEAD in an empty worktree, golden.json re-recorded here (~11 min)
 golden-refresh:
 	sh tools/golden_refresh.sh

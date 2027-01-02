@@ -187,7 +187,10 @@ _suites = []
 def suite_inputs():
     """(checks, inputs) of `test guard`, read from make's database once."""
     if not _suites:
-        _suites.append(run_checks.suites(['make'], ['test', 'guard']))
+        checks, ins = run_checks.suites(['make'], ['test', 'guard'])
+        # the Academy's bank: no check reads it, so its golden entry went stale with the job looks
+        # and the nightly from-iso was red two nights (2027-01-01)
+        _suites.append((checks, ins + ['data/ffac.bin']))
     return _suites[0]
 
 
@@ -210,7 +213,7 @@ def owed(names, before, after, want):
     path = OUT / 'owed.json'
     kept = set(json.loads(path.read_text())) if path.is_file() else set()
     out = {n for n in names if n in after and (n in kept or after[n] != before.get(n))
-           and after[n] != want['files'][n]['sha256']}
+           and after[n] != want['files'].get(n, {}).get('sha256')}
     path.write_text(json.dumps(sorted(out), indent=1) + '\n')
     return out
 
@@ -220,20 +223,21 @@ def inputs(g, base):
     generated files the build moved."""
     gold_path = FFT / 'manifest/golden.json'
     want = json.loads(gold_path.read_text())
-    names = list(want['files'])
-    before = hashes(names)
+    before = hashes(set(want['files']) | set(G.generated(REPO)))
     _, ins = suite_inputs()
     if not g.run('inputs (serial)', ['make'] + ins):
         return None
     t0 = time.time()
+    # a file this build makes for the first time enters golden.json (137 had no entry, 2027-01-02)
+    names = sorted(set(want['files']) | set(G.generated(REPO)))
     after = hashes(names)
     was = golden_at(base)
     moved, stale, rec = [], [], []
     due = owed(names, before, after, want)
     for n in names:
         built = n in due
-        merged = want['files'][n].get('sha256') != was.get(n, {}).get('sha256')
-        if not (built or merged) or after.get(n) == want['files'][n]['sha256']:
+        gold = want['files'].get(n, {}).get('sha256')
+        if not (built or gold != was.get(n, {}).get('sha256')) or after.get(n) == gold:
             continue
         if n not in after:
             continue                       # a from-iso-only output this build does not make

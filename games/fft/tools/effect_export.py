@@ -422,7 +422,7 @@ def main():
     # (fx_play.inc), so this one number is the whole duration: halve it and the
     # same animation plays twice as fast, with every image still shown. Floor at
     # one tick an image, below which images would be skipped outright.
-    ticks = max(len(shown), int(round(a.step * source_n / a.speed)))
+    ticks = max(len(boxes), int(round(a.step * source_n / a.speed)))
     if a.speed != 1.0:
         print('  vitesse x%.2f : %d ticks au lieu de %d (%.2f s au lieu de %.2f)'
               % (a.speed, ticks, a.step * source_n, ticks / 30.0, a.step * source_n / 30.0))
