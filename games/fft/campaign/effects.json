@@ -597,6 +597,28 @@
       "why": "joue Tentacle (EFFECT_PLAN.md)"
     },
     {
+      "ability": "0x118",
+      "name": "Scratch",
+      "effect": 331,
+      "kind": "shared",
+      "bank": "ffe356",
+      "of": "0x131",
+      "head": 39,
+      "why": "joue Scratch Up, choix de l'utilisateur 2027-01-02 (EFFECT_PLAN.md)",
+      "lead": 5
+    },
+    {
+      "ability": "0x11b",
+      "name": "Poison Nail",
+      "effect": 334,
+      "kind": "shared",
+      "bank": "ffe356",
+      "of": "0x131",
+      "head": 39,
+      "why": "joue Scratch Up, choix de l'utilisateur 2027-01-02 (EFFECT_PLAN.md)",
+      "lead": 8
+    },
+    {
       "ability": "0x11d",
       "name": "Tentacle",
       "effect": 336,
@@ -713,6 +735,40 @@
       "head": 40,
       "flight": 108,
       "why": "joue Thunder Soul (utilisateur, 2027-01-02: « prends que Thunder et ça couvrira les trous »)"
+    },
+    {
+      "ability": "0x131",
+      "name": "Scratch Up",
+      "effect": 356,
+      "kind": "bank",
+      "bank": "ffe356",
+      "args": [
+        "--keep",
+        "0",
+        "--exact",
+        "--step",
+        "1",
+        "--rim",
+        "black",
+        "--scale",
+        "0.90",
+        "--shift=0,8",
+        "--halo",
+        "26",
+        "--factor",
+        "0.83"
+      ],
+      "pool": "fx",
+      "head": 39,
+      "why": "verdict de l'utilisateur 2027-01-02: la version 6, les traits seuls, contraste fort (les versions plus lourdes ne se distinguaient pas)",
+      "sha256": "4b9ba052d00d07597a0ed2c4078fbcc6eb4d93997e080b7b6e6b7b66587bd5fa",
+      "bytes": 883,
+      "images": 10,
+      "images_total": 10,
+      "ticks": 10,
+      "lead": 21,
+      "box": "25x49",
+      "real_head": 39
     },
     {
       "ability": "0x145",
