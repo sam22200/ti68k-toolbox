@@ -14,6 +14,8 @@
 //  - a dot the scenery hides is inverted (ring_most_hidden, the rings' own depth rule);
 //  - a dot the scenery leaves visible, with no unit's box over it, is plain.
 // A dot with a unit in front of it may be either, by how much of it the unit covers.
+// The diamond above an enemy, the status and the countdown stay whole over the dots (the user's
+// report 9c46f374, 2027-01-01): drawn once more, they change nothing on the screen.
 // The list of dots drawn again over the units (fft.c dot_under_units) must not fill up.
 // The rain (Settings' weather, the picture only) and the water's glints are turned off: their
 // streaks and dashes cross the dots, on purpose.
@@ -27,7 +29,7 @@
 #include "battle.c"
 #endif
 
-static unsigned checks, dots, failures;
+static unsigned checks, dots, marks, failures;
 static void step(u32 k) { rt_prev = rt_keys; rt_keys = k; game_update(); game_render(); rt_frame++; }
 static void press(u32 k) { step(k); step(0); step(0); step(0); }
 static void fail(const char *map, u8 rot, u16 i, const char *why, unsigned a, unsigned b)
@@ -37,6 +39,28 @@ static void fail(const char *map, u8 rot, u16 i, const char *why, unsigned a, un
 }
 
 static u16 own[RT_H][RT_W];
+
+// The pixels of unit k's markers: what drawing them on a white and on a black screen leaves alike.
+static u8 mark[RT_H][RT_W];
+static u8 markers_of(u8 k)
+{
+    static u8 kept[2][(RT_PBYTES * RT_H)], got[2][RT_H][RT_W];
+    const Cover *c = &W->cover[k];
+    u8 pass, x, y, any = 0;
+    if (c->up == UP_NONE) return 0;
+    memcpy(kept[0], rt_light, (RT_PBYTES * RT_H)); memcpy(kept[1], rt_dark, (RT_PBYTES * RT_H));
+    for (pass = 0; pass < 2; pass++) {
+        memset(rt_light, pass ? 255 : 0, (RT_PBYTES * RT_H)); memset(rt_dark, pass ? 255 : 0, (RT_PBYTES * RT_H));
+        draw_unit_markers(c->x - st.camx, c->up, k);
+        for (y = 0; y < RT_H; y++) for (x = 0; x < RT_W; x++) got[pass][y][x] = sw_level(x, y);
+    }
+    memcpy(rt_light, kept[0], (RT_PBYTES * RT_H)); memcpy(rt_dark, kept[1], (RT_PBYTES * RT_H));
+    for (y = 0; y < RT_H; y++) for (x = 0; x < RT_W; x++) {
+        mark[y][x] = got[0][y][x] == got[1][y][x] ? got[0][y][x] + 1 : 0;
+        any |= mark[y][x];
+    }
+    return any;
+}
 
 static void view(const char *map)
 {
@@ -76,6 +100,15 @@ static void view(const char *map)
         s16 x0 = f[st.act].x - 8 - st.camx, y1 = f[st.act].y - UNIT_FOOT + 1 - st.camy, x, y;
         for (y = y1 - ACTIVE_H - 3; y < y1; y++) for (x = x0; x < x0 + 16; x++)
             if (x >= 0 && y >= 0 && x < RT_W && y < RT_H) own[y][x] = 0xFFFE;
+    }
+    for (k = NUNIT; k--;) {                         // ...and what stands above the heads, the
+        unsigned x, y, over = 0, lost = 0;          // last one drawn first (not under the plate)
+        if (!markers_of(k)) continue;
+        for (y = 0; y < RT_H; y++) for (x = 0; x < RT_W; x++)
+            if (mark[y][x] && own[y][x] < n && (y < PANEL_Y - 7 || x >= 80)) { over++; lost += sw_level(x, y) != mark[y][x] - 1; own[y][x] = 0xFFFD; }
+        if (!over) continue;
+        marks++; checks++;
+        if (lost) fail(map, st.rot, k, "a dot over the signs above this unit: pixels shared, lost", over, lost);
     }
     for (a = 0; a < n; a++) {
         const Marker *mk = &mks[a];
@@ -127,6 +160,9 @@ static void battle(u16 door, const char *map)
         if (t) { press(K_F5); for (g = 0; g < 40; g++) step(0); }
         for (g = 0; g < 20; g++) step(0);
         memset(W->glints, 0, sizeof W->glints);    // the canal's glints: 2-pixel dashes over the dots
+        for (g = 0; g < NUNIT; g++) {              // a charged spell, then Poison, above everyone
+            st.unit[g].statuses.inflicted[0] = t & 1 ? 8 : 0; st.unit[g].statuses.inflicted[3] = t & 1 ? 0 : 0x80;
+        }
         for (g = 0; g < 2; g++) step(0);
         if (st.mode != M_TARGET || W->ring_i < MAP_N) { printf("FAIL %s: no Move reach shown\n", map); failures++; return; }
         // The dots redrawn over the units (fft.c dot_under_units): a full list dropped the nearest
@@ -142,6 +178,6 @@ int main(void)
 {
     battle(101, "orbonne");
     battle(261, "gariland");
-    printf("move-dots: %u dots read in 8 views, %u checks, %u failures\n", dots, checks, failures);
-    return failures != 0 || !dots;
+    printf("move-dots: %u dots and %u signs above units read in 8 views, %u checks, %u failures\n", dots, marks, checks, failures);
+    return failures != 0 || !dots || !marks;
 }

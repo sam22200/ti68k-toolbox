@@ -261,6 +261,7 @@ static u16 vplane;                      // bytes of one plane of the unpacked ra
 // on the TI: -mno-bss, and the TI-89 refuses programs above 24 KB)
 #define TW (RT_W / 2)                   // the rotation frames: half resolution
 #define TH (RT_H / 2)
+#define UP_NONE -128                   // Cover.up: no markers this frame
 #define COVER_H UNIT_SH                // the shadow lies inside the sprite's box
 #ifndef DOV_N
 #define DOV_N 22                       // the Move's dots drawn again over the units, at most (20 on
@@ -323,6 +324,7 @@ typedef struct {
 typedef struct {                        // a unit's cover mask, and its covered rows r0..r1
     s16 x, y;                           // among 2 .. UNIT_SH - 3 (r0 > r1: none)
     u8 depth, rot, r0, r1, wet;
+    s8 up;                              // the screen row its markers were drawn from, UP_NONE: none
     u16 cm[COVER_H];
 #ifdef FFT_CHAPTER                      // what stands in front of a wide monster body's family
     s16 bx, by;                         // box, remembered per place: the box holds every pose,
@@ -2591,10 +2593,24 @@ static void tiles_above(void)
 
 // (dot_under_units, above ensure_scene, lists them; dots_blit.inc draws them.)
 #include "dots_blit.inc"
+// The diamond, the status and the countdown a dot went over come back on top of it (the user's
+// report 9c46f374, 2027-01-01).
+static void draw_unit_markers(s16 sx, s16 sy, u8 i);
 static __attribute__((noinline)) void dots_over_units(void)
 {
+    const Cover *c = W->cover;
+    u8 i, n;
     if (!W->dov_n || W->ring_i < MAP_N || W->ring_patch || !RINGS(st.mode)) return;
     dots_blit(&W->dov[0].x, W->dov_n, (s16)(st.camx - 8), st.camy, (u8 *)rt_light, (u8 *)rt_dark);
+    for (i = 0; i < NUNIT; i++, c++) {
+        const typeof(W->dov[0]) *d = W->dov;
+        if (c->up == UP_NONE) continue;
+        for (n = W->dov_n; n; n--, d++)
+            if ((u16)(d->x - c->x + 28) < 36 && (u16)(d->y - st.camy - c->up + UNIT_FOOT + 16) < 17) {
+                draw_unit_markers(c->x - st.camx, c->up, i);
+                break;
+            }
+    }
 }
 #endif
 
@@ -5977,6 +5993,7 @@ static void draw_unit_markers(s16 sx, s16 sy, u8 i)
 #ifdef FFT_CHAPTER
     if (st.turn && st.open_stage) return;       // a dialogue's turn: nothing above the heads, as in its lines
 #endif
+    W->cover[i].up = (s8)sy;
     s.w = 16;
     if (st.unit[i].team == TEAM_ENEMY) {        // the team at a glance: a diamond above enemies,
         if (st.unit[i].hp) {                    // never covered (it shows a hidden one too); a
@@ -9451,6 +9468,7 @@ void game_render(void)
     for (i = 0; i < NUNIT; i++) {
         u8 k = ord[i];
         Cover *c = &W->cover[k];
+        c->up = UP_NONE;
         if (!vis[k]) continue;                     // off screen
         if (c->x != f[k].x || c->y != f[k].y || c->depth != f[k].depth || c->rot != st.rot
 #ifdef FFT_CHAPTER
