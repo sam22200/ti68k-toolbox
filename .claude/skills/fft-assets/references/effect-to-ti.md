@@ -29,6 +29,8 @@ their techniques are what the player sees most). The answers go in the effect's 
    else. None: not ripped.**
 3. **What does the body do before and during it?** The gesture is part of the technique: wing
    beat, two pecks, recoil (skill `fft-unit-gestures`, "The monsters"). Film it with the effect.
+   A short blow starts on the contact (`at_hit`), and a burst that drifts off the body is exported
+   `--on-body` (every image centred on the victim's column: the user, 2027-01-02, Goblin Punch).
    **A monster's effect starts with the attack animation, never after it**: its own empty lead
    (`lead` in `effects.json`, recorded from the disc) says on which tick of the gesture the
    first picture comes, and the gesture goes on underneath.
