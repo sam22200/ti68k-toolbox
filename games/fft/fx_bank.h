@@ -48,6 +48,7 @@
 // the header above promises this index does not cost.
 #define FXI_FLIGHT    11            // a BANK entry's last name byte (names are 6 letters): ticks it
                                    // takes to fly from the caster to the target, 0 = on the target
+#define FXI_SKY       0x80         // ...or, with this bit, the tick it lands on, falling from the sky
 #define FXI_TABLE_OFF 6
 #define FXI_TABLE_N   8
 

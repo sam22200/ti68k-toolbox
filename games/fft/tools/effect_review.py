@@ -308,7 +308,7 @@ def build_carrier(abil, work, extra=(), name='render'):
 
 
 def film(binary, work, tag, effect_id, abil, head, bank, global_, frames, prim=None, ticks=0,
-         shape_table=None, trace=False):
+         shape_table=None, trace=False, land=0):
     """One variant's battle frames.
 
     The chapter's own `data/` is symlinked in and the two files this variant
@@ -339,7 +339,7 @@ def film(binary, work, tag, effect_id, abil, head, bank, global_, frames, prim=N
         (data / victim).unlink(missing_ok=True)
     if prim is None:
         (data / (name + '.bin')).write_bytes(bank.read_bytes())
-        row = '%#05x:%s:%d%s' % (abil, name, head, '*' if global_ else '')
+        row = '%#05x:%s:%d%s:%d' % (abil, name, head, '*' if global_ else '', 0x80 | land if land else 0)
     else:
         # A NATIVE entry: no bank at all. The star rides on the head here too
         # -- `0x02c:@3:82*:64` -- and the two bytes after it are the wash's

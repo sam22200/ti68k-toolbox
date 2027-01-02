@@ -2176,6 +2176,25 @@ static void fx_bank_return(void)
 // framing moves. `fxb_for` is tested rather than calling `fx_baked_for`: the
 // camera runs before the effect on a frame and must not be the thing that
 // resolves the index.
+#ifdef FFT_FX_BAKED
+// A BANK THAT FALLS FROM THE SKY (Choco Meteor): one number, the tick it lands on, gives
+// both its height and the camera. The map goes down while the camera climbs to look for
+// it, it comes in by the top, and the camera comes down with it; `ease` rounds both ends.
+#define SKY_RISE 90                     // rows climbed: nothing but the sky is left
+#define SKY_LEAD 28                     // `ease` runs some 28 rows behind a fall of 8 a tick
+static s16 fx_sky_high(void)            // rows left to fall, 0 once landed or for any other effect
+{
+    u8 land = (u8)(fxb_tail & ~FXI_SKY);
+    if (!(fxb_tail & FXI_SKY) || fxb_prim || !fx_wash_t || fx_wash_t >= land) return 0;
+    return (s16)((land - (u8)fx_wash_t) << 3);
+}
+static s16 fx_sky_rise(void)
+{
+    s16 up = (s16)(fx_sky_high() - SKY_LEAD), t = (s16)(fx_wash_t << 2);
+    if (up > t) up = t;
+    return up < 0 ? 0 : up > SKY_RISE ? SKY_RISE : up;
+}
+#endif
 static s16 fx_cam_rise(void)
 {
 #ifdef FFT_FX_BAKED
@@ -2532,7 +2551,7 @@ static void fx_play(const Feet *f, const u8 *vis)
     if (!vis[atk] || !vis[tgt]) {
 #ifdef FFT_FX_BAKED
         fx_baked_for(st.abil);
-        if (!fxb_prim || !fxb_global) return;
+        if (!(fxb_tail & FXI_SKY) && (!fxb_prim || !fxb_global)) return;
 #else
         return;
 #endif
@@ -2597,8 +2616,8 @@ static void fx_play(const Feet *f, const u8 *vis)
                 A.prog = RT_NULL;
                 A.bank = fxb_part[pt];
                 A.bframe = (u16)(frame - fxb_first[pt]);
-                A.ax = ax; A.ay = ay; A.bx = bx; A.by = by;
-                A.wash_t = fx_wash_t; A.dt = fxb_tail;
+                A.ax = ax; A.ay = ay; A.bx = bx; A.by = (s16)(by - fx_sky_high());
+                A.wash_t = fx_wash_t; A.dt = (u8)(fxb_tail & FXI_SKY ? 0 : fxb_tail);
                 FX_IMAGE(&A);
             }
         }

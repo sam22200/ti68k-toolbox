@@ -197,6 +197,9 @@ static u8 fx_wash_hold(void);           // ...which the action's clock waits out
 static u8 fx_washing(void);             // ...and whether the effect is on screen right now
 static u8 fx_washes(void);              // ...and whether this ability holds the picture at all
 static s16 fx_cam_rise(void);           // ...and how far the camera has climbed (Meteor)
+#ifdef FFT_FX_BAKED
+static s16 fx_sky_rise(void);           // ...and a bank that falls from the sky (Choco Meteor)
+#endif
 #if defined(FFT_CHAPTER) && defined(FFT_FX_BAKED)
 static void fx_parade_arm(void);        // ...an area cast presents its victims ONE AT A TIME
 static u8 fx_parade_next(void);         // ...the clock rewound for the next of them

@@ -55,8 +55,10 @@ def measure(eid, variant=None, rows=None, log=print):
             arena = tmp / 'arena'
             arena.mkdir()
             name = 'ffe%03d' % eid_n
-            bank, size, images, ticks, head = R.export(eid_n, arena / (name + '.bin'), ['--pool', pool] + args)
-            R.sh([R.PY, R.HERE / 'effect_index.py', arena / 'ffex.bin', '%#05x:%s:%d' % (abil, name, min(head or 82, R.CAM_REACH))])
+            bank, size, images, ticks, head = R.export(eid_n, arena / (name + '.bin'), ['--pool', pool, '--sizes', tmp / 'sizes.json'] + args)
+            land = json.loads((tmp / 'sizes.json').read_text())['land']
+            R.sh([R.PY, R.HERE / 'effect_index.py', arena / 'ffex.bin', '%#05x:%s:%d:%d' % (abil, name, min(head or 82, R.CAM_REACH),
+                                                                                                  0x80 | land if land else 0)])
             cmd += ['--arena-dir', arena]
         frames = max(90, (ticks or 0) + 60)
         cmd += ['--fx-frames', str(frames)]

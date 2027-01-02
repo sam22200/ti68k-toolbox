@@ -255,6 +255,10 @@ def main():
     ap.add_argument('--fall', type=int, default=0, metavar='N',
                     help="the first N images cross the screen in a straight line, from its top edge "
                          "(--cap + 14 rows up) to the anchor: a fall whose real path is off the screen")
+    ap.add_argument('--sky', type=int, default=0, metavar='N',
+                    help="with --fall: N empty images first, while the camera climbs, and the falling images "
+                         "kept at the anchor: the engine slides them down and follows (fx_play.inc fx_sky_high). "
+                         "Prints the tick of the landing, the manifest's `sky`")
     ap.add_argument('--map-centre', dest='centre', default=None)
     ap.add_argument('--out', type=Path, default=None)
     a = ap.parse_args()
@@ -319,7 +323,7 @@ def main():
                 rim = np.zeros_like(hm)
             down = 0
             if n < a.fall and drawn.any():
-                down = (a.cap + 14) * (n + 1) // a.fall - a.cap - 14 \
+                down = (0 if a.sky else (a.cap + 14) * (n + 1) // a.fall - a.cap - 14) \
                     - (int(np.nonzero(drawn.any(1))[0].max()) + 1 - feet[1])
             if a.top:
                 drawn[:max(0, feet[1] - a.top - down)] = False
@@ -462,6 +466,18 @@ def main():
         pos = {v: i for i, v in enumerate(keep)}
         parts = [[pos[v] for v in c] for c in parts]
 
+    land = 0
+    if a.sky:
+        # after the pool's cut, which would drop empty images as readily as drawn ones
+        n = len(boxes)
+        ticks = int(round(ticks * (n + a.sky) / n))
+        land = -(-(a.sky + sum(i < a.fall for i in origin)) * ticks // (n + a.sky)) + 1
+        boxes = [(0, 0, 0, 0)] * a.sky + boxes
+        blobs = [b''] * a.sky + blobs
+        origin = [origin[0]] * a.sky + origin
+        parts = [list(range(a.sky)) + [i + a.sky for i in parts[0]]] + [[i + a.sky for i in p] for p in parts[1:]]
+        print('  ciel : %d images vides, le choc au tick %d' % (a.sky, land))
+
     def one_image(sel):
         """A complete FFX4 image for the frames `sel`: its own header, table and
         pixels, so each part of a split bank stands on its own and the blit needs
@@ -551,7 +567,7 @@ def main():
     if a.sizes:
         import json
         a.sizes.write_text(json.dumps(dict(
-            source=source_n, ticks=ticks, archive=len(data), packed=bool(pool and len(parts) >= 1),
+            source=source_n, land=land, ticks=ticks, archive=len(data), packed=bool(pool and len(parts) >= 1),
             images=[dict(src=k, raw=8 + len(b)) for k, b in zip(origin, blobs)],
             parts=[len(c) for c in parts] if pool else [len(boxes)])))
     if a.out:
