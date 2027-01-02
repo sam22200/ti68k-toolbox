@@ -123,7 +123,7 @@ def main():
     p.add_argument('--tree', default=REPO)
     p.add_argument('--disc', default=DISC)
     p.add_argument('--out', default=GOLDEN)
-    ap.add_argument('--complete', action='store_true', help='check: an extra file fails too (an empty tree)')
+    p.add_argument('--complete', action='store_true', help='check: an extra file fails too (an empty tree)')
     args = p.parse_args()
     {'write': write, 'check': check, 'disc': disc}[args.action](args)
 
