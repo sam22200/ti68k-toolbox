@@ -52,7 +52,7 @@ def main():
                for name,initial,door,frames,events,expected in cases]
         cases += [(f'reveal-{f}',{},0,f,[],0)for f in (1,30,60,86,100,114,145,179)]
         cases += [('skip-enter',{},0,8,[(2,'ENTER')],0),
-                  ('skip-escape',{},0,8,[(2,'ESC')],0),
+                  ('quit-asked',{},0,8,[(2,'ESC')],0),('quit-yes',{},0,8,[(2,'ESC'),(4,'DOWN'),(6,'ENTER')],0),
                   ('skip-new-game',{},0,8,[(2,'ENTER'),(4,'ENTER')],1)]
     results=[]
     for name,initial,door,frames,events,expected in cases:

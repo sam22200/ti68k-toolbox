@@ -119,31 +119,33 @@ static void bf_notice_draw(void)
 }
 
 // The results' keys (fft.c update, M_END), cold code kept out of the resident: the spoils'
-// three pages (result_ui.inc: [ESC] skips them, [UP]/[DOWN] scroll the items), then a notice
+// three pages (result_ui.inc: [ESC] skips them), then a notice
 // a page, which [ESC] does not skip, a unit leaving says so, then a question a recruit
 // (recruit_ui.inc), then the
 // battle's last picture (last_step). 0 once it is black: the leavers are then marked gone
 // (bf_send_away), and the save takes them out.
 static u8 result_keys(void)
 {
-    u8 n=bf_pages();
-    if(st.reward_page==LAST_PAGE)return last_step();
-    if(st.reward_page<3) {
-        if(input_pressed(K_ESC)){st.reward_page=3;st.reward_scroll=0;}
+    u8 n=bf_pages(),p=st.reward_page,ok=input_pressed(K_A|K_ENTER)!=0;
+    if(p==LAST_PAGE)return last_step();
+    if(p<3) {
+        if(input_pressed(K_ESC))p=3;
         else {
-            if(st.open_clock<250)st.open_clock++;
-            if(st.reward_page==2) {
-                if(input_pressed(K_UP)&&st.reward_scroll)st.reward_scroll--;
-                if(input_pressed(K_DOWN)&&st.reward_scroll+4<st.reward_n)st.reward_scroll++;
+            // they pass by themselves, as the source's (require_condition_dispatch): a page that
+            // has nothing to show is never shown (require_render_war_trophies)
+            if(ok||++st.open_clock>=(p?76+REWARD_STEP*(p==1?1:st.reward_n):130)) {
+                st.open_clock=0;
+                if(++p==2&&!st.reward_n&&!st.reward_bonus)p=3;
             }
-            if(input_pressed(K_A|K_ENTER)){st.open_clock=0;if(++st.reward_page==3)st.reward_scroll=0;}
-            if(st.reward_page<3)return 1;
         }
-    } else if((u8)(st.reward_page-3)>=n) {
-        if(recruit_keys((u8)(st.reward_page-3-n)))return 1;
+        st.reward_page=p;
+        if(p<3)return 1;
+    } else if((u8)(p-3)>=n) {
+        if(recruit_keys((u8)(p-3-n)))return 1;
         goto last;
-    } else if(input_pressed(K_A|K_ENTER))st.reward_page++;
-    if((u8)(st.reward_page-3)<n||recruit_next((u8)(st.reward_page-3-n))!=255)return 1;
+    } else if(ok)st.reward_page++;
+    p=(u8)(st.reward_page-3);
+    if(p<n||recruit_next((u8)(p-n))!=255)return 1;
 last:
     st.reward_page=LAST_PAGE;st.open_clock=st.reward_scroll=0;st.open_reveal=0;
     return 1;

@@ -6,7 +6,13 @@
 #include <assert.h>
 #include "fixture_save.h"
 #include <unistd.h>
-static void use_save(const Save *s) { remove("ffsave.sav"); assert(rt_save(SAVE_NAME, s, sizeof *s)); }
+static u8 unveil;                        // 0: what the story opened was already seen on the map
+static void use_save(const Save *s)
+{
+    Save t = *s;
+    if (!unveil) memset(t.flags + MAP_SEEN / 8, 255, 4);
+    remove("ffsave.sav"); assert(rt_save(SAVE_NAME, &t, sizeof t));
+}
 // Walking into a service's room or out of it fades through black (fade.inc), read from the
 // state: the screen left is the one drawn while the counter darkens (1..8), the new one while
 // it clears (9..16), then the fade is over.
@@ -28,6 +34,18 @@ static void point_at(u8 to)
     }
     assert(sw_step(0));assert(wm.sel==to);
 }
+// The party walks to a place where a battle of the story waits: the map is drawn in, without its way back, then the door.
+static void drawn_in(u16 door)
+{
+    u8 f, last = 0;
+    while (wm.moving) assert(sw_step(0));
+    for (f = 0; f < 120 && enc_door; f++) {
+        assert(wm.screen == SC_STORY && enc_door == door && (enc_step_n <= ENC_IN || enc_step_n >= ENC_SHOWN));
+        last = enc_step_n;
+        if (!sw_step(0)) break;
+    }
+    assert(last == ENC_END && !enc_door && !enc_pic && wm.result == door && f < 50);
+}
 int main(void)
 {
     Save won, fresh;
@@ -40,7 +58,7 @@ int main(void)
     assert(won.loc == 7 && (won.flags[0] & 2));             // Gariland's battle wrote its place
     use_save(&won);
     sw_init(0); assert(sw_step(0));
-    assert(wm.at == 6 && shown(6) && shown(24) && !shown(2) && !shown(18));
+    assert(wm.at == 6 && shown(6) && shown(24) && shown(2) && !shown(26) && !shown(18));
     wm.handx=loc_x(6)+18;wm.handy=loc_y(6);assert(magnet()==6);
     wm.handx=loc_x(6);wm.handy=loc_y(6);
     wm.handx=wm.handy=0;wm.sel=255;
@@ -70,15 +88,15 @@ int main(void)
     assert(sw_step(K_ENTER)); assert(wm.moving);
     // the story waits there: the party's arrival starts it (chapter-01.json, from_map), as on
     // the original's map; coming back to it starts it too, until its flag is set
-    for (f = 0; f < 400 && sw_step(0); f++) assert(wm.moving);
+    drawn_in(1000);
     assert(!wm.moving && wm.at == 24 && save.loc == 25 && wm.x == loc_x(24) && wm.y == loc_y(24));
-    assert(wm.result == 1000 && !shown(2));
-    sw_init(0); assert(sw_step(0) && wm.at == 24); assert(!sw_step(K_ENTER) && wm.result == 1000);
+    assert(wm.result == 1000);
+    sw_init(0); assert(sw_step(0) && wm.at == 24); assert(sw_step(K_ENTER)); drawn_in(1000);
     assert(rt_load(SAVE_NAME, &fresh, sizeof fresh) && fresh.loc == 25);
     fresh.flags[0] |= 4; use_save(&fresh);
-    sw_init(0); assert(sw_step(0) && wm.at == 24 && !shown(2));
+    sw_init(0); assert(sw_step(0) && wm.at == 24);
     fresh.flags[0] |= 16; use_save(&fresh);
-    sw_init(0); assert(sw_step(0) && wm.at == 24 && shown(2));   // won, its scene over: Igros shows
+    sw_init(0); assert(sw_step(0) && wm.at == 24 && shown(2));   // won, its scene over: Igros
     // Igros: its castle's scene waits (event 01A, fftscn(18)), the party's arrival starts it
     point_at(2); assert(sw_step(K_ENTER)); assert(wm.moving);
     for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
@@ -129,23 +147,55 @@ int main(void)
         for (r = 1; r < 4; r += 2) assert(second[r] * 3 > (first[r] + second[r]) * 8 / 10 && second[r] * 3 < (first[r] + second[r]) * 12 / 10);
         wm.at = at; save = kept;
     }
-    // Sweegy Woods: shown once the citadel of Igros is over, its battle on arriving there
-    assert(!shown(26)); fresh.flags[0] |= 64; fresh.loc = 7; use_save(&fresh);
+    {   // What each step of the story unveils the first time the map is seen: the disc's roads, in
+        // its order, one after the other (WLDCORE's location scripts); a closed road is not taken
+        static const u8 step[5][3] = { {1, 6, 2}, {6, 2, 2}, {9, 9, 1}, {14, 2, 1}, {19, 2, 3} };  // flag, where, how many
+        static const u8 way[9][2] = { {3, 24}, {1, 2}, {12, 26}, {11, 9}, {10, 28}, {2, 17}, {4, 29}, {5, 25}, {6, 15} };
+        u8 i, k = 0, j, before;
+        u16 f;
+        unveil = 1;
+        for (i = 0; i < 5; i++) {
+            Save t = won;
+            memset(t.flags, 0, sizeof t.flags); t.loc = (u8)(step[i][1] + 1);
+            for (j = 1; j <= step[i][0]; j++) if (j < 10 || j > 12) t.flags[j >> 3] |= (u8)(1U << (j & 7));   // (10 to 12: Fovoham's, set after Lenalia)
+            use_save(&t); sw_init(0);
+            for (j = 0; j < step[i][2]; j++, k++) {
+                assert(!shown(way[k][1]) && !find_path(way[k][1]));
+                for (f = 0; wm.road != 1; f++) assert(f < 200 && sw_step(0) && !shown(way[k][1]));
+                assert((road_rows()[1 + 3 * road_now] & 127) == way[k][0]);
+                for (f = 0; wm.road != 2; f++) assert(f < 400 && sw_step(0));
+                printf("  road %u to %u: %u frames\n", way[k][0], way[k][1], f);
+                assert(f > 15 && shown(way[k][1]));
+            }
+            for (f = 0; wm.road; f++) assert(f < 200 && sw_step(0));
+            assert(road_now == ROAD_NONE && wm.handx == wm.x && wm.handy == wm.y && wm.changed && flag((u8)(MAP_SEEN + step[i][0])));
+            before = save.flags[(MAP_SEEN + step[i][0]) >> 3];
+            use_save(&save); sw_init(0);                     // seen: the map opens as it is
+            assert(before && road_now == ROAD_NONE);
+            use_save(&t); sw_init(0); assert(sw_step(0) && road_now != ROAD_NONE && sw_step(K_ENTER) && road_now == ROAD_NONE);   // a key shows it all
+            for (j = 0; j < k; j++) assert(shown(way[j][1]));
+            for (j = (u8)(k - step[i][2]); j < k; j++) assert(place_kind(way[j][1]) == PLACE_STORY);   // all of them red at once, as the original's
+        }
+        wm.at = 2; assert(find_path(15) && wm.legs == 5);               // Igros - Zeakden has a road of its own, closed until chapter II
+        unveil = 0;
+    }
+    // Sweegy Woods, then Dorter: shown once the citadel of Igros is over, its battle on arriving there
+    fresh.flags[0] |= 64; fresh.loc = 7; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 6 && shown(26));
     point_at(26); assert(sw_step(K_ENTER) && wm.moving);
-    for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
+    drawn_in(1200);
     assert(!wm.moving && wm.at == 26 && save.loc == 27 && wm.result == 1200 && !enc_door);
     // Dorter: the same once Sweegy Woods is won
-    assert(!shown(9)); fresh.flags[0] |= 128; fresh.loc = 27; use_save(&fresh);
+    fresh.flags[0] |= 128; fresh.loc = 27; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 26 && shown(9));
     point_at(9); assert(sw_step(K_ENTER) && wm.moving);
-    for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
+    drawn_in(1400);
     assert(!wm.moving && wm.at == 9 && save.loc == 10 && wm.result == 1400 && !enc_door);
     // Zeklaus Desert, by Dorter: shown after Dorter's hut, the cellar's battle on arriving
     assert(!shown(28)); fresh.flags[1] = 3; fresh.loc = 10; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 9 && shown(28));
     point_at(28); assert(sw_step(K_ENTER) && wm.moving);
-    for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
+    drawn_in(1700);
     assert(!wm.moving && wm.at == 28 && save.loc == 29 && wm.result == 1700 && !enc_door);
     // Igros again, after the cellar and the scene that follows: Larg's scene on arriving, Fovoham Plains not yet
     fresh.flags[1] = 51; fresh.loc = 25; use_save(&fresh);
@@ -157,7 +207,7 @@ int main(void)
     assert(!shown(17)); fresh.flags[1] = 115; fresh.loc = 25; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 24 && shown(17) && !shown(25));
     point_at(17); assert(sw_step(K_ENTER) && wm.moving);
-    for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
+    drawn_in(1800);
     assert(!wm.moving && wm.at == 17 && save.loc == 18 && wm.result == 1800 && !enc_door);
     // Igros once more, after the fort and the residence: Dycedarg's room on arriving, Fovoham Plains not yet
     fresh.flags[1] = 243; fresh.flags[2] = 3; fresh.loc = 25; use_save(&fresh);
@@ -167,18 +217,18 @@ int main(void)
     assert(!wm.moving && wm.at == 2 && save.loc == 3 && wm.result == 25529 && !enc_door);
     // Mandalia Plains again, after that scene and the residence's (event 03A): the reed flute on arriving, Fovoham Plains not yet
     fresh.flags[2] = 15; fresh.loc = 3; use_save(&fresh);
-    sw_init(0); assert(sw_step(0) && wm.at == 2 && shown(24) && !shown(25));
+    sw_init(0); assert(sw_step(0) && wm.at == 2 && shown(24) && shown(25) && shown(15));
     point_at(24); assert(sw_step(K_ENTER) && wm.moving);
     for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
     assert(!wm.moving && wm.at == 24 && save.loc == 25 && wm.result == 25531 && !enc_door);
     // Lenalia Plateau, by Gariland: its battle on arriving once that scene (event 03C) is over, Fovoham Plains not yet
     fresh.flags[2] = 31; fresh.loc = 25; use_save(&fresh);
-    sw_init(0); assert(sw_step(0) && wm.at == 24 && shown(29) && !shown(25));
+    sw_init(0); assert(sw_step(0) && wm.at == 24 && shown(29) && shown(25) && shown(15));
     point_at(29); assert(sw_step(K_ENTER) && wm.moving);
-    for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
+    drawn_in(2000);
     assert(!wm.moving && wm.at == 29 && save.loc == 30 && wm.result == 2000 && !enc_door);
-    // Fovoham Plains, by Gariland and Lenalia Plateau: shown after that battle, its own scene on arriving
-    assert(!shown(25) && shown(29)); fresh.flags[2] = 63; fresh.loc = 7; use_save(&fresh);
+    // Fovoham Plains, by Gariland and Lenalia Plateau: its scene on arriving
+    fresh.flags[2] = 63; fresh.loc = 7; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 6 && shown(25) && shown(29));
     point_at(25); assert(sw_step(K_ENTER) && wm.moving);
     for (f = 0; f < 900 && wm.moving && sw_step(0); f++);
@@ -189,11 +239,11 @@ int main(void)
         for (f = 0; f < 900 && wm.moving && sw_step(0); f++);
     }
     assert(!wm.moving && wm.at == 25 && save.loc == 26 && wm.result == 25523 && !enc_door);
-    // Fort Zeakden, by Fovoham Plains: shown once the Windmill's room (event 04C) is over, its own scene on arriving
-    assert(!shown(15)); fresh.flags[1] = 255; fresh.loc = 26; use_save(&fresh);
+    // Fort Zeakden, by Fovoham Plains: its own scene on arriving once the Windmill's room (event 04C) is over
+    fresh.flags[1] = 255; fresh.loc = 26; use_save(&fresh);
     sw_init(0); assert(sw_step(0) && wm.at == 25 && shown(15));
     point_at(15); assert(sw_step(K_ENTER) && wm.moving);
-    for (f = 0; f < 900 && sw_step(0); f++) assert(wm.moving);
+    drawn_in(25532);
     assert(!wm.moving && wm.at == 15 && save.loc == 16 && wm.result == 25532 && !enc_door);
     fresh.flags[0] = (u8)(fresh.flags[0] & ~192); fresh.flags[1] = 0; fresh.flags[2] = 0;
     fresh.loc = 25; use_save(&fresh);
@@ -203,12 +253,26 @@ int main(void)
     assert(!sw_step(K_ENTER));assert(wm.result==1);                            // Formation
     { Save back; assert(rt_load(SAVE_NAME, &back, sizeof back) && back.loc == 25); }
     sw_init(0);assert(sw_step(K_D)&&sw_step(0));
-    wm.row=4;assert(!sw_step(K_A)&&wm.result==2); // supervisor opens common ffttitle(3)
+    // Data: Save (ffttitle(3)) or Load (ffttitle(4)); [SHIFT] back to the menu.
+    wm.row=4;assert(sw_step(K_A)&&wm.ask==1&&!wm.no&&sw_step(0));
+    if(getenv("SHOT_DATA"))sw_write_png(getenv("SHOT_DATA"),6);
+    assert(sw_step(K_B)&&!wm.ask&&wm.menu&&wm.row==4&&sw_step(0));
+    assert(sw_step(K_A)&&sw_step(0)&&sw_step(K_B)&&!wm.ask&&sw_step(0)&&sw_step(K_ESC)&&!wm.menu&&sw_step(0));
+    // [ESC] on the map asks: No first and selected, Yes under it.
+    assert(sw_step(K_ESC)&&wm.ask==2&&wm.no==1&&sw_step(0));
+    if(getenv("SHOT_QUIT"))sw_write_png(getenv("SHOT_QUIT"),6);
+    assert(sw_step(K_ENTER)&&!wm.ask&&!wm.result&&sw_step(0));
+    assert(sw_step(K_ESC)&&sw_step(0)&&sw_step(K_ESC)&&!wm.ask&&sw_step(0));
+    sw_init(0);assert(sw_step(K_C)&&sw_step(0));wm.row=4;
+    assert(sw_step(K_A)&&sw_step(0)&&sw_step(K_DOWN)&&wm.no==1&&sw_step(0)&&!sw_step(K_A)&&wm.result==6);
+    sw_init(0);assert(sw_step(K_ESC)&&sw_step(0)&&sw_step(K_DOWN)&&wm.no==2&&sw_step(0)&&!sw_step(K_A)&&!wm.result);
+    sw_init(0);assert(sw_step(K_C)&&sw_step(0));wm.row=4;
+    assert(sw_step(K_A)&&sw_step(0)&&!sw_step(K_A)&&wm.result==2);
     // before Gariland's victory its battle is entered: fftmap returns its door
     fresh = won; fresh.flags[0] = 0;
     use_save(&fresh);
     sw_init(0); assert(sw_step(0)); assert(!shown(24));
-    assert(sw_step(K_ENTER) == 0 && wm.result == 200);
+    assert(sw_step(K_ENTER)); drawn_in(200);
     // ------------------------------------------------ the town's services (ffsh)
     use_save(&won);
     sw_init(0); assert(sw_step(0));
@@ -354,7 +418,10 @@ int main(void)
             save.inv[dagger] = 0; gil_set(0);
         }
         save.inv[dagger] = 1;
-        assert(sw_step(0) && sw_step(K_LEFT) && !wm.buy && shop_n == 1);
+        // left and right are F1 and F5: the tab; Sell is the store menu's (the user, 2027-01-01)
+        assert(sw_step(0) && sw_step(K_RIGHT) && wm.buy && wm.cat == 1 && sw_step(0) && sw_step(K_LEFT) && !wm.cat);
+        assert(sw_step(0) && sw_step(K_ESC) && wm.screen == SC_STORE && sw_step(0) && sw_step(K_DOWN));
+        assert(sw_step(0) && sw_step(K_ENTER) && !wm.buy && shop_n == 1);
         assert(sw_step(0) && sw_step(K_ENTER));
         assert(gil() == 50 && !save.inv[dagger] && !shop_n && !wm.trow);
     }
@@ -371,22 +438,34 @@ int main(void)
     assert(sw_step(0) && sw_step(K_DOWN) && sw_step(0) && sw_step(K_DOWN) && sw_step(0));
     assert(sw_step(K_ENTER) && wm.screen == SC_FIT && wm.trow == 0);
     {
-        u8 who = 255, id = 0, i;
-        for (i = 0; i < list_n(); i++) if ((id = best_fit(list_unit(i)))) { who = i; break; }
-        assert(who != 255);                                   // the store helps someone
-        assert(on_sale(id) && item_fits(list_unit(who), id) && fit_slot(id) < 5);
-        // it beats what the unit wears there, and nothing on sale that it can wear beats it
-        assert(fit_rank(fit_slot(id), id) > (list_unit(who)->eq[fit_slot(id)] ? fit_rank(fit_slot(id), list_unit(who)->eq[fit_slot(id)]) : 0));
-        for (i = 255; i; i--) assert(!on_sale(i) || fit_slot(i) != fit_slot(id) || !item_fits(list_unit(who), i) ||
-                                     fit_rank(fit_slot(id), i) <= fit_rank(fit_slot(id), id));
-        while (wm.trow != who) { assert(sw_step(0) && sw_step(K_DOWN)); }
-        {
-            u8 slot = fit_slot(id); u32 before = gil();
-            gil_set(item_price(id));
-            assert(sw_step(0) && sw_step(K_ENTER) && !wm.note);
-            assert(list_unit(who)->eq[slot] == id && gil() == 0);
-            gil_set(before);
+        SaveUnit worn, was;
+        u8 piece[FIT_PIECES], who = 255, n = 0, i, k;
+        u32 cost = 0, before = gil();
+        gil_set(50000);
+        for (i = 0; i < list_n() && who == 255; i++) if ((n = fit_set(list_unit(i), &worn, piece, &cost))) who = i;
+        assert(who != 255 && !(n & FIT_DEAR));                // the store helps someone
+        was = *list_unit(who);
+        for (k = 0; k < n; k++) {
+            u8 id = piece[k], slot = fit_slot(id);
+            assert(on_sale(id) && slot < 5 && worn.eq[slot] == id && fit_allowed(&worn, slot, id));
+            // it beats what the unit wears there, and nothing on sale that it can wear beats it
+            assert(fit_rank(slot, id) > (was.eq[slot] ? fit_rank(slot, was.eq[slot]) : 0));
+            for (i = 255; i; i--) assert(!on_sale(i) || fit_slot(i) != slot || !fit_allowed(&worn, slot, i) ||
+                                         fit_rank(slot, i) <= fit_rank(slot, id));
         }
+        while (wm.trow != who) { assert(sw_step(0) && sw_step(K_DOWN)); }
+        gil_set(0);                                           // not a gil: nothing to ask
+        assert(sw_step(0) && sw_step(K_ENTER) && wm.note == NOTE_NOGIL && !wm.ask && sw_step(0) && sw_step(K_B));
+        gil_set(cost);
+        assert(sw_step(0) && sw_step(K_ENTER) && !wm.note && wm.ask && gil() == cost);   // asked, nothing paid
+        assert(sw_step(0) && sw_step(K_DOWN) && wm.no && sw_step(0) && sw_step(K_ENTER) && !wm.ask);
+        assert(gil() == cost && !memcmp(&was, list_unit(who), sizeof was));              // No: nothing
+        assert(sw_step(0) && sw_step(K_ENTER) && wm.ask && !wm.no && sw_step(0) && sw_step(K_B) && !wm.ask && gil() == cost);
+        assert(sw_step(0) && sw_step(K_ENTER) && sw_step(0) && sw_step(K_ENTER) && !wm.ask && !gil());
+        assert(!memcmp(&worn, list_unit(who), sizeof worn));
+        gil_set(50000);
+        assert(!fit_set(list_unit(who), &worn, piece, &cost) && !cost);
+        gil_set(before);
         while (wm.trow) { assert(sw_step(0) && sw_step(K_UP)); }
     }
     assert(sw_step(0) && sw_step(K_ESC) && wm.screen == SC_STORE);

@@ -1,7 +1,7 @@
 // Gariland's water glints exactly as the engine computes them (fft.c make_glints, per view),
 // for its descriptor (tools/chapter_desc.py): run in campaign/data, writes water.bin in the
 // layout the chapters read (u16 offset per view, then per phase u16 count, x/2 and y bytes).
-// And the map's MOVE_SEEN table (the Move camera, ai_camera.inc move_step): seen.bin, a nibble
+// And the map's MOVE_SEEN table (mapcold.inc map_view: a dialogue's view): seen.bin, a nibble
 // a tile (even tiles low), bit q set when view q shows the tile's Move dot by the rings' own
 // rule (ring_most_hidden: a dot more than half hidden is drawn inverted). Its argument: the
 // door to open (default 61, Gariland; 101: Orbonne, run in opening/data).

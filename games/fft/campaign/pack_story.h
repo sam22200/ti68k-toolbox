@@ -37,6 +37,7 @@ title:
         p=read("ffpack",&n);
         if(fp_letter(p,0)=='o'&&call(FP_BATTLE,105)!=1)return FP_OK;
     }
+loaded:
     progress(&state);p=read("ffpack",&n);
     completion=fp_word(p+26);
     said=fp_flag(state.flags,completion);   /* already over when we got here: say nothing */
@@ -89,6 +90,9 @@ steps:
         if(!r)return FP_OK;
         if(r==1)call(FP_MANAGE,0);
         else if(r==2)saved=call(FP_TITLE,3)==3;
+        else if(r==6){                 /* Load: the save has its own place in the story */
+            if(call(FP_TITLE,4)==2){entered=over=0;goto loaded;}
+        }
         else if(r==3){unsigned short m,arg=100;do{m=call(FP_MANAGE,arg);arg=m==3?101:100;}while(m==2||m==3);}
         else if(r==4||r==5)saved=r==4?100:101;
         else if(r==door){entered=r;progress(&state);goto steps;}

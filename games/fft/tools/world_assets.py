@@ -36,21 +36,20 @@ WLDCORE = 0x80067000
 DOTS, ROUTES, NAMES = 0x2ddfc, 0x2e008, 0x8e1a0
 ORIGIN = (263, 186)
 TILES_MAX = 255
-# Chapter I as far as it is ripped: after Gariland's victory (flag 1) its town and Mandalia
-# Plains, the next battle, show, as on the original's map then; Igros after the scene that follows Mandalia (flag 4),
-# Sweegy Woods after the citadel of Igros (flag 6), Dorter after Sweegy Woods (flag 8),
-# Lenalia Plateau (on the way, its own battle after the reed flute, flag 21) and Zeklaus Desert, the Cellar of Sand Mouse's place, after
-# Dorter's hut (flag 10), Igros again after the scene that follows the cellar (flag 14), Fovoham Plains,
-# the Windmill Shed's place, after Lenalia Plateau's battle (event 043, flag 22), itself after the reed flute at Mandalia Plains (event 03C, flag 21), after the scene Igros plays once more (event 038,
-# then the residence at dusk, 03A, flag 20) when the Thieves' Fort and the residence are over (flag 18), Fort Zeakden once the Windmill's room (event 04C, flag 12) is over, the Thieves' Fort itself shown by Igros's scene before (event 02D, flag 15).
-# Per location: the story flag + 1 that shows it, the door its story starts by (the FP_FROM_MAP
-# step of campaign/packages/chapter-01.json: a deployment's or a battle's argument, 25500 + a
-# scene's number; 0 none) and the flag + 1 that story sets (then the location is a town or a
-# field again). A place's entries in the story's order.
+# Where the story waits, per location: the story flag + 1 that makes it wait there, the door it
+# starts by (the FP_FROM_MAP step of campaign/packages/chapter-01.json: a deployment's or a
+# battle's argument, 25500 + a scene's number) and the flag + 1 that story sets (then the
+# location is a town or a field again). A place's entries in the story's order. When a place
+# shows is not here: reveals() below.
 STORY = [(6, 2, 200, 2), (6, 2, 25516, 4), (24, 2, 1000, 3), (2, 5, 25518, 6), (26, 7, 1200, 8), (9, 8, 1400, 9),
-         (28, 10, 1700, 13), (29, 10, 0, 10), (2, 14, 25526, 15), (17, 15, 1800, 16), (2, 18, 25529, 19),
+         (28, 10, 1700, 13), (2, 14, 25526, 15), (17, 15, 1800, 16), (2, 18, 25529, 19),
          (24, 20, 25531, 21), (29, 21, 2000, 22),
          (25, 22, 25523, 11), (15, 12, 25532, 23)]
+# The original's story progress (script variable 0x6e) at which its map unveils something, and the
+# flag + 1 our scenes set at that moment: Gariland won (event 00C), Igros's citadel over (01D),
+# Dorter's hut (021), Igros after the cellar (02D), Igros's residence at dusk (03A).
+REVEAL_FLAG = {1: 2, 4: 7, 6: 10, 8: 15, 10: 20}
+DRAW_PATH, DRAW_LOCATION = 0x20, 0x22
 SCALES = {'100': (1, 1), '75': (3, 4), '67': (2, 3)}
 MAP_SCALE = SCALES['67']
 
@@ -94,6 +93,27 @@ def texture(disc, files):
     bottom = np.concatenate([pieces[2][:132], pieces[3][:132]], 1)
     m = np.concatenate([top, bottom], 0)
     return m
+
+
+def reveals(cue, routes):
+    """What the map unveils, in the disc's own order: (route | 0x80 when drawn from its end to its
+    start, or 255 for a place alone; the place; the flag + 1). From WLDCORE's location scripts:
+    each DRAW_PATH is followed by the DRAW_LOCATION of its far end. A road not here stays closed."""
+    import chapter_census
+    out, path = [(255, 6, 2)], None                   # Gariland itself: event 00C writes it
+    entries = chapter_census.Census(cue).world_entries()
+    for progress in sorted(REVEAL_FLAG):
+        for _, conds, op, args in entries:
+            if (1, [chapter_census.STORY, progress]) not in [(o, list(v)) for o, v in conds]: continue
+            if op == DRAW_PATH:
+                ends = [(s, e) for s, e, _, _ in routes]
+                r = ends.index(tuple(args)) if tuple(args) in ends else ends.index((args[1], args[0])) | 0x80
+                path = (r, args[1])
+            elif op == DRAW_LOCATION:
+                assert path and path[1] == args[0], ('a place without its road', progress, args)
+                out.append((*path, REVEAL_FLAG[progress])); path = None
+    assert path is None and len(out) == 10, out
+    return out
 
 
 def land_mask(m):
@@ -269,6 +289,8 @@ def main():
     section(); loc_at = len(body); body += bytes(8 * 43)
     section(); route_at = len(body); body += bytes(6 * 48)
     section(); body += bytes([len(STORY)]) + b''.join(struct.pack('>BBHBx', *e) for e in STORY)
+    shows = reveals(cue, routes)
+    body += bytes([len(shows)]) + b''.join(bytes(e) for e in shows)
     for r, (s, e, cost, pts) in enumerate(routes):
         if len(body) & 1: body.append(0)
         struct.pack_into('>4BH', body, route_at + 6 * r, s, e, cost, len(pts), len(body))

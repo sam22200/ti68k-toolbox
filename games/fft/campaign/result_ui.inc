@@ -1,5 +1,5 @@
 #include "flow_draw.inc"
-static void result_money(u32 value,s16 y)
+static void result_money(u32 value,s16 y,u8 roll)        // roll: frames before the first digit stops
 {
     static const u32 powers[]={10000000UL,1000000UL,100000UL,10000UL,1000UL,100UL,10UL,1UL};
     u8 chars[13],i,n=0,on=0;
@@ -10,6 +10,12 @@ static void result_money(u32 value,s16 y)
         u8 v=0;
         while(value>=powers[i]){value-=powers[i];v++;}
         if(v||on||i==7){chars[n++]=v;on=1;}
+    }
+    for(i=0;i<n;i++) {                            // the last digit stops first
+        u8 left=roll>4*i?(u8)(roll-4*i):0,v=(u8)(chars[n-1-i]+(left>>1));
+        if(roll&&i==n-1&&left&&!(v%10))v++;
+        while(v>9)v-=10;
+        chars[n-1-i]=v;
     }
 #ifdef FFT_SHARED_SERIF
     for(i=0;i<n;i++)chars[i]+='0';
@@ -37,30 +43,33 @@ static void result_icon(s16 x,s16 y,u8 item)
     }
     {RtSprite sp={16,10,l,d,m};draw_sprite(x-1,y-1,&sp);}
 }
+// The original's three pages (src/event/require_*): Congratulations, the second line half a second later; 100 gil a
+// level of the enemies met, its digits rolling to a stop; what those still on the field carried, money first, one
+// by one. No money carried: no line for it.
 static void result_draw(void)
 {
-    if(!st.reward_page)qshade_reveal(st.open_clock>>1);else qshade();
-    if(!st.reward_page){
-        qtitle_reveal(flow_bank,0,23,(u16)st.open_clock*3);
-        qtitle_reveal(flow_bank,1,52,st.open_clock>48?((u16)st.open_clock-48)*3:0);
-        qtitle_reveal(flow_bank,2,67,st.open_clock>72?((u16)st.open_clock-72)*3:0);
+    u16 t=st.open_clock;u8 i;
+    if(!st.reward_page)qshade_reveal((u8)(t>>1));else qshade();
+    if(!st.reward_page) {
+        qtitle_reveal(flow_bank,0,23,t*3);
+        qtitle_reveal(flow_bank,1,52,t>16?(t-16)*3:0);
+        qtitle_reveal(flow_bank,2,67,t>32?(t-32)*3:0);
     }
-    else if(st.reward_page==1){qtitle_reveal(flow_bank,3,20,(u16)st.open_clock*3);result_money(st.reward_base,52);}
+    else if(st.reward_page==1){qtitle_reveal(flow_bank,3,20,t*3);result_money(st.reward_base,52,t<40?(u8)(40-t):0);}
     else {
-        u8 i;
-        qtitle_reveal(flow_bank,4,12,(u16)st.open_clock*3);result_money(st.reward_bonus,30);
-        for(i=0;i<4&&st.reward_scroll+i<st.reward_n;i++) {
-            u8 id=st.reward_items[st.reward_scroll+i];
-            const char *name=items[id].name,*p=name;u8 width=0;
+        s16 y=36;
+        qtitle_reveal(flow_bank,4,12,t*3);
+        if(st.reward_bonus){result_money(st.reward_bonus,30,0);y=48;t-=t<REWARD_STEP?t:REWARD_STEP;}
+        for(i=0;i<5&&i<st.reward_n&&t>=REWARD_STEP*(i+1);i++,y+=11) {      // (three at most on the disc)
+            u8 id=st.reward_items[i],width=0;
+            const char *name=items[id].name,*p=name;
             s16 left;
             while(*p)width+=UI_SHARED(ADV)[(u8)*p++-32];
             left=(160-width-(flow_ui?13:0))/2;
-            if(flow_ui)result_icon(left,48+11*i,id);
+            if(flow_ui)result_icon(left,y,id);
             left+=flow_ui?13:0;
-            ui_text(left+1,50+11*i,name,C_BLACK,155);
-            ui_text(left,49+11*i,name,C_WHITE,154);
+            ui_text(left+1,y+2,name,C_BLACK,155);
+            ui_text(left,y+1,name,C_WHITE,154);
         }
-        if(st.reward_scroll)ui_text(152,47,"^",C_WHITE,160);
-        if(st.reward_scroll+4<st.reward_n)ui_text(152,81,"v",C_WHITE,160);
     }
 }

@@ -104,13 +104,13 @@ static void wait_input(void)
     u8 i;u16 rounds;u32 seed;
     freeze_all(SID_STOP);rounds=st.rounds;seed=rng32;turn_start();
     rt_keys=K_ENTER;rt_prev=0;CHECK(update(0),1);CHECK(st.mode,M_CLOCK);CHECK(st.rounds,rounds);
-    rt_keys=K_ESC;rt_prev=0;CHECK(update(0),1);CHECK(st.mode,M_QUIT);CHECK(st.quit,1);CHECK(st.back,M_CLOCK);
+    rt_keys=K_ESC;rt_prev=0;CHECK(update(0),1);CHECK(st.mode,M_QUIT);CHECK(st.quit,0);CHECK(st.back,M_CLOCK);
     rt_keys=K_ENTER;rt_prev=0;CHECK(update(0),1);CHECK(st.mode,M_CLOCK);
     rt_keys=K_F5;rt_prev=0;CHECK(update(0),1);CHECK(st.turn!=0,1);
     rt_keys=0;for(i=0;i<TURN_FRAMES;i++)CHECK(update(0),1);
     CHECK(st.turn,0);CHECK(st.mode,M_CLOCK);CHECK(rng32==seed,1);CHECK(st.rounds,rounds);
-    rt_keys=K_ESC;CHECK(update(0),1);rt_keys=K_UP;CHECK(update(0),1);
-    CHECK(st.quit,0);rt_keys=K_A;CHECK(update(0),0);
+    rt_keys=K_ESC;CHECK(update(0),1);rt_keys=K_DOWN;CHECK(update(0),1);
+    CHECK(st.quit,1);rt_keys=K_A;CHECK(update(0),0);
     // The shared confirmation pauses mutable timers and cancellation resumes.
     wave();for(i=0;i<NUNIT;i++){change(i,SID_SLEEP);st.unit[i].status_ct[SID_SLEEP-SID_POISON]=40;}
     turn_start();CHECK(st.mode,M_CLOCK);CHECK(st.unit[0].status_ct[SID_SLEEP-SID_POISON],32);

@@ -46,7 +46,7 @@ static void recruit_member_page(u8 slot,u8 ask)
     const char *name;
     v[0]=m->level;v[3]=m->brave;v[4]=m->faith;
     for(i=0;i<NUNIT;i++)if(st.unit[i].slot==slot){v[0]=st.unit[i].level;v[3]=st.unit[i].brave;v[4]=st.unit[i].faith;}
-    if(m->type==3)name=JOB_NAME(m->job);
+    if(m->type==3){name=monster_formation_name(rt_file("ffma",RT_NULL),m->name);if(!name)name=JOB_NAME(m->job);}
     else {
         name=identity_name(pgfx,(u16)m->name+(m->type==1?255:0));
         if(flow_ui)face=identity_portrait(pgfx,flow_ui[qword(flow_ui+4+2*6)+2*(job<20?job:0)+(m->type==1)]);

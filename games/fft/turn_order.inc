@@ -246,7 +246,7 @@ static u8 order_target(u8 code)
 }
 #endif
 
-// M_ORDER's keys (moved here from modal_input.inc): UP/DOWN select an entry and scroll the
+// M_ORDER's keys (moved here from modal_input.inc): UP/DOWN, held or not, select an entry and scroll the
 // window through the whole list (ORDER_DEEP entries, six shown), the cursor (and the camera,
 // which follows it) goes to that row's unit; [diamond] held on an action's row shows its
 // target (order_target, whose answer it returns); any other key closes it, puts the cursor
@@ -266,15 +266,15 @@ u8 order_keys(void)
     } else if (input_pressed(K_C)) return order_target(st.turns[r - (u8)W->win_k[1]]);
     else
 #endif
-    if (input_pressed(K_UP | K_DOWN)) {
+    if (input_pressed(K_A | K_B | K_ENTER | K_ESC | K_APPS | K_LEFT | K_RIGHT)) {
+        if (st.status_info & ORDER_SAVED) c = st.status_col;
+        st.status_row = st.status_info = 0; st.mode = st.back;
+        turn_order();                          // the six the scrolled window borrowed
+    } else if (input_pressed(K_UP | K_DOWN)) {
         if (!n) n = 1;                         // the whole list's length, kept by the window
         r = input_pressed(K_UP) ? (r ? r - 1 : (u8)(n - 1)) : (u8)(r + 1 < n ? r + 1 : 0);
         st.status_row = r;
         c = turn_page(r);
-    } else if (input_pressed(K_A | K_B | K_ENTER | K_ESC | K_APPS | K_LEFT | K_RIGHT)) {
-        if (st.status_info & ORDER_SAVED) c = st.status_col;
-        st.status_row = st.status_info = 0; st.mode = st.back;
-        turn_order();                          // the six the scrolled window borrowed
     }
     if (c < 0x100) cursor_place((u8)c);
     return 0;

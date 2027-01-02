@@ -84,12 +84,17 @@ def whole(sid):
     return sid.partition('@')[0]
 
 
+# A scene that goes on from a battle: its first shots are played on the battle map itself, where the
+# fight left everyone (chapter_desc.SCRIPT, MS_AFTER): records kept, not in the scene's set.
+ON_BATTLE = {'003@6': 1}
+
+
 def shots(sid):
-    """The records of a scene, in order: itself, or one a shot."""
+    """The records of a scene the player shows, in order: itself, or one a shot."""
     n = 0
     while (STAGES / ('%s.%d.json' % (sid, n))).exists():
         n += 1
-    return ['%s.%d' % (sid, k) for k in range(n)] or [sid]
+    return ['%s.%d' % (sid, k) for k in range(ON_BATTLE.get(sid, 0), n)] or [sid]
 
 
 WALK = 0x8000                       # a beat's pose word: the first of a walk's five pictures (scene.c)
@@ -105,15 +110,22 @@ def walking(rec):
     People walk slowly in the scenes (the user, 2026-12-29: 02C's Larg « semble marcher super excité »):
     the original's TYPE1.SEQ 0x1C takes 56 ticks at 60 Hz a cycle, the walk on the idle (6, 7) 64, where
     the battle's 0x18 takes 28. So the slow cycle, and a beat too short for the way is held longer; only
-    the sheets the record names in 'run' (who wears 0x18-0x1B in the PS1 trace) run when they go fast."""
+    the sheets the record names in 'run' (who wears 0x18-0x1B in the PS1 trace) run when they go fast.
+    Who goes away keeps the nearer of his two tiles' depths on the way, as in the battle (fft.c): with the
+    farther one from the first step, the floor he still stood on hid his legs, a white outline left (the
+    user, 2027-01-01, on 001's Agrias and 007's knight)."""
     rec = json.loads(json.dumps(rec))
-    five, at, walks, on, run = {}, {}, [], {}, rec.get('run', [])
+    five, at, near, walks, on, run = {}, {}, {}, [], {}, rec.get('run', [])
     for b in rec['beats'][:rec['turn']['from'] if 'turn' in rec else None]:
         now = {a[0] >> 4: (a[2], a[3], rec['poses'][a[4]][0]) for a in b[4]}
         hold = b[0]
         was, on = on, {}
         for a in b[4]:
             sheet, pose, flip, *body = rec['poses'][a[4]]
+            near[a[0] >> 4], back = a[1], near.get(a[0] >> 4, 0)
+            x, y, who = at.get(a[0] >> 4, now[a[0] >> 4])
+            if hold > 1 and who == sheet and back >> 2 > a[1] >> 2 and (x, y) != (a[2], a[3]):
+                a[1] = back & ~3 | a[1] & 3
             x, y, who = at.get(a[0] >> 4, now[a[0] >> 4])
             if hold < 2 or who != sheet or body or not str(pose).isdigit() or not 9 <= int(pose) <= 18 or abs(a[2] - x) + abs(a[3] - y) < 3:
                 continue
@@ -137,6 +149,27 @@ def walking(rec):
         if far < RUNS * ticks:
             for a in actors:
                 a[4] |= STROLL
+    return standing(rec)
+
+
+STAND = {**dict.fromkeys(range(9, 14), 11), **dict.fromkeys(range(14, 19), 16)}
+
+
+def standing(rec):
+    """Who does not move stands on both feet (the user, 2027-01-01: « ils ont un pied levé »), as the source's
+    STAND (UNIT_ANIM 2: pictures 2 and 8, ours 11 and 16 at this size), never on a step of the walk."""
+    poses = rec['poses']
+    for b in rec['beats']:
+        for a in b[4]:
+            if a[4] & (WALK | STROLL):
+                continue
+            sheet, pose, flip, *body = poses[a[4]]
+            if body or not str(pose).isdigit() or STAND.get(int(pose), int(pose)) == int(pose):
+                continue
+            still = [sheet, str(STAND[int(pose)]), flip]
+            if still not in poses:
+                poses.append(still)
+            a[4] = poses.index(still)
     return rec
 
 

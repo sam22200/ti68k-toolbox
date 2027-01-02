@@ -105,7 +105,7 @@ int main(int argc,char **argv)
         sw_init(261);VERIFY(W&&sbuf&&vbuf&&navbuf&&acache);
         VERIFY(chapter_now==2&&MAP_W==10&&MAP_H==18&&MAP_N==180);
         VERIFY(SC_W==352&&SC_BYTES==44&&SC_H==188&&SC_TOP==54&&nav_capacity==3600);
-        st.open_stage=st.open_fade=st.banner=st.turn=0;st.ai=AI_OFF;st.want=st.prot=255;
+        st.open_stage=st.open_fade=st.banner=st.turn=0;st.ai=AI_OFF;st.want=255;
         for(rot=0;rot<4;rot++){view_pixels(rot);cells(rot);arrows(rot);}
         turns();walk();
         for(rot=0;rot<4;rot++){

@@ -20,7 +20,7 @@ static void ui_fixture(u8 kind)
     u8 i,x=0,z=0,ne=0;u16 c,best=65535;
     game_scenario(61);
     st.act=U_RAMZA;st.ai=st.auto_units=st.ai_all=st.banner=0;
-    st.moved=st.acted=0;st.mode=M_BROWSE;st.turn=0;st.want=st.prot=255;
+    st.moved=st.acted=0;st.mode=M_BROWSE;st.turn=0;st.want=255;
     fixture_ui.ally=255;
     for(i=0;i<NUNIT;i++)if(i!=st.act){
         if(st.unit[i].team==TEAM_ENEMY&&ne<2)fixture_ui.enemy[ne++]=i;

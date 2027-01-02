@@ -53,19 +53,26 @@ TABLES = [('RSM_PRE', 'rsm_pre', 'B'), ('BAG_INIT', 'bag_init', 'B'), ('GEN_BASE
 # Studio record, scene_staging.py; 64 a cue, 128 the camera on a unit: map_cue.inc), rot, s16
 # camx (a unit's slot; a cue: << 8, map_cue.inc's fifth byte: Ramza's turn, any HP), camy (a cue: the slots that must stand)
 MS_AFTER, MS_FADE, MS_PLACED, MS_CAMERA, MS_CUE, MS_LOOK, STANDING = 1, 2, 4, 8, 64, 128, 16
+MS_TURNS = 128                                  # in the rot byte, after: everyone turns (map_cue.inc)
 MS_SKY = 128                                    # in the rot byte: down from the sky first (sky_openings.py)
-SCRIPT = {'opening': [(3, 4, MS_FADE, 0, 0, 0),                     # the gate, from the scene
-                      (6, 5, 0, 0, 0, 0)],                          # player's fade; the banter
+# Orbonne's rot 2: the source's view from its first line to its last (yaw 0xE00; the tower's picture is that view's)
+SCRIPT = {'opening': [(3, 4, MS_LOOK | MS_FADE, 2, 0, 1),                     # the gate, from the scene (its lines: event_staging.py)
+                      (6, 5, MS_LOOK, 2, 0, 2),                     # on from it: the banter
+                      # won: on from the battle's picture, the abduction's first lines (event 6), where the
+                      # fight left everyone; then all turn to the chapel's back door, +z (ROTATE_UNIT 8)
+                      (4, 6, MS_AFTER | MS_LOOK, MS_TURNS, 1, 3 << 12)],
           # Gariland's three moments, as the disc's: the thief's line before the battle (event 10), the
           # quarrel at Ramza's first turn, Delita and the thief standing (11), Ramza's word after it (12)
-          'campaign': [(3, 10, MS_FADE | MS_LOOK, 0, 1, 0), (6, 11, MS_CUE | MS_LOOK, STANDING, (4 << 5 | 6) - 256 << 8 | 1, 0b1000011),
-                       (4, 12, MS_AFTER | MS_FADE | MS_LOOK, 0, 6, 0)]}
+          'campaign': [(3, 10, MS_FADE | MS_LOOK, 1, 1, 0), (6, 11, MS_CUE | MS_LOOK, STANDING, (4 << 5 | 6) - 256 << 8 | 1, 0b1000011),
+                       (4, 12, MS_AFTER | MS_LOOK, 0, 1 << 8 | 6, 0)]}
 SKY_ART = {'opening': 'sky_art.bin'}            # Orbonne's tower (opening/Makefile)
 WATCH = {'opening': 0, 'campaign': 7}           # the unit a cue waits for (map_cue.inc): its slot + 1
 # Per chapter (campaign/ENGINE.md M4): Ramza's unit, a unit's frame cost (k cycles: Orbonne's
 # dry shader, Gariland's water check); per sprite (units.h UG_*) its portrait (0: the same
 # index) and whether it is a Chemist's body (armed frames, Status)
 RAMZA = {'opening': 0, 'campaign': 6}
+# The source's ids (ENTD byte 32) of the people its after-battle events move, and their slots here
+UNIT_IDS = {'opening': {2: 0, 52: 1, 23: 2}, 'campaign': {1: 6, 4: 0}}
 UNIT_K = {'opening': 16, 'campaign': 20}
 START = {'opening': 1, 'campaign': 0}           # 1: a story start (opening.inc), 0: the battle at once
 # The campaign save (campaign/save.h): PARTY bit 1, the player's units are the campaign's party
@@ -235,10 +242,16 @@ def build(chapter):
         body += struct.pack('>2B', WATCH[chapter], len(SCRIPT[chapter]))
         faces = scene_staging.face_events()
         import sky_openings
-        skies = sky_openings.sky_events()
+        import story_encounter
+        disc = str(sky_openings.core_audit.DEFAULT_DISC)
+        skies, gone, ends = sky_openings.sky_events(), story_encounter.leaves(disc), story_encounter.endings(disc)
         for i, seq in enumerate(SCRIPT[chapter]):   # MS_FACE (16): the scene record's staging (scene_staging.py)
-            body += struct.pack('>4B2h', seq[0], seq[1], scene_staging.flags(seq[1], seq[2], faces),
+            if seq[2] & MS_AFTER and seq[1] in gone:    # (the fifth byte: story_encounter.leaves)
+                seq = seq[:4] + (seq[4] | gone[seq[1]] + 1 << 8,) + seq[5:]
+            body += struct.pack('>4B2h', seq[0], seq[1], seq[2] if story_encounter.follows(seq[2]) else scene_staging.flags(seq[1], seq[2], faces),
                                 seq[3] | (MS_SKY if not i and seq[1] in skies else 0), *seq[4:])
+        body += b''.join(story_encounter.ending(seq[1], UNIT_IDS[chapter], ends) if seq[2] & MS_AFTER else bytes(4)
+                         for seq in SCRIPT[chapter])
         if SKY_ART.get(chapter):                # what stands above the view's window (sky_art.py), seen in the fall
             body[fields['MAP_SCRIPT'] + 2 + 4] = 1      # the first sequence's fifth byte: it follows the script
             body += (HERE / chapter / 'data' / SKY_ART[chapter]).read_bytes()
@@ -249,8 +262,8 @@ def build(chapter):
     fields['NODE_XZ'] = len(body)
     w, h = fields['MAP_W'], fields['MAP_H']
     body += bytes(i % w for i in range(w * h)) + bytes(i // w for i in range(w * h))
-    # MOVE_SEEN: which views show each tile's Move dot, a nibble a tile (the Move camera,
-    # ai_camera.inc move_step), computed by the engine itself with the descriptor and views
+    # MOVE_SEEN: which views show each tile's Move dot, a nibble a tile (a dialogue's view,
+    # mapcold.inc map_view), computed by the engine itself with the descriptor and views
     # just written (campaign/water_dump.c, seen.bin); 0 until then: the camera keeps still.
     seen = folder / 'seen.bin'
     fields['MOVE_SEEN'] = 0

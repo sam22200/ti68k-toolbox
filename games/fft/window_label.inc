@@ -24,7 +24,7 @@ static const char *const automatic[7] = { "Manual", "This unit", "All allies", "
     const Unit *u = &st.unit[W->win_k[2]];
     if (m == M_QUIT) {
         if (st.back == M_PICK) n = put_s(s, 0, k == 0 ? "Take what?" : k == 1 ? "HP MP full" : "Abilities");
-        else n = put_s(s, 0, k == 0 ? "Quit?" : k == 1 ? "Yes" : "No");
+        else n = put_s(s, 0, k == 0 ? "Quit?" : k == 1 ? "No" : "Yes");   // No first, under the glove
     } else if (m == M_ORDER) {                     // the next turns, the active unit first,
         u8 e = (u8)(k + (u8)W->win_k[1]), code = st.turns[k];   // numbered as the source numbers
         const Unit *t = &st.unit[code & 0x7F];     // them; enemies in dark grey, and marked
@@ -76,17 +76,11 @@ static const char *const automatic[7] = { "Manual", "This unit", "All allies", "
         if (abilities[ab].kind!=AB_MATH_SELECTOR&&!can_use(W->win_k[2], ab)) c = C_DGRAY;
     } else if (m == M_ACT) {
         n = put_s(s, 0, st.abil == NO_ABIL ? "Attack" : st.abil == ABIL_DEFEND ? window_defend : ABIL_NAME(st.abil));
-    } else if (m == M_PICK) {                      // a crystal or a chest picked up
-        #ifdef FFT_CHAPTER
-        if(W->trap_message){
-            const char *label=W->trap_message==1?"Degenerator":W->trap_message==2?"Deathtrap":W->trap_message==3?"Sleeping gas":"Steel needle";
-            n=put_s(s,0,label);
-        }else if(st.pick==254&&(u16)(st.abil-493)<4U){n=put_s(s,0,st.abil==493?"HP+":st.abil==494?"MP+":st.abil==495?"EXP+":"JP+");n=put_n(s,n,st.dmg);}
-        else
-#endif
-        if (st.pick == PICK_TAUGHT) n = put_s(s, 0, "Abilities learned");
-        else if (st.pick == 0xFF) n = put_s(s, 0, "HP MP full");
+#ifndef FFT_CHAPTER
+    } else if (m == M_PICK) {                      // a crystal or a chest picked up (a chapter: loot_bar.inc)
+        if (st.pick == 0xFF) n = put_s(s, 0, "HP MP full");
         else { n = put_s(s, 0, "Got "); n = put_s(s, n, items[st.pick].name); }
+#endif
     }
     s[n] = 0;
     return c;

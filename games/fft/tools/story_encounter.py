@@ -63,6 +63,9 @@ DRAWN = 0xFFFF                                  # UnitDef.learned: its abilities
 JOB_NEEDS, JP_LEVELS = 0x800660c4, 0x80066182   # job levels each job asks for (nibbles); JP of a job level
 
 
+ANSWER_INDENT = ' ' * 9                         # the glove's place before an answer (mapcold.inc map_choice_draw)
+
+
 def encounters():
     data = json.loads(MANIFEST.read_text())
     assert data['schema'] == 'FFT_ENCOUNTERS_1'
@@ -137,50 +140,119 @@ def source_map(e):
     return raw[4 + 2 * chapter_desc.FIELDS.index('SOURCE_MAP') + 1]
 
 
-def beats(e, evt):
+def before_flags(s):
+    """The MS_* flags of a sequence before the battle (never MS_FADE: no event fades between its lines, story_faithful.py)."""
+    return scene_staging.flags(s['event'], MS_LOOK | (MS_CHOICE if 'choice' in s else 0) | (MS_FACE if s.get('split') else 0))
+
+
+def follows(flags):
+    """A sequence before a battle on the original's own camera (map_cue.inc MS_ON): one at a time, never split."""
+    return flags & ~(MS_CHOICE | MS_FADE) == MS_LOOK
+
+
+def is_staged(s):
+    """Its lines follow the original's camera and ways (map_cue.inc MS_ON, tools/event_staging.py)."""
+    return s['when'] == 'before' and follows(before_flags(s))
+
+
+def beats(e, evt, gone={}, staged={}):
     """Its beats (beats.inc): a sequence's messages share the beat event FIRST_STAGE + index. A
-    choice is the last beat of its sequence: the speaker, then its two answers."""
+    choice is the last beat of its sequence: in the speaker's mouth, its two answers, a row each. `staged`:
+    {(sequence, message): (slot + 1 the camera is on, the bytes behind the text)} (event_staging.py)."""
     out = []
     for i, s in enumerate(e['script']):
         head = bytes((FIRST_STAGE + i, 0, 0, 0))
         for m in s['messages']:
             name, text = story_text.message(evt, s['event'], m)
+            name = s.get('speakers', {}).get(str(m), name)
             if name in s.get('who', {}):                # his slot: the cue's camera goes to him (BEAT_WHO)
                 head = bytes((FIRST_STAGE + i, s['who'][name] + 1 << 4, 0, 0))
-            out.append(head + name.encode() + b'\0' + text.encode() + b'\0')
+            on, way = staged.get((i, m), (0, b''))
+            out.append((bytes((FIRST_STAGE + i, on << 4, 0, 0)) if on else head) + name.encode() + b'\0' + text.encode() + b'\0' + way)
+        if s['when'] == 'after' and gone.get(s['event'], 0) >= len(s['messages']):    # the enemies leave after its
+            out.append(bytes((FIRST_STAGE + i, 0, 1, 0)) + bytes(2))                   # last line: a beat without a word
         if 'choice' in s:
             name, _ = story_text.message(evt, s['event'], s['choice'])      # (its text: too wide a menu)
-            out.append(head + name.encode() + b'\0' + b''.join(a.encode() + b'\0' for a in s['answers']))
+            on, way = staged.get((i, s['choice']), (0, b''))
+            out.append(bytes((FIRST_STAGE + i, on << 4, 0, 0)) + name.encode() + b'\0' +
+                       '\n'.join(ANSWER_INDENT + a for a in s['answers']).encode() + b'\0' + way)
     return out
 
 
 def turned(disc_path):
     """The events that turn everyone to a unit before their first line, as the disc has it: FACE_UNIT
-    (0x53) on a group (0x100 + battle_script_filter_unit_id_by_mode's mode) instead of a unit."""
+    (0x53) or FACE_TILE (0x69) on a group (0x100 + battle_script_filter_unit_id_by_mode's mode) instead
+    of a unit."""
     out = set()
     for event, s in chapter_census.Census(disc_path).scripts.items():
         for op, a in s['ops']:
             if op == chapter_census.MESSAGE:
                 break
-            if op == 0x53 and a[3] == 1:
+            if op == 0x53 and a[3] == 1 or op == 0x69 and a[1] == 1:
                 out.add(event)
     return out
 
 
-def script(e, turns=(), skies=()):
-    """MAP_SCRIPT: the watched unit's slot + 1, the count, then 8 bytes a sequence."""
+def endings(disc_path):
+    """{event: (unit ids raised, the id of who kneels to say their line, who the field turns to, who is
+    held down on one knee before the first line: UNIT_ANIM 0x24)}, what
+    its script does with people before and between the lines (skill fft-story-battle, "The end of
+    every battle"): INFLICT_STATUS (0x92) mode 0 raises one who is KO with 1 HP, crouched; UNIT_ANIM
+    (0x11) 0x16 on one person is the crouch; FACE_UNIT / FACE_TILE on a group: an id, or a tile (x, z)."""
+    out = {}
+    for event, s in chapter_census.Census(disc_path).scripts.items():
+        raised, kneels, to, low, said = [], None, None, None, 0
+        for op, a in s['ops']:
+            said += op == chapter_census.MESSAGE
+            if op == 0x92 and not a[2]:
+                raised.append(a[0])
+            elif op == 0x11 and not a[1] and a[2] == 0x16 and not a[3] and said:
+                kneels = a[0]
+            elif op == 0x11 and not a[1] and a[2] == 0x24 and not a[3] and not said:
+                low = a[0]
+            elif op == 0x53 and a[3] == 1 and not said:
+                to = a[0]
+            elif op == 0x69 and a[1] == 1 and not said:
+                to = a[2], a[3]
+        out[event] = raised, kneels, to, low
+    return out
+
+
+def ending(event, slots, ends):
+    """The 4 bytes an after sequence has behind the script (map_cue.inc MS_MORE); `slots`: unit id -> slot."""
+    raised, kneels, to, _ = ends[event]
+    who = sum({1 << slots[i] for i in raised if i in slots}) | (slots[kneels] + 1 << 12 if kneels in slots else 0)
+    return struct.pack('>H2B', who, *(to if isinstance(to, tuple) else (slots.get(to, 255), 255)))
+
+
+def leaves(disc_path):
+    """{event: lines said before every enemy leaves the field}: CALL_FUNCTION (0x43) 4, the source's
+    battle_script_blue_remove_all_enemy_units. Until then, and in the other events, they stay as the
+    battle left them, lying or standing."""
+    import chapter_census
+    out = {}
+    for event, s in chapter_census.Census(disc_path).scripts.items():
+        said = 0
+        for op, a in s['ops']:
+            said += op == chapter_census.MESSAGE
+            if op == 0x43 and a[0] == 4:
+                out.setdefault(event, said)
+    return out
+
+
+def script(e, turns=(), skies=(), gone={}, slots={}, ends={}, staged={}):
+    """MAP_SCRIPT: the watched unit's slot + 1, the count, 8 bytes a sequence, then 4 more each (ending)."""
     out = bytes((e.get('watch', -1) + 1, len(e['script'])))
-    faces = scene_staging.face_events()
     cues = []
     for i, s in enumerate(e['script']):
-        flags = {'before': MS_FADE if i and s.get('answer') is None else 0,   # (an answer follows its menu at once)
-                  'during': MS_CUE, 'after': MS_AFTER | MS_FADE}[s['when']]
-        flags |= MS_LOOK | (MS_CHOICE if 'choice' in s else 0) | (MS_FACE if s.get('split') else 0)   # split: face to face (mapcold.inc)
-        if s['when'] != 'during':
-            flags = scene_staging.flags(s['event'], flags, faces)
+        flags = before_flags(s) if s['when'] != 'during' else MS_CUE | MS_LOOK | (MS_FACE if s.get('split') else 0)   # split: face to face (mapcold.inc)
+        flags |= MS_AFTER if s['when'] == 'after' else 0
+        view = s.get('view', e['view'])
+        if (i, s['messages'][0]) in staged:
+            view = staged[i, s['messages'][0]][1][0] & 3
         # a cue's own condition (map_cue.inc): whose turn (the watched unit's), after the cue before it, his share of HP; its
         # speakers stand
-        cue = (s.get('turn', e['watch']) if s['when'] == 'during' else 0) | s.get('hp', 100) // 25 << 5
+        cue = (s.get('turn', e['watch']) if s['when'] == 'during' else gone[s['event']] + 1 if s['when'] == 'after' and s['event'] in gone else 0) | s.get('hp', 100) // 25 << 5
         assert 'who' in s or not s.get('falls'), 'a beaten speaker is hidden after the battle unless told (who)'
         assert s.get('hp', 25) in (25, 50, 75) and (s['when'] == 'during' or not {'turn', 'next', 'after', 'hp'} & set(s))
         follows = 0x8000 if s.get('next') else 0    # the cues it waits for (events), one to four back: bits 15 to 12
@@ -192,12 +264,17 @@ def script(e, turns=(), skies=()):
                 assert 1 <= back <= 4, (e['name'], ev)
                 follows |= 1 << 16 - back
         out += struct.pack('>6BH', FIRST_STAGE + i, FIRST_STAGE + i, flags,
-                           (0 if s['when'] == 'during' else s.get('view', e['view'])) | (MS_FALLS if s.get('falls') else 0) |
+                           (0 if s['when'] == 'during' else view) | (MS_FALLS if s.get('falls') else 0) |
                            (MS_TURNS if s['when'] == 'after' and s['event'] in turns else 0) |
                            (MS_SKY if not i and s['when'] == 'before' and s['event'] in skies else 0) | ANSWER[s.get('answer')] | WATCHED[s.get('watched')], cue, s['look'],
                            sum(1 << k for k in s.get('who', {}).values()) | follows)
     assert len(cues) <= 7, e['name']                # (st.cue)
-    return out
+    low = [0] * len(e['script'])                    # before the battle: the slot + 1 of who is on one knee until it starts
+    for i, s in enumerate(e['script']):
+        if s['when'] == 'before':
+            low[i] = slots.get(ends[s['event']][3], -1) + 1 or (low[i - 1] if i else 0)
+    return out + b''.join(ending(s['event'], slots, ends) if s['when'] == 'after' else struct.pack('>2H', k << 12, 0)
+                          for s, k in zip(e['script'], low))
 
 
 def body_of(rec, names):
@@ -337,7 +414,7 @@ def field(f, d, names):
     return [first[k % len(first)][0] for k in range(slots)], head + pairs + b''.join(pool), lists
 
 
-def descriptor(e, raw, d, limit, turns=(), skies=()):
+def descriptor(e, raw, d, limit, turns=(), skies=(), gone={}, ends={}, staged={}):
     body, _ = surface_data.detach_descriptor(raw)
     body = bytearray(body)
     at = {n: 4 + 2 * i for i, n in enumerate(chapter_desc.FIELDS)}
@@ -380,7 +457,8 @@ def descriptor(e, raw, d, limit, turns=(), skies=()):
         d, [r for _, r in source] + [None] * limit, ramza_at, [records[s] for s in e.get('left', ())],
         [(i, k, item) for i, (_, r) in enumerate(source) for k, item in third(d, r, e.get('never', ()))])
     put('UNIT_REWARDS', b''.join(spoils) + extra)
-    put('MAP_SCRIPT', script(e, turns, skies) if 'script' in e else 0)
+    slots = {1: ramza_at, **{r[32]: i for i, (_, r) in enumerate(source)}}
+    put('MAP_SCRIPT', script(e, turns, skies, gone, slots, ends, staged) if 'script' in e else 0)
     for name, value in dict(UNIT_COUNT=len(defs), RAMZA=ramza_at, PARTY=1 | 2 | 4 | (8 if behind else 0) | (16 if extra else 0), WON=e.get('won', 0),
                             LOCATION=e['location'], START=0, UNIT_RAW=0, UNIT_NAMES=0).items():
         put(name, value)
@@ -399,7 +477,9 @@ def main():
     d = battle.Disc(args.disc)
     disc, files = extract.disc_files(args.disc)
     attack = disc.read(*files['EVENT/ATTACK.OUT'])
-    turns, skies = turned(args.disc), sky_openings.sky_events(args.disc)
+    import event_staging                            # (it reads this module)
+    staging = event_staging.Staging()
+    turns, skies, gone, ends = turned(args.disc), sky_openings.sky_events(args.disc), leaves(args.disc), endings(args.disc)
     for e in encounters() + fields(disc, files):
         raw = (args.data / f"ff{e['map_route']}d.bin").read_bytes()
         source = source_map(e)
@@ -412,7 +492,7 @@ def main():
             assert len(limits) == 1
             limit = limits.pop()
         terrain, geometry, _ = surface_data.terrain(disc, files, source)
-        body = surface_data.attach_descriptor(descriptor(e, raw, d, limit, turns, skies), surface_data.encode(
+        body = surface_data.attach_descriptor(descriptor(e, raw, d, limit, turns, skies, gone, ends, staging.staged(e)), surface_data.encode(
             terrain, geometry['width'], geometry['height'], with_terrain=True))
         (args.data / f"ff{e['route']}d.bin").write_bytes(bytes(body))
         for s in VIEWS:                                 # (a map may keep two views of its four)

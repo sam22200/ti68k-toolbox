@@ -410,13 +410,13 @@ static void test_walk_keys(void)
     press(K_ESC);
     CHECKV(st.mode, M_BROWSE);
     press(K_ESC);                                         // ESC while looking around: "Quit?"
-    CHECK(st.mode == M_QUIT && st.quit == 1);             // No by default
+    CHECK(st.mode == M_QUIT && !st.quit);                 // No first, by default
     press(K_ENTER);
     CHECKV(st.mode, M_BROWSE);
     press(K_ESC); press(K_ESC);                           // ESC again: No
     CHECKV(st.mode, M_BROWSE);
-    press(K_ESC); press(K_UP);
-    CHECKV(st.quit, 0);
+    press(K_ESC); press(K_DOWN);
+    CHECKV(st.quit, 1);
     CHECKV(sw_step(K_ENTER), 0);                          // Yes quits
 }
 
@@ -1172,22 +1172,14 @@ static void test_pace(void)
            " targets (%lu abilities named); the view turned %lu times\n", (unsigned long)flat, (unsigned long)climb,
            (unsigned long)glides, (unsigned long)aims, (unsigned long)names, (unsigned long)turned);
     CHECK(glides && names && turned);
-    sw_init(0);                                           // the player's view back after an AI turned it
-    for (i = 0; i < 30000 && st.mode != M_END && !back; i++) {
-        if (!st.ai && st.mode == M_MENU && !st.turn && st.want == 0xFF) {
-            if (st.prot != 0xFF) break;
-            turn_end(0, 0);
-        }
-        p = st.prot;
+    sw_init(0);                                           // the player's turns never turn the view by themselves
+    for (i = 0; i < 30000 && st.mode != M_END && back < 6; i++) {
+        u8 r = st.rot;
+        if (!st.ai && st.mode == M_MENU && !st.turn && st.want == 0xFF) { turn_end(0, 0); back++; }
         sw_step(0);
-        if (p != 0xFF && st.prot == 0xFF && !st.ai) {    // a player's turn: turning back
-            for (f = 0; f < 4 * TURN_FRAMES && st.want != 0xFF; f++) sw_step(0);
-            for (f = 0; f < 4 * TURN_FRAMES && st.turn; f++) sw_step(0);
-            CHECKV(st.rot, p);
-            back = 1;
-        }
+        if (!st.ai && !st.banner) CHECKV(st.rot, r);
     }
-    CHECK(back);
+    CHECKV(back, 6);
 }
 
 // The flash changes visible flesh/clothes and keeps the black contour. Compare pixels

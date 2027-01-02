@@ -45,7 +45,7 @@ static void prepare(u16 ability)
   st.movement[i]=0;memset(&st.unit[i].statuses,0,sizeof st.unit[i].statuses);
  }
  st.act=st.sel=U_RAMZA;u=&st.unit[U_RAMZA];u->job=0x4a;u->hp=u->max_hp=100;u->mp=u->max_mp=20;u->dc=3;u->move=4;u->jump=3;u->team=TEAM_PLAYER;
- unit_place(u,0);cursor_place(0);st.banner=st.morph_mask=0;st.want=st.prot=255;unit_status_refresh(u);st.movement[U_RAMZA]=ability?(u8)(ability-485):0;
+ unit_place(u,0);cursor_place(0);st.banner=st.morph_mask=0;st.want=255;unit_status_refresh(u);st.movement[U_RAMZA]=ability?(u8)(ability-485):0;
  st.ai=AI_OFF;st.mode=M_MENU;st.acted=st.moved=st.pick_t=0;st.weather=0;W->move_who=0;W->from_who=0;
 }
 static void terrain(u8 cell,u8 type,u8 water)

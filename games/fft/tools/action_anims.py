@@ -294,11 +294,11 @@ def frames(seq, anim):
 # The gesture each animation plays on the TI (skill fft-unit-gestures; fft.c GK_*). An animation
 # that is not here keeps the raised arms (C8: the wind-up, then the blow frame).
 GK = dict(CAST=0, SWAY=1, SWAY_ONCE=2, STEAL=3, CROUCH=4, SEAL=5, HALF=6, STRIKE=7, FIST=8,
-          SPELL=10, SUMMON=11, RUIN=12)     # 9 is fft.c's: a weapon that aims
+          SPELL=10, SUMMON=11, RUIN=12, DASH=13)     # 9 is fft.c's: a weapon that aims
 LIGHTS = {1: 'SPELL', 2: 'SUMMON'}              # charge sets with lights round the caster (fx_charge.inc)
 GESTURE = {0x28: 'SWAY', 0x56: 'SWAY', 0x57: 'SWAY', 0x6c: 'SWAY', 0x66: 'SWAY_ONCE', 0x69: 'SWAY_ONCE',
            0x71: 'STEAL', 0x72: 'STEAL', 0x16: 'CROUCH', 0x6d: 'SEAL', 0x22: 'HALF',
-           0x3e: 'FIST', 0x41: 'FIST', 0x4c: 'FIST', 0x67: 'FIST', 0x68: 'FIST'}
+           0x3e: 'FIST', 0x41: 'FIST', 0x4c: 'FIST', 0x67: 'FIST', 0x68: 'FIST', 0x6a: 'DASH'}
 GESTURE_ABILITIES = 454                         # Attack 0 .. the last reaction
 
 

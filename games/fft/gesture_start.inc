@@ -3,7 +3,7 @@
 // tools/action_anims.py's gesture_table (gesture_kind, campaign/data/weapons.h); a weapon's own
 // strike follows its range: a bow, a crossbow and a gun aim, a book and an instrument sway.
 enum { GK_CAST, GK_SWAY, GK_SWAY_ONCE, GK_STEAL, GK_CROUCH, GK_SEAL, GK_HALF, GK_STRIKE, GK_FIST, GK_AIM,
-    GK_SPELL, GK_SUMMON, GK_RUIN };      // the raised arms, or a strike, after the casting lights (fx_charge.inc)
+    GK_SPELL, GK_SUMMON, GK_RUIN, GK_DASH };   // the raised arms, or a strike, after the casting lights (fx_charge.inc)
 static u8 gesture_start(void)                // 1: a monster's, monster_body_start's to start
 {
     // By GK_*: until which tick the first pose, that pose, until which the second, it, the last;
@@ -12,14 +12,16 @@ static u8 gesture_start(void)                // 1: a monster's, monster_body_sta
         { 8, P_GEST + GP_SWAY, 0, 0, P_GEST + GP_SWAY2, 0 }, { 8, P_GEST + GP_SWAY, 0, 0, P_GEST + GP_SWAY2, 0 },
         { 14, P_KNEEL, 17, P_GEST + GP_HALF, P_WIND, 20 }, { 0, 0, 0, 0, P_KNEEL, 0 },
         { 7, P_GEST + GP_HALF, 0, 0, P_KNEEL, 0 }, { 0, 0, 0, 0, P_GEST + GP_HALF, 0 },
-        { 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0 }, { 5, P_GEST + 1, 0, 0, P_GEST + GP_AIM, 23 } };
+        { 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0 }, { 5, P_GEST + 1, 0, 0, P_GEST + GP_AIM, 23 },
+        { GEST_DASH, P_GEST + STILL_DEFEND, 0, 0, P_GEST + 4, 0 } };   // gathered, then the run (fft.c dodge_slide)
     u8 light = 0, blow, row, k = GK_STRIKE, weapon = current_weapon(st.atk), reach = WEAPON_REACH(&st.unit[st.atk]);
     W->body_who = W->body_t = W->body_need = W->gest_blow = W->charge = 0;
     if (unit_monster(&st.unit[st.atk])) { memset(W->gest, 0, sizeof W->gest); return 1; }
     if (st.abil != NO_ABIL) {
         k = st.abil < 2 * sizeof gesture_kind ? gesture_kind[st.abil >> 1] : 0;
         k = st.abil & 1 ? k & 15 : k >> 4;
-        if (k >= GK_SPELL) {                    // (a reaction has none, as in the original)
+        if (k == GK_DASH) k = GK_AIM + 1;       // its row
+        else if (k >= GK_SPELL) {                    // (a reaction has none, as in the original)
             light = k == GK_SUMMON ? CHARGE_SUMMON : CHARGE_SPELL;
             k = k == GK_RUIN ? GK_STRIKE : GK_CAST;
         }

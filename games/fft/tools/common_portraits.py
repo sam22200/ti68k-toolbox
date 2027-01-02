@@ -29,7 +29,7 @@ PORTRAITS = [('Ramza', 'RAMUZA2'), ('Delita', 'DILY2'), ('Agrias', 'AGURI'),
              ('Algus', 'ARU')]
 # Script names of the same characters (Orbonne's chapel names them before they introduce
 # themselves; the priest at Orbonne is Simon).
-ALIASES = {'Princess Ovelia': 'Ovelia', 'Female Knight': 'Agrias', 'Black knight': 'Gafgarion',
+ALIASES = {'Princess Ovelia': 'Ovelia', 'Female Knight 1': 'Agrias', 'Black knight': 'Gafgarion',
            'Priest': 'Simon'}
 
 
@@ -91,16 +91,18 @@ def portrait(disc, files, spr_name, look=None, palette=8):
 EVENT_FACES = [('Alma', 29), ('Balbanes', 0), ('Dycedarg', 3), ('Fencer', 48), ('Teta', 1)]
 # ('Knight ', with a space: Wiegraf while the event only calls him a knight; a stage record's `speakers`)
 # ('Knight  ', two spaces: the one who takes Ovelia away from Orbonne, Delita grown up, not named yet)
-# ('Cadet', 'Cadet ': the Academy's two, a boy then a girl; their sheets' faces are already in, for the menus)
-# ('Thief ': Gariland's leader, a squire by his body; Mandalia's thieves have a thief's)
-SCENE_PORTRAITS = [('Zalbag', 'ZARU'), ('Knight ', 'WIGU'), ('Cadet', 'MINA_M'), ('Cadet ', 'MINA_W'),
-                   ('Hokuten Knight', 'KNIGHT_M'), ('Thief ', 'MINA_M'), ('Knight  ', 'DILY2'),
+# Two people the event calls by one name are numbered (no bubble points at who speaks here), each with his own face:
+# the Academy's two cadets, a boy then a girl; Mandalia's two thieves, one a squire by his job; Orbonne's knights, 1 is Agrias.
+# ('Thief ': Gariland's leader, a squire by his body; the only one there)
+SCENE_PORTRAITS = [('Zalbag', 'ZARU'), ('Knight ', 'WIGU'), ('Cadet 1', 'MINA_M'), ('Cadet 2', 'MINA_W'),
+                   ('Hokuten Knight', 'KNIGHT_M'), ('Thief ', 'MINA_M'), ('Thief 1', 'THIEF_M'), ('Thief 2', 'MINA_M'),
+                   ('Female Knight 2', 'KNIGHT_W'), ('Goltana Knight', 'KNIGHT_M'), ('Knight  ', 'DILY2'),
                    ('Wiegraf', 'WIGU'), ('Golagros', 'KNIGHT_M', 11),
                    ('Gustav', 'KNIGHT_M', 11), ('Elmdor', 'ERU'),
                    ('Larg', 'RAGU'), ('A well dressed man', 'RAGU'),   # (his voice alone, before he comes in: no face, as on the PS1)
                    # the yard of the Cellar of Sand Mouse, by the job of who speaks (event 40)
                    ('Death Corps Knight', 'KNIGHT_M', 11), ('Knight', 'KNIGHT_M', 11), ('Guard', 'KNIGHT_M', 11),
-                   ('Archer', 'YUMI_M'), ('Soldier', 'MONK_M'),
+                   ('Archer', 'YUMI_M'), ('Soldier', 'MONK_M'), ('Soldier ', 'MONK_W'),
                    # the Thieves' Fort (event 02F)
                    ('Miluda', 'KNIGHT_W', 11), ('Death Corps Priest', 'SIRO_W'), ('Priest', 'SIRO_W'),
                    ('Death Corps Guard', 'THIEF_M'),

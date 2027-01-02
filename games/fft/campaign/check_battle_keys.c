@@ -197,6 +197,65 @@ int main(void)
         check("...and does again with every unit", met);
     }
 
+    // Moved and acted, the facing opens by itself and [ENTER] there ends the turn (the user,
+    // 2027-01-01); Settings' Facing row gives the menu back.
+    {
+        u8 hand, f, a, rows;
+        for (hand = 0; hand < 2; hand++) {
+            sw_init(101);
+            for (f = 0; f < 40; f++) step(0);
+            a = st.act;
+            if (hand) {
+                press(K_CATALOG | K_APPS);
+                for (rows = 0; st.config_row != CONFIG_FACE && rows < CONFIG_ROWS; rows++) press(K_DOWN);
+                check("the settings list the Facing row", st.config_row == CONFIG_FACE);
+                if (getenv("SHOT_FACE")) sw_write_png(getenv("SHOT_FACE"), 3);
+                press(K_ENTER); press(K_MODE);
+                check("...which [ENTER] sets by hand", (st.dbg & FACE_BY_HAND) && !st.config);
+            }
+            st.moved = 1; step(0); step(0);
+            check("moved only: the menu stays", st.mode == M_MENU);
+            st.moved = 0; st.acted = 1; step(0); step(0);
+            check("acted only: the menu stays", st.mode == M_MENU);
+            st.moved = 1; step(0);
+            check(hand ? "by hand: the menu stays" : "moved and acted: the facing opens", st.mode == (hand ? M_MENU : M_FACE));
+            if (hand) continue;
+            press(K_ENTER);
+            check("a key meant for the last message does not end the turn", st.mode == M_FACE && st.act == a);
+            press(K_ESC);
+            check("[ESC] gives the menu, on Wait", st.mode == M_MENU && st.menu == MN_WAIT);
+            for (f = 0; f < 30; f++) step(0);
+            check("...which stays", st.mode == M_MENU);
+            press(K_ENTER);
+            for (f = 0; f < FACE_HOLD; f++) step(0);
+            press(K_LEFT);
+            check("the arrows turn the unit", st.mode == M_FACE && st.unit[a].face == face_of(-1, 0));
+            press(K_ENTER);
+            check("[ENTER] ends the turn", st.mode != M_FACE && !st.moved && !st.acted);
+        }
+    }
+
+    // What a unit finds: the top bar, at least 2 s (60 frames at 30 a second), a movement gain 1 s.
+    {
+        static const struct { u8 pick, trap; u16 abil; } found[] = {
+            { 240, 0, NO_ABIL }, { 1, 0, NO_ABIL }, { 0xFF, 0, NO_ABIL }, { PICK_TAUGHT, 0, NO_ABIL }, { 254, 1, NO_ABIL }, { 254, 0, 493 } };
+        u8 k, n, bar;
+        for (k = 0; k < sizeof found / sizeof *found; k++) {
+            char name[256];
+            sw_init(101);
+            for (n = 0; n < 40; n++) step(0);
+            st.moved = 1; st.mode = M_PICK; st.pick = found[k].pick; st.abil = found[k].abil; st.dmg = 12;
+            W->trap_message = found[k].trap; W->move_post = 0; st.pick_t = 0;
+            for (n = 0; n < 20; n++) step(0);
+            for (n = bar = 0; n < 20; n++) bar |= ((const u8 *)rt_light)[n] & ((const u8 *)rt_dark)[n];
+            check("the bar is on screen", bar == 0xFF);
+            check("no Found window beside it", W->win_k[0] != M_PICK);
+            if (getenv("SHOT_FOUND")) { sprintf(name, "%s-%u.png", getenv("SHOT_FOUND"), k); sw_write_png(name, 3); }
+            while (st.mode == M_PICK && n < 200) { step(0); n++; }
+            check("found: 2 s at least, a gain 1 s", k == 5 ? n <= 31 : n >= 60);
+        }
+    }
+
     printf("battle-keys failures %u checks %u\n", failures, checks);
     return failures != 0;
 }

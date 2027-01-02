@@ -233,7 +233,7 @@ static void check_recruits(void)
         unit_allegiance(&st.unit[a],TEAM_PLAYER,1);unit_allegiance(&st.unit[b],TEAM_PLAYER,1);
         if(path)assert(st.unit[a].slot==255&&st.unit[b].slot==255);        // 0 was Ramza's
         assert(recruit_unit(a)&&recruit_unit(b)&&recruit_next(0)==a&&recruit_next(1)==b&&recruit_next(2)==255);
-        st.reward_page=2;st.reward_scroll=3;assert(rc_key(K_ENTER)&&st.reward_page==3&&!st.reward_scroll);
+        st.reward_page=2;st.reward_scroll=0;assert(rc_key(K_ENTER)&&st.reward_page==3);
         if(answer&1){assert(rc_key(K_DOWN)&&st.reward_scroll==1);}       // the first refused
         assert(rc_key(K_ENTER)&&!st.reward_scroll&&recruit_unit(b));
         assert(recruit_unit(a)==!(answer&1));

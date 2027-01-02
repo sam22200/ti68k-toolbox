@@ -20,7 +20,7 @@ static Unit *prepare(u8 x)
     st.open_stage=st.open_fade=st.banner=st.open_handoff=st.end=0;
     st.morph_mask=st.scene_hide=0;
     st.act=st.sel=U_RAMZA;st.ai=AI_OFF;st.mode=M_MENU;
-    st.moved=st.acted=st.pick_t=0;st.want=st.prot=255;
+    st.moved=st.acted=st.pick_t=0;st.want=255;
     u=&st.unit[U_RAMZA];u->job=0x4a;u->level=1;u->exp=23;
     memset(&u->statuses,0,sizeof u->statuses);memset(u->status_ct,0,sizeof u->status_ct);
     memset(u->eq,255,sizeof u->eq);st.movement[U_RAMZA]=0;st.reaction[U_RAMZA]=0;

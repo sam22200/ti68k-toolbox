@@ -1,8 +1,8 @@
 // The battle's read-only job mastery (3DS lot 6; the source's JOBSTTS overlay, mastery.inc):
-// it opens from the Status sheet's Status tab for Ramza and a guest (Delita) at Gariland and
+// the Status sheet's fourth tab, Jobs, for Ramza and a guest (Delita) at Gariland and at Orbonne,
 // never for an enemy or a monster; its rows are the record's JP, levels and learned bits;
-// [ENTER] opens a job's abilities, F2/F4 and left/right turn the four kinds, [MODE] shows the
-// detail; [shift] goes back a level to the same Status sheet; nothing it does changes JP,
+// [ENTER] opens a job's abilities, F1/F5, F2/F4 and left/right turn the four kinds, [MODE] or
+// [ENTER] shows the detail; [shift] goes back to the jobs, then closes the sheet; nothing it does changes JP,
 // learned bits or the save, and it leaves no allocation. Asserted on state (the rows through
 // mastery.inc's hooks). SHOT_LOT6=<dir> writes the review PNGs there.
 #include <stdio.h>
@@ -101,11 +101,11 @@ int main(void)
     // Ramza: the turn menu's Status, then [left] to its Status tab, then [ENTER].
     st.menu = MN_STATUS; press(K_ENTER); settle();
     check("the turn menu's Status opens the sheet", st.mode == M_STATUS && st.sel == RAMZA && st.page == 0);
-    press(K_LEFT); settle();
-    check("...[left]: its Status tab", st.page == 2);
+    press(K_RIGHT); press(K_RIGHT); settle();
+    check("...[right] twice: its Status tab", st.page == 2);
     shot("mastery-1-status");
-    press(K_ENTER); settle();
-    check("[ENTER] on the Status tab opens Ramza's job mastery, replacing the sheet",
+    press(K_RIGHT); settle();
+    check("[right] of Status: the Jobs tab, Ramza's jobs",
           st.mode == M_STATUS && st.page == 3 && st.sel == RAMZA && W->status_page == 3 && W->status_n == 9);
     check("...the glove on his current job (the Squire, row 0)", st.status_row == 0 && job_seen[0].career == 0);
     for (i = 0, rows = 0; i < 20; i++) if (job_seen[i].seen) {
@@ -142,7 +142,7 @@ int main(void)
         u8 k = ability_seen[i].entry;
         u8 bit = (s->learned[1][k >> 3] >> (7 - (k & 7))) & 1;
         check("an ability row: learned as the record says", ability_seen[i].learned == bit);
-        check("...no JP cost: nothing is bought here", ability_seen[i].cost == JM_NO_COST);
+        check("...its JP cost, none once learned", ability_seen[i].learned ? ability_seen[i].cost == JM_NO_COST : ability_seen[i].cost && ability_seen[i].cost < 10000);
         check("...greyed when not learned, name included", ability_seen[i].ink == (bit ? C_BLACK : C_LGRAY));
         if (bit) any_learned = 1; else any_unlearned = 1;
     }
@@ -155,6 +155,8 @@ int main(void)
     press(K_F2); check("F2: Act. again", (st.status_col >> 5) == 0);
     press(K_LEFT); check("[left] from Act.: Move", (st.status_col >> 5) == 3);
     press(K_RIGHT); check("[right]: Act.", (st.status_col >> 5) == 0);
+    press(K_F5); check("F5: React.", (st.status_col >> 5) == 1 && st.page == 4);
+    press(K_F1); check("F1: Act. again", (st.status_col >> 5) == 0 && st.page == 4);
 
     // [MODE]: the ability's own panel; again: closed.
     press(K_MODE); settle();
@@ -162,6 +164,10 @@ int main(void)
     shot("mastery-4-detail");
     press(K_MODE); settle();
     check("...[MODE] closes it", st.page == 4 && !(st.status_info & 1));
+    press(K_ENTER); settle();
+    check("[ENTER] on an ability opens it too", st.page == 4 && (st.status_info & 1));
+    press(K_ENTER); settle();
+    check("...and closes it", st.page == 4 && !(st.status_info & 1));
 
     // [shift]: the jobs on the Chemist's row, then the Status sheet on the same unit and tab.
     press(K_B); settle();
@@ -170,9 +176,26 @@ int main(void)
     check("[MODE] on a job opens its help", (st.status_info & 1) && W->status_n == 9);
     press(K_B); settle();
     check("...[shift] closes the help only", st.page == 3 && !(st.status_info & 1));
-    press(K_B); settle();
-    check("[shift] again: the Status sheet, same unit, same tab, recomposed",
+    press(K_LEFT); settle();
+    check("[left]: the Status tab, same unit, recomposed",
           st.mode == M_STATUS && st.sel == RAMZA && st.page == 2 && W->status_page == 2);
+    press(K_RIGHT); press(K_RIGHT); settle();
+    check("[right] of Jobs: Eqp.", st.mode == M_STATUS && st.page == 0 && W->status_page == 0);
+    press(K_LEFT); settle();
+    check("[left] of Eqp.: Jobs", st.page == 3 && !st.status_row);
+    for (i = 0; i < 5; i++) press(K_DOWN);
+    check("...its list scrolled", st.status_info >> 1);
+    while (st.status_row) press(K_UP);
+    for (i = 0; i < 8; i++) step(K_DOWN);
+    check("[down] held: one step on the press", st.status_row == 1);
+    step(K_DOWN);
+    check("...one more after 8 frames", st.status_row == 2);
+    for (i = 0; i < 9; i++) step(K_DOWN);
+    check("...then one every 3, the list scrolled", st.status_row == 5 && st.status_info >> 1);
+    check("...drawn again at once, never blank", W->status_n == 9);
+    step(0);
+    press(K_B); settle();
+    check("[shift]: the sheet closed from there", st.mode == M_MENU);
 
     check("nothing changed the save", !memcmp(&before, &rec, sizeof before));
     check("...nor Ramza's JP or learned bits", st.unit[RAMZA].jp == ramza.jp && st.unit[RAMZA].tjp == ramza.tjp
@@ -181,22 +204,90 @@ int main(void)
 
     // Delita, a guest: his record by its key.
     status_of(DELITA);
-    press(K_ENTER); settle();
+    press(K_RIGHT); settle();
     check("a guest's (Delita's) job mastery opens", st.mode == M_STATUS && st.page == 3 && st.sel == DELITA
           && job_seen[0].seen);
     shot("mastery-5-delita");
     press(K_B); settle();
-    check("...and closes back to his sheet", st.page == 2 && st.sel == DELITA);
+    check("...and closes", st.mode == M_MENU && st.sel == DELITA);
 
-    // An enemy, and a monster of the party: [ENTER] closes the sheet as before.
+    // An enemy, and a monster of the party: no fourth tab.
     status_of(ENEMY);
-    press(K_ENTER); settle();
-    check("an enemy has none: [ENTER] closes the sheet", st.mode == M_MENU && st.page == 2);
+    press(K_RIGHT); settle();
+    check("an enemy has none: Eqp. after Status", st.mode == M_STATUS && st.page == 0);
+    press(K_LEFT); settle();
+    check("...and Status before it", st.page == 2);
     st.unit[KEITH].job = 94;                       // a generic monster's job
     status_of(KEITH);
-    press(K_ENTER); settle();
-    check("a monster has none either", st.mode == M_MENU && st.page == 2);
+    press(K_RIGHT); settle();
+    check("a monster has none either", st.mode == M_STATUS && st.page == 0);
     check("the save still untouched", !memcmp(&before, &rec, sizeof before));
+
+    // A guest's first battle: no record of his yet, his careers from the unit itself.
+    rec.guest_id[0][0] = rec.guest_id[0][1] = 0;
+    status_of(DELITA);
+    press(K_RIGHT); settle();
+    check("a guest the save does not know yet opens too", st.page == 3 && st.sel == DELITA && job_seen[0].seen
+          && job_seen[0].jp == st.unit[DELITA].jp);
+
+    // Orbonne: nobody has a record. The jobs and the levels are the original's, read in its
+    // memory at this battle (opening-units.json's state: unlocked_jobs, job_levels).
+    {
+        static const struct { u8 unit; u32 jobs; u8 career, level, second, slevel; } ps1[6] = {
+            { 0, 0xF00000, 0, 3, 1, 1 }, { 1, 0xC61000, 1, 2, 5, 3 }, { 2, 0xC70000, 1, 2, 6, 2 },
+            { 3, 0xF80000, 0, 2, 4, 2 }, { 4, 0xF80000, 2, 2, 4, 2 }, { 10, 0xC61000, 1, 2, 5, 2 } };
+        u8 c, k;
+        sw_init(101); settle();
+        check("Orbonne: no party from the save", !st.party_in);
+        for (i = 0; i < 6; i++) {
+            SaveUnit s;
+            u32 jobs = 0;
+            status_of(ps1[i].unit);
+            memset(job_seen, 0, sizeof job_seen);
+            press(K_RIGHT); settle();
+            check("Orbonne: an ally's jobs open", st.mode == M_STATUS && st.page == 3 && job_seen[0].seen);
+            check("...and the plate's level is the table's", mastery_unit(&s) && job_level(&st.unit[ps1[i].unit]) == jm_level(&s, jm_career(&s)));
+            for (k = 0; (c = jm_job_entry(&s, k)) < JM_CAREERS; k++) jobs |= 0x800000UL >> c;
+            check("...the original's jobs", jobs == ps1[i].jobs);
+            check("...at its levels", jm_level(&s, ps1[i].career) == ps1[i].level && jm_level(&s, ps1[i].second) == ps1[i].slevel);
+            for (k = 0; k < SET_N; k++) if (st.unit[ps1[i].unit].learned >> k & 1)
+                check("...what the unit can do is learned", jm_learned(&s, jm_career(&s), k));
+            if (getenv("SHOT_LOT6")) printf("unit %d: %s, JP %d of %d\n", ps1[i].unit, mastery_job_name(&s, 0), jm_jp(&s, 0), jm_tjp(&s, 0));
+            if (i == 1) {
+                check("Agrias's own job heads her table, with its own set", !strcmp(mastery_job_name(&s, 0), JOB_NAME(52))
+                      && JM_JOB(0)[JM_SET] == st.unit[1].set);
+                shot("mastery-6-agrias");
+                while (st.status_row) press(K_UP);
+                press(K_ENTER); settle();
+                check("...[ENTER]: her Stasis Sword learned", st.page == 4 && ability_seen[0].learned);
+                shot("mastery-7-agrias-holy");
+                press(K_F4); settle();
+                check("...F4: the next kind", (st.status_col >> 5) == 1);
+                press(K_MODE); settle(); press(K_MODE); settle();
+            }
+            if (!i) shot("mastery-8-orbonne-ramza");
+        }
+        status_of(5);
+        press(K_RIGHT); settle();
+        check("Orbonne: an enemy has none", st.mode == M_STATUS && st.page == 0);
+        shot("mastery-9-enemy");
+        {   // a bow's page says its range, the PS1's Help box's (the user, 2027-01-01)
+            u8 bow = 0, k;
+            for (k = 0; k < NUNIT && !bow; k++) if (!strncmp(item_effect(st.unit[k].eq[status_slot_order[0]]), "Range:", 6)) bow = k;
+            check("Orbonne: an archer's bow has a range", bow && !strncmp(item_effect(st.unit[bow].eq[status_slot_order[0]]), "Range:5", 7));
+            status_of(bow); st.page = 0; settle(); press(K_ENTER); settle();
+            check("...its description is open", st.status_info && !st.status_row);
+            shot("mastery-10-bow");
+            press(K_RIGHT); settle();
+            check("...[right]: who may wear it", st.status_info == 2 && st.page == 0
+                  && !strcmp(item_jobs(st.unit[bow].eq[status_slot_order[0]]), "2 hands only\nJobs: Archer"));
+            shot("mastery-11-bow-jobs");
+            press(K_F2); settle(); check("...[F2]: back", st.status_info == 1);
+            press(K_ENTER); settle(); check("...closed", !st.status_info && st.mode == M_STATUS);
+            press(K_F4); settle(); check("[F4]: the next tab", st.page == 1);
+            press(K_F2); settle(); check("[F2]: the one before", st.page == 0);
+        }
+    }
 
     printf("job-mastery failures %u checks %u\n", failures, checks);
     return failures != 0;

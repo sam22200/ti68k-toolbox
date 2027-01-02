@@ -81,16 +81,17 @@ static void opening_layout(void)
     memset(W->dialog,0,sizeof W->dialog);W->dialog_total=0;W->dialog_drawn=0xFFFF;W->dialog_part=0;
     while(s[at] && row<6){
         u16 start=at,last=at;u8 width=0,col=0,lastcol=0,lastwidth=0;
-        while(s[at] && col<47){
+        while(s[at] && s[at]!='\n' && col<47){
             u8 ch=(u8)s[at],adv=UI_SHARED(ADV)[ch>=32&&ch<=126?ch-32:'?'-32];
             if(width+adv>limit)break;
             if(ch==' '){last=at;lastcol=col;lastwidth=width;}
             width+=adv;at++;col++;
         }
-        if(s[at] && last>start){at=last;col=lastcol;width=lastwidth;}
+        if(s[at] && s[at]!='\n' && last>start){at=last;col=lastcol;width=lastwidth;}
         memcpy(W->dialog[row],s+start,col);W->dialog_total+=col;
         if(width>maxw)maxw=width;
-        while(s[at]==' ')at++;
+        if(s[at]=='\n')at++;              // (a choice's two answers: a row each)
+        else while(s[at]==' ')at++;
         row++;
     }
     W->dialog_n=row;W->dialog_w=maxw+8;W->dialog_h=6+7*row;
@@ -185,9 +186,10 @@ static void opening_positions(void)
     }
 }
 
-static u8 opening_tactical_cover;
+static u8 opening_tactical_cover;        // what stands in front leaves the body's white shape, as in the battle
 // Face to face (mapbeats.inc): 1 draws only left of the split line, 2 only right of it
 static u8 opening_clip;
+static u8 opening_fade;                  // an enemy leaving the field: 1 to 4 quarters of it shown through
 #include "f2f_copy.inc"                  // the split copy and the units' cut, 68000 asm
 static void opening_actor(u8 gfx,u8 slot,s16 x,s16 y,u8 face,u16 logical)
 {
@@ -263,8 +265,9 @@ static void opening_actor(u8 gfx,u8 slot,s16 x,s16 y,u8 face,u16 logical)
         u16 covered=c->cm[r]&(hide?r>UNIT_FOOT-5?c->cm[UNIT_FOOT-5]:0xFFFF:RD16(g,3*UNIT_SH+r));
         l[r]=RD16(g,r)&~covered;d[r]=RD16(g,UNIT_SH+r)&~covered;m[r]=RD16(g,2*UNIT_SH+r)|(hide?covered:0);
 #else
-        u16 covered=opening_tactical_cover?c->cm[r]&RD16(g,3*UNIT_SH+r):0;
-        l[r]=RD16(g,r)&~covered;d[r]=RD16(g,UNIT_SH+r)&~covered;m[r]=RD16(g,2*UNIT_SH+r);
+        static const u16 thins[5][2]={{0,0},{0xAAAA,0},{0xAAAA,0x5555},{0xFFFF,0x5555},{0xFFFF,0xFFFF}};
+        u16 thin=thins[opening_fade][r&1],covered=(opening_tactical_cover?c->cm[r]&RD16(g,3*UNIT_SH+r):0)|thin;
+        l[r]=RD16(g,r)&~covered;d[r]=RD16(g,UNIT_SH+r)&~covered;m[r]=RD16(g,2*UNIT_SH+r)|thin;
 #endif
     }
     if(opening_clip){

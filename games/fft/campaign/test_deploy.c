@@ -72,6 +72,9 @@ int main(void)
     assert(access("ffsave.sav",F_OK));
     assert(sw_step(0)&&sw_step(K_D)&&dp.confirm==1);
     assert(sw_step(0)&&sw_step(K_ESC)&&!dp.confirm&&!dp.done);
+    // [ESC] on the grid asks before it leaves: No first and selected.
+    assert(sw_step(0)&&sw_step(K_ESC)&&dp.confirm==3&&sw_step(0)&&sw_step(K_ENTER)&&!dp.confirm);
+    assert(sw_step(0)&&sw_step(K_ESC)&&sw_step(0)&&sw_step(K_DOWN)&&dp.confirm==4&&sw_step(0)&&sw_step(K_B)&&!dp.confirm);
     assert(sw_step(0)&&sw_step(K_D)&&dp.confirm==1);
     assert(sw_step(0)&&sw_step(K_B)&&!dp.confirm&&!dp.done);
     assert(sw_step(0)&&sw_step(K_D)&&dp.confirm==1); // physical ALPHA

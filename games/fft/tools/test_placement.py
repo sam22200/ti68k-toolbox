@@ -106,7 +106,7 @@ class Report(unittest.TestCase):
             lines, failed = R.report(log, mods, d, 10, Path(d) / 'none.json')
         self.assertFalse(failed)
         text = '\n'.join(lines)
-        self.assertIn('64640 of 65517 bytes   margin    877', text)
+        self.assertIn('64640 of 65395 bytes   margin    755', text)
         self.assertIn('   never  cold', text)
         self.assertIn('3.00  hot', text)
         self.assertIn(' running  battle_main', text)   # in its loop, entered before the profile

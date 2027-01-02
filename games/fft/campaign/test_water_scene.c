@@ -63,8 +63,8 @@ int main(void)
     assert(glinted == 240 * 64);
     for (i = 0; i < 1100 && sw_step(0); i++) {}       // four 250-frame holds, then the fade
     assert(chapter_completed());
-    sw_init(3); assert(!sw_step(K_B));
-    assert(chapter_completed());                      // SHIFT leaves the scene
+    sw_init(3); assert(sw_step(K_B) && sw_step(0) && sw_step(K_UP) && sw_step(0) && !sw_step(K_ENTER));
+    assert(chapter_completed());                      // SHIFT, then Yes, leaves the scene
     sw_init(1); assert(!scene_water);                 // a set without WATER: a still picture
     release();
     printf("Water scene: ropes every 2 frames, 64 glints a phase every 16, four holds passed\n");

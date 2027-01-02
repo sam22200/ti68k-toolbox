@@ -3,6 +3,7 @@
 // its job's own primary set, which no menu can change.
 #ifdef FFT_CHAPTER
 static u8 status_ability_count(void) { return 4; }
+static void item_page(u8 id);            // a piece's second page (item_help.inc)
 #else
 static u8 status_ability_count(void)
 {
@@ -20,7 +21,8 @@ static AbId status_ability(void)
 }
 #endif
 
-// Three tabs, as the management sheet has them: Eqp., Abil., Status. Left and right change
+// The tabs, as the management sheet has them: Eqp., Abil., Status, and Jobs for a unit that
+// shows its jobs (its page, 3, and a job's abilities, 4, are mastery.inc's). Left and right ([F2], [F4]) change
 // tab, up and down walk the page's rows, ENTER opens the detail of whatever is under the
 // glove. st.status_col stays as the detail panel's own question -- an item or an ability.
 #if defined(FFT_CHAPTER) && MOD_CORE
@@ -28,16 +30,22 @@ static u8 mastery_keys(void);           // in one piece, the job mastery's (mast
 #endif
 static void status_keys(void)
 {
-    u8 count;
-#if defined(FFT_CHAPTER) && MOD_CORE
-    if ((st.page > 2 || (st.page == 2 && input_pressed(K_A | K_ENTER))) && mastery_keys()) return;
+    u8 count, last = 2;
+#ifdef FFT_CHAPTER
+    if (unit_shows_jobs(&st.unit[st.sel])) last = 3;
+#if MOD_CORE
+    if (st.page > 2 && mastery_keys()) return;
+#endif
 #endif
     if (st.status_info) {
         if (input_pressed(K_A | K_ENTER | K_ESC | K_B)) st.status_info = 0;
+#ifdef FFT_CHAPTER
+        else if (!st.page) item_page(st.unit[st.sel].eq[status_slot_order[st.status_row]]);
+#endif
         return;
     }
-    if (input_pressed(K_LEFT)) { st.page = (u8)(st.page ? st.page - 1 : 2); st.status_row = 0; }
-    if (input_pressed(K_RIGHT)) { st.page = (u8)(st.page + 1 > 2 ? 0 : st.page + 1); st.status_row = 0; }
+    if (input_pressed(K_LEFT | K_F2)) { st.page = (u8)(st.page ? st.page - 1 : last); st.status_row = 0; }
+    if (input_pressed(K_RIGHT | K_F4)) { st.page = (u8)(st.page + 1 > last ? 0 : st.page + 1); st.status_row = 0; }
     st.status_col = (u8)(st.page == 1);
     count = st.page == 0 ? 5 : st.page == 1 ? status_ability_count() : 0;
     if (count) {

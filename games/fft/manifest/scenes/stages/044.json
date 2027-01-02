@@ -5,6 +5,7 @@
 "trim":{"view":1,"walls":[1,1],"hmax":40,"caps":true},
 "outline":{"edges":1,"objects":{}},
 "window":{"x":152,"y":2,"w":160,"h":180,"sky":104},
+"speakers":{"11":"Soldier "},
 "poses":[
 [32,"8",true],
 [100,"2",false],

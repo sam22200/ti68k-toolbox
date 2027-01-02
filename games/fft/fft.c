@@ -14,7 +14,6 @@
 #include "knockback_geometry.h"
 #include "step_geometry.h"
 #include "unit_card.h"
-#include "choice_menu.h"
 #include "weapon_panel.h"
 #include "movement_rules.h"
 #include "ct_recip.h"
@@ -367,7 +366,7 @@ typedef struct {
     ACTOR_FIELDS
 #endif
 #ifdef FFT_CHAPTER                      // the beats on the map (mapbeats.inc)
-    char dialog[6][48];
+    char dialog[6][48] __attribute__((aligned(2)));   // (TURN_PATH's words too: even, or an Address Error)
     u8 dialog_n, dialog_w, dialog_h, dialog_next;
     u16 dialog_total, dialog_key, dialog_drawn;
     u8 dialog_white, dialog_part, dialog_face;
@@ -791,8 +790,16 @@ static void grid_tables(void)
 #include "module.h"
 #ifdef FFT_MODULES
 static ModCtx *mod_context(u8 id);
+static ModCtx *mod_open(u8 id);
 #endif
 #endif
+#ifdef FFT_CHAPTER
+#define CONFIG_OPEN st.config
+#else
+#define CONFIG_OPEN 0
+#endif
+#define LIST_REP st.rep                // (after module.h: an image reads the battle through M)
+#include "choice_menu.h"
 #ifdef FFT_CHAPTER
 #include "resource_file.h"
 #include "campaign/flow.h"
@@ -810,7 +817,10 @@ enum { FIELD_MAX = 7, FIELD_RECORD = 36 };      // a field's tiles at most; its 
 #endif
 #if defined(FFT_CHAPTER) && MOD_CORE
 #ifdef FFT_MODULES
-static void equipment_control(u8 op){mod_call(MOD_EQUIPMENT,op,st.act);}
+static void equipment_control(u8 op)            // 1 opens (MOD_EQUIPMENT), 2 keys, 3 draws; left with a change: 5
+{
+    if(mod_call(op==1?MOD_EQUIPMENT:MOD_EQUIP_UI,op,st.act)&&op==2)mod_call(MOD_EQUIPMENT,5,st.act);
+}
 static void movement_settle(u8 who)
 {
     mod_call(MOD_EQUIPMENT,4,who);
@@ -1057,12 +1067,12 @@ static s16 zodiac_xa(const Unit *a, const Unit *t, s16 xa);
 #ifndef FFT_PRODUCTION_CORE // resident test/tool adapter
 void unit_stats(Unit *u)
 {
-    ModCtx *c;mod_call(MOD_PARTY,255,0);c=mod_context(MOD_PARTY);
+    ModCtx *c;c=mod_open(MOD_PARTY);
     c->stats_unit=u;mod_call(MOD_PARTY,9,0);
 }
 #endif
 #endif
-#elif MOD_PART(MOD_PARTY) || MOD_PART(MOD_EQUIPMENT)
+#elif MOD_PART(MOD_PARTY) || MOD_PART(MOD_EQUIPMENT) || MOD_PART(MOD_EQUIP_UI)
 #undef unit_stats
 #include "stats.inc"
 #elif MOD_PART(MOD_ACTION) || MOD_PART(MOD_RESPONSE) || MOD_PART(MOD_WEAPON)
@@ -1708,9 +1718,6 @@ static u8 order_cell(u8 op,u8 a){return op==3?turn_page(a):unit_cycle(a);}
 static void end_battle(u8 e);
 static void bn_start(u8 kind);
 static void ai_next(void);
-#ifdef FFT_CHAPTER
-static u8 cam_want(u8 a);
-#endif
 
 // the next turn: the cursor and the camera go to its unit (its Defending ends); enemies and the
 // guest think (the AI), a player's unit opens its menu; the battle ends if Ramza just turned to
@@ -1758,11 +1765,6 @@ static void turn_start(void)
 #endif
         ;
     st.ai = me ? AI_OFF : AI_THINK; st.ai_t = 0;
-#ifdef FFT_CHAPTER
-    cam_want(st.act);                    // the player's view back, or the dynamic camera's turn
-#else
-    if (me && st.prot != 0xFF) { st.want = st.prot; st.prot = 0xFF; }   // the player's view back
-#endif
 #ifndef FFT_MODULES
     if(W){W->ai_k=0;W->frz=W->frz_n=0;W->frz_h=0;}
     st.menu=MN_MOVE;st.moved=st.acted=0;
@@ -2647,7 +2649,7 @@ static u8 tile_h(const Tile *t);
 #ifdef FFT_MODULES
 static void edges(u8 jump)
 {
-    ModCtx *c;mod_call(MOD_MOVEMENT,255,0);c=mod_context(MOD_MOVEMENT);
+    ModCtx *c;c=mod_open(MOD_MOVEMENT);
     c->cast_ability=jump;mod_call(MOD_MOVEMENT,0,255);
 }
 #else
@@ -2764,22 +2766,12 @@ static void bfs(u8 who, u8 *from)
 }
 
 #ifdef FFT_MODULES
-static void reach_bind(u8 who){ModCtx *ctx;movement_ready(who);mod_call(MOD_MOVEMENT,255,0);ctx=mod_context(MOD_MOVEMENT);ctx->cast_actor=who;}
+static void reach_bind(u8 who){ModCtx *ctx;movement_ready(who);ctx=mod_open(MOD_MOVEMENT);ctx->cast_actor=who;}
 void compute_reach(u8 who){reach_bind(who);mod_call(MOD_MOVEMENT,8,0);}
 static u8 compute_reach_begin(u8 who){reach_bind(who);return (u8)mod_call(MOD_MOVEMENT,14,0);}
-static u8 compute_reach_step(u8 who,u8 n){ModCtx *ctx;mod_call(MOD_MOVEMENT,255,0);ctx=mod_context(MOD_MOVEMENT);ctx->cast_actor=who;return (u8)mod_call(MOD_MOVEMENT,15,n);}
+static u8 compute_reach_step(u8 who,u8 n){ModCtx *ctx;ctx=mod_open(MOD_MOVEMENT);ctx->cast_actor=who;return (u8)mod_call(MOD_MOVEMENT,15,n);}
 #else
 #include "reach_menu.inc"
-#endif
-
-#ifdef FFT_CHAPTER
-// THE MOVE CAMERA (Settings' Camera row, "dynamic", the default; 3DS report 6e0c6cf3: "the
-// unit fully hidden"): the player's own Move turns to the view that shows the most of its
-// markers, counted from the map's table of the markers each view shows (MOD_AI_SETUP's op 7,
-// ai_camera.inc move_step). The resident keeps a flag and the call, in game_render before the
-// scene: the heap is the battle's tightest budget.
-static u8 move_cam;                    // reach_open: the player's own Move, its camera asked
-#define MOVE_CAM
 #endif
 
 // The player's Move reach is spread over frames: the spread alone costs ~90k, which the
@@ -2792,9 +2784,6 @@ static u8 move_cam;                    // reach_open: the player's own Move, its
 static void reach_open(u8 who)
 {
     W->reach_wait = (u8)(who + 1); W->reach_go = 0;
-#ifdef MOVE_CAM
-    move_cam = 1;                       // the player's own Move: its camera once its reach stands
-#endif
 }
 static void reach_force(void)
 {
@@ -2848,7 +2837,7 @@ u8 make_path(u8 who, u8 tx, u8 tz)
 #ifdef FFT_MODULES
 u8 make_path_cell(u8 who,u8 c)
 {
-    ModCtx *ctx;movement_ready(who);mod_call(MOD_MOVEMENT,255,0);ctx=mod_context(MOD_MOVEMENT);
+    ModCtx *ctx;movement_ready(who);ctx=mod_open(MOD_MOVEMENT);
     ctx->cast_actor=who;ctx->cast_ref=c;return (u8)mod_call(MOD_MOVEMENT,7,0);
 }
 #else
@@ -3020,7 +3009,7 @@ u16 charge_query(u8 a,u8 t,AbId ab,u8 flags,u16 roll)
 #if !defined(FFT_PRODUCTION_CORE) || defined(FFT_WEAPON_TEST_API)
 u16 attack_prediction(u8 a,u8 t)
 {
-    ModCtx *m;mod_call(MOD_WEAPON,255,0);m=mod_context(MOD_WEAPON);m->cast_actor=a;m->cast_ref=t;
+    ModCtx *m;m=mod_open(MOD_WEAPON);m->cast_actor=a;m->cast_ref=t;
     return mod_call(MOD_WEAPON,4,0);
 }
 #endif
@@ -3102,7 +3091,7 @@ static void hamedo_line(u8 a,u8 t)
 }
 u8 attack_sequence(u8 a,u8 t,u8 count)
 {
-    ModCtx *c;hamedo_line(a,t);mod_call(MOD_RESPONSE,255,0);c=mod_context(MOD_RESPONSE);
+    ModCtx *c;hamedo_line(a,t);c=mod_open(MOD_RESPONSE);
     c->cast_actor=a;c->cast_ref=t;return (u8)mod_call(MOD_RESPONSE,4,count);
 }
 #else
@@ -3232,7 +3221,7 @@ u8 cast_batch(u8 op,CastBatch *b)
     u8 status=op&&b->ability<512&&b->ability!=109&&b->ability!=116&&magic_status_formula(abilities[b->ability].formula);
         u8 id=op?(b->ability==109||b->ability==116?MOD_PERFORMANCE:status?MOD_STATUS:(b->ability<512&&performance_formula(abilities[b->ability].formula))?MOD_PERFORMANCE:MOD_SAVE):MOD_TARGETS;
     if(!op)cast_direct_fetch(b->actor,b->ref,b->ability,b->follow);
-    mod_call(id,255,0);mod_context(id)->cast_batch_out=b;
+    mod_open(id)->cast_batch_out=b;
     result=(u8)mod_call(id,status?12:op?7:1,status?1:0);
 #else
     result=op?(b->ability<512&&magic_status_formula(abilities[b->ability].formula)?batch_status_commit(b):batch_commit(b)):batch_prepare(b,0);
@@ -3246,7 +3235,7 @@ u8 cast_forecast(CastBatch *b)
 {
 #ifdef FFT_MODULES
     cast_direct_fetch(b->actor,b->ref,b->ability,b->follow);
-    mod_call(MOD_TARGETS,255,0);mod_context(MOD_TARGETS)->cast_batch_out=b;
+    mod_open(MOD_TARGETS)->cast_batch_out=b;
     return (u8)mod_call(MOD_TARGETS,3,0);
 #else
     return batch_forecast(b);
@@ -3287,7 +3276,7 @@ u8 cast_order(u8 a,u8 ref,AbId ab,u8 follow)
 #ifdef FFT_MODULES
     ModCtx *c;
     u8 id=ab<512&&performance_formula(abilities[ab].formula)?MOD_PERFORMANCE:MOD_COMMAND;
-    mod_call(id,255,0);c=mod_context(id);
+    c=mod_open(id);
     c->cast_actor=a;c->cast_ref=ref;c->cast_ability=ab;
     result=(u8)mod_call(id,3,follow);
 #else
@@ -3301,7 +3290,7 @@ u8 cast_order(u8 a,u8 ref,AbId ab,u8 follow)
 #if defined(FFT_CHAPTER) && defined(FFT_MODULES)
 s16 cast_targets(u8 a,u8 ref,AbId ab,u8 follow)
 {
-    ModCtx *c;cast_direct_fetch(a,ref,ab,follow);mod_call(MOD_TARGETS,255,0);c=mod_context(MOD_TARGETS);
+    ModCtx *c;cast_direct_fetch(a,ref,ab,follow);c=mod_open(MOD_TARGETS);
     c->cast_actor=a;c->cast_ref=ref;c->cast_ability=ab;
     return (s16)mod_call(MOD_TARGETS,0,follow);
 }
@@ -3338,11 +3327,11 @@ void skill(u8 a,u8 t,AbId ab)
     if(ab<512&&(abilities[ab].flags&AF_CAST)&&!st.open_resolving){cast_order(a,t,ab,1);return;}
 #endif
 #ifdef FFT_MODULES
-    ModCtx *c;mod_call(MOD_COMMAND,255,0);c=mod_context(MOD_COMMAND);
+    ModCtx *c;c=mod_open(MOD_COMMAND);
     c->cast_actor=a;c->cast_ref=t;c->cast_ability=ab;
     charged=(u8)mod_call(MOD_COMMAND,0,0);
     if(charged==5){
-        mod_call(MOD_RESPONSE,255,0);c=mod_context(MOD_RESPONSE);
+        c=mod_open(MOD_RESPONSE);
         c->cast_actor=a;c->cast_ref=t;c->cast_ability=ab;charged=(u8)mod_call(MOD_RESPONSE,5,0);
     }
     if(charged==CAST_EFFECT_DISPATCH)charged=cast_dispatch(charged);
@@ -4503,12 +4492,6 @@ u16 mod_entry(u8 op,u8 a)
     if(op==2)return ai_facing(a);
     if(op==3){ai_camera();return 0;}
     if(op==4)return view_hides(a,M.cast_actor);
-#ifdef FFT_CHAPTER
-    if(op==6)return cam_want(a);
-#endif
-#ifdef FFT_CHAPTER
-    if(op==7)return move_step();      // the Move camera (fft.c move_cam)
-#endif
     a=st.act;
     if(op==5){ai_choose(a);return 0;}
     if(!op){ai_setup(a,st.acted);W->ai_k=1;}
@@ -4539,6 +4522,8 @@ static ModCtx *__attribute__((noinline)) mod_context(u8 id)
     const u8 *m=mod_images[id];
     return (ModCtx *)((u8 *)mod_zone+RD16(m,4));
 }
+// An image in the zone, its context bound (op 255), before its arguments are written there.
+static ModCtx *__attribute__((noinline)) mod_open(u8 id) { mod_call(id,255,0); return mod_context(id); }
 long __attribute__((__stkparm__)) __divsi3(long a, long b);
 unsigned long __attribute__((__stkparm__)) __udivsi3(unsigned long a,unsigned long b);
 long __attribute__((__stkparm__)) __mulsi3(long a, long b);
@@ -4832,7 +4817,7 @@ static void draw_end(void)
 #else
 static void draw_end(void) { mod_call(MOD_RESULTS, 0, 0); }
 #endif
-static void draw_status(void) { mod_call(st.page > 2 ? MOD_MASTERY : MOD_SCREENS, 1, 0); }   // 3, 4: mastery.inc
+static void draw_status(void) { mod_call(st.page > 2 ? MOD_MASTERY : st.status_info ? MOD_EQUIP_UI : MOD_SCREENS, 1, 0); }   // 3, 4: mastery.inc; detail_panel.inc
 #ifdef FFT_CHAPTER
 static void map_framing(void) { if(W->f2f_on&0x80)mod_call(MOD_STAGE,0,0); }   // F2F_DUE, mapcold.inc
 static u8 map_update(void)
@@ -4843,7 +4828,7 @@ static u8 map_update(void)
     return active;
 }
 #define CHARGE_DRAW() mod_call(MOD_STAGE,2,0)
-static void map_render(void) { if(mod_call(MOD_BEATS,1,0))mod_call(MOD_STAGE,1,0); }   // 1: a menu over it
+static void map_render(void) { if(mod_call(MOD_BEATS,1,0))mod_call(MOD_EQUIPMENT,9,0); }   // 1: a menu over it
 static void map_start(u8 after)
 {
     mod_call(MOD_BEATS,2,after);map_framing();
@@ -5156,9 +5141,29 @@ static u8 __attribute__((noinline)) dodge_slide(u8 i)
 {
     static const u8 slide[DODGE_FRAMES] = { 1, 2, 3, 3, 3, 3, 3, 3, 3, 2, 1, 0 };
     u8 t = (u8)(st.act_t - ACT_HIT);
-    return st.mode == M_ACT && i == st.tgt && i != st.atk && !st.hit && t < DODGE_FRAMES ? slide[t] : 255;
+#ifdef FFT_CHAPTER
+    // Dash: the attacker runs into the target in three ticks, and back after the blow
+    if (i == st.atk && W->gest[0] == GEST_DASH) t += 3; else
+#endif
+    if (i != st.tgt || i == st.atk || st.hit) return 255;
+    return st.mode == M_ACT && t < DODGE_FRAMES ? slide[t] : 255;
 }
 
+#ifdef FFT_CHAPTER
+// [alpha] held (the 3DS's Y) over the Move's dots: the clear view (the user, 2027-01-01). The
+// living enemies whole, over walls and units, and the one who moves; the others a white body in its
+// outline, as behind a wall; the KO bodies not drawn. Two bits over the depth (under 64: a map's
+// diagonals) say so (fft.h), which puts them in that order, before nothing of the scenery.
+static void __attribute__((noinline)) clear_view(Feet *f, u8 *vis)
+{
+    const Unit *u = st.unit;
+    u8 i;
+    for (i = 0; i < NUNIT; i++, u++, f++, vis++) {
+        f->depth |= u->team == TEAM_ENEMY || i == st.act ? CLEAR_FOE : CLEAR_ALLY;
+        if (!u->hp && !DC_OBJ(u->dc)) *vis = 0;
+    }
+}
+#endif
 // a unit's flash: a blow's, or the enemies pulsing as a hit while the objective shows (FFT
 // lights up the units it names)
 static u8 unit_flash(u8 i)
@@ -5229,7 +5234,7 @@ static u8 unit_pose(u8 i)
     }
     if (!un->hp) return P_KO;
 #ifdef FFT_CHAPTER
-    if (st.pending[i].state == 1)                    // charging: it sways, still from the back
+    if (st.pending[i].state == 1 && st.end != END_VICTORY)                    // charging: it sways, still from the back
         return unit_monster(un) ? P_WIND : P_GEST + (st.tick & 8 && !(unit_direction(st.rot, i) & 1) ? GP_SWAY2 : GP_SWAY);
 #endif
     return (u16)(un->hp * 5) <= un->max_hp ? P_KNEEL : 0;
@@ -5832,7 +5837,9 @@ static const u8 *unit_frame(u8 rot, u8 i)
     if (!armed && !(k = unit_pose(i))) {
         if (dodge_slide(i) != 255) armed = STILL_DEFEND; else {
 #ifdef FFT_CHAPTER
-        armed = unit_still(un);
+        // (won: everyone stops, the source's STAND given to the whole field before its first line, as
+        // before the battle; and while the view turns between two lines)
+        armed = st.end == END_VICTORY || (st.open_stage && st.turn) ? STILL_HOLD : unit_still(un);
         if (armed == STILL_HOLD) { armed = 0; t = 0; }
 #else
         armed = un->status & ST_DEFEND ? STILL_DEFEND : 0;
@@ -5960,6 +5967,9 @@ static void draw_unit_markers(s16 sx, s16 sy, u8 i)
     const u16 *pic = unit_picto(i);
 #endif
 
+#ifdef FFT_CHAPTER
+    if (st.turn && st.open_stage) return;       // a dialogue's turn: nothing above the heads, as in its lines
+#endif
     s.w = 16;
     if (st.unit[i].team == TEAM_ENEMY) {        // the team at a glance: a diamond above enemies,
         if (st.unit[i].hp) {                    // never covered (it shows a hidden one too); a
@@ -6331,7 +6341,7 @@ static void render_turn(void)
 #include "target_pick.inc"
 #include "item_help.inc"
 #include "menu_help.inc"                // [MODE]'s help in the turn menus (CHOICE_MENU.md rule 10)
-u16 mod_entry(u8 op, u8 a) { if(op==9){loot_draw(a);return 0;}if(op==8)return help_key();if(op==7){menu_help();return 0;}if(op==4)return aim_ok(a);if(op==5)return pickable(a,M.cast_ref);if(op==6)return twin(a,M.cast_ref);if(op==1)return math_menu();if(op==2){attack_range(st.formula.actor);return 0;}if(op==3){math_aim();return 0;}draw_turn();return 0; }
+u16 mod_entry(u8 op, u8 a) { if(op==8)return help_key();if(op==7){menu_help();return 0;}if(op==4)return aim_ok(a);if(op==5)return pickable(a,M.cast_ref);if(op==6)return twin(a,M.cast_ref);if(op==1)return math_menu();if(op==2){attack_range(st.formula.actor);return 0;}if(op==3){math_aim();return 0;}draw_turn();return 0; }
 #endif
 #endif
 #if MOD_CORE
@@ -6475,7 +6485,7 @@ void game_init(void)
     if(!battle_state)return;
     memset(battle_state,0,BATTLE_STORAGE_BYTES);rt_state=battle_state;rt_state_size=sizeof(State);
 #endif
-#ifdef __m68k__
+#if defined(__m68k__) && !defined(FFT_PRODUCTION_CORE)   // (native_battle.c calls it: atexit's code is 300 bytes)
     atexit(final_release);
 #endif
 #ifdef FFT_MODULES
@@ -6491,7 +6501,7 @@ void game_init(void)
 #endif
         };
         if(!mod_ready()||!companion_reserve())return;   // the companion first: no play-time malloc
-        mod_call(MOD_RESOURCES,255,0);mod_context(MOD_RESOURCES)->boot=&boot;
+        mod_open(MOD_RESOURCES)->boot=&boot;
         if(!mod_call(MOD_RESOURCES,13,0))return;
         scene_capacity=0;scene_shifts=0; // RESOURCES10 reserves the first descriptor's exact size
         mod_id=0;
@@ -6511,8 +6521,7 @@ void game_init(void)
         // Bootstrap has a static executable zone but no Work allocation yet.
         // RESOURCES14 validates only its supplied catalogue pointer and byte count.
         if(!mod_ready())return;
-        mod_call(MOD_RESOURCES,255,0);
-        mod_context(MOD_RESOURCES)->common=cj;
+        mod_open(MOD_RESOURCES)->common=cj;
         mod_context(MOD_RESOURCES)->desc_size=cj_size;
         if(!mod_call(MOD_RESOURCES,14,0))return;
         mod_id=0; // next load must bind the newly allocated Work/map pointers
@@ -6722,7 +6731,7 @@ void game_init(void)
         W->wrot = 0xFF;
         setup_glyphs();
         scene_l = sbuf; scene_d = sbuf + SC_PLANE;
-#ifdef __m68k__
+#if defined(__m68k__) && !defined(FFT_PRODUCTION_CORE)
         atexit(release);
 #else
         (void)release;
@@ -6788,7 +6797,7 @@ static u8 aim_ok(u8 t);
 #ifdef FFT_MODULES
 static u8 aim(AbId ab)
 {
-    ModCtx *ctx;mod_call(MOD_MOVEMENT,255,0);ctx=mod_context(MOD_MOVEMENT);
+    ModCtx *ctx;ctx=mod_open(MOD_MOVEMENT);
     ctx->cast_ability=ab;{u8 result=(u8)mod_call(MOD_MOVEMENT,10,0);if(result){st.formula.actor=st.act;mod_call(MOD_TURN,result,0);}}
     return 0;
 }
@@ -6864,7 +6873,7 @@ void game_scenario(u16 n)
 #ifdef FFT_CONTOUR_DEFAULT
     st.reach_contour=1;
 #endif
-    st.want = st.prot = st.ai_view = 0xFF;
+    st.want = st.ai_view = 0xFF;
 #endif
     if (!W) return;
 #ifdef FFT_ACTOR_BANK
@@ -6972,7 +6981,7 @@ void game_scenario(u16 n)
         if (n == 37) { st.unit[1].x = 4; st.unit[1].z = 10; do attack(U_RAMZA, 1); while (!st.hit); }
         if (n == 38) { st.mode = M_ORDER; st.back = M_MENU;   // its first page, as the key opens it
             st.status_row = 0; W->win_k[1] = 0xFFFF; order_cell(3, 0); }
-        if (n == 39) { st.mode = M_QUIT; st.quit = 1; }
+        if (n == 39) { st.mode = M_QUIT; st.quit = 0; }
         if (n == 40) { st.act = U_CHEMIST; st.mode = M_STATUS; st.sel = U_CHEMIST; st.back = M_MENU; st.page = 1; }
     }
     if (n >= 41 && n <= 52) {              // milestone 27: canal display and traversal
@@ -7022,7 +7031,7 @@ void game_scenario(u16 n)
     if (n >= 61 && n <= 68) {                 // direct Ramza; the three shoulder views
         st.ai = AI_OFF; st.mode = M_MENU; st.act = st.sel = U_RAMZA;
         cursor_place(UNIT_CELL(&st.unit[U_RAMZA]));
-        st.want = st.prot = 0xFF; st.turn = 0;
+        st.want = 0xFF; st.turn = 0;
 #ifdef FFT_EXPLORATION
         if (n >= 62 && n <= 64) perspective_enter((u8)(n - 61));
 #ifdef FFT_CINEMA
@@ -7043,7 +7052,7 @@ void game_scenario(u16 n)
 #ifndef FFT_CHAPTER
     if (n >= 69 && n <= 72) {                 // loot presentation: crystal, chest, queue, covered
         st.ai = AI_OFF; st.mode = M_MENU; st.act = st.sel = U_RAMZA;
-        st.want = st.prot = 0xFF; st.turn = st.banner = 0;
+        st.want = 0xFF; st.turn = st.banner = 0;
         st.unit[1].x = n == 72 ? 1 : 5; st.unit[1].z = n == 72 ? 11 : 9;
         st.unit[1].hp = 0; st.unit[1].dc = n == 70 ? DC_CHEST : DC_CRYSTAL;
         st.morph_mask = 1U << 1; st.morph_t = 0;
@@ -7065,11 +7074,10 @@ void game_scenario(u16 n)
 #ifdef FFT_MODULES
 static u8 view_input(u8 op,s16 du,s16 dv)
 {
-    ModCtx *c;mod_call(MOD_SCREENS,255,0);c=mod_context(MOD_SCREENS);
+    ModCtx *c;c=mod_open(MOD_SCREENS);
     c->cast_actor=(u8)du;c->cast_ref=(u8)dv;return (u8)mod_call(MOD_SCREENS,op,0);
 }
 static void move_cursor(s16 du,s16 dv){view_input(8,du,dv);}
-static u8 face_of(s16 du,s16 dv){return view_input(9,du,dv);}
 #else
 static void move_cursor(s16 du, s16 dv)
 {
@@ -7099,6 +7107,7 @@ static u8 face_of(s16 du, s16 dv)
     world_of(st.rot, 1 + du, 1 + dv, &x, &z);
     return x > x0 ? 0 : x < x0 ? 1 : z > z0 ? 2 : 3;
 }
+#include "face_keys.inc"
 
 #endif
 
@@ -7251,17 +7260,11 @@ static void acts_keys(void)
 #ifndef FFT_PRODUCTION_CORE // resident test/tool adapter
 u8 view_hides(u8 rot,u8 i)
 {
-    mod_call(MOD_AI_SETUP,255,0);mod_context(MOD_AI_SETUP)->cast_actor=i;
+    mod_open(MOD_AI_SETUP)->cast_actor=i;
     return (u8)mod_call(MOD_AI_SETUP,4,rot);
 }
 #endif
 static void ai_camera(void){mod_call(MOD_AI_SETUP,3,0);}
-#ifdef FFT_CHAPTER
-static u8 cam_want(u8 a){return (u8)mod_call(MOD_AI_SETUP,6,a);}
-#endif
-#ifdef MOVE_CAM
-#define move_step() (u8)mod_call(MOD_AI_SETUP, 7, 0)
-#endif
 #else
 #include "ai_camera.inc"
 #endif
@@ -7290,7 +7293,6 @@ static void ai_next(void)
 #endif
 #endif
         if (st.ai_view != 0xFF && st.ai_view != st.rot) {   // the view turned first
-            if (st.prot == 0xFF) st.prot = st.rot;
             st.want = st.ai_view;
         }
         st.ai_view = 0xFF;
@@ -7393,7 +7395,7 @@ static void ai_step(void)
 #else
 static u16 pick_query(u8 op,u8 cell,u8 aiming)
 {
-    mod_call(MOD_TURN,255,0);mod_context(MOD_TURN)->cast_ref=aiming;
+    mod_open(MOD_TURN)->cast_ref=aiming;
     return mod_call(MOD_TURN,op,cell);
 }
 static u8 pickable(u8 c,u8 aiming){return (u8)pick_query(5,c,aiming);}
@@ -7401,11 +7403,11 @@ static u16 twin(u8 c,u8 aiming){return pick_query(6,c,aiming);}
 #endif
 
 #ifdef FFT_MODULES
-// The job mastery (MOD_MASTERY, mastery.inc) takes pages 3 and 4, and the Status tab's [ENTER]
-// when the unit has one; SCREENS everything else.
+// The Jobs tab (MOD_MASTERY, mastery.inc) takes pages 3 and 4 and leaves the keys that change
+// tab or close the sheet to SCREENS, with everything else.
 static void status_keys(void)
 {
-    if (st.page < 2 || (st.page == 2 && !input_pressed(K_A | K_ENTER)) || !mod_call(MOD_MASTERY, 2, 0))
+    if (st.page < 3 || !mod_call(MOD_MASTERY, 2, 0))
         mod_call(MOD_SCREENS, 4, 0);
 }
 #else
@@ -7491,6 +7493,12 @@ static u8 update(u8 fast)
     if (!fast && input_pressed(K_MODE)) { st.over ^= 1; hl_seq++; }
 #endif
     if (st.turn) {                                 // rotating: nothing else moves the view
+#ifdef FFT_CHAPTER
+        if (st.open_stage) {                       // a dialogue's: gliding to who will talk (mapcold.inc turn_path)
+            const s16 *to = TURN_PATH + 2 * st.turn_t;
+            st.camx = to[0]; st.camy = to[1];
+        }
+#endif
         if (++st.turn_t >= TURN_FRAMES) {          // done: the cursor stays where it was
             s16 u, v, px, py;
             view_of(st.rot, st.cx, st.cz, &u, &v);
@@ -7506,11 +7514,10 @@ static u8 update(u8 fast)
 #endif
     } else {
         u8 q = st.want;                            // the view an AI unit wants (0xFF: none)
-        if (!fast && input_pressed(K_F5 | K_F1)) { // the player's view from now on: [F1]
+        if (!fast && st.mode != M_STATUS && input_pressed(K_F5 | K_F1)) { // the player's view from now on: [F1]
             // (the 3DS's L) +1, [F5] (R) -1, swapped on the user's word (2026-12-17)
             q = view_next(input_pressed(K_F1) ? 1 : -1);
-            st.want = st.prot = 0xFF;
-            st.cam_hand = 1;
+            st.want = 0xFF;
         }
         if (q != 0xFF) {
             if (q == st.rot) st.want = 0xFF;
@@ -7520,7 +7527,7 @@ static u8 update(u8 fast)
 
 #ifdef FFT_CHAPTER
     if(st.mode==M_CLOCK){
-        if(!fast&&input_pressed(K_ESC)){st.back=M_CLOCK;st.mode=M_QUIT;st.quit=1;}
+        if(!fast&&input_pressed(K_ESC)){st.back=M_CLOCK;st.mode=M_QUIT;st.quit=0;}
         else if(!st.turn)turn_start();
         return 1;
     }
@@ -7552,11 +7559,7 @@ static u8 update(u8 fast)
         }
     } else if (st.mode == M_ACT) {
 #ifdef FFT_CHAPTER
-        // The dynamic camera (cam_want): a player's action, its actor or target hidden, turns
-        // first (st.want stays set until the turn ends) and starts once the view stands
-        // (act_t leaves 0 at the action's first step and never comes back: after the turn
-        // the view asked again stands)
-        if (!st.act_t && (st.want != 0xFF || cam_want(NUNIT))) return 1;
+        if (!st.act_t && st.want != 0xFF) return 1;   // the AI's view turned first (ai_next)
 #endif
         attack_step();
 #ifdef FFT_FX_BANKS
@@ -7566,7 +7569,7 @@ static u8 update(u8 fast)
         if (st.mode == M_ACT && !fxb_borrowed && (W->ej == 255 || W->edge_phase)) movement_poll(st.act);
 #endif
     } else if (st.mode == M_PICK) {                // the message, then the menu (no undo)
-        if (++st.pick_t >= PICK_FRAMES) {
+        if (++st.pick_t >= PICK_LAST) {
             st.mode=M_MENU;
 #ifdef FFT_CHAPTER
             if(W->move_post)movement_settle(W->move_owner);
@@ -7627,26 +7630,30 @@ static u8 update(u8 fast)
             menu_keys();
         } else if (st.mode == M_ACTS || st.mode == M_SKILLS) {
             acts_keys();
-        } else if (st.mode == M_FACE) {            // the arrows turn the unit, as the cursor
-            Unit *u = &st.unit[st.act];
-            if (input_pressed(K_UP)) u->face = face_of(0, -1);
-            if (input_pressed(K_DOWN)) u->face = face_of(0, 1);
-            if (input_pressed(K_LEFT)) u->face = face_of(-1, 0);
-            if (input_pressed(K_RIGHT)) u->face = face_of(1, 0);
-            if (input_pressed(K_A | K_ENTER)) turn_end(st.moved, st.acted);
-            else if (input_pressed(K_ESC | K_B)) { u->face = st.wface; st.mode = M_MENU; }
+        } else if (st.mode == M_FACE) {            // face_keys.inc
+#ifdef FFT_CHAPTER
+            // opened by itself: a key meant for the message just before does not end the turn
+            u8 hold = (u8)(st.face_t - 1) < FACE_HOLD;
+            st.face_t += hold;
+#else
+            u8 hold = 0;
+#endif
+#ifdef FFT_MODULES
+            if (input_pressed(K_UP | K_DOWN | K_LEFT | K_RIGHT | K_A | K_ENTER | K_ESC | K_B) && mod_call(MOD_EQUIP_UI, 4, hold))
+#else
+            if (face_keys(hold))
+#endif
+                turn_end(st.moved, st.acted);
         } else if (st.mode == M_STATUS) {
             status_keys();
         } else {                                   // the cursor: looking around, or a tile
             u32 arrows = rt_keys & (K_UP | K_DOWN | K_LEFT | K_RIGHT);
-            if (input_pressed(K_UP | K_DOWN | K_LEFT | K_RIGHT)) st.rep = 0;
-            if (arrows && (st.rep == 0 || (st.rep >= 8 && !((st.rep - 8) % 3)))) {
+            if (input_pressed(K_UP | K_DOWN | K_LEFT | K_RIGHT)) {       // (held too: list_repeat.h)
                 if (arrows & K_UP) move_cursor(0, -1);
                 if (arrows & K_DOWN) move_cursor(0, 1);
                 if (arrows & K_LEFT) move_cursor(-1, 0);
                 if (arrows & K_RIGHT) move_cursor(1, 0);
             }
-            st.rep = arrows ? (u8)(st.rep < 255 ? st.rep + 1 : st.rep) : 0;
             if (input_pressed(K_F2 | K_F4)) cursor_place(order_cell(19, input_pressed(K_F4) ? 1 : 0));
             if (input_pressed(K_A | K_ENTER)) {
                 u8 o, c = (u8)(CURSOR_CELL);
@@ -7684,7 +7691,7 @@ static u8 update(u8 fast)
                     st.status_col = st.status_row = st.status_info = 0;
                 } else to_menu();
             } else if (input_pressed(K_ESC | K_B)) {
-                if (st.mode == M_BROWSE && input_pressed(K_ESC)) { st.back=M_BROWSE;st.mode = M_QUIT; st.quit = 1; }
+                if (st.mode == M_BROWSE && input_pressed(K_ESC)) { st.back=M_BROWSE;st.mode = M_QUIT; st.quit = 0; }
                 else if (st.mode == M_AIM || st.mode==M_CAST_RANGE) {            // back to the list it came from
                     st.mode = st.abil == NO_ABIL ? M_ACTS : M_SKILLS;
                     cursor_place(UNIT_CELL(&st.unit[st.act]));
@@ -7692,6 +7699,16 @@ static u8 update(u8 fast)
             }
         }
     }
+#ifdef FFT_CHAPTER
+    // Moved and acted: only Wait is left, so the facing opens by itself, before the menu is seen
+    // (the user, 2027-01-01; Settings' Facing row). Once a turn: [shift] from it reads the menu.
+    if (st.mode == M_MENU && !st.ai) {
+        if (!(st.moved & st.acted)) st.face_t = 0;
+        else if (!st.face_t && !(st.dbg & FACE_BY_HAND)) {
+            st.face_t = 1; st.menu = MN_WAIT; st.mode = M_FACE; st.wface = st.unit[st.act].face;
+        }
+    }
+#endif
     if (!st.turn) {
         cam_target(&tx, &ty);
         if (!cam_plate_hold()) { st.camx = ease(st.camx, tx); st.camy = ease(st.camy, ty); }
@@ -7715,6 +7732,9 @@ u8 game_update(void)
 #ifdef FFT_CHAPTER
     if(!battle_state){rt_catch_up=0;return !input_pressed(K_ESC);}
 #endif
+    // Held arrows repeat: the cursor's four, up and down of every list and sheet.
+    list_repeat(!CONFIG_OPEN && (1UL << st.mode & (1UL << M_BROWSE | 1UL << M_TARGET | 1UL << M_AIM | 1UL << M_CAST_RANGE))
+                ? K_UP | K_DOWN | K_LEFT | K_RIGHT : K_UP | K_DOWN);
     if (battle_update()) {
 #ifdef FFT_CHAPTER
         rt_catch_up = W && (st.mode == M_WALK || W->charge);   // a walk (B17, rt.h) and the casting lights keep real time
@@ -8000,9 +8020,10 @@ static void screen_scene(void)
 const char *unit_name(u8 i)
 {
 #ifdef FFT_CHAPTER
-    if(unit_monster(&st.unit[i]))return JOB_NAME(st.unit[i].job);
-#endif
-#ifdef FFT_CHAPTER
+    if(unit_monster(&st.unit[i])){         // its own name, as the source's; the job is its kind's
+        const u8 *q=rt_file("ffma",RT_NULL);
+        if(q)return (const char *)q+identity_word(q+MFA_NAMES,st.unit[i].name);
+    }
     if (CD(UNIT_NAMES)) return (const char *)(igfx+RD16(igfx+OPENING_NAMES,i));
 #endif
     const Unit *u = &st.unit[i];
@@ -8176,7 +8197,7 @@ u8 forecast_text(u8 a,u8 t,AbId ab,char *s)
     ModCtx *c;
     st.formula.actor=a;st.formula.target=t;st.formula.ability=ab;
     mod_call(MOD_PLANNER,3,0);
-    mod_call(MOD_NUMBERS,255,0);c=mod_context(MOD_NUMBERS);c->forecast_out=s;
+    c=mod_open(MOD_NUMBERS);c->forecast_out=s;
     return (u8)mod_call(MOD_NUMBERS,5,0);
 }
 #endif
@@ -8392,7 +8413,10 @@ static void draw_hud(void)
     // plate of the unit under the cursor (itself included) stays (3DS f92ca831).
     if (st.mode == M_BROWSE && !st.ai) { pk[1] = hidden ? 0 : o; pk[0] = 0; }
     k[0] = st.mode == M_MENU || st.mode == M_AUTO || st.mode == M_ACTS || st.mode == M_SKILLS
-        || st.mode == M_PICK || st.mode == M_ORDER || st.mode == M_QUIT ? st.mode : 0;
+#ifndef FFT_CHAPTER                              // (a chapter's in the top bar: loot_bar.inc)
+        || st.mode == M_PICK
+#endif
+        || st.mode == M_ORDER || st.mode == M_QUIT ? st.mode : 0;
 #ifdef FFT_CHAPTER
     if (st.status_info & ORDER_AREA && k[0] == M_ORDER) k[0] = 0;   // [diamond] held: the target
 #endif                                                               // in view (turn_order.inc)
@@ -8600,40 +8624,17 @@ static const char *const equip_labels[5] = { "Head", "Body", "Accessory", "Weapo
 #include "item_help.inc"
 #if defined(FFT_CHAPTER) && MOD_CORE
 #include "menu_help.inc"                // the modular build carries it in MOD_TURN
+#include "loot_bar.inc"                 // ...and this one in MOD_NATURE
 #endif
 
+#include "gear_page.inc"
 #ifdef US_PAGES
-// An item's 8x8 icon, read in place from ffmg -- the management bank, which already carries
-// the source's own icon sheet, so the battle ships nothing of its own for them.
-static const u8 *status_icon(u8 id)
-{
-    static const u8 *mg;
-    static u8 looked;
-    const u8 *r;
-    if (!looked) {
-        looked = 1;
-        mg = flow_ui ? flow_ui : rt_file("ffmg", RT_NULL);
-        if (mg && memcmp(mg, "FMG5", 4)) mg = RT_NULL;
-    }
-    if (!mg || id == 0xFF) return RT_NULL;
-    r = mg + RD16(mg, 3) + (u16)id * 16;        // section 1: the sixteen-byte item records
-    return mg + RD16(mg, 6) + (u16)r[12] * 24;  // section 4: the icon sheet itself
-}
 // The page under the tab bar: the management sheet's own, filled from the tactical unit.
 static void status_page(u8 i, u8 tab)
 {
     const Unit *u = &st.unit[i];
     u8 k;
-    if (!tab) {
-        UnitEquip e;
-        for (k = 0; k < US_SLOTS; k++) {
-            u8 id = u->eq[status_slot_order[k]];
-            e.icon[k] = status_icon(id);
-            e.name[k] = id == 0xFF ? RT_NULL : items[id].name;
-        }
-        unit_sheet_equip(&e);
-        return;
-    }
+    if (!tab) { status_gear(u->eq); return; }
     {
         UnitSets v;
         // The battle fields one skill command, the job's own (save.inc loads it from the
@@ -8650,64 +8651,15 @@ static void status_page(u8 i, u8 tab)
 }
 #endif
 
+#ifndef FFT_CHAPTER                     // the campaign's: detail_panel.inc
 static void status_detail(u8 k)
 {
     char s[64];
     u8 n = 0; AbId id =
-#ifndef FFT_CHAPTER
         st.status_col ? status_ability() :
-#endif
         st.unit[st.sel].eq[status_slot_order[st.status_row]];
-    if (!st.status_col) {
-        const Item *it;
-        // The equipment column: its label and name on one line, its bonuses on two, then
-        // FFT's own description on the three the page has left.
-        if (k == 3) {
-            ui_text(6, 42, equip_labels[status_slot_order[st.status_row]], C_DGRAY, 68);
-            ui_text(70, 42, id == 0xFF ? "No item" : items[id].name, C_BLACK, 159);
-            return;
-        }
-        if (id == 0xFF) return;
-        it = &items[id];
-        if (k == 4) { n = put_s(s, n, "HP +"); n = put_n(s, n, it->hp); n = put_s(s, n, "   MP +"); n = put_n(s, n, it->mp);
-                      n = put_s(s, n, "   PA +"); n = put_n(s, n, it->pa); n = put_s(s, n, "   MA +"); n = put_n(s, n, it->ma); }
-        else if (k == 5) { n = put_s(s, n, "Speed +"); n = put_n(s, n, it->sp); n = put_s(s, n, "   Move +"); n = put_n(s, n, it->move);
-                           n = put_s(s, n, "   Jump +"); n = put_n(s, n, it->jump);
-                           if (it->wp) { n = put_s(s, n, "   Power "); n = put_n(s, n, it->wp); } }
-        else {                                 // the description, then its effects
-            const char *t = item_help((u8)id);
-            u8 row = (u8)(k - 6), h = 0;
-            while (h <= row && item_detail_line(t, 150, h, s)) h++;
-            if (row >= h) { t = item_effect((u8)id); row = (u8)(row - h); }
-            item_detail_line(t, 150, row, s); n = (u8)strlen(s);
-        }
-    } else {
-#ifdef FFT_CHAPTER
-        // The Abil. page: Secondary names a whole skill set, the three below it name one
-        // ability each, which ffid's own text describes.
-        const Unit *u = &st.unit[st.sel];
-        u8 row = st.status_row;
-        u16 a = row ? status_set_id(st.sel, row) : 0;
-        const char *what = row == 1 ? "Reaction" : row == 2 ? "Support" : row == 3 ? "Movement" : "Secondary";
-        if (k == 3) {
-            ui_text(6, 42, what, C_DGRAY, 68);
-            ui_text(70, 42, row ? (a ? ABIL_NAME(a) : u->defend && row == 2 ? "Defend" : "None")
-                                : u->set2 ? SKILL_NAME(u->set2) : "None", C_BLACK, 159);
-            return;
-        }
-        if (!row) {                            // the Secondary names a whole command: its text
-            if (u->set2) {
-                item_detail_line(set_help(u->set2), 150, (u8)(k - 4), s);
-                ui_text(6, (s16)(51 + 7 * (k - 4)), s, C_BLACK, 159);
-            }
-            return;
-        }
-        if (!a) return;
-        item_detail_line(ability_help(a), 150, (u8)(k - 4), s); n = (u8)strlen(s);
-        s[n] = 0;
-        ui_text(6, (s16)(51 + 7 * (k - 4)), s, C_BLACK, 159);
-        return;
-#else
+    if (!st.status_col) { item_line(k, equip_labels[status_slot_order[st.status_row]], (u8)id); return; }
+    else {
         const Ability *ab;
         if (k == 3) { ui_text(6, 42, id == NO_ABIL ? "No ability" : id == ABIL_DEFEND ? "Defend" : ABIL_NAME(id), C_BLACK, 159); return; }
         if (id == NO_ABIL) return;
@@ -8715,9 +8667,6 @@ static void status_detail(u8 k)
         ab = &abilities[id];
         if (k == 4) {
             n = put_s(s, n, "Range "); n = put_n(s, n,
-#ifdef FFT_CHAPTER
-                ab->formula==99?st.unit[st.sel].move:
-#endif
                 ab->range); n = put_s(s, n, "   Height ");
             if (ab->vert == 0xFF) n = put_s(s, n, "Any");
             else { n = put_n(s, n, ab->vert >> 1); if (ab->vert & 1) n = put_s(s, n, ".5"); s[n++] = 'h'; }
@@ -8731,22 +8680,15 @@ static const char *const effects[] = { "Physical damage", "Removes status ailmen
 #endif
             n = put_s(s, n, ab->kind==AB_MATH_SELECTOR?"Selects targets":effects[ab->kind]);
         } else if (k == 7 && ab->flags & AF_ITEM) { n = put_s(s, n, "In stock "); n =
-#ifdef FFT_CHAPTER
-            unit_home_team(&st.unit[st.sel])!=TEAM_ENEMY
-#else
             st.unit[st.sel].team==TEAM_PLAYER
-#endif
             ? put_n(s,n,
-#ifdef FFT_CHAPTER
-                id>=512?battle_save.inv[ab->bag]:
-#endif
                 st.bag[ab->bag]):put_s(s,n,"Unlimited"); }
         else if (k == 8) n = put_s(s, n, ab->flags & AF_EVADE ? "Can be evaded" : "Cannot be evaded");
-#endif
     }
     s[n] = 0;
     ui_text(6, k < 6 ? (s16)(42 + 8 * (k - 3)) : (s16)(68 + 7 * (k - 6)), s, C_BLACK, 159);
 }
+#endif
 
 #ifndef STATUS_BLIT
 #define STATUS_BLIT() ((void)0)
@@ -8789,6 +8731,7 @@ static u8 status_hand_row(void)
 static s16 status_hand_x(void) { return st.page ? US_SET_HAND_X : US_EQ_HAND_X; }
 #if defined(FFT_CHAPTER) && MOD_CORE
 #include "mastery.inc"                  // the job mastery: with modules, MOD_MASTERY's image
+#include "detail_panel.inc"             // the descriptions: MOD_EQUIP_UI's
 #include "campaign/brave_faith_ui.inc"  // the Brave/Faith notices and recruits: MOD_CONFIG's
 #endif
 
@@ -8800,6 +8743,7 @@ static void draw_status(void)
     char s[64];
 #if defined(FFT_CHAPTER) && MOD_CORE
     if (st.page > 2) { mastery_draw(); return; }
+    if (detail_shown()) return;
 #endif
     if (W->status_i != st.sel + 1 || W->status_page != st.page || W->status_info != st.status_info ||
         (st.status_info && (W->status_col != st.status_col || W->status_row != st.status_row))) {
@@ -8821,7 +8765,10 @@ static void draw_status(void)
 #endif
         } else if (k == 2) {
             status_header(st.sel, st.page, (u8)(!st.status_info));   // the campaign's plate
-        } else if (st.status_info) status_detail(k);
+        }
+#ifndef FFT_CHAPTER
+        else if (st.status_info) status_detail(k);
+#endif
         else if (st.page == 2) {                // Status: who it is and what ails it
             s16 y = (s16)(STATUS_ROW0 + (k - 3) * STATUS_PITCH);
             if (k == 3) { n = put_s(s, 0, "Zodiac "); n = put_s(s, n, signs[u->zodiac]); }
@@ -8869,7 +8816,6 @@ u16 mod_entry(u8 op,u8 a)
     if(op==13)return modal_keys();
     if(op==7){auto_control(a);return 0;}
     if(op==8){move_cursor((s8)M.cast_actor,(s8)M.cast_ref);return 0;}
-    if(op==9)return face_of((s8)M.cast_actor,(s8)M.cast_ref);
 #if defined(FFT_CHAPTER) && defined(FFT_REACH_CONTOUR)
     if(op==4){status_keys();return 0;}
 #endif
@@ -9203,7 +9149,7 @@ static void missing_message(void)
     draw_rect(0,0,RT_W,RT_H,C_WHITE);
 #if defined(FFT_MODULES) && defined(__m68k__)
     if (mod_images[MOD_RESOURCES]) {             // AMS's free RAM in 16-byte units (no ROM calls there)
-        mod_call(MOD_RESOURCES, 255, 0); mod_context(MOD_RESOURCES)->desc_size = (u16)(HeapAvail() >> 4);
+        mod_open(MOD_RESOURCES)->desc_size = (u16)(HeapAvail() >> 4);
         if (mod_call(MOD_RESOURCES, 12, (u8)((battle_state ? 1 : 0) | (sbuf ? 2 : 0) | (navbuf ? 4 : 0) | (comp_block ? 8 : 0)))) return;
     }
 #endif
@@ -9317,10 +9263,10 @@ void game_render(void)
             static const s8 dx[4] = { -1, -1, 1, 1 }, dy[4] = { 1, -1, 1, -1 };
             u8 t = (u8)(st.act_t - ACT_HIT), step, up = 0;
             if (hit_flash(i)) { step = t < 6 ? 2 : t < 10 ? 1 : 0; up = step != 0; }
-            else step = dodge_slide(i);
+            else if ((step = dodge_slide(i)) != 255 && i == st.atk) up = step, step *= 2;
             if (step != 255) {
                 u8 dir = unit_direction(st.rot, st.atk);
-                f[i].x += dx[dir] * step; if (up) f[i].y += dy[dir];
+                f[i].x += dx[dir] * step; f[i].y += dy[dir] * up;
             }
         }
 #ifdef FFT_CHAPTER
@@ -9349,9 +9295,12 @@ void game_render(void)
             if (st.mode == M_ACT) {
                 if (i == st.atk && blade_pose(i) >= 2) n += 45;
             }
-            if (c->x != f[i].x || c->y != f[i].y || c->depth != f[i].depth || c->rot != st.rot) n += COVER_K;
+            if (c->x != f[i].x || c->y != f[i].y || (c->depth ^ f[i].depth) & 63 || c->rot != st.rot) n += COVER_K;
         }
     }
+#ifdef FFT_CHAPTER
+    if (CLEAR_VIEW()) clear_view(f, vis);
+#endif
     {   // back to front by depth, then index: an insertion sort from the last frame's order,
         // which rarely changes, makes one pass (from the index order every frame it was ~15k a
         // frame, 2026-12-14); the order is total, so the drawing is the same whatever the start
@@ -9406,9 +9355,6 @@ void game_render(void)
         if (st.mode != M_TARGET) W->reach_wait = 0;
         else reach_force();
     } else if (st.mode == M_MENU) reach_prepare();
-#ifdef MOVE_CAM
-    else if (move_cam) move_cam = move_step();   // the Move camera, once its reach stands
-#endif
     if (st.mode != M_MENU && st.mode != M_TARGET) W->reach_pre = W->pre_idle = 0;
     ZB(6);
     ensure_scene(st.rot);
@@ -9509,6 +9455,9 @@ void game_render(void)
 #endif
             c->x = f[k].x; c->y = f[k].y; c->depth = f[k].depth; c->rot = st.rot;
             cover(c->cm, f[k].x, f[k].y, f[k].depth);
+#ifdef FFT_CHAPTER
+            if (CLEAR_WHITE(c->depth)) memset(c->cm, 0xFF, sizeof c->cm);
+#endif
             c->wet = unit_in_water(k);
             for (c->r0 = 2; c->r0 <= UNIT_SH - 3 && !c->cm[c->r0]; c->r0++) ;
             for (c->r1 = UNIT_SH - 3; c->r1 >= c->r0 && !c->cm[c->r1]; c->r1--) ;
@@ -9606,8 +9555,9 @@ void game_render(void)
     if (st.mode == M_FACE) draw_arrows();
     // During AI thinking the active-unit pointer identifies the actor. The
     // tile cursor returns when the plan is shown; a new turn already spends
-    // its frame on the clock, camera and unit covers.
-    else if (!st.banner && !st.morph_mask && st.ai != AI_THINK && st.mode != M_ACT && (st.tick & 8 || RINGS(st.mode)) && !(st.deny & 4)
+    // its frame on the clock, camera and unit covers. A walk takes the cursor from tile to tile
+    // with the unit: it shows where the walk ends, not on the way (the user, 2027-01-01).
+    else if (!st.banner && !st.morph_mask && st.ai != AI_THINK && st.mode != M_ACT && st.mode != M_WALK && (st.tick & 8 || RINGS(st.mode)) && !(st.deny & 4)
 #ifdef FFT_SOURCE_CAMERA
         && map_tiles[CURSOR_CELL].walk
 #endif
@@ -9626,11 +9576,20 @@ no_cursor:
     if (vis[st.act] && ACTIVE_UP()) draw_active(&f[st.act]);
     if (st.morph_mask) {                       // its message, from the end of the camera's pan
 #ifdef FFT_MODULES
-        if (st.morph_t) mod_call(MOD_TURN, 9, morph_first());
+        if (st.morph_t) mod_call(MOD_NATURE, 8, morph_first());
 #elif defined(FFT_CHAPTER)
         if (st.morph_t) loot_draw(morph_first());
 #endif
     } else if (st.banner) bn_draw(); else draw_hud();
+#ifdef FFT_CHAPTER
+    if (st.mode == M_PICK && !st.morph_mask) {     // what was found, in the same bar
+#ifdef FFT_MODULES
+        mod_call(MOD_NATURE, 7, 0);
+#else
+        found_draw();
+#endif
+    }
+#endif
     ZE(5);
     // Prepare at most one swing phase after ordinary UI work during each wind-up
     // frame. Fast-forward may expose any of the three phases first.
@@ -9700,19 +9659,24 @@ u16 mod_entry(u8 op,u8 a)
 #include "equipment_runtime.inc"
 #include "combat_response.inc"
 #include "reaction_self.inc"
-#define CHOICE_TEXT(x,y,s,c,l) ui_text(x,y,s,c,l)
-#define CHOICE_WIDTH(s) ui_width(s)
-#include "choice_menu.inc"
+#include "map_prompt.inc"                       // no equipment's: the room was here
 #endif
-#include "equipment_ui.inc"
-static void equipment_local_control(u8 op)
+static void equipment_open(void)
 {
-    if(op==1){if(equipment_ready(st.act)){if(W->edge_phase){W->edge_phase=0;W->ej=255;}memcpy(W->ai_tt,st.unit[st.act].eq,5);W->status_i=0;W->pan_ok[0]=W->pan_ok[1]=W->pan_n[0]=W->pan_n[1]=0;st.mode=M_EQUIP;st.status_col=st.sub=0;}}
-    if(op==2)equipment_input();
-    if(op==3)equipment_draw();
+    if(!equipment_ready(st.act))return;
+    if(W->edge_phase){W->edge_phase=0;W->ej=255;}
+    memcpy(W->ai_tt,st.unit[st.act].eq,5);
+    W->status_i=0;W->pan_ok[0]=W->pan_ok[1]=W->pan_n[0]=W->pan_n[1]=0;
+    st.mode=M_EQUIP;st.status_col=st.status_row=st.status_info=st.sub=0;
 }
 #if MOD_CORE
-static void equipment_control(u8 op){equipment_local_control(op);}
+#include "equipment_ui.inc"
+static void equipment_control(u8 op)
+{
+    if(op==1)equipment_open();
+    else if(op==3)equipment_draw();
+    else if(equipment_input())equipment_commit(st.act,W->ai_tt);
+}
 #else
 u16 mod_entry(u8 op,u8 a)
 {
@@ -9722,8 +9686,24 @@ u16 mod_entry(u8 op,u8 a)
     if(op==6){combat_response_launch();return 0;}
     if(op==7){reaction_self_launch(6);return 0;}
     if(op==8){equipment_traits();return 0;}
-    equipment_local_control(op);return 0;
+    if(op==9){map_prompt_draw();return 0;}
+    equipment_open();return 0;
 }
+#endif
+#endif
+#if !MOD_CORE && MOD_PART(MOD_EQUIP_UI)        // the battle's Equip Change screen, the facing's keys
+#include "face_keys.inc"
+#ifdef FFT_CHAPTER
+#include "equipment_ui.inc"
+u16 mod_entry(u8 op,u8 a)
+{
+    if(op==4)return face_keys(a);
+    if(op==2)return equipment_input();
+    if(op==1)detail_shown();else equipment_draw();
+    return 0;
+}
+#else
+u16 mod_entry(u8 op,u8 a){(void)op;return face_keys(a);}
 #endif
 #endif
 
@@ -9744,9 +9724,12 @@ u16 mod_entry(u8 op,u8 a)
 #include "reaction_live.h"
 #include "traps.inc"
 #include "mime_runtime.inc"
+#include "loot_bar.inc"
 u16 mod_entry(u8 op,u8 a)
 {
  u8 i;
+ if(op==7){found_draw();return 0;}
+ if(op==8){loot_draw(a);return 0;}
  if(op==9)return mime_next();
  if(op==0){nature_hit_commit();W->nature_pending&=(u16)~3;return 0;}
  if(op==1){monster_refresh();return 0;}

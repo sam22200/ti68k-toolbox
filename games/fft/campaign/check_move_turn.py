@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""The Move camera's turn costs no more than an [F1] quarter turn (3DS 6e0c6cf3, the user's
-"Oui, dans la gate", 2026-12-20). The shipped packages on ti3ds-pc (datasheet cycles), at
-Orbonne on Ramza's first turn menu, three runs from the same state:
+"""On the player's turn only [F1] / [F5] turn the view (the user, 2027-01-01), and a half turn
+costs no more than an [F1] quarter turn (3DS 6e0c6cf3, the user's "Oui, dans la gate",
+2026-12-20). The shipped packages on ti3ds-pc (datasheet cycles), at Orbonne on Ramza's first
+turn menu, three runs from the same state:
 
   F1    an [F1] quarter turn, the reference;
-  MOVE  Move opened: the Move camera turns the view itself (Orbonne: a quarter turn);
-  HALF  a half turn started exactly as ai_camera.inc move_step starts one (st.turn 2,
-        turn_t 0xFF): ONE animated pass, where the old Move camera played two quarter turns.
+  MOVE  Move opened: the view stays;
+  HALF  a half turn (st.turn 2, as a dialogue's, mapcold.inc): ONE animated pass.
 
 A turn's cost is the sum of its animation frames' cycles (frames that end with st.turn set
-and turn_t not move_step's 0xFF: the frame that opens Move and the first frame after the turn
-are the same with or without a turn). Fails when MOVE or HALF costs more than 10 % above F1
+and turn_t not 0xFF). Fails when MOVE turns, or HALF costs more than 10 % above F1
 (TOLERANCE), takes more animation frames than F1, or does not end in the view it should.
 
     check_move_turn.py CORE.89g CHAPTER.89g [--keep DIR]     (make move-turn-check, ~1 min)
@@ -100,11 +99,11 @@ def main():
     f1 = sum(res['F1'][2])
     if not res['F1'][2]:
         fails.append('[F1] did not turn')
-    if res['MOVE'][0] == res['MOVE'][1]:
-        fails.append("MOVE: Orbonne's first Move did not turn the view")
+    if res['MOVE'][0] != res['MOVE'][1] or res['MOVE'][2]:
+        fails.append('MOVE: the view turned by itself on the player\'s turn')
     if res['HALF'][1] != (res['HALF'][0] + 2) & 3:
         fails.append('HALF: not a half turn')
-    for c in ('MOVE', 'HALF'):
+    for c in ('HALF',):
         anim = res[c][2]
         if len(anim) > len(res['F1'][2]):
             fails.append(f'{c}: {len(anim)} animation frames, [F1] {len(res["F1"][2])}')
@@ -112,7 +111,7 @@ def main():
             fails.append(f'{c}: {sum(anim) / 1e6:.2f} M, over [F1] {f1 / 1e6:.2f} M + {round((TOLERANCE - 1) * 100)} %')
     for f in fails:
         print('FAIL', f)
-    print('move-turn: the Move camera\'s turns cost no more than an [F1] quarter turn' if not fails
+    print('move-turn: Move keeps the view, a half turn costs no more than an [F1] quarter turn' if not fails
           else f'move-turn: {len(fails)} failure(s)')
     return 1 if fails else 0
 

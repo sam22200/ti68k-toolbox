@@ -78,7 +78,7 @@ DRAW_ALLOC = 'malloc(size + (k == SURF_DOOR_PICK ? 0 : SURF_DOOR_KEEP))'
 FLOOR = 128          # the largest free block a battle may reach: below, the next allocation
                      # (a band slot, an effect's bank) has nothing to take
 DROP = 512           # bytes a map may lose against its baseline before it is a regression
-KEYS = ('SHIFT', 'ENTER', 'ALPHA', 'ENTER')   # skip a scene; place, confirm and start a
+KEYS = ('SHIFT', 'UP', 'ENTER', 'ALPHA', 'ENTER')   # skip a scene (Yes); place, confirm and start a
                      # deployment; advance a battle's results -- one cycle fits every step
 
 
@@ -117,7 +117,7 @@ HAND = {(GARILAND, MANDALIA): (('LEFT', 24), ('UP', 6)), (MANDALIA, IGROS): (('U
         (IGROS, SWEEGY): (('RIGHT', 58), ('DOWN', 20)), (MANDALIA, SWEEGY): (('RIGHT', 50), ('UP', 2)),
         (SWEEGY, DORTER): (('RIGHT', 20), ('DOWN', 13)), (DORTER, ZEKLAUS): (('RIGHT', 3), ('UP', 19)),
         (ZEKLAUS, IGROS): (('LEFT', 97), ('UP', 22)), (IGROS, FORT): (('RIGHT', 12), ('DOWN', 46)),
-        (FORT, IGROS): (('LEFT', 12), ('UP', 46)), (IGROS, FOVOHAM): (('UP', 29), ('RIGHT', 36)),   # (up first: Lenalia Plateau catches the hand)
+        (FORT, IGROS): (('LEFT', 12), ('UP', 56)), (IGROS, FOVOHAM): (('UP', 29), ('RIGHT', 36)),   # (up first: Lenalia Plateau catches the hand)
         # stopped on the way by a random battle
         (SWEEGY, IGROS): (('UP', 32), ('LEFT', 54)), (MANDALIA, FORT): (('RIGHT', 4), ('DOWN', 22)), (MANDALIA, LENALIA): (('UP', 20), ('RIGHT', 36)),
         (LENALIA, FOVOHAM): (('UP', 24), ('LEFT', 4)), (FOVOHAM, ZEAKDEN): (('LEFT', 26), ('DOWN', 14)),
@@ -152,6 +152,7 @@ def travel(emu, band):
             if flags(live) & flag if flag else live[LOC] == place:
                 break
             emu.frames(400)                             # the results' fade, Now Loading, the map
+            emu.keys('SHIFT', gap=30)                   # (the roads it unveils, all at once)
             for key, n in HAND[live[LOC], place]:
                 emu.post(f'/hold?key={key}&down=1'); emu.frames(n); emu.post(f'/hold?key={key}&down=0'); emu.frames(4)
             emu.frames(60); emu.keys('ENTER', gap=30); emu.frames(900)
@@ -199,7 +200,13 @@ def walk(installed, expected, cache, key, seed=False):
                 away = expected[len(out)][0] in TRAVEL
             if ended and away and emu.state is None and travel(emu, expected[len(out)][0]):
                 away = False; continue
-            emu.keys(KEYS[i % len(KEYS)], gap=30)
+            if emu.state is None or not emu.read('open_stage'):
+                emu.keys(KEYS[i % len(KEYS)], gap=30); continue
+            emu.keys(KEYS[i % len(KEYS)], gap=2)          # a dialogue: its battle may follow at once (no fade between)
+            for _ in range(14):
+                if emu.find_state() is None or not emu.read('open_stage'):
+                    break
+                emu.frames(2)
         out_events = [e['text'] for e in emu.events()]
         last = emu.heap()
     finally:
