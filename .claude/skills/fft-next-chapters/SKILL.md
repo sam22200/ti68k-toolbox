@@ -81,6 +81,8 @@ A named person speaks with a portrait: the census's `speaker_portraits` gives th
 - Drain Touch (0x12a, Gust and Revnant, Chapter II): its look and its flight are chosen and in the engine
   (`flight` 84, arguments in `EFFECT_CHOICES.md`); missing: the rule, formula 0x4d (steal HP), then its row
   in `effects.json`. 0x112 Mutilate has the same formula.
+- The dragons' Ice, Fire and Thunder Bracelet (0x151 to 0x153, Chapters III and IV) play Black Ink's bank
+  (chosen by the user, values in `EFFECT_CHOICES.md`); missing: the rule, formula 0x4e. No enemy has Fire Bracelet.
 - No casting lights on a monster that casts.
 
 ## Decided by the user

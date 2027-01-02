@@ -123,8 +123,7 @@ packs or more, IV-A (the tightest) among them. Otherwise: in the packs that meet
 | Small Bomb (E327), shipped | the Grenade's and the Explosive's Small Bomb; proposed: Shine Lover | all | core |
 | Self Destruct (E328), shipped | proposed: Shake Off, Spark, Flame Attack | all | core |
 | Feather Bomb (E359), shipped | | all | core |
-| Fire Bracelet (E389) | Ice, Thunder, Triple Bracelet, Blow Fire, Bad Bracelet | all | core |
-| Black Ink (E337) | | I to IV-A | core |
+| Black Ink (E337), shipped | the dragons' breath: Ice, Fire, Thunder Bracelet (the user, 2027-01-02), wired with their rule (formula 0x4e, Chapter III); proposed: Triple Bracelet, Blow Fire, Bad Bracelet | all | core |
 | Odd Soundwave (E338) | Mind Blast | I to IV-A | core |
 | Choco Meteor (E318), shipped | | II (Zirekile, Bariaus Hill), III (Grog Hill too), IV-A (23 units), IV-B: the red chocobo | core |
 | Leaf Dance (E366) | Protect, Clam, Magic Spirit, Spirit of Life | III, IV-A | III, IV-A |
@@ -138,8 +137,8 @@ techniques covered instead of thirty.
 and 2 as first written gave the monsters 23). A recruited monster is rare and does not count, in the
 census or in any choice. The fifteen: Choco Attack, Choco Ball, Choco Meteor, Tackle, Goblin Punch,
 Scratch Up, Tentacle, Thunder Soul, Drain Touch, Small Bomb, Self Destruct, Look of Fright, Feather Bomb
-(the user's), Black Ink, Fire Bracelet. Tackle and Look of Fright play Goblin Punch's bank (the user,
-2027-01-02), so two of the fifteen places are free. Left out unless room is found at the end: Poison Nail (plays
+(the user's), Black Ink, Fire Bracelet. Tackle and Look of Fright play Goblin Punch's bank and the
+Bracelets Black Ink's (the user, 2027-01-02), so three of the fifteen places are free. Left out unless room is found at the end: Poison Nail (plays
 Scratch Up), Odd Soundwave, Leaf Dance, and the optional row.
 
 **What a recruited monster does**: one brought into a pack without its bank plays its gesture and
