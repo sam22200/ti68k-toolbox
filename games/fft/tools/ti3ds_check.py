@@ -242,8 +242,15 @@ def scenario_auto(battle, seconds, out, force=None, draw=0):
         if force and 'error' not in out and 'frozen' not in out:
             # won and left with the layer in: its exit gives every block back (Dorter's layer had a
             # part in the pose cache, freed before it: an Address Error past the rewards, 2026-12-27)
-            if not end:
+            for _ in range(120):                             # (the opening's cues first: a battle is won
+                if end or emu.read('open_stage') < 16:       # after them, and their drawing puts `end`
+                    break                                    # back: mapbeats.inc map_unit)
+                emu.keys('ENTER', gap=60)
+            for _ in range(10):
+                if emu.read('end'):
+                    break
                 emu.post(f'/mem?addr={emu.addr("end")}', bytes([1]))
+                emu.frames(2)
             for i in range(60):
                 emu.keys(('ENTER', 'ENTER', 'ESC', 'ENTER')[i % 4], gap=60)
                 emu.state = None

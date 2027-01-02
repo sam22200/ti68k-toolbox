@@ -51,6 +51,19 @@ Chapter I asks nothing: its joins are silent.
   decide where the page runs before writing it.
 - Silent guests: `campaign/GUESTS.md`.
 
+## Chance: what a new campaign draws
+
+The user, 2027-01-01: the same Chemist and the same Squire ten campaigns in a row. Our first party was one draw of the
+original's, frozen. The source makes it again for each campaign, at the Academy (event 008).
+
+- `campaign/first_party.h` draws it: names, Brave, Faith, sign, raw stats, JP, learned abilities, equipment. **Fixed, as the
+  source**: four Squires and two Chemists, three men and three women, their levels' range. Only a new campaign draws.
+- **Never seed a draw with `rt_ticks()`**: a program's own clock starts at 0 at each launch, so it gives nearly the
+  same value every time. `campaign/luck.h` `luck_clock()` reads the calculator's running clock. It serves the first
+  party, the map's encounters, the Soldier Office's recruits and every battle's rolls.
+- A check that needs the same draw each time sends the archived variable `fftseed`; on the PC the clock is 0.
+- `campaign/check_first_party.c` (in `deploy-test`): thousands of campaigns, each rule held, all names met.
+
 ## Not checked
 
 Nothing of this is in the game yet for Chapter 2. The texts of the questions (one line a job, eight variants:

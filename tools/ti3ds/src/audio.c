@@ -12,7 +12,7 @@ static struct { char magic[4]; uint8_t map[128][4], type[256], swing[32], hit[32
 static AuEvent ev[EV_N];
 static volatile uint32_t ev_n;                       /* one producer: the emulation thread */
 uint32_t au_now;
-int au_ambient, au_won;
+int au_ambient;
 
 void au_put(int kind, int id, int arg)
 {
@@ -162,12 +162,12 @@ static const int8_t depth[19] = { 0, 2, 9, 1, 9, 2, 5, 9, 2, 3, 9, 9, 2, 2, 2, 5
 enum { M_WALK = 2, M_MENU = 3, M_FACE = 4, M_STATUS = 5, M_ACT = 7, M_PICK = 10, M_END = 11, M_CLOCK = 17 };
 enum { S_GIL_ROLL = 4, S_TURN_L = 0x0B, S_TURN_R = 0x0C, S_TURN_END = 0x0D,
        S_UNARMED = 0x18, S_LAND_WATER = 0x23, S_JUMP = 0x27, S_LAND = 0x29, S_CHARGE = 0x1F, S_SUMMON = 0x21, S_WOMAN = 0x45, S_MONSTER = 0x46,
-       S_STATUS = 0x71, S_CRITICAL = 0x72, S_BITE = 0x92, S_MAN = 0x9A };
-enum { T_VICTORY = 43, T_LEVEL = 45, T_DEFEAT = 50, ACT_WIND = 5, ACT_HIT = 16, ACT_CHEER = 45, MONSTER = 0x5E,
+       S_STATUS = 0x71, S_CRITICAL = 0x72, S_DOOR = 0x4C, S_BITE = 0x92, S_MAN = 0x9A };
+enum { COME_IN = 253 /* mapcold.inc */, T_VICTORY = 43, T_LEVEL = 45, T_DEFEAT = 50, ACT_WIND = 5, ACT_HIT = 16, ACT_CHEER = 45, MONSTER = 0x5E,
        CHARGE_SPELL = 1, CHARGE_SUMMON = 2 /* fft.h */, BOW_CHARGE = 0x196, BOW_CHARGE_END = 0x19D, GIL_TIME = 60, RAIN = 2, THUNDER = 3, THUNDER_FAR = 0xE };
 
 static struct {
-    int on, seen, tick, mode, cx, cz, menu, sub, skill, page, deny, act_t, atk, tgt, abil, again, rain, charge, turn, turner, path_i, air, reveal, ai, face, reward, loaded;
+    int on, seen, tick, mode, cx, cz, menu, sub, skill, page, deny, act_t, atk, tgt, abil, again, rain, charge, turn, turner, path_i, air, reveal, ai, face, reward, quit, loaded;
     unsigned hp[L_UNITS];
     uint32_t gil;
 } o;
@@ -196,13 +196,13 @@ static void music(void)
     else play(end == 2 ? T_DEFEAT : 0, end == 2 ? 90 : 60);
 }
 
-static void result(void)                             /* the spoils' pages: the original's gil rolls in, then a page */
+static void result(void)                             /* the spoils' pages: the bonus rolls in with its ticking, the original's second page alone */
 {
     int p = B(reward_page);
     if (p == o.reward) return;
     if (o.gil) put(AU_OFF, S_GIL_ROLL);
     o.gil = 0;
-    if (p == 1 || p == 2) { put(AU_SFX, S_GIL_ROLL); o.gil = au_now; } else put(AU_SFX, S_CONFIRM);
+    if (p == 1) { put(AU_SFX, S_GIL_ROLL); o.gil = au_now; } else put(AU_SFX, S_CONFIRM);
 }
 
 static void menus(int mode)
@@ -326,7 +326,7 @@ void audio_frame(uint64_t frame)
     au_now = (uint32_t)frame;
     m = emu_ram();
     if (!tab.magic[0] && !au_journal) return;
-    if (reloaded) { journal_reset(); st_slot = 0; memset(&o, 0, sizeof o); au_won = 0; screens_leave(); story_reset(1); }
+    if (reloaded) { journal_reset(); st_slot = 0; memset(&o, 0, sizeof o); screens_leave(); story_reset(1); }
     if (!find_state()) {
         if (o.turner) put(AU_OFF, o.turner);
         if (o.charge) put(AU_OFF, o.charge);
@@ -360,6 +360,7 @@ void audio_frame(uint64_t frame)
             /* the player's or the game's, as battle_camera_request_rotation */
             if (B(turn) && stage() == 1) put(AU_SFX, o.turner = B(turn) == 1 ? S_TURN_L : S_TURN_R);
         }
+        if ((B(quit) == COME_IN) != (o.quit == COME_IN)) put(AU_SFX, S_DOOR);      /* Orbonne's door opens, closes behind them */
         if (o.gil && au_now - o.gil >= GIL_TIME) { put(AU_OFF, S_GIL_ROLL); o.gil = 0; }
         if (stage() != 1 && !B(open_fade) && (int)H(open_reveal) > o.reveal) put(AU_SFX, S_LETTER);  /* its pages turn in silence */
     }
@@ -370,8 +371,6 @@ void audio_frame(uint64_t frame)
     journal_battle(st, mod, desc);
     o.on = 1; o.tick = B(tick); o.mode = mode; o.act_t = t; o.atk = B(atk); o.tgt = B(tgt); o.abil = (int)H(abil); o.cx = B(cx); o.cz = B(cz); o.menu = B(menu); o.sub = B(sub); o.skill = B(skill);
     o.page = B(page); o.deny = B(deny); o.turn = B(turn); o.path_i = B(path_i);
-    o.reveal = (int)H(open_reveal); o.ai = B(ai); o.reward = B(reward_page); o.face = B(act) < L_UNITS ? UB(B(act), face) : 0;
-    if (B(end) == 1 && !(get(desc + L_CD_PARTY + 1, 1) & 8)) au_won = 1;   /* a story battle: */
-                                                                         /* the world map draws the way it opened (audio_screens.c) */
+    o.reveal = (int)H(open_reveal); o.ai = B(ai); o.reward = B(reward_page); o.quit = B(quit); o.face = B(act) < L_UNITS ? UB(B(act), face) : 0;
     for (i = 0; i < L_UNITS; i++) o.hp[i] = UH(i, hp);
 }

@@ -58,22 +58,14 @@ static u8 jm_unlocked(const SaveUnit *u, u8 c, u8 *what)
     }
     return 1;
 }
-// Source world_job_build_unit_list(mode2): reveal jobs unlocked by any party member (the n
-// records of `party`), hide those this unit's sex cannot take and the undiscovered ones.
-static u8 jm_visible(const SaveUnit *u, u8 c, const SaveUnit *party, u8 n)
-{
-    u8 i, only = JM_JOB(c)[JM_ONLY];
-    if (u->type == 3) return 0;
-    if (only && only != (u->type == 1 ? 2 : 1)) return 0;
-    if (c == jm_career(u) || jm_unlocked(u, c, RT_NULL)) return 1;
-    for (i = 0; i < n; i++) if (jm_unlocked(&party[i], c, RT_NULL)) return 1;
-    return 0;
-}
-// The job table's row-th career (JM_CAREERS: none), and how many rows it has.
-static u8 jm_job_entry(const SaveUnit *u, u8 row, const SaveUnit *party, u8 n)
+// The job table's row-th career (JM_CAREERS: none): Learn's list, in management and in the battle,
+// has the jobs this unit unlocked itself (source world_menu_run_learn_job_list, mode 0;
+// bunit_job_build_unit_job_list in battle), never those another member did.
+static u8 jm_job_entry(const SaveUnit *u, u8 row)
 {
     u8 c;
-    for (c = 0; c < JM_CAREERS; c++) if (jm_visible(u, c, party, n) && !row--) return c;
+    if (u->type != 3)
+        for (c = 0; c < JM_CAREERS; c++) if ((c == jm_career(u) || jm_unlocked(u, c, RT_NULL)) && !row--) return c;
     return JM_CAREERS;
 }
 // Every ability of the career's list learned.

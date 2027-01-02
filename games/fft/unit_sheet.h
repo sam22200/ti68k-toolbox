@@ -15,9 +15,10 @@ enum { US_LV, US_HP, US_MP,                        /* column 1, under the name a
        US_PA, US_MA, US_AT, US_BRAVE, US_FAITH,    /* column 2: what decides its damage */
        US_MOVE, US_JUMP, US_SPEED, US_JLV, US_CT,  /* column 3: how far it reaches, and when */
        US_CEV, US_SEV, US_AEV, US_WEV, US_MEV,     /* column 4: what it dodges with */
+       US_XP,                                      /* beside the level */
        US_N };
 #define US_ALL ((1UL << US_N) - 1)
-// The cells an equipment change can move. Lv, Job Lv, Brave, Faith, CT and the class evade
+// The cells an equipment change can move. Lv, Exp, Job Lv, Brave, Faith, CT and the class evade
 // (the job's own byte) never do.
 #define US_LIVE 0x3C73EUL    /* HP MP PA MA AT Move Jump Speed S-EV A-EV W-EV M-EV */
 typedef struct UnitSheet {

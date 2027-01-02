@@ -131,7 +131,10 @@ static void trials(void)
     CHECK(b.world.egg[0],0x32);CHECK(b.world.egg[2],0x54);CHECK(b.world.egg[3],0);
     CHECK(world_egg_color(&b.world,0),2);CHECK(world_egg_color(&b.world,2),3);CHECK(save_raw_current(&b,2),1);
     CHECK(save_world_valid(&b),1);
-    b.guest_reserved=1;persist(&b);CHECK(save_load(&a),0);CHECK(a.n,0);
+    b.guest_reserved=2;persist(&b);CHECK(save_load(&a),0);CHECK(a.n,0);
+    // Whatever the Settings wrote, the save loads again.
+    b.guest_reserved=SAVE_RES_FACE_HAND;persist(&b);CHECK(save_load(&a),1);CHECK(a.n,3);b.guest_reserved=0;
+    for(i=1;i;i=(u8)(i<<1)){b.prefs=i;persist(&b);CHECK(save_load(&a),1);CHECK(a.prefs,i);}b.prefs=0;
     // Parser boundaries are shared with shipping validation.
     memset(raw_bank,0,sizeof raw_bank);memcpy(raw_bank,"FGP1",4);raw_bank[5]=12;raw_bank[7]=1;
     raw_bank[8]='g';raw_bank[11]=4;CHECK(guest_bank_valid(raw_bank,12),1);

@@ -834,6 +834,7 @@ def seed(m):
                       **dict(legacy, author='disc')),
         'indoor': dict(value=__import__('effects').indoor_guess(meta['name']),
                        note='guessed from its name (effects.INDOOR)', **art),
+        'water_pattern': dict(value=None, note='what fx_water carried (effects.pattern_of)', **art),
         'fx_water': dict(value=[], note='no effect: the Eau menu (studio/effects.py)', **art),
         'fx_weather': dict(value=forced_fx(m), note='the forced weather\'s own coded effect (FORCED_FX)'
                            if forced_fx(m) else 'no effect: the Météo menu (studio/effects.py)',
@@ -919,6 +920,9 @@ def decision(m, key):
         v = [x for x in v if (x['id'] if isinstance(x, dict) else x) in effects.BY_ID[key]]
     if key == 'fx_base' and scales(m):
         return True
+    if key == 'water_pattern' and v is None:
+        import effects
+        return effects.pattern_of(decision(m, 'fx_water'))
     return v
 
 
@@ -1202,6 +1206,8 @@ DECISIONS = {
     'weather': WEATHERS,           # the original's forced weather; its effect is fx_weather's default (FORCED_FX)
     'night': (False, True),
     'indoor': (False, True),       # effects.py: an indoor map has no sky (clouds, rain, birds...)
+    'water_pattern': (None, 'none', 'mirror', 'mirror-light', 'mirror-dark', 'pebbles', 'depth', 'depth-pebbles'),
+                                   # baked into the views (effects.PATTERNS); None: fx_water's own
     'fx_water': None,              # effects.py: the Eau menu, effect ids
     'fx_weather': None,            # effects.py: the Météo menu, {id, zone | tiles}
     'fx_base': (False, True),      # the Eau menu's 'base' (tds.BASE_FX): False ships the map without
@@ -1253,6 +1259,15 @@ def decide(m, key, value, author='user', state=None, note='', _history=True, ans
     answers, for the decision ledger ({act, offered, chosen_name}: a duel, an effect set).
     confidence: a proposal's high / medium / low, which batch approval reads (packprep.py)."""
     value = _valid(m, key, value)
+    other = None                       # the baked pattern and the effects over it go together
+    if author == 'user' and state in (None, 'approved') and key in ('fx_water', 'water_pattern') and value is not None:
+        import effects
+        old, own = decision(m, 'fx_water') or [], decision(m, 'water_pattern')
+        water, pattern = effects.paired(key, value, old, own)
+        if key == 'fx_water':
+            value, other = water, ('water_pattern', pattern) if pattern != own else None
+        else:
+            other = ('fx_water', water) if water != old else None
     with _lock:
         rec = record(m)
         cur = rec['decisions'].get(key, {})
@@ -1272,6 +1287,8 @@ def decide(m, key, value, author='user', state=None, note='', _history=True, ans
     if author == 'user' and _history:
         import ledger as lg
         lg.safe(lg.map_decided, m, key, value, prev, rec, **(ledger or {}))
+    if other:
+        decide(m, other[0], other[1], author, note='va avec %s' % key, _history=_history)
     return record(m)['decisions'][key]
 
 

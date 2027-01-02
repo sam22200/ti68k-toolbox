@@ -148,7 +148,7 @@ void game_scenario(u16 door)
     u8 i,x=0,z=0,ne=0,kind=door>=800?door-800:0;u16 c,best=65535;
     area_original_scenario(61);ar.phase=AR_RANGE;ar.baseline=0;
     st.act=U_RAMZA;st.ai=st.auto_units=st.ai_all=st.banner=0;
-    st.moved=st.acted=0;st.mode=M_BROWSE;st.turn=0;st.want=st.prot=255;
+    st.moved=st.acted=0;st.mode=M_BROWSE;st.turn=0;st.want=255;
     ar.ally=255;
     for(i=0;i<NUNIT;i++)if(i!=st.act){
         if(st.unit[i].team==TEAM_ENEMY&&ne<2)ar.enemy[ne++]=i;

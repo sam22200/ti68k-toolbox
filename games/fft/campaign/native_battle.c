@@ -20,4 +20,11 @@
 #define FFT_CAMPAIGN_FLOW
 #define FFT_PRODUCTION_CORE   // test/tool-only engine entries are left out (resident budget)
 #include "battle.c"
-void _main(void) { battle_runtime_main(); push_shortint(battle_state?st.open_handoff:0); }
+void _main(void)
+{
+    u8 handoff;
+    battle_runtime_main();
+    handoff = battle_state ? st.open_handoff : 0;
+    final_release();                   // the buffers, the modules, the State: no atexit (nothing here calls exit)
+    push_shortint(handoff);
+}

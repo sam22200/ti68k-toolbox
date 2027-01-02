@@ -48,7 +48,8 @@ A picture is the last check, never the source.
 
 - **The look follows [fft-visual-design](../fft-visual-design/SKILL.md)**: edges on every view, the main objects outlined, both
   mandatory; the secondary ones are proposed. Read it before drawing a scene.
-- **Every change of shot or scene is a full fade to black in greys** (same skill, "Transitions"), never the dotted one.
+- **A fade is full black in greys** (same skill, "Transitions"), never the dotted one, and **only where the original
+  fades** (the user, 2027-01-01: « Ne pas rajouter des fondus quand il y en a pas »): an event has one, at its end.
   One exception (the user, 2026-12-28): **between two views of a battle map, the short low-poly turn**, drawn live by the
   battle's own code, one angle a quarter turn (scenes only: a battle's rotation keeps its three): [scene-to-game.md](references/scene-to-game.md) "A scene that turns".
 - **A scene on a battle map turns and scrolls, for free** (2026-12-28): its four views are in the package, no picture to
@@ -56,6 +57,8 @@ A picture is the last check, never the source.
   the PS1's order (`cast.json` `yaw`: view = (1 - (yaw - 512) / 1024) mod 4), and scrolls between its groups of people.
   The camera rests during a conversation; it moves between lines. List the shots (view, from, to) before anything else.
 - **One view for a scene on its own map**, the PS1's: the one held the longest. 001 keeps view 1.
+- **Who does not move stands on both feet** (the user, 2027-01-01), never on a step of the walk: `scene_stage.standing` does it
+  from the record. Nameless speakers have their portrait and a number (skill `fft-battle-dialogues`).
 - **Fixed shots**: « il faut que ce soit fixe ». The window does not move around a dialogue; a box
   hiding someone at the top is an acceptable price, a small move is not. Chapter I went from 525
   moves to 10.
@@ -175,9 +178,39 @@ scene, and the row before and after it**: the scenes between two battles are the
   Some start from a line of the place's own menu. The others follow the one before at once.
 - On the TI: a `from_map` step in `campaign/packages/chapter-NN.json` and a row in `tools/world_assets.py` `STORY`
   (a place can have several, in the story's order). `worldmap.c` starts a waiting scene on leaving, a battle on
-  arriving or ENTER; its point pulses on the map until its flag is set.
+  arriving or ENTER; its point pulses from the moment it is unveiled until its flag is set.
 - A scene or battle that enters a package: update the `TI` table of `tools/story_triggers.py`, run it, commit
   the table. Those marked **waiting** are the next ones owed.
+
+### What the world map unveils: the disc's roads, in its order
+
+The user, 2027-01-01: after Gariland the original draws the road to Mandalia, then the road to Igros; we showed the first only.
+Each step of the story has its list in the map's own scripts (`DRAW_PATH` 0x20, `DRAW_LOCATION` 0x22, guarded by the
+story counter): [references/story-triggers.md](references/story-triggers.md) prints it per chapter, "The map unveils".
+
+- The first time the map is seen after that step, each road is drawn from its start to its end, its place appears,
+  then the next road; the view follows, and comes back to the party. ENTER shows it all at once.
+- **A place shows as soon as the disc says so, often well before its story waits there** (Zeakden, from Igros).
+  Its `STORY` row in `tools/world_assets.py` says only when the story waits; `reveals()` reads the rest from the disc.
+- **Every place unveiled stays red until its own story is over**, all of them at once (Mandalia and Igros together
+  after Gariland; Lenalia, Fovoham and Zeakden too): script variable 0x267 + place, 0 until its first event is done
+  (`wldcore_map_color_and_draw_dots`), then blue for a town, green for a field. On the TI red = the ball whose inside
+  goes through the greys (`worldmap.c` `place_kind`). The original never turns a town red again for a later visit
+  in Chapter I (Igros after Zeklaus); ours pulses there too, since the story waits.
+- **A road not in the list is closed**, even between two places on the map: Igros to Zeakden has its own road, which
+  would jump over Lenalia and Fovoham. It opens with Chapter II.
+- A new chapter: add its steps to `REVEAL_FLAG` (story counter -> our flag + 1). `map-test` plays every step.
+
+## White names over a dark picture
+
+The user, 2027-01-01, on the father's death: « The end of the 50 Year War / The Beoulve Residence. » was missing.
+It is `SHOW_MAP_TITLE` (op 0x91): the map's name as a picture, `EVENT/MAPTITLE.BIN`, entry map - 1, after the narration
+and before the picture lights up. **Eight events only in the whole game**: 008 and 00E in Chapter I, then 09A, 0C9,
+0CB, 0FF, 12C, 14B. The chapter's own name before it at the Academy is `SHOW_GRAPHIC 1` (op 0x7D).
+
+- On the TI: the stage record's `narration` (how many beats are said over the dark picture) and a row in `PLACES`
+  (`tools/scenes.py`), its words in `tools/shared_font_assets.py` `TEXTS`.
+- `tools/story_faithful.py` fails when a scene in the game has the op and no row.
 
 ## Face to face: propose, never decide
 
@@ -208,6 +241,9 @@ would visit in turn, take `"split": true` in `encounters.json`; the camera never
 - An actor id reused by another sheet is another person.
 - The stage opens when the PS1's picture lights up, or people pop in in the dark.
 - The film jumps to the scenario with Ramza alone: a guest's line can be missing.
+- A walker between two tiles takes the depth of the nearer one (`scene_stage.walking`): the far one's hid the
+  lady-in-waiting behind the pews (001, 2027-01-01). A step followed by a PLAY puts its people down first
+  (`campaign/scene.c` `next_step`), else one picture shows half of them.
 - Do not flip the view in record 001 by hand: the shipped opening is built from it.
 
 ## State (2027-01-01)

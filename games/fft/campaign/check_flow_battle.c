@@ -127,7 +127,7 @@ static void sky_opening(u16 door,u8 falls)
     u8 pass;s16 land=0;
     for(pass=0;pass<2;pass++) {
         u16 k,i,ink=0;s16 last=-RT_H,at[6];u8 on;
-        game_scenario(door);rt_prev=rt_keys=0;map_start(0);game_render();
+        game_scenario(door);rt_prev=rt_keys=0;st.open_stage=0;map_start(0);game_render();   // (0: from nothing, not on from its own line)
         CHECK(SKY_SEQ(map_first(0))==falls&&(st.quit==SKY_FALL)==falls);
         if(!falls)return;
         for(i=0;i<RT_H*RT_PBYTES;i++)ink|=((u8 *)rt_light)[i]|((u8 *)rt_dark)[i];
@@ -158,14 +158,14 @@ static void windmill_lines(u8 split)              // the lines under way, to the
     u8 i,q,stage=st.open_stage,face[UNIT_CAPACITY],cue=map_seq(stage)[2]&MS_CUE,beat=255,on=0,shown[4]={0,0,0,0};
     for(i=0;i<NUNIT;i++){face[i]=st.unit[i].face;if(who>>i&1)for(q=0;q<4;q++)shown[q]+=seen_by(i,q);}
     for(k=0;k<4000&&st.open_stage==stage&&!(n&&st.open_fade);k++) {
-        // each line stays 30 frames before its key, for a glide to show
-        rt_prev=rt_keys;rt_keys=k-at>28&&k%30>28?K_ENTER:0;CHECK(game_update());game_render();
+        // each line stays 40 frames before its key: the longest glide of the map takes 28
+        rt_prev=rt_keys;rt_keys=k-at>38&&k%40>38?K_ENTER:0;CHECK(game_update());game_render();
         if(st.open_stage!=stage||st.open_fade||st.open_beat==CUE_NEW||st.turn||W->f2f_on&F2F_DUE)continue;
         if(st.open_beat!=beat) {
             beat=st.open_beat;n++;at=k;
             for(q=0;q<4;q++)CHECK(shown[q]<=shown[st.rot]);     // no other view shows more of the speakers
         }
-        if(k-at==27) {
+        if(k-at==37) {
             memcpy(to,W->f2f,sizeof to);cx=st.camx;cy=st.camy;on=W->f2f_on;CHECK(split>1||on==split);
             for(i=0;!(who>>i&1);i++);for(q=(u8)(i+1);q<NUNIT&&!(who>>q&1);q++);
             if(q<NUNIT&&!(who>>(q+1))) {         // two speakers: split when they are not on the screen together, only then
@@ -174,7 +174,7 @@ static void windmill_lines(u8 split)              // the lines under way, to the
                 CHECK(on||(a.x>=cx&&b.x>=cx&&a.x<=cx+RT_W&&b.x<=cx+RT_W&&a.y>=cy&&b.y>=cy&&a.y<=cy+RT_H&&b.y<=cy+RT_H));
             }
         }
-        else if(k-at>27)CHECK(W->f2f_on==on&&(on?!memcmp(to,W->f2f,sizeof to):cx==st.camx&&cy==st.camy));
+        else if(k-at>37)CHECK(W->f2f_on==on&&(on?!memcmp(to,W->f2f,sizeof to):cx==st.camx&&cy==st.camy));
     }
     CHECK(k<4000&&n>1);rt_prev=rt_keys=0;
     if(cue)for(i=0;i<NUNIT;i++)CHECK(st.unit[i].face==face[i]);
@@ -223,14 +223,14 @@ static void windmill(u8 blow)
     CHECK(W->goal);w->hp=(s16)(w->max_hp*3/10);CHECK(battle_outcome()==END_NONE);
     w->hp=(s16)(w->max_hp/4);CHECK(battle_outcome()==END_VICTORY);
     if(blow){w->hp=0;w->dc=3;CHECK(battle_outcome()==END_VICTORY);}     // (a strong party: one blow)
-    // his word after it (event 4B): he stands there, the other enemies gone
+    // his word after it (event 4B): he is there, the other enemies too until they all leave
     {
         u16 k;
         end_battle(END_VICTORY);
         for(k=0;k<300&&!(st.open_stage&&map_seq(st.open_stage)&&map_seq(st.open_stage)[2]&MS_AFTER&&!st.open_fade);k++) {
             rt_prev=rt_keys;rt_keys=0;CHECK(game_update());game_render();
         }
-        CHECK(k<300&&!(st.scene_hide&2)&&st.scene_hide&4&&w->hp);
+        CHECK(k<300&&!(st.scene_hide&6)&&w->hp);
         windmill_lines(2);
     }
 }
@@ -290,8 +290,9 @@ static void trials(void)
 #ifndef FLOW_GARILAND_ONLY
     {
         u32 before;u8 j;
+        st.end=END_VICTORY;              // (everyone stopped, a monster too: fft.c unit_frame)
         for(j=0;j<16;j++){W->actor_budget=255;W->ac_now++;game_render();}
-        before=upper_screen();
+        st.end=0;before=upper_screen();
         end_battle(END_VICTORY); // the kill's actual first render, before any update
         W->actor_budget=255;game_render();
         CHECK(upper_screen()==before); // no darkening/congratulations before dialogue
@@ -303,10 +304,14 @@ static void trials(void)
     PRECHECK(st.reward_base==500&&st.reward_bonus==2000&&st.reward_n==3);
     rt_prev=rt_keys=0;PRECHECK(game_update());
     SHOT("gariland-after-dialogue");
-    PRECHECK(st.scene_hide==0x3e&&st.unit[7].hp==0&&st.unit[7].dc==2);
+    // The field as the fight left it: the enemies go before Ramza's line, not at once (event 00C).
+    PRECHECK(!st.scene_hide&&st.unit[7].hp==0&&st.unit[7].dc==2);
     PRECHECK(W->dialog_face!=255);
     // Complete the actual post-scene fade/handoff rather than bypassing it.
-    rt_prev=0;rt_keys=K_B;PRECHECK(game_update());
+    // [SHIFT] asks first, No under the glove; Yes leaves.
+    rt_prev=0;rt_keys=K_B;PRECHECK(game_update()&&st.quit==1&&!st.story_done);
+    rt_prev=0;rt_keys=K_UP;PRECHECK(game_update()&&st.quit==2);
+    rt_prev=0;rt_keys=K_ENTER;PRECHECK(game_update());
     for(i=0;i<24;i++){rt_prev=rt_keys;rt_keys=0;PRECHECK(game_update());game_render();}
     PRECHECK(st.story_done&&!st.open_stage&&st.mode==M_END&&st.end==END_VICTORY);
 #ifndef FLOW_GARILAND_AFTERMATH_ONLY

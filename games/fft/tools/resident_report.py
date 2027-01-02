@@ -38,6 +38,7 @@ CAMPAIGN = HERE.parent / 'campaign'
 # patched ttpack's 65,535 (RESIDENT_BUDGET.md "Raising the ceiling").
 TAG = 3
 LIMIT = 0xFFEA + TAG
+STARTS = 65395          # the largest image seen to start on the calculator: 65,425 and over end in AMS's Memory error
 ALERT = 512             # core_budget.py's resident alert line; a bank under it is said too
 OBJ = 'native_battle.o'  # the C of the battle program; libraries and .s files are not placeable
 
@@ -208,9 +209,10 @@ def report(log, modules_path, prof_dir, top, baseline):
     if size is None:
         lines.append('  resident   unknown: no link log %s (make packages writes it)' % log)
     else:
-        margin = LIMIT - size
-        mark = 'OVER by %d: ld-tigcc refuses it' % -margin if margin < 0 else 'LOW' if margin < ALERT else ''
-        lines.append('  resident   %6d of %d bytes   margin %6d   %s' % (size, LIMIT, margin, mark))
+        margin = STARTS - size
+        mark = ('OVER by %d: ld-tigcc refuses it' % (size - LIMIT) if size > LIMIT else
+                'OVER by %d: it links, and the battle never starts (AMS: Memory)' % -margin if margin < 0 else 'LOW' if margin < ALERT else '')
+        lines.append('  resident   %6d of %d bytes   margin %6d   %s' % (size, STARTS, margin, mark))
         failed |= margin < 0
     modules = json.loads(Path(modules_path).read_text()) if modules_path and Path(modules_path).exists() else {}
     if modules:

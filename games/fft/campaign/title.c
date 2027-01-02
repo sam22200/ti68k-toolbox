@@ -23,12 +23,14 @@ static const u8 *title_flow;
 #endif
 #endif
 
-enum { TITLE_MAIN,TITLE_FILES,TITLE_OVERWRITE,TITLE_OVER };   // OVER: ffttitle(OVER_ARG | why)
+enum { TITLE_MAIN,TITLE_FILES,TITLE_OVERWRITE,TITLE_OVER};   // OVER: ffttitle(OVER_ARG | why)
 enum { SLOT_EMPTY,SLOT_VALID,SLOT_DAMAGED };
 typedef struct {u8 kind,level,place;} TitleSlot;
 typedef struct {
     u8 screen,row,action,answer,notice,result,slot,wrote;
     u8 help;                         // [MODE]'s help on New Game / Continue (CHOICE_MENU.md 10)
+    u8 data;                         // ffttitle(4), the world map's Load: asks first, [SHIFT] back to the map
+    u8 quit;                         // "Quit?" on the title (scene_skip.h: 0 closed, 1 No, 2 Yes)
     u8 over,over_t;                  // TITLE_OVER: why (over_code.h), its frames up to OVER_END
     u8 selected[SAVE_SELECT_BYTES];
 #if FFT_TITLE_VARIANT==2
@@ -52,6 +54,7 @@ static u8 title_width(const char *s)
 #define CHOICE_TEXT(x,y,s,c,l) text(x,y,s,c,l)
 #define CHOICE_WIDTH(s) title_width(s)
 #include "../choice_menu.inc"
+#include "../scene_skip.h"
 #define ID_TEXT(x,y,s,c,l) text(x,y,s,c,l)
 #define ID_ADV(c) (menu_font()[103+(u8)(c)-32])
 #include "../item_detail.inc"           // the shared help strip
@@ -111,20 +114,26 @@ void game_init(void)
     if(title_draft)title_scan();
     rt_state=&title;rt_state_size=sizeof title;
 }
+// The files, to save in (action 2) or to load from a running campaign, on the last slot used.
+static void title_files(u8 action)
+{
+    u8 selected[SAVE_SELECT_BYTES];
+    title.screen=TITLE_FILES;title.action=action;title.row=0;
+    if(rt_load(SAVE_SELECT_NAME,selected,sizeof selected)&&!memcmp(selected,SAVE_SELECT_MAGIC,4)&&
+       selected[4]>=1&&selected[4]<=3&&!selected[5])title.row=selected[4]-1;
+    if(action!=2)return;
+    title_save_ready=title_draft&&save_load(title_draft);
+    if(!title_save_ready)title.notice=2;
+}
 void game_scenario(u16 n)
 {
-    title.over=title.over_t=0;
+    title.over=title.over_t=title.data=title.quit=0;
     if(n&OVER_ARG){title.over=(u8)n;n=n&OVER_FILES?2:0;}
     title.screen=n==2||n==3?TITLE_FILES:TITLE_MAIN;title.action=n==3?2:n==2;
     if(title.over)title.screen=TITLE_OVER;
     title.row=title.answer=title.notice=title.result=title.slot=title.wrote=0;
-    if(n==3) {
-        u8 selected[SAVE_SELECT_BYTES];
-        title_save_ready=title_draft&&save_load(title_draft);
-        if(rt_load(SAVE_SELECT_NAME,selected,sizeof selected)&&!memcmp(selected,SAVE_SELECT_MAGIC,4)&&
-           selected[4]>=1&&selected[4]<=3&&!selected[5])title.row=selected[4]-1;
-        if(!title_save_ready)title.notice=2;
-    }
+    if(n==3)title_files(2);
+    if(n==4){title_files(1);title.data=1;}
 #if FFT_TITLE_VARIANT==2
     title.reveal=n?180:0;
 #endif
@@ -155,7 +164,8 @@ static u8 title_accept(void)
 enum { OVER_LETTER=8,OVER_CARD=8*OVER_LETTER+14,OVER_END=OVER_CARD+12 };
 u8 game_update(void)
 {
-    u32 pressed=rt_keys&~rt_prev;
+    u32 pressed;
+    list_repeat(K_UP|K_DOWN);pressed=rt_keys&~rt_prev;
     if(!title_bank||!title_mg||!title_back||!title_draft)return !(pressed&K_ESC);
     if(title.notice){if(pressed&(K_ENTER|K_A|K_B|K_ESC))title.notice=0;return 1;}
     if(title.screen==TITLE_OVER) {      // a key ends the letters, the next one leaves
@@ -170,11 +180,12 @@ u8 game_update(void)
     }
 #endif
     if(title.screen==TITLE_MAIN) {
+        if(title.quit)return no_yes_keys(&title.quit)!=2;
         // [MODE] describes the entry (CHOICE_MENU.md rule 10): up and down move under it,
         // [MODE], [shift] or [ESC] close it, any other key closes it and acts.
         if(title.help){if(pressed&~(u32)(K_UP|K_DOWN)){title.help=0;if(pressed&(K_MODE|K_B|K_ESC))return 1;}}
         else if(pressed&K_MODE){title.help=1;return 1;}
-        if(pressed&K_ESC)return 0;
+        if(pressed&K_ESC){title.quit=1;return 1;}
         title.row=choice_move(title.row,2,pressed);
         if(pressed&(K_ENTER|K_A)){
             title.action=title.row;title.row=0;
@@ -182,19 +193,16 @@ u8 game_update(void)
             title.screen=TITLE_FILES;
         }
     } else if(title.screen==TITLE_FILES) {
-        if(pressed&(K_B|K_ESC)){if(title.action==2)return 0;title.screen=TITLE_MAIN;title.row=title.action;return 1;}
+        if(pressed&(K_B|K_ESC)){if(title.data||title.action==2)return 0;title.screen=TITLE_MAIN;title.row=title.action;return 1;}
         title.row=choice_move(title.row,3,pressed);
         if(pressed&(K_ENTER|K_A)) {
-            if(title.action!=1&&title_slots[title.row].kind!=SLOT_EMPTY){title.screen=TITLE_OVERWRITE;title.answer=1;}
+            if(title.action!=1?title_slots[title.row].kind!=SLOT_EMPTY:title.data&&title_slots[title.row].kind==SLOT_VALID){title.screen=TITLE_OVERWRITE;title.answer=1;}
             else return title_accept();
         }
     } else {
-        if(pressed&(K_B|K_ESC)){title.screen=TITLE_FILES;return 1;}
-        title.answer=choice_move(title.answer,2,pressed);
-        if(pressed&(K_ENTER|K_A)) {
-            if(!title.answer)return title_accept();
-            title.screen=TITLE_FILES;
-        }
+        u8 yes=no_yes_keys(&title.answer);
+        if(!title.answer)title.screen=TITLE_FILES;
+        if(yes==2)return title_accept();
     }
     return 1;
 }
@@ -341,10 +349,11 @@ void game_render(void)
         choice_frame(&menu,""); // CHOICE_BARE deliberately draws no title or frame
         choice_list(&menu,labels,2,title.row,C_WHITE,C_LGRAY,rt_frame);
         if(title.help)help_strip(title_help());
+        if(title.quit)no_yes_draw("Quit?",title.quit,rt_frame);
     } else {
         static const ChoiceLayout cursor={0,0,160,100,0,CHOICE_BARE,0,0,0,47,12,28,159,3,18};
         static const char *const places[]={"Orbonne Monastery","Military Academy","Gariland","Mandalia Plains","Sweegy Woods","Slums in Dorter","Fovoham Plains","Lenalia Plateau","Zeklaus Desert","Thieves Fort"};
-        draw_rect(0,0,160,7,C_BLACK);text(5,1,title.action==2?"Save - Select data":title.action?"Continue - Select data":"New Game - Select data",C_WHITE,157);
+        draw_rect(0,0,160,7,C_BLACK);text(5,1,title.action==2?"Save - Select data":title.data?"Load - Select data":title.action?"Continue - Select data":"New Game - Select data",C_WHITE,157);
         for(i=0;i<3;i++) {
             TitleSlot *s=&title_slots[i];s16 y=9+28*i;
             char label[]="Data 1";label[5]+=(char)i;
@@ -356,12 +365,8 @@ void game_render(void)
             } else black(65,y+13,s->kind==SLOT_DAMAGED?"Damaged data":"No data");
         }
         if(title.screen==TITLE_FILES)choice_cursor_animated(&cursor,title.row,rt_frame);
-        draw_rect(0,94,160,6,C_BLACK);text(3,95,"ENTER:select  SHIFT:back",C_WHITE,159);
-        if(title.screen==TITLE_OVERWRITE) {
-            static const ChoiceLayout menu={61,39,98,27,3,CHOICE_TAB,3,1,0,6,10,8,157,-15,7};
-            choice_frame(&menu,"Overwrite data?");choice_row(&menu,0,"Overwrite",C_BLACK);choice_row(&menu,1,"Return",C_BLACK);
-            choice_cursor_animated(&menu,title.answer,rt_frame);
-        }
+        draw_rect(0,94,160,6,C_BLACK);text(3,95,title.screen==TITLE_OVERWRITE&&title.action==1?"Progress since the last save is lost":"ENTER:select  SHIFT:back",C_WHITE,159);
+        if(title.screen==TITLE_OVERWRITE)no_yes_draw(title.action==1?"Load this data?":"Overwrite data?",title.answer,rt_frame);
     }
     if(title.notice) {
         static const char *const notes[]={"","No saved data.","Cannot read this data.","Could not save data."};

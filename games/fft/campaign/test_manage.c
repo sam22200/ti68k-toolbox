@@ -30,6 +30,8 @@ int main(void)
     assert(!job_visible(r,4));                         // no one has discovered Monk
     { u16 old=tjp(c,2),sq=tjp(c,0);set16(c->tjp[2],200);set16(c->tjp[0],200);
       assert(job_visible(r,4)&&!unlocked(r,4,RT_NULL));  // known by another unit only
+      { u8 k=0,j; while((j=jobtable_entry(r,k))<CAREERS){assert(unlocked(r,j,RT_NULL));k++;}   // ...on the wheel, not in Learn
+        assert(k==4); }                                // Squire, Chemist, Knight, Archer
       set16(c->tjp[2],old);set16(c->tjp[0],sq); }
     // the battle's statistics, from the same records
     s = stats(r); assert(s.move == 5 && s.jump == 3 && s.hp == 51);   // this native party's generated HP
@@ -189,6 +191,28 @@ int main(void)
         remove_all_equipment(unit(0));
         for (k = 0; k < SLOTS; k++) assert(!unit(0)->eq[k]);
     }
+    // Best and Remove all show first what would change, and only Yes does it.
+    {
+        u8 worn[5], inv[256], k, diff = 0;
+        remove_all_equipment(unit(0));
+        memcpy(worn, unit(0)->eq, 5); memcpy(inv, save.inv, sizeof inv);
+        mg.screen = S_ITEM; mg.unit = 0; mg.row = 1; mg.note = mg.confirm = 0;
+        assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(mg.confirm == 1 && mg.screen == S_ITEM);
+        assert(!memcmp(worn, unit(0)->eq, 5) && !memcmp(inv, save.inv, sizeof inv));
+        for (k = 0; k < 5; k++) diff |= mg.outfit[k] != worn[k];
+        assert(diff);
+        assert(sw_step(K_DOWN)); assert(sw_step(0)); assert(sw_step(K_ENTER)); assert(sw_step(0));       // No
+        assert(!mg.confirm && !memcmp(worn, unit(0)->eq, 5) && !memcmp(inv, save.inv, sizeof inv));
+        assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(sw_step(K_ENTER)); assert(sw_step(0));       // Yes
+        assert(!mg.confirm && !memcmp(mg.outfit, unit(0)->eq, 5));
+        assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(mg.note == NOTE_BEST && !mg.confirm);        // nothing better
+        assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(!mg.note);
+        memcpy(worn, unit(0)->eq, 5); mg.row = 2;
+        assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(mg.confirm == 1 && !memcmp(worn, unit(0)->eq, 5));
+        assert(sw_step(K_ESC)); assert(sw_step(0)); assert(!mg.confirm && !memcmp(worn, unit(0)->eq, 5));
+        assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(sw_step(K_ENTER)); assert(sw_step(0));
+        for (k = 0; k < 5; k++) assert(!unit(0)->eq[k]);
+    }
     // Optimum Equipment follows the source's per-slot criterion, not one aggregate:
     // with the whole item table in the bag -- where the two rules really diverge,
     // a bag of a few Gariland items cannot tell them apart -- nothing the unit
@@ -274,6 +298,8 @@ int main(void)
         mg.unit = 0; mg.screen = S_JOBTABLE; mg.top = mg.row = 0;
         while (jobtable_entry(u, (u8)mg.row) != career(u)) mg.row++;
         assert(sw_step(K_ENTER)); assert(sw_step(0)); assert(mg.screen == S_LEARN && mg.lcat == 0);
+        assert(sw_step(K_RIGHT)); assert(sw_step(0)); assert(mg.screen == S_LEARN && mg.lcat == 1);   // its tabs, not the sheet's
+        assert(sw_step(K_LEFT)); assert(sw_step(0)); assert(mg.screen == S_LEARN && mg.lcat == 0);
         for (t = 0; t < 4; t++) {
             n[t] = learn_count(u); all = (u8)(all + n[t]);
             for (row = 0; row < n[t]; row++) { k = learn_entry(u, row); assert(kind(job_ability(j, k)) == t); }
@@ -303,16 +329,27 @@ int main(void)
         }
         assert(*set_help(5) && *set_help(6));                       // Basic Skill, Item
         assert(!strcmp(item_effect(0xF6), "Cancel:Poison") && !*item_effect(0xF0));
+        assert(!strcmp(item_effect(83), "Range:5") && !strncmp(item_effect(85), "Range:5\n", 8));
         assert(!strcmp(item_effect(0xDF), "Cancel:Dead - Darkness\nAlways:Reraise"));
+        assert(!strcmp(item_jobs(2), "2-swords\nJobs: Squire, Chemist, Thief, Mediator, Ninja, Dancer"));
+        assert(!strcmp(item_jobs(0xA9), "Women only") && !*item_jobs(0xF0));
+        mg.screen = S_EQUIP; mg.row = 0; mg.unit = 0;               // a piece's second page: who may wear it
+        assert(*item_jobs(detail_item()));
+        assert(sw_step(K_MODE)); assert(sw_step(0)); assert(mg.detail == 1);
+        assert(sw_step(K_RIGHT)); assert(sw_step(0)); assert(mg.detail == 2 && mg.screen == S_EQUIP);
+        assert(sw_step(K_F2)); assert(sw_step(0)); assert(mg.detail == 1);
+        assert(sw_step(K_MODE)); assert(sw_step(0)); assert(!mg.detail);
+        assert(sw_step(K_F4)); assert(sw_step(0)); assert(mg.screen != S_EQUIP);   // [F4]: the next tab, as [right]
     }
     {   // 3DS 1c419f1d: a held arrow repeats (after 8 frames, one step every 3), a press steps once
         unsigned f, steps = 0;
-        rt_prev = 0; rt_keys = K_DOWN; steps += !!(arrow_repeat(rt_keys & ~rt_prev) & K_DOWN);
-        for (f = 1; f < 30; f++) { rt_prev = rt_keys; steps += !!(arrow_repeat(0) & K_DOWN); }
+#define HELD() (list_repeat(K_UP | K_DOWN), rt_keys & ~rt_prev)
+        rt_prev = 0; rt_keys = K_DOWN; steps += !!(HELD() & K_DOWN);
+        for (f = 1; f < 30; f++) { rt_prev = rt_keys; steps += !!(HELD() & K_DOWN); }
         assert(steps == 1 + 8);                      // frame 0, then frames 8, 11, ... 29 (8 steps)
-        rt_prev = rt_keys; rt_keys = 0; assert(!arrow_repeat(0));
-        rt_prev = 0; rt_keys = K_UP; assert(arrow_repeat(K_UP) == K_UP);
-        rt_prev = K_UP; assert(!arrow_repeat(0));    // held one frame: no repeat yet
+        rt_prev = rt_keys; rt_keys = 0; assert(!HELD());
+        rt_prev = 0; rt_keys = K_UP; assert(HELD() == K_UP);
+        rt_prev = K_UP; assert(!HELD());             // held one frame: no repeat yet
         rt_prev = rt_keys = 0;
     }
     {   // 3DS 81d30356 / 91a0b2ba: a story guest is in Formation, last, with every screen but

@@ -68,7 +68,7 @@ its state), 5 Look, 6 Duel, 7 Résultat, 8 Effets.
 
 - **Effets** (page 8, `studio_fx.inc`, user 2026-12-12; the page-0 bar's « Effets »): the
   catalogue as live tiles, 3x3 a page (d-pad left/right or the bottom row's ◀ ▶), tabs
-  Eau / Duos / Météo / Claude (d-pad up/down). A tile plays the effect's own animation, its price
+  Motif (the baked pattern, `M` lines of fx.txt) / Eau / Duos / Météo / Claude (d-pad up/down). A tile plays the effect's own animation, its price
   on this map (top right), its scroll state (❄ held, ◐ lightened, ✓ live, · baked) and
   name. **Cohérents first** (user 2026-12-14: "torches + braseros" on Gariland): each list
   shows the effects and duos the map's categories suit (fx.txt `E` lines' `ok` column:

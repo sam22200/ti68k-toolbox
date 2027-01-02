@@ -1,9 +1,9 @@
-// The dynamic camera (Settings, the default; 3DS report LDA_04): a player's action whose actor
-// is more than half hidden turns first to the view hiding it least, and the action waits for
-// the turn; every action is framed even when both units are on screen. "Camera: still" keeps
-// the former behaviour: no turn, no framing while both are seen. An AI plan that only walks
-// (3DS report 33ec1740) turns before the walk to the view hiding the unit least on its tile;
-// "actions only" and "still" keep the view, and a plan that acts after its walk waits for it.
+// The camera that turns by itself (Settings' Camera row), for the AI's turns only: on the player's
+// own turns nothing but [F1] / [F5] turns the view, not their opening, not Move, not an action
+// (the user, 2027-01-01). Every action is framed even when both units are on screen, "still" keeps
+// the camera then. An AI plan that only walks (3DS report 33ec1740) turns before the walk to the
+// view hiding the unit least on its tile; "actions only" and "still" keep the view, and a plan
+// that acts after its walk waits for it. The view an AI turned stays turned.
 #include <stdio.h>
 #include <stdlib.h>
 #include "../../../runtime/platform-sw/rt_sw.h"
@@ -52,7 +52,7 @@ static u16 act_from(u16 cell, u16 beside, u8 still, u8 *rot_after)
     for (i = 0; i < NUNIT; i++) if (st.unit[i].team == TEAM_ENEMY && st.unit[i].hp) { t = i; break; }
     unit_place(&st.unit[a], (u8)cell); unit_place(&st.unit[t], (u8)beside);
     st.scenery = (u8)((st.scenery & ~SCENERY_CAM_STILL) | (still ? SCENERY_CAM_STILL : 0));
-    st.ai = AI_OFF; st.want = st.prot = 0xFF; st.turn = 0;
+    st.ai = AI_OFF; st.want = 0xFF; st.turn = 0;
     act_start(a, t);
     while (st.mode == M_ACT && !st.act_t && n < 60) { step(0); n++; }
     *rot_after = st.rot;
@@ -66,7 +66,7 @@ static u8 ai_walk(u16 cell, AbId ab, u8 nomove, u8 still)
     u8 n = 0;
     st.dbg = (u8)((st.dbg & ~CAM_NO_MOVE) | (nomove ? CAM_NO_MOVE : 0));
     st.scenery = (u8)((st.scenery & ~SCENERY_CAM_STILL) | (still ? SCENERY_CAM_STILL : 0));
-    st.want = st.prot = st.ai_view = 0xFF; st.turn = 0;
+    st.want = st.ai_view = 0xFF; st.turn = 0;
     st.acted = st.moved = 0; st.ai_ab = ab; st.ai_o = (u8)cell; st.ai_tgt = (u8)cell;
     ai_camera(); ai_next();
     while ((st.turn || st.want != 0xFF) && n++ < 3 * TURN_FRAMES) step(0);
@@ -80,21 +80,32 @@ int main(void)
 
     sw_init(101);                                  // Orbonne, Ramza's turn menu
     check("the battle starts on the turn menu", st.mode == M_MENU);
-    check("the camera is dynamic by default, the Move camera with it",
+    check("the camera is dynamic by default",
           !(st.scenery & SCENERY_CAM_STILL) && !(st.dbg & CAM_NO_MOVE));
     cell = hidden_cell(st.act, &view, &beside);
     check("Orbonne has a tile where Ramza is more than half hidden", cell < MAP_N);
     rot0 = st.rot;
 
     waited = act_from(cell, beside, 0, &rot);
-    check("dynamic: the action waits for a turn", waited >= TURN_FRAMES);
-    check("...to the view hiding Ramza least", rot == view && rot != rot0);
-    check("...and the view stays turned", st.want == 0xFF && st.prot == 0xFF);
+    check("the player's action, its actor hidden: no turn, it starts at once", waited <= 1 && rot == rot0);
 
-    sw_init(101);
-    cell = hidden_cell(st.act, &view, &beside);
-    waited = act_from(cell, beside, 1, &rot);
-    check("still: no turn, the action starts at once", waited <= 1 && rot == rot0);
+    for (rot0 = 0; rot0 < 4; rot0++) {             // the player's turn opens and Move opens, in any view
+        u8 f, a;
+        if (!views[rot0]) continue;
+        sw_init(101);
+        a = st.act;
+        unit_place(&st.unit[a], (u8)cell); cursor_place((u8)cell);
+        st.rot = rot0; hl_seq++;
+        turn_start();                              // whoever comes: run to the player's menu
+        for (f = 0; st.ai && f < 2; f++) { st.ai = AI_OFF; st.mode = M_MENU; }
+        st.act = st.sel = a; st.want = 0xFF; rot = st.rot;
+        for (f = 0; f < 40; f++) step(0);
+        check("the player's turn opens without turning", st.rot == rot && !st.turn);
+        st.mode = M_MENU; st.menu = MN_MOVE; step(K_ENTER);
+        for (f = 0; f < 90; f++) step(0);
+        check("Move opens without turning", st.mode == M_TARGET && st.rot == rot && !st.turn && st.want == 0xFF);
+    }
+    sw_init(101); rot0 = st.rot;
 
     // framing: both units on screen, the camera off their midpoint
     {
@@ -126,7 +137,7 @@ int main(void)
         while (st.config_row != CONFIG_CAMERA && rows++ < CONFIG_ROWS) press(K_DOWN);
         check("Settings list the Camera row", st.config_row == CONFIG_CAMERA);
         press(K_ENTER);
-        check("ENTER: the camera for the actions only (no Move camera)",
+        check("ENTER: the camera for the actions only",
               !(st.scenery & SCENERY_CAM_STILL) && (st.dbg & CAM_NO_MOVE));
         press(K_ENTER);
         check("ENTER again: the camera still", (st.scenery & SCENERY_CAM_STILL) && !(st.dbg & CAM_NO_MOVE));
@@ -145,7 +156,6 @@ int main(void)
     rot = ai_walk(cell, AI_NONE, 0, 0);
     check("dynamic: an AI move alone walks", st.ai == AI_MOVE);
     check("...in the view hiding its unit least, turned before the walk", rot == view && rot != rot0);
-    check("...the player's view kept for the player's turn", st.prot == rot0);
     sw_init(101);
     check("actions only: an AI move alone keeps the view", ai_walk(cell, AI_NONE, 1, 0) == rot0);
     sw_init(101);

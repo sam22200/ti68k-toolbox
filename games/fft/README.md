@@ -188,14 +188,15 @@ shadow, with a light surface edge, including wading and wet blows (milestone 27,
 | arrows | the menu's entry; the cursor (relative to the view: UP = up-right, RIGHT = down-right); at Wait, the facing |
 | Status: LEFT / RIGHT | move between stats, equipment and abilities |
 | Status: UP / DOWN, [2nd] | select an equipment slot or known ability, then inspect its details; [ESC] returns to the list |
-| Status tab: [2nd] / [ENTER] | campaign battles, a blue-team unit with a campaign record (the party, a guest such as Delita; never an enemy or a monster): its read-only job mastery, the source's JOBSTTS, in place of the sheet (`mastery.inc`) -- the job table (Lv, JP, Next or Master), [ENTER] a job's abilities (Learned, or their JP cost greyed), F2 / F4 or LEFT / RIGHT their four kinds, [MODE] the row's text, [shift] / [ESC] back a level to the same sheet; [ENTER] on an ability closes it, as the source's CIRCLE does; nothing can be learned there. Otherwise [ENTER] closes the sheet |
+| Status: the **Jobs** tab, right of Status | campaign battles, every human on the player's side (the party, a guest such as Delita, Orbonne's six; never an enemy, never a monster even allied: the source's own rule): the read-only job mastery, the source's JOBSTTS and Formation's screens (`mastery.inc`) -- the job table (Lv, JP, Next or Master), [ENTER] a job's abilities (Learned, or their JP cost greyed), [F1] / [F5] (or [F2] / [F4], LEFT / RIGHT) their four kinds, [ENTER] an ability's description, [MODE] the row's text, [shift] / [ESC] back a level; [up] / [down] held scroll, as in the turn order |
+| [alpha] held, over the Move's dots (the 3DS's Y) | the clear view: the living enemies whole, walls and units or not; the others white in their outline, but the one who moves; the KO bodies not drawn (crystals and chests stay) |
 | [F1] / [F5] | rotate the camera 90 degrees clockwise / counter-clockwise (the 3DS's L / R) |
-| [2nd] or [ENTER] | pick the menu's or the list's entry; on a reachable tile: walk there; on a unit in the weapon's or the ability's reach: use it (a tile that cannot be picked: the tile drawn on the same pixels, when that one can, else the cursor blinks); at Wait: end the turn; looking around: a unit's numbers, or back to the menu; held through an AI turn: up to three times as fast |
+| [2nd] or [ENTER] | pick the menu's or the list's entry; on a reachable tile: walk there; on a unit in the weapon's or the ability's reach: use it (a tile that cannot be picked: the tile drawn on the same pixels, when that one can, else the cursor blinks); at Wait, or once the unit has both moved and acted (the facing opens by itself: Settings' Facing row, "automatic" or "from the menu"): end the turn; looking around: a unit's numbers, or back to the menu; held through an AI turn: up to three times as fast |
 | [shift] or [ESC] | back: from the targets to the list they came from, from a list a level up, from the reach or the facing to the menu; in the menu, undo the move (before acting) or look around; [ESC] while looking around asks "Quit?" (No first; [ESC] again: No) |
 | [APPS] | the turn order (PC: A): UP/DOWN scroll its 39 turns six at a time and send the cursor to each, any other key closes it. Charged and pending actions have their own row, "Ability [Caster]", at the tick they resolve; the window is as wide as its longest row over the whole list (`campaign/CHOICE_MENU.md` rule 2); [diamond] held on one shows its target and area, [MODE] its help. [right] or [left] over an ability list's entry opens the same list previewing where that ability would land (the Act list has no preview, as the source's) |
 | [F2] / [F4] | the cursor to the previous / next unit, the player's then the enemy's, cyclic; from the turn menu it looks around first (PC: PageUp / PageDown) |
 | [diamond] held | campaign battles, looking around: the Move reach of the unit under the cursor (the source's free cursor), never walked; letting it go hides it; [shift] goes back to the turn menu |
-| [CATALOG] or [MODE] | campaign battles: the settings -- Move as full tiles or contour, the reach tiles covered by the scenery or drawn over it, status icons, effects (PC: F4 / M); then [alpha] the hidden DEBUG page. In the turn menu, the Act list and an ability list [MODE] instead describes the entry the glove points at (`campaign/CHOICE_MENU.md` rule 10); [MODE], [shift] or [ESC] close it |
+| [CATALOG] or [MODE] | campaign battles: the settings -- Move as full tiles or contour, the reach tiles covered by the scenery or drawn over it, status icons, effects, the camera, the facing (PC: F4 / M); then [alpha] the hidden DEBUG page. In the turn menu, the Act list and an ability list [MODE] instead describes the entry the glove points at (`campaign/CHOICE_MENU.md` rule 10); [MODE], [shift] or [ESC] close it |
 | Auto-battle (turn menu) | Manual / This unit / All allies, or one of four orders (fight, protect, save, flee); Shift/ESC during AI turns stops player automation |
 | results | [2nd] / [ENTER] the battle again (new draws), [ESC] quits |
 
@@ -205,8 +206,8 @@ acts, it stays when the unit and its target are both on screen, else it centres 
 between them.
 Enemies and Delita (a guest) play as FFT's AI does: once the camera is on the unit the picture
 stands still for ~0.2 s while it thinks, then the cursor glides to the tile it goes to, its move
-range is shown, it walks; when it or its target is more than half hidden the view turns (back to
-the player's on the player's turn); the cursor glides to its target, the preview appears
+range is shown, it walks; when it or its target is more than half hidden the view turns (and
+stays: on the player's turn only F1 / F5 turn it); the cursor glides to its target, the preview appears
 above the comparison arrow (1 s once drawn), an ability's name 1.5 s more, it acts and turns to face the
 nearest enemy; a unit hitting from its own tile backs off after. The AI's glide and pauses are
 twice FFT's (a tile every 0.1 s, the move range 0.53 s: the user's pick, to follow it on the small
@@ -572,9 +573,8 @@ and never committed: without the disc the game does not build. `art.h` is ours a
   plan's frame (not drawn) each view's hiding of the actor (on the tile it acts from) and of its
   target is read from the map's corner heights at four columns of the sprite (the other views'
   depth is not unpacked; as the view's depth on 558 of 560 tiles and views); more than half of
-  either hidden: the view turns to the one hiding the least before it aims, and back to the
-  player's view on the player's turn. The player's own turns and actions turn the same way
-  with the dynamic camera (Settings, the default; `current/maps.md`).
+  either hidden: the view turns to the one hiding the least before it aims, and stays there. The
+  player's own turns never turn the view by themselves (`current/maps.md`).
 - **Reach tiles at once.** Old tiles go by putting back the scene rows they are on from the
   view (~0.5k a row, and into the screen's copy), as many rows a frame as the budget allows
   (8 frames at most); the new ones come after, all in one frame: a stall, as F1 / F5 (Ramza's
@@ -697,7 +697,7 @@ frame 370k, selection 3.8 M.
   rank first): left out, it changed none of the 136 turns checked. Of the original's 136
   turns, 7 take another action (5 of them one of our ranking that its draws on the hit chance
   picked), 11 end on another tile and 8 face another way. The armed level-strike poses are used at every target height (FFT also has low/high swings);
-  Dash, Heal and Wish use the swing pose, Throw Stone and the items FFT's throw (FFT has an item pose too); a random amount is previewed as its range (FFT
+  Dash guards then runs shoulder first, Heal and Wish use the swing pose, Throw Stone and the items FFT's throw (FFT has an item pose too); a random amount is previewed as its range (FFT
   shows one roll); Wish shows the target's heal only (the user's cost drops in its panel).
 - A crystal only restores HP and MP (FFT also offers its abilities); a chest's item is shown,
   not kept (no inventory); JP shared to a unit of another job are kept in the campaign only;

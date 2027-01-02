@@ -159,7 +159,7 @@ int main(int argc,char **argv)
         State before=st;
         if(st.mode==M_MENU&&!st.ai&&!st.open_stage&&!st.open_fade&&st.unit[st.act].team==TEAM_PLAYER&&strcmp(action,"lose"))delegate_all();
 #endif
-        if(st.open_stage||st.open_fade)pressed=frames%4==0?K_B:0;
+        if(st.open_stage||st.open_fade)pressed=frames%4?0:!st.quit?K_B:st.quit==1?K_UP:K_ENTER;
         else if(st.mode==M_END)pressed=frames%4==0?K_ENTER:0;
 #ifdef PILOT_AUTOPLAY
         else if(st.ai)pressed=K_A; // ordinary held2nd acceleration, no debug flag
@@ -205,8 +205,8 @@ int main(int argc,char **argv)
         result=1;goto finished;
     }
 #endif
-    if(argument==0){tap(K_C);assert(wm.menu);tap(K_DOWN);tap(K_DOWN);tap(K_DOWN);tap(K_DOWN);tap(K_ENTER);assert(!running&&map_result()==2);}
-    else {assert(wm.note==NOTE_SAVED);tap(K_ENTER);tap(K_ESC);assert(!running&&map_result()==0);}
+    if(argument==0){tap(K_C);assert(wm.menu);tap(K_DOWN);tap(K_DOWN);tap(K_DOWN);tap(K_DOWN);tap(K_ENTER);assert(wm.ask==1);tap(K_ENTER);assert(!running&&map_result()==2);}
+    else {assert(wm.note==NOTE_SAVED);tap(K_ENTER);tap(K_ESC);assert(wm.ask==2);tap(K_DOWN);tap(K_ENTER);assert(!running&&map_result()==0);}
     result=(u8)map_result();
 #elif PILOT_KIND==6
     assert(bank&&save.n);pilot_formation();result=0;

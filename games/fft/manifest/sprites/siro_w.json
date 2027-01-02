@@ -2,21 +2,55 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "siro_w",
  "disc": "7af579c7bcfd46f2",
- "converter": "62fae39464faabfc",
+ "converter": "d7ba59f09db06ff6",
  "poses": {},
  "costumes": {},
  "notes": [],
  "look": {
   "value": {
-   "light": 1,
-   "contrast": -2
+   "vote": "dark",
+   "inks": 2
   },
   "state": "approved",
   "by": "user",
-  "at": "2026-12-20T17:36:02",
-  "note": "3DS : réglage de base validé"
+  "at": "2027-01-01T15:23:36-06:00",
+  "note": "choix de l'utilisateur dans la conversation, 2027-01-01 (GIF 465) : « Prest fememe -> 3 avec les cheveux de 1 car sa meche a droite est trop voyante »"
  },
  "sheets": [
   "SIRO_W"
- ]
+ ],
+ "undo": [
+  {
+   "at": "2027-01-01T15:23:36-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {
+       "light": 1,
+       "contrast": -2
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-20T17:36:02",
+      "note": "3DS : réglage de base validé"
+     },
+     "after": {
+      "value": {
+       "vote": "dark",
+       "inks": 2
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2027-01-01T15:23:36-06:00",
+      "note": "choix de l'utilisateur dans la conversation, 2027-01-01 (GIF 465) : « Prest fememe -> 3 avec les cheveux de 1 car sa meche a droite est trop voyante »"
+     }
+    }
+   ]
+  }
+ ],
+ "redo": []
 }

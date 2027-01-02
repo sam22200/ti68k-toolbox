@@ -2,7 +2,7 @@
 
 ## ABI99 contract (2026-11-25)
 
-Superseded: the code is at `MOD_ABI` 101 (`module.h`, 2026-12-15), 35 image ids
+Superseded: the code is at `MOD_ABI` 101 (`module.h`, 2026-12-15), 37 image ids (2027-01-01)
 (`MOD_COUNT`, `fft.h`), `AC_N` 32 (`actors.h`, 2026-12-11), companion 9,512
 (`FFT_CORE_COMPANION_MAX`, `core_limits.h`), zone 9,900 (`zone_baseline.json`),
 State 2,282 / Unit 116 / FSV9 Save 4,684 (tigcc `sizeof`, 2026-12-15).
@@ -539,7 +539,7 @@ current bytes. This covers campaign checkpoints, not raw PC `.state` snapshots.
 Commands and verification: [SAVE_TRANSFER.md](SAVE_TRANSFER.md).
 
 **Skips and debug (fixed2026-11-13).** In standalone and battle-map scenes,
-ESC asks "Skip scene?" with No selected. No, ESC or SHIFT resumes; Yes via
+ESC and SHIFT (the 3DS's B) ask "Skip scene?" with No selected (SHIFT since 2027-01-01). No, ESC or SHIFT resumes; Yes via
 ENTER/2nd passes to the normal battle/aftermath handoff, without returning to
 the title. Scene timers/fades pause during the shared confirmation.
 See [scene/save delivery](../history/campaign/SCENE_SAVE_FIXES.md). In battle, Settings (MODE/CATALOG) then [alpha] opens the hidden DEBUG page: God

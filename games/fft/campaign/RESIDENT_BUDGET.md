@@ -32,8 +32,8 @@ when a bank reached 65,284 bytes for 65,000 -- were found by reading the numbers
   size minus its size word and tag passes `MAX_TIOS_FILE_SIZE` (0xFFEA): 65,517, tighter
   than the patched ttpack's 65,535 below. Margins here are against 65,517.
   **The calculator stops earlier** (2026-12-27, ti3ds-pc, installed packages): 65,395 bytes start, 65,425 end in AMS
-  error 670 (memory) as the battle is launched, with 148 KB free. The build says nothing: `ram-check` does ("the battle
-  never started"). Count about 130 bytes less than the printed margin until the exact wall is found. Same day: `blit24`
+  error 670 (memory) as the battle is launched, with 148 KB free. Since 2027-01-01 the report's margin is
+  against 65,395 and the build fails over it (65,461 had linked, and no battle started). Same day: `blit24`
   (516 bytes of C, a general clip for two screen-only callers) became `tile_blit.inc` in asm, resident 65,389 -> 65,163.
 - **`module.py` fails with the banks and the cure**: the bank sizes, which is over, and the
   `placement.py banks` line to run. The Makefile names its special images (`--companion
@@ -308,3 +308,9 @@ In increasing order of what they cost and what they buy:
    The PC and an unpacked TI build keep the resets (their statics can be an earlier
    run's). `fresh-statics-test` (`check_fresh_statics.py`, `make test`) fails if the flag
    reaches a link without `-pack` or a reset there stops matching its declaration.
+7. **2027-01-01:** the facing's keys (`face_keys.inc`: the arrows, [ENTER], [ESC]) left the
+   resident's input for `MOD_EQUIP_UI` op 4, called only on a frame with a key down: the
+   automatic facing had put the image 14 bytes over at link (65,528); it is 65,337 now, 58 under
+   the 65,395 that are known to start. An image's `face_of` is its own (`#if !MOD_CORE`).
+8. **2027-01-01:** no `atexit` in the shipped battle: `native_battle.c` calls `final_release` itself once the game
+   returns (nothing in it calls `exit`). The library's `atexit` and its `realloc` cost 312 bytes: 65,461 -> 65,149.

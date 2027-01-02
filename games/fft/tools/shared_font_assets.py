@@ -12,7 +12,8 @@ sys.path.insert(0,str(HERE.parents[1]/'lib'))
 import bitmap_font
 
 TEXTS=TITLES+[('FINAL FANTASY TACTICS',11),('68k',15),('Orbonne Monastery',11),
-              ('CHAPTER 2',10),('THE MANIPULATOR',12),('& THE SUBSERVIENT',12),('END OF CHAPTER 1',10)]    # campaign/chapter_end.inc CE_*
+              ('CHAPTER 2',10),('THE MANIPULATOR',12),('& THE SUBSERVIENT',12),('END OF CHAPTER 1',10),                    # campaign/chapter_end.inc CE_*
+              ('The end of the 50 Year War',11),('The Beoulve Residence.',11)]    # tools/scenes.py PLACES
 SIZES=(8,9,10,11,12,15)
 
 def font_parts():
@@ -23,7 +24,7 @@ def font_parts():
         chars[size].update(text);strings.append((SIZES.index(size),text))
     chars[10].update('0123456789 GIL')
     font,faces=bitmap_font.build((size,chars[size]) for size in SIZES)
-    titles=bytes((len(strings),))+b''.join(bytes((face,))+text.encode().ljust(24,b'\0') for face,text in strings)
+    titles=bytes((len(strings),))+b''.join(bytes((face,))+text.encode().ljust(31,b'\0') for face,text in strings)
     return titles,font,faces,strings
 
 def build(out):

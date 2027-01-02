@@ -2,7 +2,7 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "item_w",
  "disc": "7af579c7bcfd46f2",
- "converter": "f2adea073e174cc6",
+ "converter": "a330bbe34f3bdb97",
  "poses": {
   "21": {}
  },
@@ -10,13 +10,14 @@
  "notes": [],
  "look": {
   "value": {
-   "light": -2,
-   "contrast": -1
+   "light": -3,
+   "contrast": 1,
+   "materials": 1
   },
   "state": "approved",
   "by": "user",
-  "at": "2026-12-31T09:51:27-06:00",
-  "note": "choix de l'utilisateur sur la planche des deux chimistes, 2026-12-28 : « A pour les chimistes » ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
+  "at": "2027-01-01T14:45:00-06:00",
+  "note": "choix de l'utilisateur dans la conversation, 2027-01-01, sur son écran Formation : « 446 c'est mieux »"
  },
  "undo": [
   {
@@ -112,6 +113,38 @@
       "by": "user",
       "at": "2026-12-31T09:51:27-06:00",
       "note": "choix de l'utilisateur sur la planche des deux chimistes, 2026-12-28 : « A pour les chimistes » ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2027-01-01T14:45:00-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {
+       "light": -2,
+       "contrast": -1
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-31T09:51:27-06:00",
+      "note": "choix de l'utilisateur sur la planche des deux chimistes, 2026-12-28 : « A pour les chimistes » ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
+     },
+     "after": {
+      "value": {
+       "light": -3,
+       "contrast": 1,
+       "materials": 1
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2027-01-01T14:45:00-06:00",
+      "note": "choix de l'utilisateur dans la conversation, 2027-01-01, sur son écran Formation : « 446 c'est mieux »"
      }
     }
    ]

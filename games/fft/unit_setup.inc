@@ -32,6 +32,7 @@ static void unit_reward_fields(void)
 }
 static void fixed_units(void)
 {
+    static const u16 tjp[3]={100,200,350}; // job levels 1 to 3, the highest here
     u8 i,k;
     W->cast.phase=CAST_BATCH_EMPTY; // opening/retry replaces the action owner too
     clear_spare_units();
@@ -44,6 +45,7 @@ static void fixed_units(void)
         W->permanent_base[i][0]=u->brave;W->permanent_base[i][1]=u->faith;
         u->zodiac=unit_zodiac[i];u->set=d->set;u->learned=DEF_LEARN(d);u->dc=3;
         for(k=0;k<5;k++){u->eq[k]=d->eq[k][0];u->raw[k]=RD32(igfx+CD(UNIT_RAW),(u16)(i*10+2*k));}
+        k=((const u8 *)d)[6]>>5;u->tjp=tjp[k<3?k:2]; // its job's level (tools/opening_assets.py)
         unit_stats(u);
         unit_status_seed(u,0);
         st.reaction[i]=unit_reaction(u,d->reaction,0); // (no R/S/M learned: nothing drawn)

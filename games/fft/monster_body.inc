@@ -48,7 +48,7 @@ static u8 monster_body_acts(u8 i,u8 back)
 static const u8 *monster_body_pose(const u8 *bank,u8 rot,u8 i)
 {
     u8 dir=unit_direction(rot,i),pose=unit_pose(i),anim=MB_IDLE,hold=0;
-    u16 t=(u16)(st.tick+11*i);
+    u16 t=st.end==END_VICTORY?0:(u16)(st.tick+11*i);           // won: it stops too (fft.c unit_frame)
     if(pose==P_KO)anim=MB_DEAD;
     else if(pose==P_HIT)anim=MB_HURT;
     else if(monster_body_acts(i,(u8)(dir&1))){anim=MB_ATTACK;hold=1;t=W->body_t;}
@@ -144,6 +144,7 @@ static u8 body_picture(s16 sx,s16 sy,u8 rot,u8 i,const Cover *c,const BodyPic *p
     x=sx-(mirror?(s16)(8*wb-pic->ax):(s16)pic->ax);y=sy-ay;
     g+=4;n=(u16)(h*wb);rows=h;strips=(u8)(wb>>1);bh=(u16)(2*h);
     wet=(u8)(c?c->wet:unit_in_water(i));depth=c?c->depth:255;
+    if(c&&CLEAR_WHITE(depth))flash=2;             // the clear view's allies: a white body
     wy=sy-UNIT_FOOT+WATER_ROWS;                // the human crop line, from the same feet
     if(wet){if(y>=wy)return ay;if(y+rows>wy)rows=(u8)(wy-y);}
     // Two strips, not mirrored: keep this body composed and shifted to where it stands,

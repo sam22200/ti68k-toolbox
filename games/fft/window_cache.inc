@@ -55,9 +55,6 @@ next_part:
         u8 h = win_lines(m) * 6 + (m == M_MENU || m == M_AUTO || m == M_ACTS || m == M_SKILLS || m == M_QUIT ? 15 : 11);
         const char *title = m == M_MENU ? "Menu" : m == M_ACTS || m == M_ACT ? "Act"
             : m == M_AUTO ? "Auto-battle" : m == M_SKILLS ? SKILL_NAME(CMD_SET(u)) : m == M_ORDER ? "Turn order" : m == M_PICK ? "Found" : st.back == M_PICK ? "Crystal" : "Quit?";
-#ifdef FFT_CHAPTER
-        if(m==M_PICK&&W->trap_message)title="Trap";
-#endif
         u8 pixels=64;
 #ifndef FFT_CHOICE_LEGACY_WIDTH
         if(m==M_MENU||m==M_ACTS) {

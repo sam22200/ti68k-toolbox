@@ -8,7 +8,7 @@ code on 2026-12-15 (`save_types.h`, `worldmap.c`, `deploy.c`, `manage.c`, `unit_
 
 ## Rules that bind every screen
 
-- **The eleven menu rules** ([CHOICE_MENU.md](../campaign/CHOICE_MENU.md), mandatory; a
+- **The twelve menu rules** ([CHOICE_MENU.md](../campaign/CHOICE_MENU.md), mandatory; a
   menu that cannot follow one says why in a comment): one renderer (`choice_menu.inc`);
   width = widest label + 12; same air above/below (`height = 13 + 9*rows` at pitch 9);
   glove at `CHOICE_HAND_X(text_x)` / `CHOICE_HAND_Y(row_y)`, exactly one blank pixel
@@ -57,8 +57,11 @@ and two panel buffers). `MOD_SIG` includes `sizeof(ModCtx)`, `sizeof(Work)`,
 
 **Battle UI.** Turn menu, Act lists, ability lists with [MODE] help. Menu/Act bodies
 fitted (52/34 px reviewed). Status screen = the unit sheet with tabs **Eqp. | Abil. |
-Status**, opens on Eqp.; [2nd] opens the item/ability detail; [ENTER] opens read-only
-**job mastery** (source JOBSTTS, blue team only, `MOD_MASTERY`, replaces the sheet).
+Status | Jobs**, opens on Eqp.; [2nd] opens the item/ability detail (a weapon's power and
+range first). **Jobs** = the read-only job mastery (source JOBSTTS, `MOD_MASTERY`, replaces
+the sheet): every human of the player's side, Orbonne's guests included, never an enemy or
+a monster; [ENTER] a job's abilities, [F1]/[F5] their kinds. Held arrows scroll every
+list of every program (`list_repeat.h`).
 Secondary command reaches battle (`set2`, `learned2`, `ACTS_TWO` adds a menu row); the AI
 still plans with the primary set only. Turn window lists deferred actions as rows.
 **Auto-battle** ([AUTO_BATTLE.md](../AUTO_BATTLE.md)): Manual / This unit / All allies
@@ -160,7 +163,7 @@ FSV2..8 migrate on read; old offsets never move. `SaveUnit` 176 bytes, 16 ordina
 | ffru | FRU1 | chapter | 3,264 | pilot rumors (full Chapter I fixture 4,669) |
 | ffpr / ffpe / ffpt | FPR1 / FPE1 / FPT1 | core | 4,079 / 437 / 16,148 | proposition rules / rewards / texts |
 | ffsv | FSV1 | chapter | 8 | source event -> native flag bindings |
-| ffid | FID3 | core | ~52 KB | FFT's item (253/256), ability (489), effect (86 items), job, command-set texts |
+| ffid | FID3 | core | ~57 KB | FFT's item (253/256), ability (489), effect (137 items: 47 weapons' range, 23 shields' and cloaks' evades), an ability's reach (366), job, command-set texts |
 | ffgu / ffgo | FGP1 / FGO1 | chapter | 12 pilot / 16 B per route | guests / objectives |
 | ffko | FKO1 | chapter | 2,876 | 11 physical KO poses (6 pairs + mirrors) |
 | ffma | FMA1 | core | 13,082 | 16 appearances + portraits, 48 jobs, 255 names |

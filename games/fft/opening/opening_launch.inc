@@ -1,20 +1,25 @@
+#include "../campaign/luck.h"
 // THE OPENING'S LAUNCH: the battle started after the beats (opening_battle) and a story start's
 // first frame (opening_start). Once a battle, so with modules it is MOD_SCENARIO's (op 4, 5:
 // scenario_load.inc, run from the view buffer, which opening_battle invalidates anyway); without
 // them the resident's (opening.inc). Moved out of the resident 2026-12-15 for the pose rings.
 static void opening_battle(u8 direct)
 {
-    u8 i;
-    st.open_stage=0;st.mode=M_BROWSE;st.end=0;st.banner=0;st.ai=0;
+    u8 i,on=st.open_next;                       // on from a line (map_transition): its picture stays, no cut
+    st.open_stage=st.open_next=0;st.mode=M_BROWSE;st.end=0;st.banner=0;st.ai=0;
     scene_rot=vbuf_rot=0xFF;W->bg_ok=W->frz=W->hold=0;
-    for(i=0;i<NUNIT;i++){W->cover[i].rot=0xFF;W->feet_k[i]=0;}
+    for(i=0;i<NUNIT;i++){
+        W->cover[i].rot=0xFF;W->feet_k[i]=0;
+        if((u8)(st.unit[i].x-128)<64)st.unit[i].x-=128;     // skipped before they came in (mapcold.inc IN_LATER)
+    }
     turn_start();
     if(direct){
         while(st.act!=U_RAMZA)turn_end(0,0);
         st.ai=AI_OFF;st.mode=M_MENU;
     }else bn_start(BN_START);
     {u8 saved=W->actor_budget;W->actor_budget=255;for(i=0;i<NUNIT;i++)if(!unit_monster(&st.unit[i]))unit_frame(st.rot,i);W->actor_budget=saved;}   // (a monster has no human frame: garbage unpacked over the heap)
-    cam_target(&st.camx,&st.camy);hl_seq++;
+    st.open_seen=on;if(on)cam_clamp(&st.camx,&st.camy);else cam_target(&st.camx,&st.camy);
+    hl_seq++;
 }
 
 static void opening_start(u16 n)
@@ -23,7 +28,7 @@ static void opening_start(u16 n)
     frame_stall=1; // restart/scene-bank preparation, not an ordinary animation frame
 #endif
     memset(&st,0,sizeof st);if(!W)return;
-    rt_seed=97;rand_seed(97);
+    rt_seed=(u16)(n||rt_file("fftseed",RT_NULL)?97:97+luck_clock());rand_seed(rt_seed);   // (97: the doors, the PC, a seeded check)
 #ifndef FFT_MODULE
     SURF_SEED(); // (the surface effects' own draw, surface_door.inc; MOD_SCENARIO: its door)
 #endif

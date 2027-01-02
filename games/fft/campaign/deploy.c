@@ -4,11 +4,14 @@
 #define game_update management_update
 #define game_render management_render
 #include "manage.c"
+#include "../scene_skip.h"
 #undef game_init
 #undef game_scenario
 #undef game_update
 #undef game_render
 #include "flow.h"
+#include "luck.h"
+#include "first_party.h"
 #include "deployment.inc"
 static Stats deploy_stats;
 static u8 stats_unit,stats_placed;
@@ -100,10 +103,17 @@ u8 chapter_completed(void){return dp.done;}
 static u8 deploy_exit(void){if(sheet_buf)sheet_close();if(cache)free(cache);cache=RT_NULL;return 0;}
 u8 game_update(void)
 {
-    u32 key=rt_keys&~rt_prev;
+    u32 key;
+    list_repeat(K_UP|K_DOWN|K_LEFT|K_RIGHT);key=rt_keys&~rt_prev;
     if(!flowbank||!bank||!save.n)return key&K_ESC?deploy_exit():1;
     if(slide){slide--;return 1;}         // no key while it comes in, as in the original
     if(swap_in){swap_in--;return 1;}
+    if(dp.confirm>2) {                   // "Quit?": 3 No, 4 Yes
+        u8 ask=dp.confirm-2,yes=no_yes_keys(&ask);
+        dp.confirm=ask?ask+2:0;
+        if(yes!=2)return 1;
+        tilog("deploy cancelled");return deploy_exit();
+    }
     if(dp.confirm) {
         if(key&(K_B|K_ESC)){dp.confirm=0;return 1;}
         dp.confirm=choice_move(dp.confirm-1,2,key)+1;
@@ -114,8 +124,8 @@ u8 game_update(void)
         if(mg.detail){if(key&(K_MODE|K_A|K_ENTER|K_B|K_ESC)){mg.detail=0;sheet_dirty=1;}return 1;}
         if((key&K_MODE)&&deploy_sheet==1){mg.detail=1;sheet_dirty=1;return 1;}   // Status's MODE:help
         if(key&(K_B|K_ESC|K_APPS)){sheet_close();return 1;}
-        if(key&K_LEFT)deploy_sheet=deploy_sheet>1?deploy_sheet-1:3;
-        if(key&K_RIGHT)deploy_sheet=deploy_sheet<3?deploy_sheet+1:1;
+        if(key&(K_LEFT|K_F2))deploy_sheet=deploy_sheet>1?deploy_sheet-1:3;
+        if(key&(K_RIGHT|K_F4))deploy_sheet=deploy_sheet<3?deploy_sheet+1:1;
         if(key&(K_F1|K_F5)){u8 tries=save.n;
             do dp.unit=(u8)((dp.unit+(key&K_F1?save.n-1:1))%save.n);while(save_egg(&save,dp.unit)&&--tries);}
         if(key)sheet_dirty=1;
@@ -127,7 +137,7 @@ u8 game_update(void)
     if((key&K_ESC)&&dp.squad){deploy_swap();dirty=1;swap_in=SWAP_FRAMES;return 1;}
     if(key&K_ESC){
         if(qword(deploy_rules())%100){dp.note=8;return 1;}   // a random battle: no way back, as in the original
-        tilog("deploy cancelled");return deploy_exit();
+        dp.confirm=3;return 1;
     }
     if(key)dp.note=0;
     if((key&(K_MODE|K_APPS))&&!save_egg(&save,dp.unit)){sheet_buf=(u8 *)malloc(2*RT_PSIZE);deploy_sheet=1;mg.detail=0;sheet_dirty=1;return 1;}
@@ -315,7 +325,8 @@ void game_render(void)
     text(2,95,dp.confirm?"ENTER:ok":"F1/F5:unit",C_BLACK,53);
     if(dp.squad&&!dp.confirm)text(50,95,"ESC:squad 1",C_BLACK,106);
     text(dp.squad&&!dp.confirm?112:91,95,dp.confirm?"SHIFT:back":"SHIFT:undo",C_BLACK,159);
-    if(dp.confirm) {
+    if(dp.confirm>2)no_yes_draw("Quit?",dp.confirm-2,rt_frame);
+    else if(dp.confirm) {
         static const ChoiceLayout menu={65,43,94,27,3,CHOICE_TAB,3,1,0,6,10,8,157,-15,7};
         choice_frame(&menu,"Start battle?");
         choice_row(&menu,0,"Start Battle",C_BLACK);choice_row(&menu,1,"Return",C_BLACK);

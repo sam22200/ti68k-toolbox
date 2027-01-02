@@ -25,6 +25,7 @@
 #include "start_jp.h"
 #include "../common.h"
 #include "../identity_pool.h"
+#include "../equipment_rules.h"
 #include "pack_format.h"          // the chapter handover codes fftstory passes in
 #include "shop_stock.h"
 #ifndef __m68k__
@@ -35,7 +36,7 @@ enum { LOC_N = 43, ROUTE_N = 48, NOTE_NONE = 0, NOTE_NOROAD, NOTE_LATER, NOTE_UN
        NOTE_NOGIL, NOTE_STOCK, NOTE_PARTY, NOTE_HUNT };
 enum { SC_MAP = 0, SC_TOWN, SC_STORE, SC_SHOP, SC_FIT, SC_OFFICE, SC_HIRE, SC_RENAME, SC_FUR,
        SC_BAR, SC_RUMORS, SC_RUMOR,
-       SC_MET };                          // a random battle met: its effect (encounter_fx.inc), and its sound (ti3ds)
+       SC_MET, SC_STORY };                // a battle's effect (encounter_fx.inc) and its sound (ti3ds): met by chance, the story's
 enum { FIT_ROWS = 4 };               // the party rows the fitting bench shows at once
 enum { RUMOR_ROWS = 3 };             // accepted list height; keep its border above War Funds
 enum { ROOM_STORE = 0, ROOM_OFFICE, ROOM_FUR, ROOM_N };
@@ -56,6 +57,7 @@ typedef struct {
     u8 fur;
     u8 cat, detail;                      // the shop tab (F1/F5) and whether [MODE] is showing
     u8 ask, qty, digit, no;              // Buy: 1 how many, 2 Yes/No; the count, its digit, No
+                                         // on the map: 1 Save / Load (no: Load), 2 Quit? (no: 1 No, 2 Yes)
     u8 card, cand;                       // SC_HIRE: the status panel, and which row made him
     u8 rumor, rpage, rlast, rrow, rtop;   // archive record, page bounds and remembered list cursor
     u8 note, changed, tick;
@@ -64,6 +66,7 @@ typedef struct {
     u8 help;                             // [MODE]'s help on a menu entry (CHOICE_MENU.md rule 10)
     u16 result;                          // what fftmap returns
     u8 who, wrow, wtop;                  // Buy's [diamond]: the party who could wear the item
+    u8 road;                             // the story unveils: 1 a road is being drawn, 2 its place appears (ti3ds: their sounds)
 } Wm;
 Wm wm;
 Save save;
@@ -128,6 +131,7 @@ static u8 map_menu_width(const char *s)
 #define CHOICE_TEXT(x,y,s,c,l) text(x,y,s,c,l)
 #define CHOICE_WIDTH(s) map_menu_width(s)
 #include "../choice_menu.inc"
+#include "../scene_skip.h"
 
 #define DLG_TEXT(x,y,s,c,l) text(x,y,s,c,l)
 #define DLG_WIDTH(s) map_menu_width(s)
@@ -181,7 +185,34 @@ static u8 rumor_nth(u8 row)
 { u8 i;if(bar_text)for(i=0;i<bar_text[6];i++)if(rumor_available(i)&&!row--)return i;return 255; }
 static void rumor_open(void);
 
-// the story list's entry of location i (RT_NULL: none): location, flag + 1 that shows it,
+// What the story has unveiled, in the disc's order (world_assets.py reveals()): a road, the place
+// at its end, the flag + 1. A step's rows are drawn on the map one after the other the first time
+// it is seen (wldcore_menu_dispatch_pending_script_requests); MAP_SEEN + that flag remembers it.
+enum { MAP_SEEN = 128, ROAD_NONE = 255 };
+static u8 road_now = ROAD_NONE, road_wait;   // the row being unveiled; frames before it goes on
+static u16 road_tip;                         // how many pixels of its road are drawn
+static const u8 *road_rows(void) { const u8 *s = part(4); return s + 1 + 6 * s[0]; }   // count, then the rows
+static u8 road_drawn(u8 k) { return (u8)(k < road_now && flag((u8)(road_rows()[3 + 3 * k] - 1))); }
+static u8 road_reaches(u8 i)                 // a drawn road, or Gariland's own row, gives place i
+{
+    const u8 *row = road_rows() + 1;
+    u8 k, n = row[-1];
+    for (k = 0; k < n; k++, row += 3) if (row[1] == i && road_drawn(k)) return 1;
+    return 0;
+}
+static void roads_open(u8 *open)             // per route: 1 drawn, 2 being drawn, 3 that from its end
+{
+    const u8 *row = road_rows() + 1;
+    u8 k, n = row[-1];
+    memset(open, 0, ROUTE_N);
+    for (k = 0; k < n; k++, row += 3) {
+        if (row[0] == 255) continue;
+        if (road_drawn(k)) open[row[0] & 127] = 1;
+        else if (k == road_now) open[row[0] & 127] = (u8)(2 + (row[0] >> 7));
+    }
+}
+
+// the story list's entry of location i (RT_NULL: none): location, flag + 1 that makes it wait,
 // battle door (u16, 0 none), flag + 1 its victory sets
 // A place where the story waits more than once: its first entry not over yet, else its last; a later
 // one counts only once its own flag shows it (Igros after its first scene: the party leaves freely).
@@ -197,25 +228,27 @@ static const u8 *story(u8 i)
     return last;
 }
 // the door of the story waiting at the party's place (pack_story.h FP_FROM_MAP), 0: none
-static u16 story_door(void)
-{
-    const u8 *s = story(wm.at);
-    return s && !story_over(s) ? b16(s + 2) : 0;   // (at a place not shown: never)
-}
-#define STORY_SCENE(door) ((door) >= FP_SCENE_DOOR)
-u8 shown(u8 i)
+static u16 story_waits(u8 i)
 {
     const u8 *s = story(i);
-    return i == wm.at || (s && s[1] && flag((u8)(s[1] - 1)));
+    return s && (s[1] == s[4] || flag((u8)(s[1] - 1))) && !story_over(s) ? b16(s + 2) : 0;   // (Gariland's battle: from the start)
+}
+static u16 story_door(void) { return story_waits(wm.at); }
+#define STORY_SCENE(door) ((door) >= FP_SCENE_DOOR)
+// The source spins the map into a story battle (LOAD_EVENT mode 1), event 04E's scene before Zeakden's too; the others fade.
+#define STORY_SPINS(door) (!STORY_SCENE(door) || (door) == FP_SCENE_DOOR + 32)
+u8 shown(u8 i)
+{
+    return (u8)(i == wm.at || road_reaches(i));
 }
 
-// the cheapest chain of shown routes from wm.at to `to` (Dijkstra on FFT's route costs, 43
+// the cheapest chain of drawn routes from wm.at to `to` (Dijkstra on FFT's route costs, 43
 // nodes): into wm.path, 0 when none
 u8 find_path(u8 to)
 {
     u16 dist[LOC_N];
-    u8 from[LOC_N], via[LOC_N], done[LOC_N], i, r, n = 0;
-    memset(done, 0, sizeof done);
+    u8 from[LOC_N], via[LOC_N], done[LOC_N], open[ROUTE_N], i, r, n = 0;
+    memset(done, 0, sizeof done); roads_open(open);
     for (i = 0; i < LOC_N; i++) dist[i] = 0xFFFF;
     dist[wm.at] = 0;
     for (;;) {
@@ -226,9 +259,9 @@ u8 find_path(u8 to)
         for (r = 0; r < ROUTE_N; r++) {
             const u8 *rt = route(r);
             u8 a = rt[0], b = rt[1], v;
-            if (a != u && b != u) continue;
+            if (open[r] != 1 || (a != u && b != u)) continue;
             v = a == u ? b : a;
-            if (!shown(v) || dist[u] + rt[2] >= dist[v]) continue;
+            if (dist[u] + rt[2] >= dist[v]) continue;
             dist[v] = (u16)(dist[u] + rt[2]); from[v] = u; via[v] = (u8)(r | (a == u ? 0 : 0x80));
         }
     }
@@ -304,11 +337,17 @@ static void travel_step(void)            // a pixel a frame along the route's po
 }
 
 static u8 leave(u16 result), session_store(void);
+static u8 story_leave(u16 door)          // saved first: the effect takes the map's memory
+{
+    if (!STORY_SPINS(door) || !session_store()) return leave(door);
+    wm.changed = 0; wm.screen = SC_STORY; enc_door = door;
+    return 1;
+}
 static u8 travel(void)                   // two points a frame; a place where the story waits starts it
 {
     travel_step(); if (wm.moving) travel_step();
     if (wm.moving) return 1;
-    if (story_door()) return leave(story_door());
+    if (story_door()) return story_leave(story_door());
     if (enc_door) {                      // saved first: the effect takes the map's memory
         if (session_store()) { wm.changed = 0; wm.screen = SC_MET; } else enc_door = 0;
     }
@@ -343,21 +382,18 @@ static const u8 *item_rec(u8 id) { return mgb + b16(mgb + 4 + 2 * 1) + (u16)id *
 static const char *item_name(u8 id)
 { u16 at = b16(item_rec(id)); return at ? (const char *)mgb + at : ""; }
 // ffid (tools/item_help.py): FFT's own description, read in place from the archive.
-static const char *item_help(u8 id)
+static const char *id_text(u16 k)
 {
     u16 at;
     if (!help) return "";
-    at = b16(help + 8 + 2 * (u16)id);
+    at = b16(help + 8 + 2 * k);
     return at ? (const char *)help + at : "";
 }
-// Its third table: the effects the source prints under the description ("Cancel:Poison").
-static const char *item_effect(u8 id)
-{
-    u16 at;
-    if (!help) return "";
-    at = b16(help + 8 + 2 * (768 + (u16)id));
-    return at ? (const char *)help + at : "";
-}
+static const char *item_help(u8 id) { return id_text(id); }
+// Its third table: the effects the source prints under the description ("Cancel:Poison"); its
+// sixth, how a piece is held and who may wear it.
+static const char *item_effect(u8 id) { return id_text((u16)(768 + id)); }
+static const char *item_jobs(u8 id) { return id_text((u16)(1372 + id)); }
 static void item_icon(s16 x, s16 y, u8 id)
 {
     const u8 *p = mgb + b16(mgb + 4 + 2 * 4) + (u16)item_rec(id)[MI_ICON] * 24;
@@ -378,6 +414,7 @@ static u8 item_fits(const SaveUnit *u, u8 id)
     const u8 *j = unit_job(u);
     u8 type = item_rec(id)[MI_TYPE];
     if (type >= 32) return 0;
+    if (service_common) return core_equipment_category(service_common, u->job, u->type == 1, prop_word(u->support), type);
     return (u8)((j[MJ_CATS + (type >> 3)] >> (7 - (type & 7))) & 1);
 }
 // The source's Eqp./All (KCK_07): how many of the item the party wears, and how many it owns,
@@ -391,17 +428,7 @@ static u8 item_owned(u8 id) { u16 n = save_owned_count(&save, id); return (u8)(n
 #define US_TEXT(x,y,t,c,l) text(x,y,t,c,l)
 #include "../unit_sheet.inc"
 #include "../item_detail.inc"
-static void item_detail(u8 id)
-{
-    const u8 *r = item_rec(id);
-    ItemDetail d;
-    u8 i;
-    d.id = id; d.kind = sh_kind[id]; d.flags = r[MI_FLAGS]; d.name = item_name(id);
-    d.help = item_help(id); d.effect = item_effect(id);
-    for (i = 0; i < 7; i++) d.stat[i] = (s8)r[MI_HP + i];
-    d.power = r[MI_WP]; d.evade = r[MI_PEV];
-    item_detail_draw(&d);
-}
+static void item_detail(u8 id) { item_detail_draw(item_rec(id), id, item_name(id), wm.detail); }
 static u16 item_price(u8 id) { return b16(sh_price + 2 * (u16)id); }
 static u8 shop_type(void) { return shop && wm.at < LOC_N ? sh_shop[wm.at] : 0; }
 // The source's rule (world_shop_build_item_list): the town's bit, 0x8000 >> its location id,
@@ -483,6 +510,14 @@ static u8 fit_slot(u8 id)
     for (i = 0; i < 5; i++) if (f & flag_of[i]) return i;
     return 255;
 }
+// Beside what it wears: the two hands of a bow leave no room for a shield (equipment_rules.h).
+static u8 fit_allowed(const SaveUnit *u, u8 slot, u8 id)
+{
+    u8 eq[5], k;
+    if (!service_common) return item_fits(u, id);
+    for (k = 0; k < 5; k++) eq[k] = u->eq[k] ? u->eq[k] : 255;
+    return core_equipment_allowed(service_common, u->job, u->type == 1, prop_word(u->support), eq, slot, id);
+}
 // What the source ranks a slot's items by (world_shop_build_fitting_room_best_fit_equipment): a
 // weapon's power, a shield's evasion, the HP of a hat or an armour. It leaves the accessory alone.
 static u8 fit_rank(u8 slot, u8 id)
@@ -490,37 +525,53 @@ static u8 fit_rank(u8 slot, u8 id)
     const u8 *r = item_rec(id);
     return slot == 3 ? r[MI_WP] : slot == 4 ? r[MI_PEV] : slot < 2 ? r[MI_HP] : 0;
 }
-// The store's next improvement for unit `u`, weapon, shield, head then body: the slot's best item
-// it can wear, when that beats what it wears. 0 when the store has none.
-static u8 best_fit(const SaveUnit *u)
+// What the store would put on unit `u`: for the weapon, the shield, the head then the body, the
+// slot's best piece it may wear with the others, when that beats what it wears. Each is chosen
+// within the gil the ones before it left, so the whole set can always be paid. `worn`: the unit
+// wearing it all; `piece`: the set; returns how many, FIT_DEAR when better pieces cost too much.
+enum { FIT_PIECES = 4, FIT_DEAR = 128 };
+static u8 fit_set(const SaveUnit *u, SaveUnit *worn, u8 *piece, u32 *cost)
 {
-    static const u8 order[4] = { 3, 4, 0, 1 };
-    u8 k, slot, rank, best;
+    static const u8 order[FIT_PIECES] = { 3, 4, 0, 1 };
+    u8 k, n = 0, slot, rank, r, best, dear = 0, top;
     u16 id;
-    for (k = 0; k < 4; k++) {
+    memcpy(worn, u, sizeof *worn);
+    *cost = 0;
+    for (k = 0; k < FIT_PIECES; k++) {
         slot = order[k]; best = 0;
-        rank = u->eq[slot] ? fit_rank(slot, u->eq[slot]) : 0;
-        for (id = 1; id < 256; id++)
-            if (on_sale((u8)id) && fit_slot((u8)id) == slot && fit_rank(slot, (u8)id) > rank && item_fits(u, (u8)id)) {
-                best = (u8)id; rank = fit_rank(slot, best);
-            }
-        if (best) return best;
+        top = rank = u->eq[slot] ? fit_rank(slot, u->eq[slot]) : 0;
+        for (id = 1; id < 256; id++) {
+            if (!on_sale((u8)id) || fit_slot((u8)id) != slot) continue;
+            r = fit_rank(slot, (u8)id);
+            if (r <= rank || !fit_allowed(worn, slot, (u8)id)) continue;
+            if (*cost + item_price((u8)id) > gil()) { if (r > top) top = r; continue; }
+            best = (u8)id; rank = r;
+        }
+        if (top > rank) dear = FIT_DEAR;
+        if (!best) continue;
+        worn->eq[slot] = best; *cost += item_price(best); piece[n++] = best;
     }
-    return 0;
+    return (u8)(n | dear);
 }
-static void fit_buy(void)
+// ENTER asks first, over what it would buy and for how much (the source's checkout prompt,
+// world_shop_run_fitting_room_checkout_prompt); only Yes pays.
+static void fit_ask(u32 key)
 {
-    SaveUnit *u = list_unit(wm.trow);
-    u8 id = best_fit(u), slot;
-    u16 price;
-    if (!id) { wm.note = NOTE_LATER; return; }
-    slot = fit_slot(id);
-    if (slot == 255) { wm.note = NOTE_LATER; return; }
-    price = item_price(id);
-    if (gil() < price) { wm.note = NOTE_NOGIL; return; }
-    gil_set(gil() - price);
-    if (u->eq[slot]) save.inv[u->eq[slot]]++;      // what comes off goes back to the bag
-    u->eq[slot] = id;
+    SaveUnit *u = list_unit(wm.trow), worn;
+    u8 piece[FIT_PIECES], n, k, slot;
+    u32 cost;
+    if (key & (K_ESC | K_B)) { wm.ask = 0; return; }
+    wm.no = choice_move(wm.no, 2, key);
+    if (!(key & (K_ENTER | K_A))) return;
+    wm.ask = 0;
+    if (wm.no) return;
+    n = (u8)(fit_set(u, &worn, piece, &cost) & ~FIT_DEAR);
+    gil_set(gil() - cost);
+    for (k = 0; k < n; k++) {
+        slot = fit_slot(piece[k]);
+        if (u->eq[slot]) save.inv[u->eq[slot]]++;      // what comes off goes back to the bag
+        u->eq[slot] = piece[k];
+    }
     wm.changed = 1;
 }
 
@@ -767,6 +818,75 @@ static void guests_leave(void)
         save_guest_remove(&save, gone[i][1]); wm.changed = 1;
     }
 }
+// The story unveils what it opened: the view goes to the road's start, follows its tip (the
+// original's pace: two frames of its sixty a pixel, ours are two thirds of its own), the place
+// appears at the end, sixteen frames, the next road; then back to the party. A key shows it all.
+enum { ROAD_START = 15, ROAD_PLACE = 8, ROAD_PAN = 4 };
+static void road_begin(void)
+{
+    const u8 *row = road_rows() + 1;
+    u8 k, n = row[-1], last = 0;
+    road_now = ROAD_NONE; road_tip = 0; wm.road = 0;
+    for (k = 0; k < n; k++) if (flag((u8)(row[3 * k + 2] - 1))) last = row[3 * k + 2];   // an old save: the latest step only
+    if (!last || flag((u8)(MAP_SEEN + last - 1))) return;
+    for (k = 0; row[3 * k + 2] != last; k++) ;
+    road_now = k; road_wait = ROAD_START;
+}
+static void road_end(void)
+{
+    u8 f = (u8)(MAP_SEEN + road_rows()[3 * road_now] - 1);           // (the last row's own flag)
+    save.flags[f >> 3] |= (u8)(1U << (f & 7)); wm.changed = 1;
+    road_now = ROAD_NONE; wm.road = 0; decor_ready = 0;
+    wm.handx = wm.x; wm.handy = wm.y;
+}
+// the pixel of the road where its tip is; 0 once past its end
+static u8 road_at(const u8 *row, s16 *x, s16 *y)
+{
+    const u8 *rt = route(row[0] & 127), *p = bank + b16(rt + 4);
+    u16 t = road_tip;
+    u8 k;
+    s8 d = 4;
+    if (row[0] & 128) { p += 4 * (rt[3] - 1); d = -4; }
+    *x = s16v(p); *y = s16v(p + 2);
+    for (k = 1; k < rt[3]; k++) {
+        s16 dx, dy, n;
+        p += d; dx = (s16)(s16v(p) - *x); dy = (s16)(s16v(p + 2) - *y);
+        n = dx < 0 ? (s16)-dx : dx; if (dy > n) n = dy; if (-dy > n) n = (s16)-dy;
+        if (t < (u16)n) { *x += (s16)(dx * (s16)t / n); *y += (s16)(dy * (s16)t / n); return 1; }
+        t -= (u16)n; *x += dx; *y += dy;
+    }
+    return 0;
+}
+static u8 road_pan(s16 x, s16 y)         // the view goes there; 1 once it is
+{
+    s16 dx = (s16)(x - wm.handx), dy = (s16)(y - wm.handy);
+    wm.handx += dx > ROAD_PAN ? ROAD_PAN : dx < -ROAD_PAN ? -ROAD_PAN : dx;
+    wm.handy += dy > ROAD_PAN ? ROAD_PAN : dy < -ROAD_PAN ? -ROAD_PAN : dy;
+    return wm.handx == x && wm.handy == y;
+}
+static void road_step(u32 key)
+{
+    const u8 *row = road_rows() + 1 + 3 * road_now;
+    u8 n = road_rows()[0], more;
+    s16 x, y;
+    if (key & (K_ENTER | K_A | K_B | K_ESC)) {
+        while (road_now < n && flag((u8)(row[2] - 1))) { road_now++; row += 3; }
+        road_end(); return;
+    }
+    if (road_wait) { road_wait--; return; }
+    if (road_now == n || !flag((u8)(row[2] - 1))) { if (road_pan(wm.x, wm.y)) road_end(); return; }
+    if (row[0] == 255) { road_now++; return; }
+    more = road_at(row, &x, &y);
+    if (!road_pan(x, y) && !road_tip) return;
+    if (more) {
+        u8 b;
+        wm.road = 1;
+        if (wm.tick % 3U) road_tip++;
+        for (b = (u8)((u16)(y < 4 ? 0 : y - 4) >> 3); b <= (u8)((u16)(y + 4) >> 3); b++) strip_tag[b & 15] = 255;
+        return;
+    }
+    wm.road = 2; road_now++; road_tip = 0; road_wait = ROAD_PLACE; decor_ready = 0;
+}
 void game_scenario(u16 n)                 // the save's location (n: test doors, Gariland + n)
 {
     if (bank) guests_leave();
@@ -780,7 +900,11 @@ void game_scenario(u16 n)                 // the save's location (n: test doors,
     wm.screen=n==2||n==100||n==101?SC_FUR:SC_MAP;wm.fur=(u8)(wm.screen==SC_FUR);
     if(n==101)wm.note=NOTE_UNAVAILABLE;
     wm.trow=wm.ttop=0;wm.buy=1;
-    decor_ready=0;
+    decor_ready=0;road_now=ROAD_NONE;
+    if(bank&&flag(1)&&!road_reaches(wm.at)) {           // a save from before the disc's roads, on a place still closed: Gariland
+        wm.at=wm.sel=6;save.loc=7;wm.changed=1;wm.x=wm.handx=loc_x(6);wm.y=wm.handy=loc_y(6);
+    }
+    if(bank&&!wm.screen)road_begin();
 }
 
 #include "../../../lib/tilog.h"
@@ -840,7 +964,7 @@ static u8 town_update(u32 key)
         }
         return 1;
     }
-    if (wm.ask) { buy_ask(key); return 1; }
+    if (wm.ask) { if (wm.screen == SC_FIT) fit_ask(key); else buy_ask(key); return 1; }
     if ((key & (K_ESC | K_B)) && !wm.detail && !wm.who) {
         if (wm.card) { wm.card = 0; return 1; }
         wm.screen = (u8)(wm.screen == SC_TOWN ? SC_MAP :
@@ -884,7 +1008,11 @@ static u8 town_update(u32 key)
         u8 n = list_n();
         if (n) {
             wm.trow = choice_move(wm.trow, n, key);
-            if (key & (K_ENTER | K_A)) fit_buy();
+            if (key & (K_ENTER | K_A)) {
+                SaveUnit worn;
+                u8 piece[FIT_PIECES], r = fit_set(list_unit(wm.trow), &worn, piece, &(u32){0});
+                if (r & ~FIT_DEAR) { wm.ask = 2; wm.no = 0; } else if (r) wm.note = NOTE_NOGIL;
+            }
         }
         if (wm.trow < wm.ttop) wm.ttop = wm.trow;
         if (wm.trow >= wm.ttop + FIT_ROWS) wm.ttop = (u8)(wm.trow - FIT_ROWS + 1);
@@ -922,7 +1050,11 @@ static u8 town_update(u32 key)
     }
     {
         u8 n;
-        if (wm.detail) { if (key & (K_MODE | K_B | K_ESC | K_ENTER | K_A)) wm.detail = 0; return 1; }
+        if (wm.detail) {
+            if (key & (K_MODE | K_B | K_ESC | K_ENTER | K_A)) wm.detail = 0;
+            else if ((key & (K_LEFT | K_RIGHT | K_F2 | K_F4)) && *item_jobs(shop_nth(wm.trow))) wm.detail ^= 3;   // its second page
+            return 1;
+        }
         // Who can wear it (3DS KCK_08's note): the source's TRIANGLE on a Buy row
         // (world_shop_handle_item_purchase_menu -> world_shop_run_equip_candidate_step) shows the
         // party, the units that cannot wear the item dimmed, and under the cursor what it would
@@ -937,12 +1069,11 @@ static u8 town_update(u32 key)
         if ((key & K_C) && wm.buy && !wm.fur && shop_n && list_n() && fit_slot(shop_nth(wm.trow)) < 5) {
             wm.who = 1; wm.wrow = wm.wtop = 0; return 1;
         }
-        if (key & (K_F1 | K_F5)) {      // the source's L1/R1: the next tab, wrapping
-            wm.cat = (u8)(key & K_F1 ? (wm.cat ? wm.cat - 1 : SHOP_TABS - 1)
+        if (key & (K_F1 | K_F5 | K_LEFT | K_RIGHT)) {      // the source's L1/R1: the next tab, wrapping
+            wm.cat = (u8)(key & (K_F1 | K_LEFT) ? (wm.cat ? wm.cat - 1 : SHOP_TABS - 1)
                                      : (wm.cat + 1 < SHOP_TABS ? wm.cat + 1 : 0));
             wm.trow = wm.ttop = 0; shop_refresh();
         }
-        if (key & (K_LEFT | K_RIGHT)) { wm.buy ^= 1; wm.trow = wm.ttop = 0; shop_refresh(); }
         if ((key & K_MODE) && shop_n) { wm.detail = 1; return 1; }
         n = shop_n;
         if (n) {
@@ -989,7 +1120,7 @@ static const char *menu_help_text(void)
     case SC_FUR:
         return r == 0 ? "Buy the rare goods made from hides." :
                r == 1 ? "Sell the hides of poached monsters." : "Return to the town.";
-    case SC_FIT: return list_n() ? "Buy and equip the best piece this shop sells for this unit." : RT_NULL;
+    case SC_FIT: return list_n() ? "The best gear this shop sells for this unit: ENTER shows the price, then asks." : RT_NULL;
     case SC_OFFICE:
         return r == 0 ? "Hire a new male soldier." : r == 1 ? "Hire a new female soldier." :
                r == 2 ? "Give a unit of the party a new name." : "Return to the town.";
@@ -1008,7 +1139,9 @@ static const char *menu_help_text(void)
 
 u8 game_update(void)
 {
-    u32 key = rt_keys & ~rt_prev;
+    u32 key;
+    list_repeat(K_UP | K_DOWN);
+    key = rt_keys & ~rt_prev;
     wm.tick++;
     if (fade && ++fade >= 17) fade = 0;
     if (!bank || !mgb) return !(key & K_ESC);
@@ -1025,6 +1158,7 @@ u8 game_update(void)
     if (wm.handoff && wm.chapter) { chapter_end_update(key); return 1; }
     if (ce_leave && ++ce_leave > 2 * CE_FADE) ce_leave = 0;
     if (wm.handoff) { if (key & (K_ENTER | K_A | K_B | K_ESC)) wm.handoff = 0; return 1; }
+    if (road_now != ROAD_NONE) { road_step(key); return 1; }
     // [MODE]'s help: up and down move under it; [MODE], [shift] or [ESC] close it and do
     // nothing else, any other key closes it and acts as usual.
     if (wm.help) { if (key & ~(u32)(K_UP | K_DOWN)) { wm.help = 0; if (key & (K_MODE | K_B | K_ESC)) return 1; } }
@@ -1037,7 +1171,18 @@ u8 game_update(void)
         return 1;
     }
     if ((key & K_F1) && wm.chapter) { chapter_end_open(2); return 1; }   // read the handover again
-    if (key & K_ESC) {if(wm.menu){wm.menu=0;return 1;}return leave(0);}
+    if (wm.ask == 2) {                   // [ESC] asks: nothing leaves the game at once
+        u8 yes = no_yes_keys(&wm.no);
+        if (!wm.no) wm.ask = 0;
+        return yes == 2 ? leave(0) : 1;
+    }
+    if (wm.ask) {
+        if (key & (K_ESC | K_B)) { wm.ask = 0; return 1; }
+        wm.no = choice_move(wm.no, 2, key);
+        if (key & (K_ENTER | K_A)) { wm.ask = 0; return leave(wm.no ? 6 : 2); }   // ffttitle(4) or (3), after pending save flush
+        return 1;
+    }
+    if (key & K_ESC) {if(wm.menu)wm.menu=0;else{wm.ask=2;wm.no=1;}return 1;}
     if (key & (K_C | K_D)) { wm.menu^=1;wm.row=0;return 1; }
     if (wm.menu) {
         if (key & K_B) { wm.menu=0;return 1; }
@@ -1045,7 +1190,7 @@ u8 game_update(void)
         if (key & (K_ENTER|K_A)) {
             if (wm.row==1) return leave(1);
             if (!wm.row) wm.menu=0;
-            else if (wm.row==4) return leave(2); // same ffttitle(3) file module, after pending save flush
+            else if (wm.row==4) {wm.ask=1;wm.no=0;}
             else wm.note=NOTE_UNAVAILABLE;
         }
         return 1;
@@ -1074,11 +1219,11 @@ u8 game_update(void)
             // The original looks for the story at the place it leaves first: a scene waiting there
             // (Gariland after its battle: event 00D) plays instead of the journey, then the map is
             // back where it was. A battle left before it began still lets the party walk away.
-            if (STORY_SCENE(door)) return leave(door);
+            if (STORY_SCENE(door)) return story_leave(door);
             if (find_path(wm.sel)) { wm.moving = 1; wm.leg = wm.step = 0; }
             else wm.note = NOTE_NOROAD;
         } else {
-            if (door && !STORY_SCENE(door)) return leave(door);  // its battle
+            if (door && !STORY_SCENE(door)) return story_leave(door);  // its battle
             if (shop_type()) { wm.screen = SC_TOWN; wm.trow = wm.ttop = 0; return 1; }
             if (place_rolls(wm.at)) return 1;                         // its battles are met on the way
             door = encounter();                                  // a field: a random formation
@@ -1141,11 +1286,15 @@ static void strip_span(u8 *dst,s16 y,s16 x0,s16 x1,u8 color)
     }
 }
 
+static u16 pen;                          // pixels of the road left to draw (one being unveiled)
 static void strip_line(u8 *dst,s16 top,s16 x0,s16 y0,s16 x1,s16 y1,u8 outline)
 {
     s16 dx,dy,sx,sy,e;
-    if((y0<top-2&&y1<top-2)||(y0>top+9&&y1>top+9))return;
     dx=x1>x0?x1-x0:x0-x1;dy=y1>y0?y0-y1:y1-y0;
+    if((y0<top-2&&y1<top-2)||(y0>top+9&&y1>top+9)) {
+        u16 n=(u16)(dx>-dy?dx:-dy);
+        pen=pen>n?(u16)(pen-n):0;return;
+    }
     sx=x0<x1?1:-1;sy=y0<y1?1:-1;e=dx+dy;
     for(;;) {
         s16 e2;
@@ -1153,7 +1302,8 @@ static void strip_line(u8 *dst,s16 top,s16 x0,s16 y0,s16 x1,s16 y1,u8 outline)
             s16 row=y0-top-2,end=row+4;
             for(;row<=end;row++)strip_span(dst,row,x0-2,x0+2,C_WHITE);
         } else strip_span(dst,y0-top,x0,x0,C_BLACK);
-        if(x0==x1&&y0==y1)return;
+        if((x0==x1&&y0==y1)||!pen)return;
+        pen--;
         e2=(s16)(2*e);
         if(e2>=dy){e+=dy;x0+=sx;}
         if(e2<=dx){e+=dx;y0+=sy;}
@@ -1184,8 +1334,10 @@ static u8 place_kind(u8 i)
 {
     const u8 *s;
     if (!shown(i)) return 0;
+    // The original's red places (script variable 0x267 + place at 0): those whose story is not over, all of them
+    // at once -- Mandalia and Igros together after Gariland --, not only the one it waits at now.
     s = story(i);
-    if (s && b16(s + 2) && !story_over(s)) return PLACE_STORY;
+    if (s && !story_over(s)) return PLACE_STORY;
     return place_rolls(i) ? PLACE_FIELD : PLACE_STILL;
 }
 
@@ -1202,12 +1354,16 @@ static u8 place_big(u8 i){return loc(i)[4]<2||i==16||i==21;}
 
 static void decorate_strip(u8 *dst,u16 top)
 {
-    u8 pass,r,k,i;
+    u8 pass,r,k,i,open[ROUTE_N];
+    roads_open(open);
     for(pass=0;pass<2;pass++)for(r=0;r<ROUTE_N;r++) {
         const u8 *rt=route(r),*p=bank+b16(rt+4);
-        if(!visible[rt[0]]||!visible[rt[1]])continue;
-        for(k=0;k+1<rt[3];k++,p+=4)
-            strip_line(dst,(s16)top,s16v(p),s16v(p+2),s16v(p+4),s16v(p+6),!pass);
+        s8 d=4;
+        if(!open[r])continue;
+        pen=open[r]==1?65535U:road_tip;
+        if(open[r]==3){p+=4*(rt[3]-1);d=-4;}
+        for(k=0;k+1<rt[3]&&pen;k++,p+=d)
+            strip_line(dst,(s16)top,s16v(p),s16v(p+2),s16v(p+d),s16v(p+d+2),!pass);
     }
     for(i=0;i<LOC_N;i++)if(visible[i]&&visible[i]!=PLACE_FIELD) {
         s16 x=loc_x(i),y=(s16)(loc_y(i)-top);
@@ -1219,7 +1375,7 @@ static void decorate_strip(u8 *dst,u16 top)
     }
 }
 
-// The marks that move, over the strips. A place where the story goes on (the original's red ones,
+// The marks that move, over the strips. A place whose story is still to come (the original's red ones,
 // wldcore_map_pulse_dot_colors): its ball, big or small as the place's kind, whose inside goes
 // slowly through the four greys and back, about two seconds. A field whose random battles are
 // open (its green ones): a sword, point down, turning on itself: front, three-quarter, edge; light, dark, mask (1 = transparent)
@@ -1502,7 +1658,7 @@ static void shop_tabs(void)
         if (id) item_icon(x, 2, id);
         else text(x, 3, "?", C_DGRAY, 158);
     }
-    text(88, 3, "F1/F5", C_BLACK, 158);
+    text(82, 3, "<F1/F5>", C_BLACK, 158);
     text(120, 3, "MODE:info", C_BLACK, 158);
 }
 // Scroll marks in the shared style: a solid triangle at the box's right edge, only when the
@@ -1630,23 +1786,79 @@ static void qty_rows(void)
 // that unit and what it would cost.
 static ChoiceLayout fit_box =
     { 20, 14, 124, 0, 7, CHOICE_TAB_PLAIN, 3, 1, 0, 6, 12, 9, 158, -16, 9 };
-// "HP 51>59" when it changes, "HP 51" when it does not; returns the next column.
-// The bench shows what the unit would become, exactly as the unit sheet's plate does: the
-// value it would have, lifted out with its triangle (`us_changed`, ../unit_sheet.inc).
-// One emphasis for a preview, whichever screen is asking.
-static s16 fit_pair(s16 x, const char *label, u16 now, u16 then)
+// What a set changes, on one line: each number as the unit sheet's plate lifts a change out (the
+// value it would have, with its triangle: `us_changed`, ../unit_sheet.inc), the weapon's power and
+// the shield's evasion first. `all`: every statistic, the changed ones lifted out (asked for, or
+// because nothing would change); the power and the evasion are then the piece's own line's.
+static void fit_change(s16 x, s16 y, const SaveUnit *was, const SaveUnit *worn, u8 all)
 {
-    char d[9];
-    const char *n;
-    x = text(x, 75, label, C_DGRAY, 142);
-    x += 2;
-    if (then == now) {
-        n = wf_digits(d, now);
-        return (s16)(text(x, 75, n, C_WHITE, 142) + 5);
+    static const char label[7][4] = { "Pow", "Ev", "HP", "MP", "PA", "MA", "Sp" };
+    Stats s = unit_stats(was), t = unit_stats(worn);
+    u16 v[7][2];
+    u8 k, same = 1;
+    for (k = 0; k < 2; k++) {
+        const SaveUnit *u = k ? worn : was;
+        const Stats *q = k ? &t : &s;
+        v[0][k] = u->eq[3] ? fit_rank(3, u->eq[3]) : 0;
+        v[1][k] = u->eq[4] ? fit_rank(4, u->eq[4]) : 0;
+        v[2][k] = q->hp; v[3][k] = q->mp; v[4][k] = q->pa; v[5][k] = q->ma; v[6][k] = q->sp;
     }
-    x = (s16)(x + us_width(then, 0) + 7);
-    us_changed(x, 75, then, (u8)(then > now));
-    return (s16)(x + 5);
+    for (k = 0; k < 7; k++) if (v[k][0] != v[k][1]) same = 0;
+    all |= same;
+    for (k = all ? 2 : 0; k < 7; k++) {
+        char d[9];
+        u16 then = v[k][1];
+        if (!all && then == v[k][0]) continue;
+        if (!all && x + 29 + us_width(then, 0) > 144) break;
+        x = (s16)(text(x, y, label[k], C_LGRAY, 142) + 2);
+        if (then == v[k][0]) { x = (s16)(text(x, y, wf_digits(d, then), C_WHITE, 142) + 5); continue; }
+        x = (s16)(x + us_width(then, 0) + 7);
+        us_changed(x, y, then, (u8)(then > v[k][0]));
+        x = (s16)(x + 5);
+    }
+}
+// The question over the bench: each piece, what it gives against the one it replaces, its
+// price; then what the set changes, the total and what would be left.
+static ChoiceLayout fit_ask_box =
+    { 12, 3, 144, 0, 7, CHOICE_TAB_PLAIN, 3, 1, 0, 6, 12, 9, 158,
+      CHOICE_HAND_X(6), CHOICE_HAND_Y(12) };
+static u8 fit_yes;                          // the row of its Yes
+static void fit_ask_rows(void)
+{
+    static const char gives[4][4] = { "HP", "HP", "", "Pow" };
+    ChoiceLayout *p = &fit_ask_box;
+    SaveUnit *u = list_unit(wm.trow), worn;
+    u8 piece[FIT_PIECES], n, k;
+    u32 cost;
+    s16 y = (s16)(p->y + p->row_y), end = (s16)(p->x + p->width - 6);
+    char s[28], d[9];
+    const char *v;
+    n = (u8)(fit_set(u, &worn, piece, &cost) & ~FIT_DEAR);
+    fit_yes = (u8)(n + 1);
+    p->height = (u8)(13 + 9 * (n + 3));
+    strcpy(s, "Buy for "); strcat(s, identity ? unit_label(u) : job_name(u->job)); strcat(s, "?");
+    choice_frame(p, s);
+    for (k = 0; k < n; k++, y = (s16)(y + 9)) {
+        u8 id = piece[k], slot = fit_slot(id), old = u->eq[slot];
+        s16 x;
+        item_icon((s16)(p->x + 5), (s16)(y - 1), id);
+        black((s16)(p->x + 16), y, item_name(id));
+        x = (s16)(text((s16)(p->x + 80), y, slot == 4 ? "Ev" : gives[slot], C_DGRAY, 158) + 2);
+        x = (s16)(text(x, y, wf_digits(d, old ? fit_rank(slot, old) : 0), C_DGRAY, 158) + 1);
+        x = (s16)(text(x, y, ">", C_DGRAY, 158) + 1);
+        black(x, y, wf_digits(d, fit_rank(slot, id)));
+        v = wf_digits(d, item_price(id));
+        black((s16)(end - map_menu_width(v)), y, v);
+    }
+    draw_rect((s16)(p->x + 1), (s16)(y - 2), (s16)(p->width - 2), 10, C_BLACK);
+    fit_change((s16)(p->x + 6), y, u, &worn, 1);
+    for (k = 0; k < 2; k++) {
+        choice_row(p, (u8)(fit_yes + k), k ? "No" : "Yes", C_BLACK);
+        y = (s16)(y + 9);
+        text((s16)(p->x + 80), y, k ? "Left" : "Total", C_DGRAY, 158);
+        v = wf_digits(d, k ? gil() - cost : cost);
+        black((s16)(end - map_menu_width(v)), y, v);
+    }
 }
 // `who`: the item Buy's [diamond] asks about (0: Best fit, each unit's own best piece). A unit
 // that cannot wear it, or already does, is dimmed, as the source dims it.
@@ -1656,10 +1868,12 @@ static u8 who_dims(const SaveUnit *u, u8 who)
 }
 static void fit_rows(u8 who, u8 row, u8 top)
 {
+    u32 cost = 0;
     ChoiceLayout *p = &fit_box;
     u8 r, n = list_n(), shown = n - top > FIT_ROWS ? FIT_ROWS : (u8)(n - top);
     const SaveUnit *at = list_unit(row);
-    u8 id = !n ? 0 : who ? who : best_fit(at);
+    SaveUnit worn;
+    u8 piece[FIT_PIECES] = { 0 }, set = !n || who ? 0 : fit_set(at, &worn, piece, &cost), id = who ? who : piece[0];
     if (!n) shown = 1;
     p->height = (u8)(13 + 9 * shown);
     choice_frame(p, who ? "Who can equip" : "Best fit");
@@ -1680,26 +1894,15 @@ static void fit_rows(u8 who, u8 row, u8 top)
         text(24, 75, item_fits(at, who) ? "Already equipped" : "Cannot equip", C_LGRAY, 142);
         return;
     }
-    if (id) {
-        item_icon(23, 66, id);
-        text(34, 67, item_name(id), C_WHITE, 110);
-        { char d[9]; const char *n = wf_digits(d, item_price(id));
-          text((s16)(140 - 4 * (s16)strlen(n)), 67, n, C_WHITE, 142); }
-    } else text(24, 67, "Nothing in stock would help", C_DGRAY, 142);
-    // Try it on: the unit as it stands, and as it would stand wearing this.
-    {
-        SaveUnit worn = *at;
-        Stats now = unit_stats(at), then;
-        u8 slot = id ? fit_slot(id) : 255;
-        s16 x = 24;
-        if (slot < 5) worn.eq[slot] = id;
-        then = unit_stats(&worn);
-        x = fit_pair(x, "HP", now.hp, then.hp);
-        x = fit_pair(x, "MP", now.mp, then.mp);
-        x = fit_pair(x, "PA", now.pa, then.pa);
-        x = fit_pair(x, "MA", now.ma, then.ma);
-        fit_pair(x, "Sp", now.sp, then.sp);
-    }
+    if (who) { memcpy(&worn, at, sizeof worn); worn.eq[fit_slot(who)] = who; cost = item_price(who); set = 1; }
+    if (set & ~FIT_DEAR) {
+        char d[9];
+        const char *v = wf_digits(d, cost);
+        if ((set & ~FIT_DEAR) == 1) { item_icon(23, 66, id); text(34, 67, item_name(id), C_WHITE, 110); }
+        else { char c[2] = { (char)('0' + (set & ~FIT_DEAR)), 0 }; text(text(24, 67, c, C_WHITE, 110) + 3, 67, "better pieces", C_WHITE, 110); }
+        text((s16)(140 - 4 * (s16)strlen(v)), 67, v, C_WHITE, 142);
+    } else text(24, 67, set ? "Better gear costs too much" : "Wears the best sold here", C_LGRAY, 142);
+    fit_change(24, 75, at, &worn, 0);         // Try it on
 }
 
 // Change name: the monsters, each with the name it would be given again.
@@ -1745,7 +1948,7 @@ static void town_compose(void)
         }
         if (wm.ask) qty_rows();
     } else if (wm.screen == SC_FIT) {
-        fit_rows(0, wm.trow, wm.ttop);
+        if (wm.ask) fit_ask_rows(); else fit_rows(0, wm.trow, wm.ttop);
         war_funds(gil());
     } else {
         says(town_speaker(),
@@ -1790,6 +1993,7 @@ static void town_page(void)
         choice_cursor_animated(&qty_box, (u8)(wm.ask == 1 ? 0 : 2 + wm.no), rt_frame);
     else if (wm.screen == SC_SHOP && wm.who) choice_cursor_animated(&fit_box, (u8)(wm.wrow - wm.wtop), rt_frame);
     else if (wm.screen == SC_SHOP) { if (shop_n) choice_cursor_animated(&shop_box, (u8)(wm.trow - wm.ttop), rt_frame); }
+    else if (wm.screen == SC_FIT && wm.ask) choice_cursor_animated(&fit_ask_box, (u8)(fit_yes + wm.no), rt_frame);
     else if (wm.screen == SC_FIT) { if (list_n()) choice_cursor_animated(&fit_box, (u8)(wm.trow - wm.ttop), rt_frame); }
     else if (wm.screen == SC_RENAME) { if (list_n()) choice_cursor_animated(&fit_box, (u8)(wm.trow - wm.ttop), rt_frame); }
     else choice_cursor_animated(wm.screen == SC_OFFICE || wm.screen == SC_HIRE ? &office_box : &store_box,
@@ -1828,7 +2032,7 @@ static void world_render(void)
     map_background(cx,cy,1);
     place_marks(cx, cy);
     ramza((s16)(wm.x - cx), (s16)(wm.y - cy));
-    if (!wm.moving && !wm.menu) {
+    if (!wm.moving && !wm.menu && road_now == ROAD_NONE) {
         s16 hx=wm.sel==255?wm.handx:loc_x(wm.sel),hy=wm.sel==255?wm.handy:loc_y(wm.sel);
         RtSprite sp = { 32, HAND_H, hand_gfx[0], hand_gfx[1], hand_gfx[2] };
         draw_sprite((s16)(hx - cx - 26), (s16)(hy - cy - 7), &sp);
@@ -1841,7 +2045,15 @@ static void world_render(void)
         static const ChoiceLayout menu={88,43,72,57,3,CHOICE_TAB_PLAIN,3,1,25,6,10,7,158,-20,7};
         choice_frame(&menu,"Menu");
         for(i=0;i<6;i++)choice_row(&menu,i,rows[i],i==2||i==3||i==5?C_DGRAY:C_BLACK);
-        choice_cursor_animated(&menu,wm.row,rt_frame);
+        if (wm.ask == 1) {               // its two rows, left of the menu
+            static const ChoiceLayout data={34,61,46,28,3,CHOICE_TAB_PLAIN,3,1,0,6,10,9,79,-20,7};
+            choice_frame(&data,"Data");choice_row(&data,0,"Save",C_BLACK);choice_row(&data,1,"Load",C_BLACK);
+            choice_cursor_animated(&data,wm.no,rt_frame);
+        } else choice_cursor_animated(&menu,wm.row,rt_frame);
+    }
+    if (wm.ask == 2 && !wm.screen) {
+        no_yes_draw("Quit?", wm.no, rt_frame);
+        help_strip("Progress since the last save is lost.");
     }
     if (wm.note) {
         static const char *const notes[] = { "", "No road there yet", "Not ripped yet", "Not available yet",

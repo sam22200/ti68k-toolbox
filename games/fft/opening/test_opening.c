@@ -19,6 +19,12 @@ int main(void)
     for(i=0;i<150&&st.quit;i++)assert(sw_step(0));
     assert(i>20&&!st.quit);
     for(i=0;i<40;i++)assert(sw_step(0));
+    {   // Alicia stands behind the ledge: her covered legs are a white shape (feet at scene 200,64), not drawn over it
+        s16 x=200-st.camx,y;unsigned inked=0;
+        for(y=60-st.camy;y<63-st.camy;y++){s16 k;for(k=x-3;k<x+3;k++){u16 at=(u16)(y*RT_PBYTES+(k>>3));
+            inked+=(((u8 *)rt_light)[at]|((u8 *)rt_dark)[at])>>(7-(k&7))&1;}}
+        assert(!inked);
+    }
     assert(st.open_reveal>30);press(K_CATALOG);assert(st.open_white);
     press(K_CATALOG);assert(!st.open_white);
     prior=st.open_beat;for(i=0;i<8&&st.open_beat==prior;i++)press(K_ENTER);assert(st.open_beat>prior);   // (pages)
@@ -38,9 +44,6 @@ int main(void)
     press(K_ENTER);assert(st.mode==M_TARGET&&st.sel==0);
     {u8 x=st.unit[0].x,z=st.unit[0].z,c;
         for(c=0;c<MAP_W*MAP_H;c++)if(st.reach[c]!=255&&st.reach[c]&& !unit_at(c%MAP_W,c/MAP_W))break;
-        // Move turns the camera to the view showing most of the reach (the Move camera):
-        // keys wait for the turn, as on the calculator.
-        for(i=0;i<40&&st.turn;i++)assert(sw_step(0));
         assert(!st.turn&&c<MAP_W*MAP_H);cursor_place((u8)c);press(K_ENTER);
         assert(st.mode==M_WALK);for(i=0;i<400&&st.mode==M_WALK;i++)assert(sw_step(0));
         assert(st.mode==M_MENU&&(st.unit[0].x!=x||st.unit[0].z!=z));
@@ -63,12 +66,15 @@ int main(void)
     }
     // Complete adapted tactical encounter, no forced HP/outcome writes.
     sw_init(2);
-    // Won: the battle's own fade, then the handoff to the scene player (the abduction, event 6), no replay.
-    for(frames=0;frames<28000&&sw_step(K_A);frames++);
-    assert(frames<28000&&st.open_stage==5&&st.open_handoff);
+    // Won: the abduction's first two lines on the field as the fight left it (event 6,
+    // campaign/check_battle_after.c), then the handoff to the scene player, no replay.
+    for(frames=0;frames<28000&&st.open_stage!=4&&sw_step(K_A);frames++);
+    assert(frames<28000&&st.open_stage==4);
+    for(i=0;i<1200&&sw_step(i&1?K_A:0);i++);
+    assert(i<1200&&st.open_stage==5&&st.open_handoff);
     sw_init(5);assert(!sw_step(0)&&st.open_handoff);   // the chapter loader's test door
     sw_init(0);press(K_B);for(i=0;i<10;i++)assert(sw_step(0));   // a key ends the fall, then SHIFT skips to the fight
-    press(K_B);for(i=0;i<20;i++)assert(sw_step(0));assert(!st.open_stage);
+    press(K_B);assert(st.quit==1&&st.open_stage);press(K_UP);press(K_ENTER);for(i=0;i<20;i++)assert(sw_step(0));assert(!st.open_stage);
     printf("Opening: source stats, story flow, palette, movement/undo, drain, complete battle and ending passed (%u battle frames)\n",frames);
     return 0;
 }

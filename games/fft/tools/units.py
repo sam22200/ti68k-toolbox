@@ -259,7 +259,27 @@ LOOK = dict(scale=SCALE, light=0, contrast=0, fill=.5, vote='majority', line=Tru
             eye_mid=1,                      # the darkest grey between the two eyes (user, same day)
             eye_dx=0,                       # a turned face's eyes, columns ahead (-1) or back (1)
             # a monster's wide body alone (monster_eyes.py): off until the user approves a family's look
-            m_eyes=False, m_style='own', m_ring=-1, m_dx=0, m_dy=0, mat1=0, mat2=0, mat3=0)
+            m_eyes=False, m_style='own', m_ring=-1, m_dx=0, m_dy=0, mat1=0, mat2=0, mat3=0,
+            inks=0, wide=0)                 # INKS, widened (the user, 2027-01-01)
+# The greys of a robe's palette chosen one by one, `-`: the thresholds'. A white mage's cloth is white
+# and its red black: the thresholds make both greys (1 the man, 2 the woman, whose locks stay light).
+INKS = ('', '---2100333321100', '---2100333211100')
+
+
+def widened(cv, top, k, scale):
+    """The drawing with the body under the chin `k` source columns wider, its middle one repeated: fewer
+    where that would push a hand out of the 16 columns."""
+    while k:
+        a, b = (k + 1) // 2, k // 2
+        out = cv.copy()
+        low = cv[top + 14:]
+        out[top + 14:, :AX - a], out[top + 14:, AX + b:] = low[:, a:AX], low[:, AX:128 - b]
+        out[top + 14:, AX - a:AX + b] = low[:, AX:AX + 1]
+        x = np.floor((np.nonzero((out > 0).any(0))[0] - AX + .5) * scale) + W // 2
+        if (x < 1).sum() < 2 and (x >= W - 1).sum() < 2:     # (one source column alone fills no cell)
+            return out
+        k -= 1
+    return cv
 
 
 def ramps(pal):
@@ -567,12 +587,18 @@ def sprite(spr, tiles, lift=0, look=None):
     lum = (pal & 31) * .299 + (pal >> 5 & 31) * .587 + (pal >> 10 & 31) * .114
     t0, t1, t2 = thresholds(lk)
     grey = np.where(lum <= t0, 3, np.where(lum <= t1, 2, np.where(lum <= t2, 1, 0)))
+    for i, c in enumerate(INKS[lk['inks']]):
+        if c != '-':
+            grey[i] = int(c)
     if lk['ffline']:
         grey[1] = 3
     cv, ox, oy = compose(spr, tiles), AX, AY
     o = cv > 0
     top = np.nonzero(o.sum(1) > 2)[0][0]                            # the hair (a 1-2 px tuft aside)
     face = np.zeros_like(o); face[top + 5:top + 14] = True          # from the eyebrows to the chin
+    if lk['wide'] and not lift:
+        cv = widened(cv, top, lk['wide'], scale)
+        o = cv > 0
     guard = lk['eye_guard'] and not lift
     kind, turn, low, right, eyes, edge_of = pose_face(spr, tiles, cv) if guard else ('own', 0, 0, 0, find_eyes(cv, lk['eye_guard']), None)
     if lk['glint'] and not lift:
@@ -603,6 +629,9 @@ def sprite(spr, tiles, lift=0, look=None):
         m = (opq >= n * lk['fill']) & (n > 0) if lk['fill'] != .5 else (opq * 2 >= n) & (n > 0)
         if lk['vote'] == 'dark':                                    # a dark detail wins its cell
             hist = hist * np.array([1, 1, 2, 3])
+            if lk['inks']:                                          # but not in the head: a face stays white (Priests)
+                head = max(int(np.floor((top - oy + 14 + bob + .5) * scale)) + FOOT + dy, 0)
+                hist[:head] //= np.array([1, 1, 2, 3])
         if lk['vote'] == 'mean':
             g = np.where(hist.sum(2) > 0, np.rint((hist * np.arange(4)).sum(2) / hist.sum(2).clip(1)), 3).astype(int)
         else:

@@ -7,7 +7,7 @@ int main(void)
 {
     Save back;SaveUnit *u;Stats seed,current;u8 k;u32 raw=508530UL;
     sw_init(0);assert(bank&&common);
-    memset(&save,0,sizeof save);memcpy(save.magic,SAVE_MAGIC,4);save.n=1;
+    save_init(&save);save.n=1;
     u=&save.unit[0];u->type=2;u->job=1;u->level=10;
     for(k=0;k<5;k++){u->raw[k][0]=(u8)(raw>>16);u->raw[k][1]=(u8)(raw>>8);u->raw[k][2]=(u8)raw;}
     seed=stats(u);save_raw_set(&save,0,1);current=stats(u);

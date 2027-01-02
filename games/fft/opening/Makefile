@@ -30,7 +30,7 @@ assets: data/ffcj.bin $(REF)/story.json $(CHOREO)/scene-02.json $(UNITS) ../camp
 # Orbonne's water-fx/tiles after main changed opening_assets.py (2026-12-18), and the
 # ship-gate's fx_worst key went STALE on unchanged code. Only the Python counts here: the
 # data inputs above (ffac.bin...) are rewritten on every campaign build.
-ASSETS_PY := $(addprefix ../tools/,opening_assets.py extract.py units.py weapons.py action_anims.py common_actors.py interface.py \
+ASSETS_PY := $(addprefix ../tools/,opening_assets.py event_staging.py extract.py units.py weapons.py action_anims.py common_actors.py interface.py \
         battle.py management_research.py management_assets.py art.py isometric_style.py oracle.py \
         record_views.py contour_assets.py band_views.py scene_picture.py) \
         ../studio/scenecrop.py ../studio/scenepilot.py          # the chapel's people: the picture's own projection
@@ -163,8 +163,8 @@ data/ffoi.bin: ../manifest/maps/056.json ../tools/record_views.py ../studio/tria
 	$(PY) ../tools/record_views.py 56 --tiles $@
 	touch $@
 data/ffod.bin: data/ffov0.bin data/ffov1.bin data/ffov2.bin data/ffov3.bin
-# ...and its Move camera table, which the engine computes on those views by the rings' rule
-# (../campaign/water_dump.c 101, seen.bin; ai_camera.inc move_step)
+# ...and its MOVE_SEEN table, which the engine computes on those views by the rings' rule
+# (../campaign/water_dump.c 101, seen.bin; mapcold.inc map_view)
 data/ffod.bin: ../campaign/water_dump.c ../ring_scene.inc data/ffoi.bin $(RT)platform-sw/amsfont.h
 # ...compiled with the campaign's generated headers, which `assets` cannot wait for (the
 # campaign's own assets come after it): `assets` writes the descriptor without the table

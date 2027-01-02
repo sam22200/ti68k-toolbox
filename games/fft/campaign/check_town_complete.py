@@ -39,7 +39,7 @@ def seed(data,fur=False):
     magic=re.search(r'#define SAVE_MAGIC "(FSV\d)"',(HERE/'save_types.h').read_text())[1].encode()
     assert raw[:4]==magic,(bytes(raw[:4]),magic)
     raw[8]|=3
-    if fur:raw[37]=10
+    if fur:raw[37]=10;raw[4]|=0xfe;raw[5]|=3;raw[20:24]=b'\xff'*4   # at Dorter, its road drawn and its story over (flags 1 to 9, seen on the map)
     (data/'ffsave.sav').write_bytes(raw);(data/'ffsave1.sav').write_bytes(raw)
     return bytes(raw)
 

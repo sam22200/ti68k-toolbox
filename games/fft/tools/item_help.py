@@ -27,12 +27,23 @@ once that is right, which is also what shows that nothing here is compressed.
 The stat block also carries the item's effects, which nothing else in the port derives:
 "Cancel:Poison" (a consumable's cure, a piece's immunity), "Add:", "Always:", "Absorb:",
 "Half:", "Weakness:", "Strengthen:", "Magic:", "<Element> elemental" and two bare words
-(Stone Gun's Petrify, Vanish Mantle's Transparent): 86 items (KCK_08). `effects()` keeps
-those segments and nothing else, one per line.
+(Stone Gun's Petrify, Vanish Mantle's Transparent): 86 items (KCK_08); and a weapon's
+"Range:5", which the original prints beside its power on the 47 that reach past the next tile
+(the user, 2027-01-01), always its first line; and a shield's, a cloak's two evades
+("Evade:Physical 10%/Magic 3%"). An ability's description ends the same way with its reach
+("Range:4  Effect:2/Vertical 1", 366 of them: `ability_text`), kept once
+for all behind a byte 1 and its u16 distance, which item_detail.inc's wrap follows). `effects()` keeps those segments and nothing
+else, one per line.
 
-FID3: magic, u16 items, u16 abilities, then five tables of u16 offsets (0: no text, offsets
+And it lists the jobs that may equip the piece, the others dimmed (0xE3 04), after a weapon's
+"2-swords", "2 hands" or "2 hands only" on the line above: the panel's second page (the user,
+2027-01-01). `wearers()` writes the lit ones in full, or the few that cannot when most can.
+The list knows the nineteen ordinary jobs only, one list a family of items.
+
+FID3: magic, u16 items, u16 abilities, then six tables of u16 offsets (0: no text, offsets
 from the bank's start): 256 items' descriptions, 512 abilities', 256 items' effects, 160
-jobs' (section 12, by job id) and 188 command sets' (section 19, by skillset id); then the
+jobs' (section 12, by job id), 188 command sets' (section 19, by skillset id) and 256 items'
+wearers; then the
 NUL-terminated strings, shared between the tables. Read in place, never unpacked.
 """
 import re
@@ -51,7 +62,7 @@ ITEMS, ABILITIES, JOBS, SETS = 256, 512, 160, 188
 # three page glyphs the stat blocks use that management_data's table does not map
 GLYPHS = {**md.PAGED, 238: '+', 2056: '%', 2060: '/'}
 SPLIT = re.compile(r"\s{2,}|\s(?=(?:Add|Cancel|Always|Absorb|Half|Weakness|Strengthen|Magic):)")
-EFFECT = re.compile(r"^((Add|Cancel|Always|Absorb|Half|Weakness|Strengthen|Magic):|\w+ elemental$|Petrify$|Transparent$)")
+EFFECT = re.compile(r"^((Add|Cancel|Always|Absorb|Half|Weakness|Strengthen|Magic):|\w+ elemental$|Petrify$|Transparent$|Range:\d+$|Evade:Physical)")
 
 
 def decode(b, codes=False):
@@ -91,7 +102,7 @@ def effects(b):
     out = []
     for line in lines:
         for seg in SPLIT.split(line.strip()):
-            seg = ' '.join(seg.split())
+            seg = re.sub('^[SA]/EV:', 'Evade:', ' '.join(seg.split()))
             if not EFFECT.match(seg):
                 continue
             label, _, rest = seg.partition(':')
@@ -101,6 +112,36 @@ def effects(b):
             else:
                 out.append(seg)
     return '\n'.join(out)
+
+
+HANDS = re.compile(r'2-swords|2 hands only|2 hands')
+CODES = 'Sq Ch Kn Ar Mk Pr Wi TM Su Th Me Or Ge Ln Sm Nj Cl Bd Dc'.split()
+JOB_NAMES = ('Squire Chemist Knight Archer Monk Priest Wizard Time@Mage Summoner Thief Mediator Oracle '
+             'Geomancer Lancer Samurai Ninja Calculator Bard Dancer').split()
+JOB_NAMES = [n.replace('@', ' ') for n in JOB_NAMES]
+
+
+def wearers(b):
+    """How one item is held and who may equip it: the panel's second page, '' for what is not worn."""
+    lit, text, marks = True, '', []
+    i = 0
+    while i < len(b):
+        n = 2 if 0xD0 <= b[i] <= 0xEF else 1
+        if b[i] == 0xE3: lit = b[i + 1] != 4
+        part = '' if 0xE0 <= b[i] <= 0xEF else decode(b[i:i + n], True)
+        text += part; marks += [lit] * len(part); i += n
+    hold = '  '.join(HANDS.findall(text))
+    jobs = re.search(r'Sq Ch .*Dc', text, re.S)
+    if jobs:
+        can = [marks[jobs.start() + m.start()] for m in re.finditer(r'[A-Z][A-Za-z]', jobs.group())]
+        if [m.group() for m in re.finditer(r'[A-Z][A-Za-z]', jobs.group())] != CODES:
+            raise ValueError('job list: %r' % jobs.group())
+        yes = [n for n, c in zip(JOB_NAMES, can) if c]
+        no = [n for n, c in zip(JOB_NAMES, can) if not c] + ['Mime']     # a Mime wears nothing
+        who = 'Jobs: ' + ', '.join(yes) if len(yes) < 13 else 'Every job but ' + ', '.join(no)
+    elif "Women's " in text: who = 'Women only'
+    else: return ''
+    return hold + '\n' + who if hold else who
 
 
 def prose(b):
@@ -121,6 +162,17 @@ def packed_entries(raw, start, end):
     return pos
 
 
+# What the source prints under an ability before its MP, speed, element and statuses: how far it
+# reaches and how many panels it takes ("Range:4  Effect:2/Vertical 1", "Range2(4 directions)").
+REACH = re.compile(r'Range:?\s*(.+?)\s+Effect:\s*(.+?)(?=\s{2,}|\n|$)')
+
+
+def ability_text(b):
+    """One ability's description, then behind \x01 its reach, a line of its own (the user, 2027-01-01)."""
+    text, m = prose(b), REACH.search(decode(b, True))
+    return text + '\x01Range:%s  Effect:%s' % m.groups() if m else text
+
+
 def ability_texts(cue):
     """The 512 ability descriptions. ATCHELP leaves every action blank; HELP.LZW holds them
     all, in the same encoding behind the source's own byte-counted back-references
@@ -132,7 +184,7 @@ def ability_texts(cue):
     pos = packed_entries(raw, start, end)
     if len(pos) != ABILITIES:
         raise ValueError('HELP.LZW section %d holds %d entries' % (ABILITY_SECTION, len(pos)))
-    return [prose(bytes(mr.expanded(raw, at)[:-1])) for at in pos]
+    return [ability_text(bytes(mr.expanded(raw, at)[:-1])) for at in pos]
 
 
 def section_texts(raw, offs, section, count, read=prose):
@@ -157,17 +209,28 @@ def build(cue):
     effect = section_texts(raw, offs, SECTION, ITEMS, effects)
     jobs = section_texts(raw, offs, JOB_SECTION, JOBS)
     sets = section_texts(raw, offs, SET_SECTION, SETS)
-    every = texts + abilities + effect + jobs + sets
+    worn = section_texts(raw, offs, SECTION, ITEMS, wearers)
+    every = texts + abilities + effect + jobs + sets + worn
     body, where = bytearray(), {}
     head = 4 + 4 + 2 * len(every)
     table = bytearray(2 * len(every))
+    tails = {}                                  # the reaches, each once, after every text
     for i, t in enumerate(every):
         if not t:
             continue
         if t not in where:
             where[t] = head + len(body)
-            body += t.encode('ascii') + b'\0'
+            said, more, tail = t.partition('\x01')
+            body += said.encode('ascii')
+            if more:                            # byte 1, then how far its reach is from it
+                tails.setdefault(tail, []).append(len(body)); body += b'\1\0\0'
+            body += b'\0'
         struct.pack_into('>H', table, 2 * i, where[t])
+    for tail, uses in tails.items():
+        for at in uses:
+            struct.pack_into('>H', body, at + 1, len(body) - at)
+        body += tail.encode('ascii') + b'\0'
+    assert head + len(body) <= 65500, head + len(body)
     out = b'FID3' + struct.pack('>HH', ITEMS, ABILITIES) + bytes(table) + bytes(body)
     return out, dict(bytes=len(out), described=sum(1 for t in texts if t),
                      abilities=sum(1 for t in abilities if t), effects=sum(1 for t in effect if t),

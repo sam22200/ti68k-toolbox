@@ -21,7 +21,7 @@
 #if SCREEN == 0
 S(Title, sizeof title)
 F(Title,TitleState,screen) F(Title,TitleState,row) F(Title,TitleState,answer) F(Title,TitleState,notice)
-F(Title,TitleState,result) F(Title,TitleState,action) F(Title,TitleState,help)
+F(Title,TitleState,result) F(Title,TitleState,action) F(Title,TitleState,help) F(Title,TitleState,quit)
 #elif SCREEN == 1
 S(Scene, sizeof st) S(SceneWork, sizeof(Work)) F(SceneWork,Work,dialog) F(SceneWork,Work,dialog_key)
 F(Scene,State,step) F(Scene,State,open_stage) F(Scene,State,open_beat) F(Scene,State,open_reveal) F(Scene,State,open_offset)
@@ -35,7 +35,7 @@ F(Deploy,Deployment,note) F(Deploy,Deployment,done) F(Deploy,Deployment,placed) 
 S(Map, sizeof wm)
 F(Map,Wm,at) F(Map,Wm,moving) F(Map,Wm,menu) F(Map,Wm,row) F(Map,Wm,screen) F(Map,Wm,trow) F(Map,Wm,buy) F(Map,Wm,cat)
 F(Map,Wm,detail) F(Map,Wm,ask) F(Map,Wm,qty) F(Map,Wm,digit) F(Map,Wm,no) F(Map,Wm,card) F(Map,Wm,rpage) F(Map,Wm,note)
-F(Map,Wm,chapter) F(Map,Wm,handoff) F(Map,Wm,help) F(Map,Wm,result) F(Map,Wm,who) F(Map,Wm,wrow) F(Map,Wm,fur) S(Save, sizeof(Save)) F(Save,Save,n) F(Save,Save,money)
+F(Map,Wm,chapter) F(Map,Wm,handoff) F(Map,Wm,help) F(Map,Wm,result) F(Map,Wm,who) F(Map,Wm,wrow) F(Map,Wm,fur) F(Map,Wm,road) S(Save, sizeof(Save)) F(Save,Save,n) F(Save,Save,money)
 #elif SCREEN == 4
 S(Manage, sizeof mg)
 F(Manage,Mg,screen) F(Manage,Mg,unit) F(Manage,Mg,row) F(Manage,Mg,top) F(Manage,Mg,confirm) F(Manage,Mg,note) F(Manage,Mg,detail)
@@ -43,7 +43,7 @@ F(Manage,Mg,help) F(Manage,Mg,job_pos) F(Manage,Mg,job_anim) F(Manage,Mg,remove)
 F(Manage,Mg,inv_all)
 #else                                                 // the battle: what state_layout.c does not list
 F(State,State,want) F(State,State,sub) F(State,State,skill) F(State,State,page) F(State,State,deny) F(State,State,path)
-F(State,State,path_n) F(State,State,push_cell) F(State,State,reward_page) F(State,State,walk_t) F(State,State,hand) F(State,State,open_reveal)
+F(State,State,path_n) F(State,State,push_cell) F(State,State,reward_page) F(State,State,quit) F(State,State,walk_t) F(State,State,hand) F(State,State,open_reveal)
 F(State,State,open_offset) F(State,State,pick) F(State,State,weather) F(Unit,Unit,eq) F(Item,Item,wp) F(Tile,Tile,water)
 F(ModCtx,ModCtx,state) F(ModCtx,ModCtx,w) F(ModCtx,ModCtx,map_tiles) F(ModCtx,ModCtx,cdesc) F(ModCtx,ModCtx,items) F(ModCtx,ModCtx,common)
 F(ModCtx,ModCtx,igfx) F(ModCtx,ModCtx,pgfx) S(CD_UNIT_NAMES, 2 * CD_UNIT_NAMES)

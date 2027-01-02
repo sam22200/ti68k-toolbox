@@ -177,6 +177,11 @@ one round what three stills had not: the user saw the rotation bug was gone.
   function's calls per frame (2026-12-15); `make resident-prof` keeps three such profiles
   (walk, AI, scroll) for `tools/resident_report.py` and `tools/placement.py functions`:
   which resident code is never called, and where it could go (`RESIDENT_BUDGET.md`).
+- **An "Address Error" on a `short` stored in a borrowed byte buffer** (2027-01-01, every battle line that turned the
+  view: the camera's steps were written into `W->dialog`, a `char` array at an odd offset). The PC and its checksums
+  never see it. A buffer of bytes reused for words gets `__attribute__((aligned(2)))` where it is declared; the proof is
+  `fluidity-check` (it plays Gariland up to the player's menu, through the first dialogue), not `ram-check`, which wins
+  each battle at its banner and never reaches a line.
 - **An "Address Error" from an inline asm loop that just grew** (2026-12-31, the snow after ~10 s): a `.s` branch over
   127 bytes, which the assembler wraps without a word. `tools/module.py` `short_branches` refuses it at the build;
   write `.w` (`ti68k-asm.md` §2).

@@ -216,7 +216,7 @@ def catalogue():
                     env=list(env), weather=list(weather), light=list(light), slot=slot)
     return dict(menus={k: ranked(k, [dict(one(i, k), rank=RANKS[rank(k, i[0])[0]]) for i in lst], lambda e: e['id'])
                        for k, lst in MENUS.items()},
-                zones=ZONE_FR, peak_free=PEAK_FREE, mean_free=MEAN_FREE, limit=LIMIT,
+                baked=BAKED, needs=NEEDS, zones=ZONE_FR, peak_free=PEAK_FREE, mean_free=MEAN_FREE, limit=LIMIT,
                 weathers=WEATHER_FR, combos=ranked('sets', combos(), lambda x: x['name']))
 
 
@@ -566,9 +566,62 @@ def glintless(i):
 # discreet, 29c agitated, fast, on the rows of the 2x2 water only).
 MIRRORS = ('29', '29b', '29c')
 
+# What is baked into the water of a map's views, apart from what the battle animates over it (the
+# user, 2027-01-01: "un nouveau menu motif cuit"): the decision water_pattern, one per map, always
+# there and free in the battle. Some animated effects need one (NEEDS): a mirror ripples the
+# reflection, the caustics on pebbles light them. A record without the decision has the one its
+# fx_water used to carry (pattern_of).
+PATTERNS = ('none', 'mirror', 'mirror-light', 'mirror-dark', 'pebbles', 'depth', 'depth-pebbles')
+NEEDS = dict({i: ('mirror', 'mirror-light', 'mirror-dark') for i in MIRRORS}, **{'11': ('pebbles', 'depth-pebbles'),
+                                                                '32': ('pebbles', 'depth-pebbles')})
 
-def mirrored(water):
-    return any(i in MIRRORS for i in water or ())
+
+# The Eau entries that are nothing but a pattern: the clients list them in « Motif cuit », not in Eau.
+BAKED = {'2': 'pebbles', '8': 'depth', '30': 'depth-pebbles'}
+# What the clients say of each, in their order (the user, 2027-01-01, on Gariland's and Orbonne's GIFs);
+# mirror-dark is dropped ("eau croupie"): listed only on a map that still has it.
+PATTERN_FR = (('none', 'Aucun', 'eau unie'),
+              ('mirror', 'Reflet', 'la rive dans l\'eau, le plus contrasté (GIF 488)'),
+              ('mirror-light', 'Reflet allégé', 'la rive dans l\'eau, moins de gris foncé (GIF 492)'),
+              ('pebbles', 'Galets', 'marais et lieux particuliers'),
+              ('depth', 'Profondeur', 'trame plus foncée au large'),
+              ('depth-pebbles', 'Profondeur + galets', 'les deux'),
+              ('mirror-dark', 'Reflet sombre', 'abandonné'))
+
+
+def patterns(m):
+    """The « Motif cuit » menu of map m: [(id, name, what, in force)]."""
+    import mapstudio as ms
+    own = ms.decision(m, 'water_pattern')
+    return [(i, n, w, i == own) for i, n, w in PATTERN_FR if i != 'mirror-dark' or own == i]
+
+
+def paired(key, value, old, pattern):
+    """(water effects, pattern) after the user set `key`: an effect just chosen that plays over a pattern
+    bakes it (the last one wins), and a pattern takes off the effects that do not play over it."""
+    wants = dict(NEEDS, **{i: tuple(p for p in PATTERNS if set(BAKED[i].split('-')) <= set(p.split('-'))) for i in BAKED})
+    water = list(value if key == 'fx_water' else old)
+    if key == 'water_pattern':
+        pattern = value
+    else:
+        for i in water:
+            if i not in old and i in wants and pattern not in wants[i]:
+                pattern = wants[i][0]
+    return [i for i in water if i not in wants or pattern in wants[i]], pattern
+
+
+def pattern_of(water):
+    """The pattern the water effects `water` carried before the decision existed."""
+    w = set(water or ())
+    if w & set(MIRRORS):
+        return 'mirror'
+    pebbles, depth = bool(w & {'2', '30', '32'}), bool(w & {'8', '30'})
+    return 'depth-pebbles' if pebbles and depth else 'pebbles' if pebbles else 'depth' if depth else 'none'
+
+
+def suits(i, pattern):
+    """Water effect i can play over the baked `pattern`."""
+    return i not in NEEDS or pattern in NEEDS[i]
 
 
 ENVS = ('water', 'still', 'flow', 'marsh', 'warm', 'ground', 'town', 'forest', 'desert', 'cold',
@@ -1052,7 +1105,7 @@ def prices(m):
             out['fx_weather'][e['id']] = {z: cost(m, [], [dict(id=e['id'], zone=z)])['total'] for z in ZONES}
     # glints: the map's own white glints show (still or rapid water) until a water layer, a
     # bottom or a surface, replaces them (fft.c; the Studio's « Reflets de base », tds.BASE_FX)
-    return dict(prices=out, screen=screen(m), animated=anim, chimneys=chimneys(m),
+    return dict(prices=out, patterns=patterns(m), screen=screen(m), animated=anim, chimneys=chimneys(m),
                 glints=ms.decision(m, 'water') in ('still', 'rapid'),
                 town='town' in traits(m), advice=advice(m), excluded=excluded(m), conditions=conditions(m), limit=LIMIT, peak_free=PEAK_FREE, mean_free=MEAN_FREE,
                 coherent=sorted({i for ids in pool(m).values() for i in ids}))   # listed first (tds.fx_text: the same)

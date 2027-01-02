@@ -377,6 +377,11 @@ stays reproducible by `make from-iso` + golden.
     - S6: Matières marquées finds the materials as the palette's ramps of rising luminance
       (`units.ramps`) and darkens the cells where two of them meet.
     - S8: the height, gap and row of the redrawn eyes.
+    - `inks` (Cape blanche, rouge noir; the user, 2027-01-01): a white mage's palette given greys
+      one by one (`units.INKS`: cloth white, red black, skin white; 1 the man, 2 the woman with
+      light locks); in the head the plain vote, so that the face stays white on every pose.
+    - `wide` (Corps élargi): k source columns repeated under the chin (`units.widened`; the male
+      Geomancer, 3).
     - S9: Reflet blanc des yeux makes FFT's white CRT glint in the face (colour 2) skin.
 - **Yeux protégés** (`eye_guard`, user 2026-12-23, on in `units.LOOK`): « éviter les yeux en carré
   noir 2x2 ou en L », and the ones that swing during the walk; the model is Delita's walk.

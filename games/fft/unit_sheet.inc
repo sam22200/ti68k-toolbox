@@ -11,26 +11,26 @@
 //      col 1        col 2      col 3      col 4
 //  y1  <name>       PA         Mv         CE
 //  y7  <job>        MA         Jp         SE
-//  y13 Lv           AT         Sp         AE
+//  y13 Lv    Xp     AT         Sp         AE
 //  y19 HP           Br         JLv        WE
 //  y25 MP           Fa         CT         ME
 //      the unit     its blow   its reach  its guard
 //
 // Brave and Faith sit with the blow because FFT multiplies by them: Faith scales magic both
 // ways, Brave drives the physical reactions. CT closes the reach column, and only a battle
-// fills it. Experience was dropped for the room, with the user on 2026-11-22: it is the one
-// number here that no screen acts on.
+// fills it. Experience (to 100) shares the level's row: no other screen of a battle tells it (the
+// user, 2027-01-01; it had been dropped for the room on 2026-11-22).
 // no pointers: an image (SCREENS, MASTERY) has no relocations
 static const char us_label[US_N][4] = { "Lv", "HP", "MP",
     "PA", "MA", "AT", "Br", "Fa",
     "Mv", "Jp", "Sp", "JLv", "CT",
-    "CE", "SE", "AE", "WE", "ME" };
+    "CE", "SE", "AE", "WE", "ME", "Xp" };
 static const u8 us_x[US_N]  = { 33, 33, 33,
-    73, 73, 73, 73, 73,   106, 106, 106, 106, 106,   133, 133, 133, 133, 133 };
-static const u8 us_at[US_N] = { 70, 70, 70,
-    103, 103, 103, 103, 103,   130, 130, 130, 130, 130,   158, 158, 158, 158, 158 };
+    73, 73, 73, 73, 73,   106, 106, 106, 106, 106,   133, 133, 133, 133, 133,   52 };
+static const u8 us_at[US_N] = { 49, 70, 70,
+    103, 103, 103, 103, 103,   130, 130, 130, 130, 130,   158, 158, 158, 158, 158,   70 };
 static const u8 us_row[US_N] = { 13, 19, 25,
-    1, 7, 13, 19, 25,   1, 7, 13, 19, 25,   1, 7, 13, 19, 25 };
+    1, 7, 13, 19, 25,   1, 7, 13, 19, 25,   1, 7, 13, 19, 25,   13 };
 
 // A cell's number, right-aligned on the column's edge; with a maximum it reads "44/51",
 // which is what a battle needs of HP and MP and a saved roster never does.

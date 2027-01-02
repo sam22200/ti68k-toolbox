@@ -2,18 +2,25 @@
  "schema": "FFT_STUDIO_SPRITE_1",
  "person": "fixed_male_priest",
  "disc": "7af579c7bcfd46f2",
- "converter": "f2adea073e174cc6",
- "poses": {},
+ "converter": "8d87fa038adac5cc",
+ "poses": {
+  "9": {},
+  "10": {},
+  "11": {},
+  "12": {},
+  "13": {}
+ },
  "costumes": {},
  "notes": [],
  "look": {
   "value": {
-   "contrast": 2
+   "vote": "dark",
+   "inks": 1
   },
   "state": "approved",
   "by": "user",
-  "at": "2026-12-31T09:51:26-06:00",
-  "note": "choix de l'utilisateur, 2026-12-28 : « ok priest go 9 » (après comparaison de 13, 9 et 14 sur toutes les poses) ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
+  "at": "2027-01-01T15:23:36-06:00",
+  "note": "choix de l'utilisateur dans la conversation, 2027-01-01 (GIF 464) : « Priest h -> 3 »"
  },
  "undo": [
   {
@@ -94,6 +101,466 @@
       "at": "2026-12-31T09:51:26-06:00",
       "note": "choix de l'utilisateur, 2026-12-28 : « ok priest go 9 » (après comparaison de 13, 9 et 14 sur toutes les poses) ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
      }
+    }
+   ]
+  },
+  {
+   "at": "2027-01-01T15:23:36-06:00",
+   "what": "look",
+   "changes": [
+    {
+     "path": [
+      "look"
+     ],
+     "before": {
+      "value": {
+       "contrast": 2
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2026-12-31T09:51:26-06:00",
+      "note": "choix de l'utilisateur, 2026-12-28 : « ok priest go 9 » (après comparaison de 13, 9 et 14 sur toutes les poses) ; approuvé par l'utilisateur le 2026-12-31 dans la conversation : « parce qu'on avait tout validé ensemble ici », puis « Oui, tous les métiers »"
+     },
+     "after": {
+      "value": {
+       "vote": "dark",
+       "inks": 1
+      },
+      "state": "approved",
+      "by": "user",
+      "at": "2027-01-01T15:23:36-06:00",
+      "note": "choix de l'utilisateur dans la conversation, 2027-01-01 (GIF 464) : « Priest h -> 3 »"
+     }
+    }
+   ]
+  },
+  {
+   "at": "2027-01-01T15:23:36-06:00",
+   "what": "pixels 9",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "9"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "vote": "dark",
+         "inks": 1
+        },
+        "px": [
+         [
+          10,
+          3,
+          -1
+         ],
+         [
+          10,
+          4,
+          0
+         ],
+         [
+          10,
+          5,
+          3
+         ]
+        ]
+       },
+       "state": "approved",
+       "by": "user",
+       "at": "2027-01-01T15:23:36-06:00",
+       "note": "choix de l'utilisateur dans la conversation, 2027-01-01 (GIF 464) : « on dirait qu'il a un nez (c'est sa toge je pense) essaie d'améliorer ca »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2027-01-01T15:23:36-06:00",
+   "what": "pixels 10",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "10"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "vote": "dark",
+         "inks": 1
+        },
+        "px": [
+         [
+          9,
+          3,
+          -1
+         ],
+         [
+          9,
+          4,
+          0
+         ],
+         [
+          9,
+          5,
+          3
+         ]
+        ]
+       },
+       "state": "approved",
+       "by": "user",
+       "at": "2027-01-01T15:23:36-06:00",
+       "note": "choix de l'utilisateur dans la conversation, 2027-01-01 (GIF 464) : « on dirait qu'il a un nez (c'est sa toge je pense) essaie d'améliorer ca »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2027-01-01T15:23:36-06:00",
+   "what": "pixels 11",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "11"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "vote": "dark",
+         "inks": 1
+        },
+        "px": [
+         [
+          9,
+          3,
+          -1
+         ],
+         [
+          9,
+          4,
+          0
+         ],
+         [
+          9,
+          5,
+          3
+         ]
+        ]
+       },
+       "state": "approved",
+       "by": "user",
+       "at": "2027-01-01T15:23:36-06:00",
+       "note": "choix de l'utilisateur dans la conversation, 2027-01-01 (GIF 464) : « on dirait qu'il a un nez (c'est sa toge je pense) essaie d'améliorer ca »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2027-01-01T15:23:36-06:00",
+   "what": "pixels 12",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "12"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "vote": "dark",
+         "inks": 1
+        },
+        "px": [
+         [
+          9,
+          3,
+          -1
+         ],
+         [
+          9,
+          4,
+          0
+         ],
+         [
+          9,
+          5,
+          3
+         ]
+        ]
+       },
+       "state": "approved",
+       "by": "user",
+       "at": "2027-01-01T15:23:36-06:00",
+       "note": "choix de l'utilisateur dans la conversation, 2027-01-01 (GIF 464) : « on dirait qu'il a un nez (c'est sa toge je pense) essaie d'améliorer ca »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2027-01-01T15:23:36-06:00",
+   "what": "pixels 13",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "13"
+     ],
+     "before": null,
+     "after": {
+      "pixels": {
+       "value": {
+        "look": {
+         "vote": "dark",
+         "inks": 1
+        },
+        "px": [
+         [
+          10,
+          4,
+          0
+         ],
+         [
+          10,
+          5,
+          3
+         ]
+        ]
+       },
+       "state": "approved",
+       "by": "user",
+       "at": "2027-01-01T15:23:36-06:00",
+       "note": "choix de l'utilisateur dans la conversation, 2027-01-01 (GIF 464) : « on dirait qu'il a un nez (c'est sa toge je pense) essaie d'améliorer ca »"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "at": "2027-01-01T15:26:12-06:00",
+   "what": "pixels 9",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "9"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "vote": "dark",
+         "inks": 1
+        },
+        "px": [
+         [
+          10,
+          3,
+          -1
+         ],
+         [
+          10,
+          4,
+          0
+         ],
+         [
+          10,
+          5,
+          3
+         ]
+        ]
+       },
+       "state": "approved",
+       "by": "user",
+       "at": "2027-01-01T15:23:36-06:00",
+       "note": "choix de l'utilisateur dans la conversation, 2027-01-01 (GIF 464) : « on dirait qu'il a un nez (c'est sa toge je pense) essaie d'améliorer ca »"
+      }
+     },
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2027-01-01T15:26:12-06:00",
+   "what": "pixels 10",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "10"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "vote": "dark",
+         "inks": 1
+        },
+        "px": [
+         [
+          9,
+          3,
+          -1
+         ],
+         [
+          9,
+          4,
+          0
+         ],
+         [
+          9,
+          5,
+          3
+         ]
+        ]
+       },
+       "state": "approved",
+       "by": "user",
+       "at": "2027-01-01T15:23:36-06:00",
+       "note": "choix de l'utilisateur dans la conversation, 2027-01-01 (GIF 464) : « on dirait qu'il a un nez (c'est sa toge je pense) essaie d'améliorer ca »"
+      }
+     },
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2027-01-01T15:26:12-06:00",
+   "what": "pixels 11",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "11"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "vote": "dark",
+         "inks": 1
+        },
+        "px": [
+         [
+          9,
+          3,
+          -1
+         ],
+         [
+          9,
+          4,
+          0
+         ],
+         [
+          9,
+          5,
+          3
+         ]
+        ]
+       },
+       "state": "approved",
+       "by": "user",
+       "at": "2027-01-01T15:23:36-06:00",
+       "note": "choix de l'utilisateur dans la conversation, 2027-01-01 (GIF 464) : « on dirait qu'il a un nez (c'est sa toge je pense) essaie d'améliorer ca »"
+      }
+     },
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2027-01-01T15:26:12-06:00",
+   "what": "pixels 12",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "12"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "vote": "dark",
+         "inks": 1
+        },
+        "px": [
+         [
+          9,
+          3,
+          -1
+         ],
+         [
+          9,
+          4,
+          0
+         ],
+         [
+          9,
+          5,
+          3
+         ]
+        ]
+       },
+       "state": "approved",
+       "by": "user",
+       "at": "2027-01-01T15:23:36-06:00",
+       "note": "choix de l'utilisateur dans la conversation, 2027-01-01 (GIF 464) : « on dirait qu'il a un nez (c'est sa toge je pense) essaie d'améliorer ca »"
+      }
+     },
+     "after": {}
+    }
+   ]
+  },
+  {
+   "at": "2027-01-01T15:26:12-06:00",
+   "what": "pixels 13",
+   "changes": [
+    {
+     "path": [
+      "poses",
+      "13"
+     ],
+     "before": {
+      "pixels": {
+       "value": {
+        "look": {
+         "vote": "dark",
+         "inks": 1
+        },
+        "px": [
+         [
+          10,
+          4,
+          0
+         ],
+         [
+          10,
+          5,
+          3
+         ]
+        ]
+       },
+       "state": "approved",
+       "by": "user",
+       "at": "2027-01-01T15:23:36-06:00",
+       "note": "choix de l'utilisateur dans la conversation, 2027-01-01 (GIF 464) : « on dirait qu'il a un nez (c'est sa toge je pense) essaie d'améliorer ca »"
+      }
+     },
+     "after": {}
     }
    ]
   }

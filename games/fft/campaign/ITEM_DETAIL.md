@@ -31,16 +31,29 @@ from the stat block, **only the effects**, which nothing else derives
 (2026-12-06, 3DS report KCK_08: Antidote said nothing of Poison). They are the
 lines the source labels `Add:`, `Cancel:`, `Always:`, `Absorb:`, `Half:`,
 `Weakness:`, `Strengthen:`, `Magic:`, `<Element> elemental`, plus two bare
-words (Stone Gun's Petrify, Vanish Mantle's Transparent): **86 items**, one
+words (Stone Gun's Petrify, Vanish Mantle's Transparent): **86 items**, and a weapon's
+`Range:` (47 items, 2027-01-01: equal to the weapon table's range on all of them), always
+its first line -- the battle's page prints it beside the power and the evade; a shield's or a
+cloak's two evades (`Evade:Physical 10%/Magic 3%`, 23 items). **Abilities** end with their
+reach the same day (`Range:4  Effect:2/Vertical 1`, 366 of 512: how far, how many panels):
+the reaches are kept once each, behind a byte 1 and a u16 distance in the description, which
+`item_detail_line` follows, so every screen that wraps a description shows it; one
 effect per line, a label printed twice merged (Ribbon's eighteen immunities).
 "Cancel" is the source's word for a consumable's cure and for a piece's
 immunity alike. Page glyphs 238, 2056 and 2060 are `+`, `%` and `/`.
 
-`ffid` is **FID3**: the magic, the item and ability counts, then five tables of
+**Who may wear it** (2027-01-01, asked by the user): the stat block ends with one list of nineteen
+two-letter jobs per family of items, those that cannot dimmed (`E3 04`), after a weapon's
+`2-swords`, `2 hands` or `2 hands only`. `wearers()` writes it in full as the panel's **second
+page** ("2-swords / Jobs: Squire, Chemist, Thief..."; "Every job but ..." when most can; "Women
+only" for the bags, ribbons and perfumes): 24 distinct texts, 1.4 KB. [left] / [right] or
+[F2] / [F4] turn the page in the shop, Formation, the battle's Status and Equip Change.
+
+`ffid` is **FID3**: the magic, the item and ability counts, then six tables of
 u16 offsets -- 256 item descriptions, 512 ability descriptions, 256 item
-effects, 160 job descriptions (section 12, by FFT job id) and 188 command set
-descriptions (section 19, by skillset id) -- and the strings, shared between
-them: 52 KB, read in place from the archive -- no RAM, no decompression.
+effects, 160 job descriptions (section 12, by FFT job id), 188 command set
+descriptions (section 19, by skillset id) and 256 items' wearers -- and the strings, shared between
+them: 60 KB, read in place from the archive -- no RAM, no decompression.
 
 `EVENT/HELP.LZW` and `EVENT/WLDHELP.LZW` are the menu and tutorial help, and
 those two *are* compressed: their literals are the same text encoding but

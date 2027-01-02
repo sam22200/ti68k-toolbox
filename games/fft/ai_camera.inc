@@ -82,7 +82,8 @@ static u8 view_pick(u8 a, u8 b)
 
 // An AI unit's plan made (the frame not drawn): the view it will act in. When, from the tile it
 // acts from, it or its target is more than half hidden: the view hiding the least of the worse
-// of them (FFT turns the camera after the move; the player's view back on the player's turn).
+// of them (FFT turns the camera after the move). The view stays turned: on the player's own turns
+// nothing but [F1] / [F5] turns it (the user, 2027-01-01).
 // A plan without an action that walks (Camera "dynamic", 3DS report 33ec1740: an AI turn that
 // only moved left its chemist hidden): the same rule on the tile it walks to, the unit alone,
 // turned here, before the walk ai_next starts next (the resident untouched: its 52 bytes
@@ -104,75 +105,5 @@ static void ai_camera(void)
     q = view_pick(st.act, o ? (u8)(o - 1) : NUNIT);
     unit_place(a,home);
     if (!walk) st.ai_view = q;
-    else if (q != 0xFF) { if (st.prot == 0xFF) st.prot = st.rot; st.want = q; }
+    else if (q != 0xFF) st.want = q;
 }
-
-#ifdef FFT_CHAPTER
-// The dynamic camera (Settings, the default; 3DS report LDA_04): the original turns a quarter
-// when the acting unit's tile is hidden from the camera, as a turn opens and as an action
-// starts (battle_camera_rotate_when_unit_tile_not_visible). Ours asks the TI view itself:
-// unit a (a turn opening), or NUNIT for the action under way, its actor and target. The view
-// stays turned (user 2026-12-17); the resident waits for st.want's turn. AI turns keep
-// ai_camera, and a player's turn opening after them first gets the player's view back; 1: a
-// turn asked
-static u8 cam_want(u8 a)
-{
-    u8 q;
-    if (a < NUNIT) st.cam_hand = 0;                // a turn opens
-    if (st.ai) return 0;
-    if (a < NUNIT && st.prot != 0xFF) { st.want = st.prot; st.prot = 0xFF; return 0; }
-    if (st.scenery & SCENERY_CAM_STILL) return 0;
-    q = a < NUNIT ? view_pick(a, NUNIT) : view_pick(st.atk, st.tgt);
-    if (q == 0xFF) return 0;
-    st.want = q;
-    return 1;
-}
-#endif
-
-
-#ifdef FFT_CHAPTER
-// THE MOVE CAMERA (Settings' Camera row, "dynamic", the default; 3DS report 6e0c6cf3: "the
-// unit fully hidden"): the player's own Move, its reach whole, turns to the view that shows
-// the most of its markers. Seen or not is the map descriptor's MOVE_SEEN table (a nibble a
-// tile, bit q: view q shows its Move dot), which the extractor has the engine compute with
-// the rings' own rule (campaign/water_dump.c: a dot more than half hidden is drawn inverted,
-// ring_most_hidden), from each view's own depth (tools/chapter_desc.py, studio/trial.py). The map's
-// heights alone were tried and rejected: they miss the props, and at Orbonne's first Move
-// picked the tower's view (19 markers seen, 26 where the camera stood, 31 in the best). So
-// was each view's depth decoded at run time: 2.5 to 3.1 M cycles a view (ti3ds-pc).
-// Another view only when it shows MOVE_GAIN markers more (a quarter turn for one dot would
-// only disorient), and never away from the one the player turned to by hand this turn
-// (st.cam_hand); ties keep the nearer view, a quarter turn before a half one. The view stays
-// turned, as the dynamic camera's. Returns 1 while the reach is still being drawn.
-#define MOVE_GAIN 2
-#define MOVE_K 20                      // a pass over the tiles (fft.c *_K)
-static u8 move_step(void)
-{
-    const u8 *t = cdesc + CD(MOVE_SEEN), *re = st.reach;   // the table, read in place
-    u8 n[4] = { 0, 0, 0, 0 }, now = st.rot, best = now, b = 0, r, q;
-    u16 c;
-    if (st.mode != M_TARGET || st.ai || st.turn || st.want != 0xFF || (st.scenery & SCENERY_CAM_STILL)
-        || (st.dbg & CAM_NO_MOVE) || st.cam_hand || t == cdesc) return 0;   // (t: a map without one)
-    if (W->ring_i < MAP_N) return 1;
-    W->left -= MOVE_K;
-    for (c = 0; c < MAP_N; c++, b >>= 4) {         // (a byte: two tiles, the even one low)
-        if (!(c & 1)) b = *t++;
-        if (re[c] != 0xFF && !unit_at_cell((u8)c))
-            for (q = 0, r = b; q < 4; q++, r >>= 1) n[q] += r & 1;
-    }
-    for (r = 1; r < 4; r++) {                      // +1, +3, +2: r ^ r >> 1, quarter turns first
-        q = (u8)((now + (r ^ r >> 1)) & 3);
-        if (views[q] && n[q] > n[best]) best = q;
-    }
-    // The turn starts here, not through st.want: a half turn is ONE animated pass (st.turn 2,
-    // the path of a map without side views), not two quarter turns -- 3 animation frames and
-    // one view decoded instead of 6 and two (2026-12-20, the user: a cheaper Move turn that
-    // still shows the view turning). turn_t 0xFF: update's ++ makes it 0, the frames an
-    // [F1] turn draws (this runs in render, after the frame's turn block).
-    if (n[best] >= n[now] + MOVE_GAIN) {
-        r = (u8)((best - now) & 3);
-        st.turn = r == 3 ? -1 : (s8)r; st.turn_t = 0xFF;
-    }
-    return 0;
-}
-#endif

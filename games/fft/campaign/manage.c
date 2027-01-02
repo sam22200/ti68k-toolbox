@@ -52,8 +52,9 @@ typedef struct {
     u8 inv_n;                           // its entries
     u8 inv[128];                        // their item ids
     s16 floor_from_x,floor_from_y;
+    u8 outfit[SLOTS];                   // Best, Remove all: what it would wear, until Yes
 } Mg;
-enum { NOTE_NONE, NOTE_JP, NOTE_LOCKED, NOTE_SAVE, NOTE_RAMZA, NOTE_GUEST };
+enum { NOTE_NONE, NOTE_JP, NOTE_LOCKED, NOTE_SAVE, NOTE_RAMZA, NOTE_GUEST, NOTE_BEST };
 #define MENU_ROWS 2
 Mg mg;
 Save save;
@@ -138,9 +139,18 @@ u8 learned(const SaveUnit *u, u8 c, u8 k) { return jm_learned(u, c, k); }
 // the job levels career c needs, met; 0: locked (and *what: the first career short of it)
 u8 unlocked(const SaveUnit *u, u8 c, u8 *what) { return jm_unlocked(u, c, what); }
 
-// Source world_job_build_unit_list(mode2): reveal jobs unlocked by any party
-// member, tint those unavailable to this unit, hide undiscovered jobs entirely.
-static u8 job_visible(const SaveUnit *u, u8 c) { return jm_visible(u, c, save.unit, save.n); }
+// The job wheel, source world_job_build_unit_list(mode 2): reveal jobs unlocked by any party
+// member, tint those unavailable to this unit, hide the undiscovered ones and the other sex's.
+// Learn's list has this unit's own only (job_mastery.h jm_job_entry).
+static u8 job_visible(const SaveUnit *u, u8 c)
+{
+    u8 i, only = JM_JOB(c)[JM_ONLY];
+    if (u->type == 3) return 0;
+    if (only && only != (u->type == 1 ? 2 : 1)) return 0;
+    if (c == career(u) || unlocked(u, c, RT_NULL)) return 1;
+    for (i = 0; i < save.n; i++) if (unlocked(&save.unit[i], c, RT_NULL)) return 1;
+    return 0;
+}
 
 static void open_jobs(void)
 {
@@ -380,6 +390,7 @@ static const char *ability_help(u16 a)
 // ... and its others: an item's effects ("Cancel:Poison"), a job's own description (by FFT
 // job id), a command set's (by skillset id).
 static const char *item_effect(u8 id) { return id_text((u16)(768 + id)); }
+static const char *item_jobs(u8 id) { return id_text((u16)(1372 + id)); }   // who may wear it
 static const char *job_help(u8 job) { return job < 160 ? id_text((u16)(1024 + job)) : ""; }
 static const char *set_help(u8 set) { return set < 188 ? id_text((u16)(1184 + set)) : ""; }
 #define ID_TEXT(x,y,s,c,l) text(x,y,s,c,l)
@@ -459,7 +470,8 @@ static void sheet_values(UnitSheet *d, const SaveUnit *u)
     d->max_hp = d->max_mp = 0;               // and its units are never hurt between battles
     d->name = unit_name(u);
     d->job = job_name(u, c);
-    d->v[US_LV] = u->level;    d->v[US_HP] = s.hp;      d->v[US_MP] = s.mp;
+    d->v[US_LV] = u->level;    d->v[US_XP] = u->exp;
+    d->v[US_HP] = s.hp;      d->v[US_MP] = s.mp;
     d->v[US_PA] = s.pa;        d->v[US_MA] = s.ma;
     d->v[US_AT] = u->eq[EQ_WEAPON] ? item_rec(u->eq[EQ_WEAPON])[I_WP] : 0;
     d->v[US_BRAVE] = u->brave; d->v[US_FAITH] = u->faith;
@@ -479,8 +491,9 @@ static void sheet_fill(UnitSheet *d, const SaveUnit *u)
 static const UnitSheet *sheet_preview(UnitSheet *t)
 {
     SaveUnit c;
-    if (mg.screen != S_PICK || mg.back != S_EQUIP || !mg.pick_n) return RT_NULL;
     c = *unit(mg.unit);
+    if (mg.screen == S_ITEM && mg.confirm) { memcpy(c.eq, mg.outfit, SLOTS); sheet_values(t, &c); return t; }
+    if (mg.screen != S_PICK || mg.back != S_EQUIP || !mg.pick_n) return RT_NULL;
     c.eq[mg.slot] = (u8)mg.pick[mg.top + mg.row];
     if (mg.slot == EQ_WEAPON && c.eq[EQ_SHIELD] && !can_equip(&c, EQ_SHIELD, c.eq[EQ_SHIELD]))
         c.eq[EQ_SHIELD] = 0;
@@ -650,12 +663,20 @@ static void equip_page(void)
     const SaveUnit *u = unit(mg.unit);
     UnitEquip e;
     u8 i;
+    const u8 *eq = mg.screen == S_ITEM && mg.confirm ? mg.outfit : u->eq;
     for (i = 0; i < SLOTS; i++) {
-        u8 id = u->eq[slot_order[i]];
+        u8 id = eq[slot_order[i]];
         e.icon[i] = id ? section(4) + (u16)item_rec(id)[I_ICON] * 24 : RT_NULL;
         e.name[i] = id ? str(b16(item_rec(id))) : RT_NULL;
     }
     unit_sheet_equip(&e);
+    for (i = 0; i < SLOTS; i++) if (eq[slot_order[i]] != u->eq[slot_order[i]]) {   // what would change
+        s16 y = (s16)(US_LIST_Y + 3 + i * US_EQ_PITCH), w;
+        const char *name = e.name[i] ? e.name[i] : "None";
+        w = card_width(name);
+        draw_rect(47, y, (s16)(w + 2), 7, C_BLACK);
+        text(48, (s16)(y + 1), name, C_WHITE, 157);
+    }
 }
 
 static void set_page(void)
@@ -684,7 +705,7 @@ static void list_rows(u8 n, void (*one)(u8 k, s16 y))
     u8 shown = list_shown(), i;
     for (i = mg.top; i < n && i < mg.top + shown; i++)
         one(i, (s16)(top + (i - mg.top) * LIST_H));
-    jm_more(top, shown, mg.top, n);         // CHOICE_MENU.md rule 6 (../job_mastery.inc)
+    list_more(top, shown, mg.top, n);         // CHOICE_MENU.md rule 6 (../job_mastery.inc)
 }
 
 static void learn_row(u8 i, s16 y)
@@ -798,6 +819,19 @@ static void remove_all_equipment(SaveUnit *u)
     for (k = 0; k < SLOTS; k++) equip(u, k, 0);
 }
 
+// Best and Remove all, asked before they are done (world_menu_run_best_fit_equipment,
+// world_menu_run_remove_item; the user, 2027-01-01): tried on, shown, then put back.
+static void try_on(SaveUnit *u, void (*dress)(SaveUnit *u))
+{
+    SaveUnit worn = *u;
+    u8 inv[256], changed = mg.changed;
+    memcpy(inv, save.inv, sizeof inv);
+    dress(u);
+    memcpy(mg.outfit, u->eq, SLOTS);
+    *u = worn; memcpy(save.inv, inv, sizeof inv); mg.changed = changed;
+    if (memcmp(mg.outfit, u->eq, SLOTS)) mg.confirm = 1;
+    else if (mg.row == 1) mg.note = NOTE_BEST;
+}
 static u8 fits_any_slot(const SaveUnit *u, u8 id)
 {
     u8 s;
@@ -844,7 +878,7 @@ static void inventory_page(void)
 }
 
 // Learn: the source opens on the unit's jobs, one row each, before their abilities.
-static u8 jobtable_entry(const SaveUnit *u, u8 row) { return jm_job_entry(u, row, save.unit, save.n); }
+static u8 jobtable_entry(const SaveUnit *u, u8 row) { return jm_job_entry(u, row); }
 static u8 jobtable_count(const SaveUnit *u)
 {
     u8 n = 0;
@@ -901,7 +935,7 @@ static void legend_panel(void)
     // Laid out as the plate is, column for column, so the legend is read the same way.
     static const char *const word[3][5] = {
         { "PA Phys.atk", "MA Magic atk", "AT Atk power", "Br Brave", "Fa Faith" },
-        { "Mv Move", "Jp Jump", "Sp Speed", "JLv Job lv", "" },
+        { "Mv Move", "Jp Jump", "Sp Speed", "JLv Job lv", "Xp Exp." },
         { "CE Class ev", "SE Shield ev", "AE Access ev", "WE Weapon ev", "ME Magic ev" } };
     static const u8 col[3] = { 4, 56, 108 };
     u8 i, k;
@@ -945,7 +979,7 @@ static void remove_panel(void)
 
 static void note_panel(void)
 {
-    static const char *const notes[] = { "", "Not enough JP", "", "Save failed", "", "" };
+    static const char *const notes[] = { "", "Not enough JP", "", "Save failed", "", "", "Already the best equipment" };
     if (!mg.note) return;
     panel(5, 60, 150, 24);
     if (mg.note == NOTE_LOCKED) {
@@ -972,6 +1006,12 @@ static void confirm_panel(void)
     static const ChoiceLayout menu={65,53,94,27,3,CHOICE_TAB,3,1,0,6,10,8,157,CHOICE_HAND_X(6),CHOICE_HAND_Y(10)};
     if (!mg.confirm) return;
     if(save_egg(&save,mg.unit)){egg_menu(mg.confirm);return;}
+    if(mg.screen==S_ITEM){
+        static const ChoiceLayout ask={104,68,54,29,3,CHOICE_TAB,3,1,0,10,10,9,155,CHOICE_HAND_X(10),CHOICE_HAND_Y(10)};
+        choice_frame(&ask,mg.row==1?"Equip?":"Remove?");
+        choice_row(&ask,0,"Yes",C_BLACK);choice_row(&ask,1,"No",C_BLACK);
+        choice_cursor_animated(&ask,mg.confirm-1,rt_frame);return;
+    }
     choice_frame(&menu,mg.screen==S_JOBS?job_name(u,mg.row):"Learn ability?");
     choice_row(&menu,0,mg.screen==S_JOBS?"Change Job":"Learn",C_BLACK);
     choice_row(&menu,1,"Return",C_BLACK);
@@ -1072,15 +1112,8 @@ static void ability_panel(void)
 static void detail_panel(void)
 {
     u8 id = detail_item();
-    const u8 *r;
-    ItemDetail d;
-    u8 i;
     if (!id) { mg.detail = 0; return; }
-    r = item_rec(id);
-    d.id = id; d.kind = r[I_TYPE]; d.flags = r[I_FLAGS]; d.name = str(b16(r));
-    d.help = item_help(id); d.effect = item_effect(id); d.power = r[I_WP]; d.evade = r[I_PEV];
-    for (i = 0; i < 7; i++) d.stat[i] = (s8)r[I_HP + i];
-    item_detail_draw(&d);
+    item_detail_draw(item_rec(id), id, str(b16(item_rec(id))), mg.detail);
 }
 
 static void page(void)
@@ -1222,23 +1255,13 @@ static u8 list_move(u32 key, u8 n)              // up / down in a scrolling list
     return at;
 }
 
-// Up / down held repeat, as the battle cursor (fft.c, st.rep): one step on the press, then
-// after 8 frames one every 3 -- a long list scrolls on its own (3DS 1c419f1d).
-static u8 arrow_rep;                    // frames to the next repeated step
-static u32 arrow_repeat(u32 key)
-{
-    u32 held = rt_keys & (K_UP | K_DOWN);
-    if (!held || (held & ~rt_prev)) { arrow_rep = 8; return key; }
-    if (--arrow_rep) return key;
-    arrow_rep = 3;
-    return key | held;
-}
-
 u8 game_update(void)
 {
-    u32 key = arrow_repeat(rt_keys & ~rt_prev);
+    u32 key;
     SaveUnit *u;
     u8 at;
+    list_repeat(mg.screen == S_FORM || mg.screen == S_JOBS ? K_UP | K_DOWN | K_LEFT | K_RIGHT : K_UP | K_DOWN);   // (a grid, a wheel)
+    key = rt_keys & ~rt_prev;
     if(props_on)return props_update(key);
     if(mg.slide)mg.slide--;
     if(mg.job_anim) {
@@ -1275,7 +1298,11 @@ u8 game_update(void)
     // and do nothing else, any other key closes it and acts as usual.
     if (mg.help) { if (key & ~(u32)(K_UP | K_DOWN)) { mg.help = 0; if (key & (K_MODE | K_B | K_ESC)) return 1; } }
     else if ((key & K_MODE) && !mg.confirm && command_help()) { mg.help = 1; return 1; }
-    if (mg.detail) { if (key & (K_MODE | K_B | K_ESC | K_ENTER | K_A)) mg.detail = 0; return 1; }
+    if (mg.detail) {
+        if (key & (K_MODE | K_B | K_ESC | K_ENTER | K_A)) mg.detail = 0;
+        else if ((key & (K_LEFT | K_RIGHT | K_F2 | K_F4)) && *item_jobs(detail_item())) mg.detail ^= 3;   // its second page
+        return 1;
+    }
     if ((key & K_MODE) && (detail_item() || detail_ability() || detail_job() != 0xFF || detail_set()
                            || mg.screen == S_STATUS))
         { mg.detail = 1; return 1; }
@@ -1296,7 +1323,8 @@ u8 game_update(void)
             u8 accept=mg.confirm==1;
             mg.confirm = 0;
             if(accept) {
-                if (mg.screen == S_JOBS) {mg.old_picture=picture(u,career(u));change_job(u,mg.row);mg.job_anim=JOB_CHANGE_FRAMES;}
+                if (mg.screen == S_ITEM) {if (mg.row == 1) best_fit_unit(u); else remove_all_equipment(u);}
+                else if (mg.screen == S_JOBS) {mg.old_picture=picture(u,career(u));change_job(u,mg.row);mg.job_anim=JOB_CHANGE_FRAMES;}
                 else if (!learn(u, mg.ljob, learn_entry(u, (u8)(mg.top + mg.row)))) mg.note = NOTE_JP;
             }
         }else mg.confirm=choice_move(mg.confirm-1,2,key)+1;
@@ -1315,12 +1343,14 @@ u8 game_update(void)
         return 1;
     }
     // Left and right change tab on the unit's own sheet; its screens have no horizontal
-    // navigation of their own (the job wheel keeps its arrows and is left with SHIFT).
-    if ((key & (K_LEFT | K_RIGHT)) && mg.screen != S_FORM && mg.screen != S_MENU &&
-        mg.screen != S_ORDER && mg.screen != S_JOBS && mg.screen != S_PICK && mg.screen != S_ITEM) {
+    // navigation of their own (the job wheel and a job's abilities keep their arrows and are
+    // left with SHIFT; the user, 2027-01-01: from Learn's tabs they fell on Abil. or Job).
+    // [F2] and [F4] do the same, on the wheel too (the user, 2027-01-01).
+    if ((key & (mg.screen == S_JOBS ? K_F2 | K_F4 : K_LEFT | K_RIGHT | K_F2 | K_F4)) && mg.screen != S_FORM && mg.screen != S_MENU &&
+        mg.screen != S_ORDER && mg.screen != S_PICK && mg.screen != S_ITEM && mg.screen != S_LEARN) {
         static const u8 dest[TAB_N] = { S_STATUS, S_EQUIP, S_SET, S_JOBTABLE, S_JOBS };
         u8 tab = screen_tab(mg.screen);
-        tab = (u8)(key & K_LEFT ? (tab ? tab - 1 : TAB_N - 1) : (tab + 1 == TAB_N ? 0 : tab + 1));
+        tab = (u8)(key & (K_LEFT | K_F2) ? (tab ? tab - 1 : TAB_N - 1) : (tab + 1 == TAB_N ? 0 : tab + 1));
         if (u->type == 3 && (tab == TAB_LEARN || tab == TAB_JOB)) tab = TAB_STATUS;
         if (dest[tab] == S_JOBS) mg.back = mg.screen;   // the wheel's [shift] returns there
         mg.screen = dest[tab]; mg.row = mg.top = 0;
@@ -1375,8 +1405,8 @@ u8 game_update(void)
         mg.row = choice_move(mg.row, 4, key);
         if (key & (K_ENTER | K_A)) {
             if (mg.row == 0) { mg.screen = S_EQUIP; mg.row = mg.top = 0; }
-            else if (mg.row == 1) best_fit_unit(u);   // the source equips, with no notice
-            else if (mg.row == 2) remove_all_equipment(u);
+            else if (mg.row == 1) try_on(u, best_fit_unit);
+            else if (mg.row == 2) try_on(u, remove_all_equipment);
             else { mg.screen = S_INV; mg.row = mg.top = 0; build_inventory(u); }
         }
         return 1;
@@ -1458,7 +1488,7 @@ u8 game_update(void)
             return 1;
         }
         // the source's four tabs, one ability kind each, turned by its shoulder buttons
-        if (key & (K_F2 | K_F4)) { mg.lcat = (u8)((mg.lcat + (key & K_F2 ? 3 : 1)) & 3); mg.row = mg.top = 0; return 1; }
+        if (key & (K_F2 | K_F4 | K_LEFT | K_RIGHT)) { mg.lcat = (u8)((mg.lcat + (key & (K_F2 | K_LEFT) ? 3 : 1)) & 3); mg.row = mg.top = 0; return 1; }
         at = list_move(key, learn_count(u));
         if ((key & (K_ENTER | K_A)) && learn_entry(u, at) < 22 && !learned(u, mg.ljob, learn_entry(u, at))) {
             const u8 *j = job_rec(record(u, mg.ljob));
@@ -1518,7 +1548,7 @@ void game_render(void)
     if(mg.detail)return;                 // the detail panel is modal: no live cursor over it
     if(mg.screen==S_FORM)formation_cursor();
     if(mg.screen==S_MENU&&!mg.remove)command_menu();
-    if(mg.screen==S_ITEM)item_menu();
+    if(mg.screen==S_ITEM&&!mg.confirm&&!mg.note)item_menu();
     if(mg.screen==S_ORDER)order_menu();
     list_cursor();
     confirm_panel();

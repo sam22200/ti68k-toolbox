@@ -375,6 +375,7 @@ def fx_text(m, rec=None):
           trio (effects.combos: WATER_SETS, SKY_SETS) as one tile, its selection a digit per E
           line of its menu and 'x' per line of the other (left as it is); its animation
           studio/fx/ANIMATION.fxa
+        M TAB pattern TAB name TAB what TAB 1 in force: the « Motif cuit » tab (effects.patterns)
         D TAB weather TAB design seed TAB scroll option: the random draws' state (effects.redraw)"""
     import effects as fx
     import fxtiles
@@ -400,7 +401,9 @@ def fx_text(m, rec=None):
         order.append(('fx_water', 'base'))
         lines.append('E\tw\tbase\t%s\tV\tf\t0\t0\t0\t%s\t%d\t\t1\t1\t2\t2\n' % (
             BASE_FX[0], BASE_FX[1], base_on(m, water)))
-    for menu, e in [(k, e) for k, lst in cat['menus'].items() for e in lst]:
+    for i, name, what, on in pr['patterns']:     # the « Motif cuit » tab
+        lines.append('M\t%s\t%s\t%s\t%d\n' % (i, _flat(name)[:30], _flat(what.split(' (GIF')[0])[:60], on))
+    for menu, e in [(k, e) for k, lst in cat['menus'].items() for e in lst if e['id'] not in fx.BAKED]:
         c = pr['prices'][menu][e['id']]
         if menu == 'fx_water':
             c3 = (c, 0, 0)
@@ -419,6 +422,8 @@ def fx_text(m, rec=None):
             ZONE_N.get(fx.ZONE_OF.get(e['id'], 'all'), 1) if menu == 'fx_weather' and kind == 'a' else 1,
             int(menu == 'fx_water' and no_glints(e['id'])), fx.rank(menu, e['id'])[0]))
     for x in cat['combos']:
+        if set(x['ids']) & set(fx.BAKED):        # (a pattern: its own tab)
+            continue
         # a scroll draws one effect of a set (surface.inc surf_frame, effects.combo_scroll): the
         # first in catalogue order that goes on while the camera moves; the others hold until
         # it stands. A water set leaves the weather as it is ('x'), a weather set the water.
@@ -475,6 +480,7 @@ def fx_apply(m, water, weather, author='user'):
     replaces the glints: fx_base stays as it is)."""
     import effects as fx
     w = [i for i in water.split(',') if i and i != 'base']
+    w += [i for i in ms.decision(m, 'fx_water') or [] if i in fx.BAKED]   # (a pattern: not on this page)
     base = 'base' in water.split(',')
     prev = {x['id']: x for x in ms.decision(m, 'fx_weather') or []}
     t = []
@@ -693,6 +699,9 @@ def _apply(o, host, token, ctx):
     elif o['type'] == 'fx':                     # the Effets page's choice
         keys = fx_apply(m, o.get('water', ''), o.get('weather', ''))
         return 'fx %s on %03d' % (','.join(keys) or 'unchanged', m)
+    elif o['type'] == 'pattern':                # the « Motif cuit » tab
+        ms.decide(m, 'water_pattern', o['value'], 'user', note='3DS : motif cuit')
+        return 'pattern %s on %03d' % (o['value'], m)
     elif o['type'] == 'fxpick':                 # one of Claude's sets, whole
         import effects as fx
         fx.pick(m, int(o['i']), 'user')

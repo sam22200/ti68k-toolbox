@@ -20,16 +20,7 @@ typedef struct { const char *name; u16 jp, next; u8 lv, master; } JmJob;
 typedef struct { const char *name; u16 cost; u8 learned, ink; } JmAbility;
 #define JM_NO_COST 0xFFFF               // a read-only list: no JP cost drawn (the battle's)
 
-// CHOICE_MENU.md rule 6: a solid three-pixel triangle where the list goes on, above its
-// first row when `first` rows are hidden, below its last when more follow.
-static void jm_more(s16 top, u8 shown, u8 first, u8 n)
-{
-    u8 i;
-    if (first) for (i = 0; i < 3; i++)
-        draw_rect((s16)(155 - i), (s16)(top + 1 + i), (s16)(1 + 2 * i), 1, C_BLACK);   // apex up, on x 155
-    if (first + shown < n) for (i = 0; i < 3; i++)
-        draw_rect((s16)(153 + i), (s16)(top + (shown - 1) * JM_LIST_H + 2 + i), (s16)(5 - 2 * i), 1, C_BLACK);
-}
+#include "list_more.inc"
 // One row of the job table, its list line at y.
 static void jm_job_row(const JmJob *r, s16 y)
 {
@@ -59,7 +50,7 @@ static void jm_ability_row(const JmAbility *r, s16 y)
     y = (s16)(y + 2);
     US_TEXT(26, y, r->name, r->ink, 159);
     if (r->learned) US_TEXT(118, y, "Learned", C_DGRAY, 151);
-    else if (r->cost != JM_NO_COST) us_number(150, y, r->cost, 0, r->ink);
+    else if (r->cost != JM_NO_COST) us_number(150, y, r->cost, 0, r->ink == C_LGRAY ? C_DGRAY : r->ink);   // (the battle's: the cost is what one reads)
 }
 // The list's tabs, on the plate's own row like the job table's headings: FFT's four ability
 // kinds, the active one lit. The source draws them as icons (FRAME.BIN rows 32..62); at this

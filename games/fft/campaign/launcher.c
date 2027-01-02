@@ -51,6 +51,9 @@ static void progress_reset(void)
 // ffload's first image, the picture between two programs, on auto-int 1 while one is launched.
 static unsigned char *loading;
 typedef void (*LoadingEnter)(unsigned short,unsigned short,const unsigned char *,unsigned short) __attribute__((__stkparm__));
+// The abduction goes on from Orbonne's battle: black between the two, never "Now loading" (the
+// user, 2027-01-01: the source cuts nothing there). fftscn's set, tools/scenes.py CHAPTER.
+#define GOES_ON 22
 static unsigned short package_call(unsigned char program,unsigned short arg)
 {
     static const char *const names[]={"","fftscn","fftbat","fftdep","ffttitle","fftmap","fftmng"};
@@ -61,7 +64,7 @@ static unsigned short package_call(unsigned char program,unsigned short arg)
     {
         char set[8];
         sprintf(set,"ffs%u",arg);
-        ((LoadingEnter)(loading+20))(program,arg==3,package_file(set,&n),(unsigned short)FiftyMsecTick);
+        ((LoadingEnter)(loading+20))(program,(arg==3)|(program==FP_SCENE&&arg==GOES_ON)<<1,package_file(set,&n),(unsigned short)FiftyMsecTick);
     }
     SetIntVec(AUTO_INT_1,(INT_HANDLER)(loading+4));
     TRY                                // an error goes on to HOME, without our handler

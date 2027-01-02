@@ -54,6 +54,7 @@ first heading is its entry here, so make it say what the file is for.
   - [faces-and-eyes.md](../../.claude/skills/fft-assets/references/faces-and-eyes.md) -- FFT faces and eyes on the TI
 - [fft-battle-dialogues](../../.claude/skills/fft-battle-dialogues/SKILL.md) -- FFT battle dialogues: fixed positions or the fight's, and the dynamic VS
   - [battle-talks.md](../../.claude/skills/fft-battle-dialogues/references/battle-talks.md) -- Dialogues on a battlefield: who decides where the speakers stand
+- [fft-battle-ui](../../.claude/skills/fft-battle-ui/SKILL.md) -- FFT battle screens, the player's turn, jobs and JP
 - [fft-combat-checks](../../.claude/skills/fft-combat-checks/SKILL.md) -- FFT combat checks — a battle's actions, and above all: THE EFFECT MUST FIRE
 - [fft-debug](../../.claude/skills/fft-debug/SKILL.md) -- FFT debugging — find why the calculator shows something the PC does not
 - [fft-map-extraction](../../.claude/skills/fft-map-extraction/SKILL.md) -- FFT map extraction

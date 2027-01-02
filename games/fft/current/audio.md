@@ -38,7 +38,9 @@ Read from the decompilation, not guessed. Numbers are the original's sound ids.
 |---|---|
 | battle's opening, battle | the map's tunes, a 60-frame fade between them (a random battle, or a map the story never fights on: 4, 5, 14 or 15, drawn) |
 | victory / defeat | fade 60 then tune 43, a random battle's too (Orbonne: fade 120, no tune) / fade 90 then tune 50, kept through the Game Over screen |
-| the spoils' pages | the gil roll in with 4, cut after 60 frames or at the next page; another page 1 |
+| the spoils' pages | the bonus rolls in with 4, cut after 60 frames or at the next page; another page 1 |
+| Orbonne's door, before the battle | 0x4C as it opens, again once the three are out (`st.quit` COME_IN) |
+| the world map unveils | a road 0x76, which loops until its end; the place 0x77 (`wm.road` 1, then 2) |
 | menus | cursor 3, confirm 1, cancel 2, refused 5, status 0x71, its pages 6 |
 | [F1] / [F5] | 0x0B / 0x0C while the view turns, 0x0D at its end: the player's turns and the game's, on anybody's turn |
 | the facing at the end of a turn | 3 as it turns, 1 once chosen, 2 back to the menu |
@@ -69,6 +71,7 @@ program's code is a leftover (the formation kept the map's tune, 2026-12-25).
 | deployment | 42 |
 | world map, town | 27 |
 | a random battle met (screen `SC_MET`) | the music fades in 60, then 0x6C once with the effect; no arrival sound, as in the original |
+| a story battle entered (screen `SC_STORY`) | the same with 0x6D |
 | store, shop, fitting / fur shop | 28 / 30 |
 | office / bar and its propositions | 29 / 33 |
 | formation | 31; a job change: 49 over it |

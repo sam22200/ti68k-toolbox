@@ -40,6 +40,7 @@ no state: the owner fills the snapshot from whatever it has.
 | Battle's Status screen | `Unit` (tactical) | **done** (`status_header.inc`) |
 | The sheet's tab bar | -- | **done** (`unit_sheet_tabs`), shared by management and the battle |
 | The Eqp. page | `SaveUnit` / `Unit` | **done** (`unit_sheet_equip`), management and the battle |
+| The battle's Equip Change | `Unit` (tactical) + the bag | **done** (`equipment_ui.inc`, `gear_page.inc`, 2027-01-01): Formation's Eqp. page and item list, the plate previewing the change; leaving the screen validates |
 | The Abil. page | `SaveUnit` / `Unit` | **done** (`unit_sheet_sets`), management and the battle |
 | The shop's fitting bench | the fitting draft | **the emphasis is shared**, the plate does not fit there |
 
@@ -49,7 +50,8 @@ but about its equipment and the abilities it carries.
 
 ## The battle's Status screen
 
-It is the sheet, with three tabs of its own: **Eqp. | Abil. | Status**, and it opens on
+It is the sheet, with its own tabs: **Eqp. | Abil. | Status**, then **Jobs** for the humans of
+the player's side (`mastery.inc`, README's Controls), and it opens on
 **Eqp.**, because what a player checks mid-battle is what the unit is carrying.
 
 - **Eqp.** is `unit_sheet_equip`: the source's own slot pictograms down the left, the item's
@@ -58,7 +60,8 @@ It is the sheet, with three tabs of its own: **Eqp. | Abil. | Status**, and it o
 - **Abil.** is `unit_sheet_sets`: the job's own **Primary** set above a thin rule because no
   menu can change it, then **Secondary**, **Reaction**, **Support** and **Movement**. Again
   the management page, drawn by the management page's code.
-- **Status** keeps what neither the plate nor those two pages carry: the unit's sign, its JP
+- **Status** keeps what neither the plate nor those two pages carry: the unit's level and its
+  current Exp (`US_XP`, the user 2027-01-01: nowhere else showed it in battle), its sign, its JP
   and what ails it.
 - [2nd] opens the detail of whatever the glove is on -- the item's bonuses and FFT's own
   description, or the ability's name and FFT's own text for it. The keys sit at the tab
