@@ -81,29 +81,3 @@ static u8 ranged_reach(u8 a,u8 o,u8 c)
     if(a>=NUNIT||o>=MAP_N||c>=MAP_N)return 0;
     spec=weapon_range_spec(a,o);return weapon_range_cell(o,c,spec);
 }
-
-// a weapon skill's strike (an aimed weapon has its shot: charge_shot)
-static void weapon_effect(void)
-{
-    u8 t=st.act_t;
-    if(st.mode!=M_ACT)return;
-    if(st.abil==ABIL_DEFEND)return;
-    if(st.abil!=NO_ABIL&&!(abilities[st.abil].flags&AF_CHARGE)&&st.abil!=ABIL_DEFEND&&(abilities[st.abil].flags&AF_WEAPON)&&t>=ACT_HIT-5&&t<ACT_HIT+6){
-        Feet b=unit_feet(st.rot,st.tgt);s16 x=b.x-st.camx,y=b.y-st.camy;
-#ifdef FFT_COMBAT_FX
-        /* A PLACEHOLDER, and nothing more: a white rectangle growing out of the
-           target because the skill had no picture of its own. An ability the
-           effect layer plays now HAS one, and the two drawn together put a pair
-           of white rods beside the effect -- six pixels wide, rising four a
-           frame, resetting every five. Every sword art is AF_WEAPON, so this
-           fired on exactly the abilities whose effect was decoded.
-
-           The test is whether a wash will actually PLAY, not whether the ability
-           is staged: the sword arts are all staged (fx_play.inc), but without a
-           bank only the two with a measured hold have a primitive to show, and
-           the other four would then be left with neither an effect nor this. */
-        if(fx_washes()&&fx_wash_len())return;
-#endif
-        u8 h=(u8)(6+(t%5)*4);draw_rect(x-3,y-h,6,h,C_WHITE);draw_rect(x-1,y-h,2,h,C_DGRAY);
-    }
-}

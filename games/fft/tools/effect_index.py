@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build `ffex`, the archived ability -> effect-bank index.
 
-    effect_index.py OUT.bin  ABIL:NAME:HEAD  [ABIL:NAME:HEAD ...]
+    effect_index.py OUT.bin  ABIL:NAME:HEAD[:FLIGHT]  [ABIL:NAME:HEAD ...]
     effect_index.py OUT.bin  ABIL:@PRIM:HEAD:TICKS     (a native renderer)
 
 The `*` below rides on the HEAD in both forms, native included --
@@ -88,11 +88,13 @@ def main(argv):
             data += struct.pack('>HBBHHH', int(abil, 0), int(head),
                                 prim | (0x80 if star else 0), ticks, off, rowcount) + bytes(2)
             continue
-        abil, name, head = f
+        abil, name, head = f[:3]
+        flight = int(f[3]) if len(f) > 3 else 0     # a bank that leaves the caster (FXI_FLIGHT)
         head, star = head.rstrip('*'), head.endswith('*')
-        n = name.encode()[:8]
+        n = name.encode()
+        if len(n) > 7: return err(r, 'bank name over 7 letters')
         data += struct.pack('>HBB', int(abil, 0), int(head), 0x80 if star else 0) \
-                + n + bytes(8 - len(n))
+                + n + bytes(7 - len(n)) + bytes((flight,))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(data + payload)
     print('ffex : %d effets, %d octets (%d d index + %d de tables%s)'

@@ -45,6 +45,6 @@ static void make_forecast(u8 a,u8 t,AbId ab)
 {
     char s[28];forecast_text(a,t,ab,s);forecast_panel_text(s);
 #ifdef FFT_CHAPTER
-    forecast_reaction(a, W->preview_target);
+    if (ab != FORECAST_FAR) forecast_reaction(a, W->preview_target);
 #endif
 }

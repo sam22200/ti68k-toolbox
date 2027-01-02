@@ -15,7 +15,8 @@ DISC := $(ROOT)/roms/ps1/Final Fantasy Tactics (USA)/Final Fantasy Tactics (USA)
 # The nine ripped abilities, one decoded bank each (effect-catalog.md: every one
 # of them is a PICTURE, so none of them may ever ship as a drawn primitive).
 FX_BANKS := ffe002 ffe017 ffe031 ffe032 ffe163 ffe164 ffe165 ffe166 ffe172 ffe173 \
-	ffe168 ffe169 ffe170 ffe171 ffe260
+	ffe168 ffe169 ffe170 ffe171 ffe260 \
+	ffe316 ffe317 ffe318
 BANKS := ffs1 ffs2 ffsa ffsb ffsr ffs9 ffflow fftitle ffbm ffbn ffbo ffbp ffbq ffmg ffwm ffcj ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb ffcc ffcd
 # The battle core is five module banks (four before 2026-12-20), built by one rule.
 # Eighty-two checks asked for three of them: a change to the core rebuilt ffbm/ffbn/ffbo
@@ -26,7 +27,9 @@ BANKS += ffwb ffeg ffma ffmb ffmc ffmd ffme ffsh ffsk ffid ffbr ffru ffpr ffpe f
 # The effect layer: its index and one bank an effect. They are CORE resources --
 # an ability's effect does not belong to the chapter the battle is in -- and adding
 # one is a line in `ffex` plus its bank, here and in packages/core.json.
-BANKS += ffex $(FX_BANKS)
+# The banks travel by the hundred (tools/effect_group.py: a variable costs battle RAM).
+FX_GROUPS := $(addprefix ffeb,$(sort $(foreach h,0 1 2 3 4 5,$(if $(filter ffe$(h)%,$(FX_BANKS)),$(h)))))
+BANKS += ffex $(FX_GROUPS)
 # The picture between two programs (loading.c), copied by fftstory to its stack.
 BANKS += ffload
 # The surface effects' parts (SURFACE_FX.md "Base and parts"): every effect's code, the masks
@@ -185,7 +188,7 @@ campaign-monster-ko-check:
 	$(PY) -m unittest discover -s ../tools -p 'test_monster_ko_*.py'
 	$(PY) check_monster_ko.py
 .PHONY: campaign-monster-gestures-check
-campaign-monster-gestures-check: data/ffme.89y
+campaign-monster-gestures-check: data/ffme.89y $(CORE_BANKS)
 	$(PY) check_monster_gestures.py --native
 .PHONY: campaign-human-gestures-check
 campaign-human-gestures-check:
@@ -461,8 +464,8 @@ test: fresh-statics-test
 .PHONY: order-browse-test
 # THE TURN WINDOW'S PAGE WHOLE ON EACH [down], AND THE MAP BROWSED ON ONE'S OWN TURN SHOWS THE
 # CURSOR'S PLATE, NOT THE ACTING UNIT'S (3DS 9e8fdc34, f92ca831); [up]/[down] held scroll it,
-# no tile cursor is drawn while a unit walks, and [alpha] held over the Move's dots is the
-# clear view (fft.c CLEAR_VIEW, 2027-01-01).
+# no tile cursor is drawn while a unit walks, and [alpha] held over the Move's dots, or with
+# the free cursor, is the clear view (fft.c CLEAR_VIEW, 2027-01-01).
 order-browse-test: probe-ship | fxdata
 	$(call probe_cc,ship,x/qa/order-browse,check_order_browse.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../order-browse
@@ -556,6 +559,12 @@ fx-twice-test: probe-ship | fxdata
 	$(call probe_cc,ship,x/qa/fx-twice,check_fx_twice.c)
 	cd x/qa/fxdata && $(RUN_LOCK) ../fx-twice
 test: fx-twice-test
+# A monster's technique plays its effect when the AI casts it.
+.PHONY: monster-fx-test
+monster-fx-test: probe-ship | fxdata
+	$(call probe_cc,ship,x/qa/monster-fx,check_monster_fx.c)
+	cd x/qa/fxdata && $(RUN_LOCK) ../monster-fx
+test: monster-fx-test
 # WHOLE BATTLES PLAYED BY THE AI ON BOTH SIDES stay sound: every turn's Move reach is a
 # fresh graph's (B11), no turn stalls and the battle ends (B14), every walk step lasts
 # WALK_FRAMES/CLIMB_FRAMES (the original's pace).
@@ -696,7 +705,7 @@ test: town-service-test
 # trajectories' tile lookup on an 11x12 map, the save after a victory or a defeat) replayed
 # with and without sanitizers; the module banks every battle loads (their parser, each
 # image's bound context, corrupt banks refused before anything runs).
-guard: effect-pool-test fx-navbuf-test fx-twice-test fx-parade-test debug-cast-test \
+guard: effect-pool-test fx-navbuf-test fx-twice-test monster-fx-test fx-parade-test debug-cast-test \
        battle-keys-test turn-actions-test units-drawn-test pose-fair-test battle-live-test rotation-covers-test move-dots-test glints-pan-test combat-fx-test catalog-fx-test real-check \
        ram-check fx-limits-check packages-routing-check chapter1-monster-battle-check resident-check \
        core-banks-check move-turn-check
@@ -1369,6 +1378,15 @@ data/ffe002.bin data/ffe002.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../t
 data/ffe260.bin data/ffe260.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 	$(PY) ../tools/effect_manifest.py build 0x170 --out data/ffe260.bin
 
+# The monsters' techniques (EFFECT_PLAN.md, tier 1)
+data/ffe316.bin data/ffe316.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_manifest.py build 0x109 --out data/ffe316.bin
+
+data/ffe317.bin data/ffe317.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_mesh.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_manifest.py build 0x10a --out data/ffe317.bin
+data/ffe318.bin data/ffe318.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_mesh.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_manifest.py build 0x10b --out data/ffe318.bin
+
 data/ffe017.bin data/ffe017.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 # ...and --speed, because 76 ticks is 2.53 s and the sword arts run 26 to 44.
 # The engine shows image `(wash_t - 1) * frames / ticks`, so a shorter tick count
@@ -1497,6 +1515,9 @@ data/ffpz_fire2.bin: ../tools/effect_record.py ../tools/effect_program.py data/f
 	$(PY) ../tools/effect_record.py 0x011 --prim 4 --table fire2 --ticks 42 --head 40 --out $@
 data/ffpz_flare.bin: ../tools/effect_record.py ../tools/effect_program.py data/ffsh_flare.bin
 	$(PY) ../tools/effect_record.py 0x01f --prim 4 --table flare --ticks 72 --head 44 --out $@
+
+$(foreach g,$(FX_GROUPS),data/$(g).bin data/$(g).89y) &: ../tools/effect_group.py $(addsuffix .bin,$(addprefix data/,$(FX_BANKS)))
+	$(PY) ../tools/effect_group.py data $(addsuffix .bin,$(addprefix data/,$(FX_BANKS)))
 
 data/ffex.bin: ../tools/effect_index.py $(FX_MANIFEST) data/ffpz_ring.bin data/ffpz_holy.bin data/ffpz_meteor.bin \
                $(addsuffix .bin,$(addprefix data/,$(FX_BANKS)))
@@ -1627,7 +1648,7 @@ data/ffmb.bin data/ffmc.bin data/ffmd.bin &: ../tools/monster_body_assets.py ../
 	$(PY) ../tools/monster_body_assets.py --families $(MONSTER_BODY_FAMILIES) -o data/ffmb.bin --preview x/monster-body/sheet.png
 	@touch data/ffmb.bin data/ffmc.bin data/ffmd.bin
 # The techniques' own gestures: references into the three banks above, and what they lack.
-data/ffme.bin: ../tools/monster_gestures.py ../tools/action_anims.py data/ffmb.bin data/ffmc.bin data/ffmd.bin
+data/ffme.bin: ../tools/monster_gestures.py ../tools/action_anims.py effects.json data/ffmb.bin data/ffmc.bin data/ffmd.bin
 	$(PY) ../tools/monster_gestures.py -o $@
 
 FLOW_STATE := x/mandalia/gariland-deployment.state

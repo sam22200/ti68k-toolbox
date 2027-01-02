@@ -44,6 +44,18 @@ static void fx_baked_open(const char *name)
     const u8 *p = resource_file(name, &n);
 #ifdef FFT_FX_BANKS
     fxb_bank = fxb_file = RT_NULL; fxb_frames = 0; fxb_parts = 0;
+    if (!p && name[0]) {
+        // The campaign ships the banks by the hundred, `ffeb3` for every ffe3NN
+        // (tools/effect_group.py): a variable costs ~47 bytes of the battle's RAM.
+        char g[6];
+        u16 k = (u16)((u8)(name[4] - '0') * 10 + (u8)(name[5] - '0')), i, at = 0;
+        g[0] = g[1] = 'f'; g[2] = 'e'; g[3] = 'b'; g[4] = name[3]; g[5] = 0;
+        p = resource_file(g, &n);
+        if (!p || n < 6) return;
+        for (i = 0; i < RD16(p, 2); i++) if (RD16(p + 6, 2 * i) == k) at = RD16(p + 8, 2 * i);
+        if (!at || at >= n) return;
+        p += at; n = (u16)(n - at);
+    }
 #endif
     if (!p || n < 10) return;
     if (p[0] != 'F' || p[1] != 'F') return;
@@ -157,7 +169,7 @@ static void fx_bank_borrow(void)
     // codes, so it packs to about a fifth -- Holy 9,337 -> 1,627 -- and seventy
     // five effects is then 150 KB of archive instead of 600, which is the whole
     // budget. Block 0 is the big one and a program has no other part to place.
-    if (fxb_packed && !fxb_prog) {
+    if (fxb_packed) {
         u8 *blk = RT_NULL;
         u16 cap = 0, raw = (u16)((u16)fxb_packed[0] << 8 | fxb_packed[1]);
         // BLOCK 0 AND NOT BLOCK 3. Block 3 is the execution zone, and since the
@@ -177,7 +189,11 @@ static void fx_bank_borrow(void)
 #ifndef FFT_FX_BANKS
     return;                             /* the nine decoded banks are gone: see below */
 #else
-    if (fxb_bank || !fxb_file || !fxb_parts) return;
+    if (fxb_bank) {                     /* block 0 was lost to the companion (FX_LOST): again */
+        FXP_UNPACK(fxb_file + 10 + 6 * fxb_parts, fxb_part[0]);
+        return;
+    }
+    if (!fxb_file || !fxb_parts) return;
     meta = fxb_file + 10;
     stream = meta + 6 * fxb_parts;
     for (i = 0; i < fxb_parts; i++) {

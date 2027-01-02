@@ -106,7 +106,7 @@ and are historical controls: they never supply assets or defaults to the campaig
   action, and the view an AI turned stays (the original turns on everybody's,
   `battle_camera_rotate_when_unit_tile_not_visible`; `cam_want` and the Move camera did too,
   2026-12-15 to 2027-01-01). A unit behind the scenery keeps its white silhouette, and [Y]
-  held in Move is the clear view.
+  held in Move or with the free cursor is the clear view.
 - **Settings' Camera row** ("dynamic", the default; "actions only", `CAM_NO_MOVE`, st.dbg's top
   bit, saved as guest_raw's `SAVE_RAW_NO_MOVE`: prefs is full; "still", `SCENERY_CAM_STILL`,
   saved as `SAVE_PREF_CAM_STILL`). An AI action whose actor or target is more than half hidden

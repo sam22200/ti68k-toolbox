@@ -375,7 +375,7 @@ class Ink(unittest.TestCase):
         def render(*args, ground=0, **kw):
             return [np.full((2, 2, 3), on_white if ground else on_black, np.uint8)]
         with mock.patch.object(X.A, 'render', render):
-            ims, ink = X.drawn_ims(types.SimpleNamespace(halo=12))
+            ims, ink = X.drawn_ims(types.SimpleNamespace(halo=12, step=2))
         return int(ims[0][0, 0, 0]), ink
 
     def test_only_an_effect_black_on_black_is_turned_over(self):
@@ -621,6 +621,20 @@ class EmitterMotion(unittest.TestCase):
         finally:
             A.EXACT = False
         for got, want in zip(v, (0.0, 0.0, 1.0)):
+            self.assertAlmostEqual(got, want, places=5)
+
+    def test_exact_sends_an_inward_particle_through_its_emitter_s_point(self):
+        """`flags & 0x410` = 0x010: Choco Attack's flames (speed > 0) cross the point they
+        surround, its sparks (speed < 0) fly away from it; the angles are not read."""
+        rec = bytearray(self.entry(speed=(1024, 1024), angle=(0, 0, 1024)))
+        struct.pack_into('<H', rec, 0x06, 0x70)
+        try:
+            A.EXACT = True
+            v = A._velocity(bytes(rec), (0, 0, 0), born=(3.0, 0.0, -4.0))
+            still = A._velocity(bytes(rec), (0, 0, 0))
+        finally:
+            A.EXACT = False
+        for got, want in zip(v + still, (-1.2, 0.0, 1.6, 0.0, 2.0, 0.0)):
             self.assertAlmostEqual(got, want, places=5)
 
     def test_exact_homes_on_the_target_from_the_particle_s_own_place(self):

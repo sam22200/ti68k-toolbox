@@ -151,6 +151,7 @@ class Run:
         import ti3ds_fft as t3
         self.emu, self.t3, self.shots, self.n, self.work, self.keymap = emu, t3, shots, 0, None, {}
         self.M, self.A = t3._fftmem().MODES, t3._fftmem().AI
+        self.walls = set()                    # the tiles the cursor cannot enter, met so far
 
     def frame(self, k=1):
         for _ in range(k):
@@ -214,19 +215,36 @@ class Run:
         """Held HOLD frames, then released `after` frames: the next press is a new edge."""
         self.press(key, None, HOLD + after)
 
+    def around(self, start, end, keymap):
+        """The first arrow of the shortest way to `end` that crosses no tile known closed."""
+        steps = {k: d for k, d in keymap.items() if d != (0, 0)}
+        for k, d in list(steps.items()):      # an arrow not pressed yet: its opposite's step
+            steps.setdefault(ARROWS[(ARROWS.index(k) + 2) % 4], (-d[0], -d[1]))
+        first, queue = {start: None}, [start]
+        for c in queue:
+            for k, d in steps.items():
+                n = (c[0] + d[0], c[1] + d[1])
+                if n not in first and n not in self.walls and 0 <= n[0] < 32 and 0 <= n[1] < 32:
+                    first[n] = first[c] or k
+                    queue.append(n)
+        return first.get(end)
+
     def goto(self, x, z, who=None):
         """The cursor to tile (x, z) with the arrows, whatever the view: each arrow's step is
         learnt per orientation the first time it is pressed. With who: the frames from the
-        last press until that unit's plate is whole (None when not met)."""
+        last press until that unit's plate is whole (None when not met). A tile nobody can enter
+        stops the cursor (2027-01-02): it is learnt when met, and walked around."""
         keymap = self.keymap.setdefault(self.emu.read('rot'), {})
         lat = None
-        for _ in range(40):
+        for _ in range(60):
             cx, cz = self.emu.snapshot()['cursor']
             if (cx, cz) == (x, z):
                 break
             want = ((x > cx) - (x < cx), (z > cz) - (z < cz))
             good = [k for k, d in keymap.items() if d != (0, 0) and (d[0] and d[0] == want[0] or d[1] and d[1] == want[1])]
             k = good[0] if good else next((k for k in ARROWS if k not in keymap), None)
+            if self.walls:
+                k = self.around((cx, cz), (x, z), keymap) or k
             if k is None:
                 break                         # no arrow gets closer (an edge)
             lands = k in keymap and (cx + keymap[k][0], cz + keymap[k][1]) == (x, z)
@@ -237,6 +255,8 @@ class Run:
             nx, nz = self.emu.snapshot()['cursor']
             if k not in keymap or keymap[k] == (0, 0):
                 keymap[k] = (nx - cx, nz - cz)
+            elif (nx, nz) == (cx, cz):
+                self.walls.add((cx + keymap[k][0], cz + keymap[k][1]))
         if who is not None and lat is None and tuple(self.emu.snapshot()['cursor']) == (x, z):
             n = 0                             # reached by a learning press: wait from here (the
                                               # decoder's cursor is a tuple: never equal to a list)

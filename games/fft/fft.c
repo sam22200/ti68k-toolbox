@@ -197,6 +197,9 @@ static u8 fx_wash_hold(void);           // ...which the action's clock waits out
 static u8 fx_washing(void);             // ...and whether the effect is on screen right now
 static u8 fx_washes(void);              // ...and whether this ability holds the picture at all
 static s16 fx_cam_rise(void);           // ...and how far the camera has climbed (Meteor)
+#ifdef FFT_FX_BAKED
+static s16 fx_sky_rise(void);           // ...and a bank that falls from the sky (Choco Meteor)
+#endif
 #if defined(FFT_CHAPTER) && defined(FFT_FX_BAKED)
 static void fx_parade_arm(void);        // ...an area cast presents its victims ONE AT A TIME
 static u8 fx_parade_next(void);         // ...the clock rewound for the next of them
@@ -258,6 +261,7 @@ static u16 vplane;                      // bytes of one plane of the unpacked ra
 // on the TI: -mno-bss, and the TI-89 refuses programs above 24 KB)
 #define TW (RT_W / 2)                   // the rotation frames: half resolution
 #define TH (RT_H / 2)
+#define UP_NONE -128                   // Cover.up: no markers this frame
 #define COVER_H UNIT_SH                // the shadow lies inside the sprite's box
 #ifndef DOV_N
 #define DOV_N 22                       // the Move's dots drawn again over the units, at most (20 on
@@ -270,6 +274,7 @@ static u16 vplane;                      // bytes of one plane of the unpacked ra
 #define FC_ROWS 9                       // the prediction: a white box, black frame, small font
 #define FC_TAG 16                       // the target's reaction tag: bytes 16..25 of the same rows
                                         // (forecast_panel.inc), the box keeping bytes 4..15
+#define FORECAST_FAR ((AbId)0xFFE)      // make_forecast's ability: the target is out of reach
 #define FC_REACT 16                     // W->fc_key: the reaction that fires (an aim's low four bits
                                         // are its target + 1, never 0)
 #define REACT_T 30                      // its name stays up the first second of its action
@@ -320,6 +325,7 @@ typedef struct {
 typedef struct {                        // a unit's cover mask, and its covered rows r0..r1
     s16 x, y;                           // among 2 .. UNIT_SH - 3 (r0 > r1: none)
     u8 depth, rot, r0, r1, wet;
+    s8 up;                              // the screen row its markers were drawn from, UP_NONE: none
     u16 cm[COVER_H];
 #ifdef FFT_CHAPTER                      // what stands in front of a wide monster body's family
     s16 bx, by;                         // box, remembered per place: the box holds every pose,
@@ -1623,7 +1629,6 @@ static u16 rand15(void)                                   // 0..32767, as the PS
 #ifdef FFT_CHAPTER                      // rules.inc
 static void fixed_units(void);
 static u8 ranged_reach(u8 a, u8 o, u8 c);
-static void weapon_effect(void);
 static u8 pending_next(void);
 static u8 charge_resolve(void);
 #endif
@@ -2589,10 +2594,24 @@ static void tiles_above(void)
 
 // (dot_under_units, above ensure_scene, lists them; dots_blit.inc draws them.)
 #include "dots_blit.inc"
+// The diamond, the status and the countdown a dot went over come back on top of it (the user's
+// report 9c46f374, 2027-01-01).
+static void draw_unit_markers(s16 sx, s16 sy, u8 i);
 static __attribute__((noinline)) void dots_over_units(void)
 {
+    const Cover *c = W->cover;
+    u8 i, n;
     if (!W->dov_n || W->ring_i < MAP_N || W->ring_patch || !RINGS(st.mode)) return;
     dots_blit(&W->dov[0].x, W->dov_n, (s16)(st.camx - 8), st.camy, (u8 *)rt_light, (u8 *)rt_dark);
+    for (i = 0; i < NUNIT; i++, c++) {
+        const typeof(W->dov[0]) *d = W->dov;
+        if (c->up == UP_NONE) continue;
+        for (n = W->dov_n; n; n--, d++)
+            if ((u16)(d->x - c->x + 28) < 36 && (u16)(d->y - st.camy - c->up + UNIT_FOOT + 16) < 17) {
+                draw_unit_markers(c->x - st.camx, c->up, i);
+                break;
+            }
+    }
 }
 #endif
 
@@ -3527,8 +3546,9 @@ static u8 monster_body_start(u8 i);            // monster_body.inc
 #endif
 // A monster's gesture has a clock of its own: it lasts longer than the eleven ticks from
 // ACT_WIND to ACT_HIT. The action waits one tick short of the impact until the gesture lands
-// (Attack) or is done (a technique: the original starts the effect after it), before any wash;
-// the gesture stands still under the wash and ends over the result. 1: the action waits.
+// (Attack), is done (a technique without an effect) or reaches the tick its effect begins on.
+// Under the wash a monster plays on to its strike (gest_wrap), holds it, and ends over the
+// result; a human's gesture stands still. 1: the action waits.
 static u8 monster_body_hold(void)
 {
     u8 at;
@@ -3544,7 +3564,11 @@ static u8 monster_body_hold(void)
     // the casting lights hold it before the blow instead (fx_charge.inc), once an action: an
     // area's next victims come back to ACT_WIND without them
     at=ACT_HIT-1-W->charge;
-    if(st.act_t==at&&W->body_t>=W->body_need){W->charge=0;return 0;}
+    if(st.act_t==at&&W->body_t>=W->body_need){
+        W->charge=0;
+        if(W->body_who&&W->body_t<W->gest_wrap)W->body_t++;
+        return 0;
+    }
     if(W->body_t!=255)W->body_t++;
     return st.act_t==at;
 }
@@ -5150,7 +5174,7 @@ static u8 __attribute__((noinline)) dodge_slide(u8 i)
 }
 
 #ifdef FFT_CHAPTER
-// [alpha] held (the 3DS's Y) over the Move's dots: the clear view (the user, 2027-01-01). The
+// [alpha] held (the 3DS's Y) over the Move's dots, or the free cursor: the clear view (the user, 2027-01-01). The
 // living enemies whole, over walls and units, and the one who moves; the others a white body in its
 // outline, as behind a wall; the KO bodies not drawn. Two bits over the depth (under 64: a map's
 // diagonals) say so (fft.h), which puts them in that order, before nothing of the scenery.
@@ -5970,6 +5994,7 @@ static void draw_unit_markers(s16 sx, s16 sy, u8 i)
 #ifdef FFT_CHAPTER
     if (st.turn && st.open_stage) return;       // a dialogue's turn: nothing above the heads, as in its lines
 #endif
+    W->cover[i].up = (s8)sy;
     s.w = 16;
     if (st.unit[i].team == TEAM_ENEMY) {        // the team at a glance: a diamond above enemies,
         if (st.unit[i].hp) {                    // never covered (it shows a hidden one too); a
@@ -7091,8 +7116,8 @@ static void move_cursor(s16 du, s16 dv)
     world_of(st.rot, u, v, &x, &z);
     {
         u16 cell=node_at(x,z,node_layer(CURSOR_CELL));
-        if(cell>=MAP_N)cell=node_at(x,z,0);
-        if(cell<MAP_N)cursor_place((u8)cell);
+        if(cell>=MAP_N||!map_tiles[cell].walk)cell=node_at(x,z,!node_layer(CURSOR_CELL));   // (menu_input.inc's twin)
+        if(cell<MAP_N&&map_tiles[cell].walk)cursor_place((u8)cell);
     }
 }
 
@@ -8403,7 +8428,7 @@ static void draw_hud(void)
 #endif
                                                ), parts;
     u16 k[3];
-    u8 pre = st.mode == M_WALK && !st.ai, ahead = 0, whole;   // the menu after the walk made during it
+    u8 far = 0, pre = st.mode == M_WALK && !st.ai, ahead = 0, whole;   // the menu after the walk made during it
     u16 forecast_key;
     o = unit_at_cell(CURSOR_CELL);
     pk[0] = hidden ? 0 : st.mode == M_ACT ? st.atk + 1 : st.act + 1;
@@ -8433,8 +8458,9 @@ static void draw_hud(void)
     if(k[0]==M_MENU)k[1]|=(!unit_can_move(&st.unit[st.act]))|(!unit_can_act(&st.unit[st.act])<<1);
 #endif
     k[2] = st.act;
-    if ((st.mode == M_AIM||st.mode==M_CAST_RANGE) && o && st.reach[CURSOR_CELL] == 1 && aim_ok(o - 1)) {
-        k[0] = M_AIM; k[1] = st.act; k[2] = o - 1;
+    if ((st.mode == M_AIM||st.mode==M_CAST_RANGE) && o) {
+        u8 in = st.reach[CURSOR_CELL] == 1;         // out of reach, the player's cursor reads "Too far"
+        if (in ? aim_ok(o - 1) : !st.ai && o - 1 != st.act) { k[0] = M_AIM; k[1] = st.act; k[2] = o - 1; far = !in; }
     }
     // The AI's ability name, on a unit or on the empty centre of an area (3DS ac47a470:
     // Agrias' Stasis Sword aimed at a free tile showed no name).
@@ -8443,7 +8469,7 @@ static void draw_hud(void)
         k[0] = M_ACT; k[1] = st.abil; k[2] = st.act;
     }
     if (k[0] == M_AIM) { forecast = k[2] + 1; k[0] = 0; }
-    forecast_key = forecast ? (u16)((u16)(AbId)(st.abil + 1) << 4 | forecast) : 0;
+    forecast_key = forecast ? (u16)((far ? FORECAST_FAR + 1 : (u16)(AbId)(st.abil + 1)) << 4 | forecast) : 0;
 #ifdef FFT_CHAPTER
     if(forecast&&W->fc_key==forecast_key)pk[1]=(u8)(W->preview_target+1);
 #endif
@@ -9444,6 +9470,7 @@ void game_render(void)
     for (i = 0; i < NUNIT; i++) {
         u8 k = ord[i];
         Cover *c = &W->cover[k];
+        c->up = UP_NONE;
         if (!vis[k]) continue;                     // off screen
         if (c->x != f[k].x || c->y != f[k].y || c->depth != f[k].depth || c->rot != st.rot
 #ifdef FFT_CHAPTER
@@ -9533,9 +9560,6 @@ void game_render(void)
         draw_end();ZE(5);FRAME_END();return;
     }
     if(OVER_ON()&&!st.morph_mask){ZE(5);FRAME_END();return;}
-#endif
-#ifdef FFT_CHAPTER
-    weapon_effect();
 #endif
     // the cursor, above everything (blinking), dashed behind the scenery
     dst_screen(st.camx, st.camy);

@@ -24,6 +24,7 @@ textured quads; the texture scrolls in v, which is what draws the vertical
 stripes down the column. Every vertex takes its brightness from the overlay's
 own table, so the beam fades along its length without a single sprite.
 """
+import math
 import struct
 
 RING_ROWS = 9              # lattice rows
@@ -65,12 +66,10 @@ def spawn_position(raw, factor):
 
 def rsin(a):
     """libgte's rsin: 4096 is a whole turn, the result 12-bit fixed."""
-    import math
     return int(round(math.sin(a * 2 * math.pi / 4096) * 4096))
 
 
 def rcos(a):
-    import math
     return int(round(math.cos(a * 2 * math.pi / 4096) * 4096))
 
 
@@ -395,6 +394,157 @@ class SummonMesh(RingStack):
         return pts
 
 
+class TubeMesh(RingStack):
+    """`effect_e317_update_tube_mesh_state`: a ball of stripes, closed above and below.
+
+    Nine rows of eight mirrored about row 4, the widest: row 4 +- i takes `RING_SCALES[i]` of
+    the radius (a quarter circle) and stands `i * radius / 4` scaled by the growing height
+    above or below it. Choco Ball's blast: the rays round the fireball (2027-01-01).
+    """
+
+    RING_SCALES = (4096, 3965, 3547, 2709, 0)   # g_effect_tube_mesh_ring_scales, 12-bit
+
+    def lattice(self, frame):
+        e = self.e
+        radius = lerp(e.radius_start, e.radius_end,
+                      curve(self.curves, (e.wave_curves >> 16) & 0xf, frame))
+        j = curve(self.curves, e.wave_curves & 0xf, frame)
+        gx, gy = lerp(e.growth_start, e.growth_end, j), lerp(e.height_start, e.height_end, j)
+        j = curve(self.curves, (e.wave_curves >> 4) & 0xf, frame)
+        sx = lerp(e.growth_step_start, e.growth_step_end, j)
+        sy = lerp(e.height_step_start, e.height_step_end, j)
+        j = curve(self.curves, e.scroll_curves >> 28, frame)
+        self.spin = (self.spin + lerp(e.spin_speed_start, e.spin_speed_end, j)) & 0xfff
+        r = radius + (self.radius_offset >> 8)
+        pts = [None] * self.ROWS
+        for i, scale in enumerate(self.RING_SCALES):
+            w, y = (scale * r) >> 12, (i * (r // 4) * gy) >> 8
+            ring = [((rcos(self.spin + 0x200 * n) * w) >> 12, (rsin(self.spin + 0x200 * n) * w) >> 12)
+                    for n in range(self.SEGMENTS)]
+            pts[4 + i] = [(x, y, z) for x, z in ring]
+            pts[4 - i] = [(x, -y, z) for x, z in ring]
+            gy += sy
+        self.radius_speed += sx
+        self.radius_offset += gx + self.radius_speed
+        return pts
+
+
+class Ribbons:
+    """`effect_e317_update_particle_ribbons_short_state`: homing particles, each drawn as the
+    textured ribbon of its last `POINTS` places.
+
+    A particle flies straight from its spawn point while it is pulled, by a cosine over its
+    life, onto its target: thrown out, then drawn in. Past its life the ribbon shortens into
+    the target. `velocity` and `offset` are the caller's own reading of an emitter's motion
+    and spread (`effect_anim`), so that one random rule serves both. `heads(n)` is where each
+    live ribbon's head is, for the child the record's mid-life flags spawn there.
+    """
+
+    SCREEN = False
+    SLOTS, POINTS = 8, 9
+    SALT = 154      # the draw whose fan is the one filmed for Choco Ball: left, up, right
+
+    def __init__(self, raw, bright, curves=(), velocity=None, offset=None, seed=0):
+        self.raw, self.bright, self.curves = raw, bright, curves
+        self.velocity, self.offset, self.seed = velocity, offset, seed
+        f = lambda fmt, off: struct.unpack_from(fmt, raw, off)
+        self.placement, self.flags = f('<H', 0x02)[0], f('<H', 0x06)[0]
+        self.scroll, self.wave, self.colours = f('<3I', 0x08)
+        self.page, self.row = f('<Hh', 0x4c)
+        self.u, self.v = f('<h', 0x64)[0], f('<h', 0x68)[0]
+        self.nframes, self.delay = f('<2h', 0x6c)
+        self.tw, self.th = f('<2h', 0xa8)
+        self.live, self.done = [], []       # one dict a ribbon; one list of states a frame
+
+    def _vec(self, a, b, nibble, step, stride=1):
+        j = curve(self.curves, nibble & 0xf, step)
+        p, q = struct.unpack_from('<6h', self.raw, a), struct.unpack_from('<6h', self.raw, b)
+        return [lerp(p[i * stride], q[i * stride], j) for i in range(3)]
+
+    def _step(self):
+        raw, n = self.raw, len(self.done)   # `frame - 1`, the handler's own counter
+        pair = lambda at, nib: lerp(*struct.unpack_from('<2h', raw, at), curve(self.curves, nib & 0xf, n + 1))
+        if n % max(1, pair(0xb4, self.wave >> 24)) == 0:
+            at = spawn_position(raw, curve(self.curves, self.scroll & 0xf, n + 1))
+            spread = self._vec(0x20, 0x26, self.scroll >> 4, n + 1)
+            goal = self._vec(0x9c, 0xa2, self.wave >> 12, n + 1)
+            gs = self._vec(0x7c, 0x88, self.wave >> 4, n + 1, 2)
+            j = curve(self.curves, (self.wave >> 8) & 0xf, n + 1)
+            l0, l1 = struct.unpack_from('<2h', raw, 0x94)
+            e0, e1 = struct.unpack_from('<2h', raw, 0x98)
+            for i in range(pair(0xb0, self.wave >> 20)):
+                if len(self.live) >= self.SLOTS:
+                    break
+                key = (self.seed, n, i, self.SALT)
+                o = self.offset(spread, False, key)
+                g = self.offset(gs, False, key + (1,))
+                p = [at[k] + o[k] for k in range(3)]
+                self.live.append(dict(pos=list(p), goal=[goal[k] + g[k] for k in range(3)],
+                                      vel=self.velocity(raw, key, self.curves, n + 1, o),
+                                      life=max(1, (lerp(l0, e0, j) + lerp(l1, e1, j)) // 2),
+                                      age=0, trail=[tuple(p)]))
+        state = []
+        for r in self.live:
+            r['age'] += 1
+            r['pos'] = [r['pos'][k] + r['vel'][k] for k in range(3)]
+            j, life = r['age'], r['life']
+            if j <= life:
+                w = (1 - math.cos(math.pi * j / life)) / 2
+                head = tuple(r['pos'][k] + (r['goal'][k] - r['pos'][k]) * w for k in range(3))
+                cut = 0
+            else:
+                head, cut = tuple(r['goal']), j - life      # it runs out into the target
+            r['trail'] = ([head] + r['trail'])[:self.POINTS]
+            state.append((list(r['trail']), cut, j))
+        self.live = [r for r in self.live if r['age'] < r['life'] + self.POINTS - 1]
+        self.done.append(state)
+
+    def heads(self, n):
+        while len(self.done) <= n:
+            self._step()
+        return [t[c if c < len(t) else -1] for t, c, _ in self.done[n]]
+
+    def quads(self, n, project):
+        self.heads(n)
+        row = self.bright[self.row % len(self.bright)]
+        du, last, out = self.tw // (self.POINTS - 1), self.POINTS - 1, []
+        for trail, cut, age in self.done[n]:
+            pts = trail[cut:]
+            if len(pts) < 2:
+                continue
+            v = self.v + ((age - 1) // max(1, self.delay)) % max(1, self.nframes) * self.th
+            if self.flags & GEOMETRY_FLAG_COLOUR_CURVES:
+                k = self.colours & 0xfff
+                rgb = [palette(self.curves, q, age - 1) for q in (k & 0xf, (k >> 4) & 0xf, k >> 8)]
+            else:
+                rgb = [0x80] * 3
+            scr = [project(*p) for p in pts]
+            dirs = [math.atan2(b[1] - a[1], b[0] - a[0]) for a, b in zip(scr, scr[1:])]
+            side = []
+            for i, s in enumerate(scr):             # mitred at each joint
+                a, b = dirs[max(0, i - 1)], dirs[min(i, len(dirs) - 1)]
+                m = math.atan2(math.sin(a) + math.sin(b), math.cos(a) + math.cos(b)) + math.pi / 2
+                h = self.th / 2.0
+                side.append(((s[0] - math.cos(m) * h, s[1] - math.sin(m) * h),
+                             (s[0] + math.cos(m) * h, s[1] + math.sin(m) * h)))
+            u = self.u + cut * du
+            for i in range(len(pts) - 1):
+                a, b = row[max(0, last - cut - i)], row[max(0, last - cut - i - 1)]
+                ca, cb = [tuple((k * c) >> 12 for c in rgb) for k in (a, b)]
+                x0, x1 = u + i * du, u + (i + 1) * du
+                out.append(dict(pts=[side[i][0], side[i + 1][0], side[i][1], side[i + 1][1]],
+                                uv=[(x0, v), (x1, v), (x0, v + self.th), (x1, v + self.th)],
+                                rgb=[ca, cb, ca, cb], depth=scr[i][2],
+                                abe=(self.page & 4) == 0, mode=self.page & 3))
+        return out
+
+
+class LongRibbons(Ribbons):
+    """`effect_e070_update_particle_ribbons_long_state`: four ribbons of seventeen points."""
+
+    SLOTS, POINTS = 4, 17
+
+
 class PolarMesh:
     SCREEN = True
     """`effect_e004_update_polar_mesh_state`: a four-fold polar mesh, in screen space.
@@ -556,6 +706,7 @@ def brightness_table(raw, base, rows=16, width=9):
     return out
 
 
-# The five families, by the name `effect_handlers.py` writes into its table.
+# The families, by the name `effect_handlers.py` writes into its table.
 FAMILY = {'ring_stack': RingStack, 'ring_mesh': RingMesh, 'summon_mesh': SummonMesh,
-          'quad_grid_4x4': QuadGrid4x4, 'polar_mesh': PolarMesh}
+          'quad_grid_4x4': QuadGrid4x4, 'polar_mesh': PolarMesh, 'tube_mesh': TubeMesh,
+          'ribbons_short': Ribbons, 'ribbons_long': LongRibbons}

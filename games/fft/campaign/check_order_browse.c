@@ -70,6 +70,28 @@ int main(void)
         W->cur_k = 0; idle(16);
         CHECK(W->cur_k && CURSOR_CELL == far, "...it is back where the walk ends");
     }
+    {   // the cursor stays on the cells someone can enter: on the others nothing draws it and it
+        // has left the map (Mandalia's east edge, 3DS 44138f26); each one is still reached
+        static const u32 K[4] = { K_UP, K_DOWN, K_LEFT, K_RIGHT };
+        static u8 seen[1024]; static u16 q[1024];
+        u16 head = 0, tail = 0, c; u8 k, out = 0, lost = 0;
+        sw_init(101); idle(30); step(K_ESC); step(0); idle(20);
+        CHECK(st.mode == M_BROWSE && !st.ai, "the free cursor, for a walk over the map");
+        memset(seen, 0, sizeof seen);
+        q[tail++] = CURSOR_CELL; seen[CURSOR_CELL] = 1;
+        while (head < tail) {
+            c = q[head++];
+            for (k = 0; k < 4; k++) {
+                cursor_place((u8)c); step(0); step(K[k]); step(0);
+                if (!map_tiles[CURSOR_CELL].walk) out++;
+                else if (!seen[CURSOR_CELL]) { seen[CURSOR_CELL] = 1; q[tail++] = CURSOR_CELL; }
+            }
+        }
+        for (c = 0; c < MAP_N; c++) if (map_tiles[c].walk && node_layer(c) == 0 && !seen[c]) lost++;
+        printf("cursor: %u tiles walked, %u off the map, %u never reached\n", tail, out, lost);
+        CHECK(!out, "the cursor never leaves the tiles one can enter");
+        CHECK(!lost, "...and reaches each of them");
+    }
     {
         u8 i, ok = 1, back = 1, dead = 255;
         sw_init(101); idle(30);
@@ -99,19 +121,29 @@ int main(void)
             st.unit[dead].hp = 0;
             idle(20);
         }
-        shot("clear-0");
+        {
+        u8 m;
+        for (m = 0; m < 2; m++) {           // over the Move's dots, then with the free cursor
+        if (m) {
+            step(K_ESC); step(0); idle(10); step(K_ESC); step(0); idle(20);
+            CHECK(st.mode == M_BROWSE && !st.ai, "the free cursor");
+            ok = back = 1;
+        }
+        shot(m ? "clear-2" : "clear-0");
         dbg_unit_drawn = 0; step(K_D); dbg_unit_drawn = 0;
         for (n = 0; n < 6; n++) step(K_D);
         CHECK(!(dbg_unit_drawn & 1UL << dead), "[alpha] held: the KO body is not drawn");
         for (i = 0; i < NUNIT; i++) if (i != dead && dbg_unit_drawn & 1UL << i)
             ok &= W->cover[i].depth == (unit_feet(st.rot, i).depth | (st.unit[i].team == TEAM_ENEMY || i == st.act ? CLEAR_FOE : CLEAR_ALLY));
         CHECK(ok && dbg_unit_drawn, "...enemies whole, the others white but the mover");
-        shot("clear-1");
-        CHECK(st.mode == M_TARGET, "...the dots stay");
+        shot(m ? "clear-3" : "clear-1");
+        CHECK(st.mode == (m ? M_BROWSE : M_TARGET), m ? "...the cursor stays free" : "...the dots stay");
         step(0); dbg_unit_drawn = 0;
         for (n = 0; n < 6; n++) step(0);
         for (i = 0; i < NUNIT; i++) if (dbg_unit_drawn & 1UL << i) back &= W->cover[i].depth == unit_feet(st.rot, i).depth;
         CHECK(back && dbg_unit_drawn & 1UL << dead, "released: everyone as before");
+        }
+        }
     }
     printf("order-browse: %u checks, %u failures\n", checks, failures);
     return failures != 0;

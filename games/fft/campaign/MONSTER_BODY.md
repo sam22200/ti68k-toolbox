@@ -81,27 +81,35 @@ The animation clock is the game tick (about 30 per second).
 
 ## Each technique's own gesture (FMG1, `ffme`)
 
-In the original a monster's technique plays its own animation, and its effect starts once
-that gesture is over; a plain attack lands on the sequence's own hit opcode. `ffme` (core,
-optional: without it every action plays the family's attack, cut at the impact) holds the 47
-gestures of the 77 techniques 0x109..0x155 that are not the family's attack.
+In the original a monster's technique plays its own animation and its effect starts WITH it
+(`battle_action_set_target_coords_and_attacker_anim`, then `battle_effect_play` one frame later);
+the effect's own empty lead delays its first picture. A plain attack lands on the sequence's own hit opcode. `ffme` (core,
+optional: without it every action plays the family's attack, cut at the impact) holds the 48
+gestures of the techniques 0x109..0x155 that are not the family's attack, and Choco Attack's.
 
 - `monster_body_start` (when an action starts) reads the gesture's length and the tick it
   strikes; `monster_body_hold` keeps the action's clock on the tick before `ACT_HIT` until the
-  gesture has struck. The gesture then stands still under the effect and ends over the result.
-  An action therefore lasts as long as its gesture: a Chocobo's peck lands after 13 ticks, a
+  gesture has struck or, for a technique with an effect, until the tick the effect begins: the
+  gesture's preparation + `lead` of `effects.json` (Choco Attack 10 + 12, its first peck; Choco
+  Ball 10 + 24), never past the strike. The gesture goes on under the effect to its strike,
+  holds it, and ends over the result (`check_monster_fx.c`; until 2027-01-01 the effect waited
+  for the whole gesture, which the user saw was wrong). An action therefore lasts as long as its gesture: a Chocobo's peck lands after 13 ticks, a
   technique strikes after 6 to 70.
+- The original plays a preparation first (SEQ `0x2a`). Only the Chocobo has it so far (2027-01-01):
+  `PREPARE` puts a wing beat in front of each of its gestures, 10 ticks, drawn with Choco Meteor's
+  wings; `MUST` keeps the two pictures of the wing at the very bottom. 790 bytes.
 - `draw_monster_gesture` picks the slot of the running tick. A gesture has no family box: its
   own rows are read against the scenery.
-- A picture `ffmb`..`ffmd` already hold is read there; a new one (137) is unpacked on the
+- A picture `ffmb`..`ffmd` already hold is read there; a new one (139) is unpacked on the
   stack from its LZSA1 stream, once a draw.
-- Of the 216 new pictures the gestures use, 137 ship (53 KB to 35, the user's choice of
+- Of the 216 new pictures the gestures use, 139 ship (53 KB to 36, the user's choice of
   2026-12-25): `thin()` keeps those that correct the most of the body per KB (`WORTH`), and the
   others show the family's closest picture at the same feet. 25 gestures of 47 are unchanged;
   the furthest from the original are Stab Up, the dragon's Dash and Wave Around.
 
 Big-endian: `FMG1`; slots u16; gestures u8, 0; 77 x u8 ability -> gesture + 1 (0: the attack),
-0; 16 x u8 tick the family's attack lands; 16 x u8 tick it strikes as a technique; then per
+0; 16 x u8 tick the family's attack lands; 16 x u8 tick it strikes as a technique; 77 x u8
+ability -> tick its effect begins (0: no effect of its own), 0; then per
 gesture 10 bytes: front and back (first slot u16, count u8, ticks u8), strike u8, 0. Then per
 slot a u16 reference (even: offset in the job's body bank; odd: stream at reference & ~1 in
 this bank), its wait, its rows above the feet and its columns left of them (signed: a jump or

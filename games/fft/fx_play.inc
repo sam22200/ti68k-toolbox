@@ -2129,6 +2129,7 @@ static u8 fx_baked_has(u16 abil)
 
 #if FX_DRAW_HALF
 #include "fx_prep.inc"          /* ...and here the preparation is the program's own */
+#define FX_LOST 0               /* ...in blocks nobody else uses */
 #else
 // THE PREPARATION LIVES IN MOD_FX (fx_prep.inc, fx_baked.h). What is left here
 // is the early-out and three calls: `fx_baked_for` reaches the image only when
@@ -2143,10 +2144,16 @@ static void fx_baked_for(u16 abil)
     if (fxb_resolved && abil == fxb_for) return;
     if (FX_PREP(251)) fx_pool_dropped();
 }
+// The companion is gone from the moment the pictures land, not when they are given back: with
+// `comp_id` left standing, a wide monster drawn on the wind-up jumped into them (a Potion thrown
+// next to a Red Panther, 3DS e7cb4772: Illegal Instruction).
 static void fx_bank_borrow(void)
 {
-    if (FX_PREP(252)) fx_pool_dropped();
+    FX_PREP(252); fx_pool_dropped();
 }
+// ...and a wide monster drawn since brings the companion back over them (the focused one, every
+// frame): asked just before a picture of block 0 is drawn, which is then unpacked again.
+#define FX_LOST comp_id
 static void fx_bank_return(void)
 {
     if (!fxb_borrowed && !fxb_packed) return;
@@ -2176,6 +2183,25 @@ static void fx_bank_return(void)
 // framing moves. `fxb_for` is tested rather than calling `fx_baked_for`: the
 // camera runs before the effect on a frame and must not be the thing that
 // resolves the index.
+#ifdef FFT_FX_BAKED
+// A BANK THAT FALLS FROM THE SKY (Choco Meteor): one number, the tick it lands on, gives
+// both its height and the camera. The map goes down while the camera climbs to look for
+// it, it comes in by the top, and the camera comes down with it; `ease` rounds both ends.
+#define SKY_RISE 90                     // rows climbed: nothing but the sky is left
+#define SKY_LEAD 28                     // `ease` runs some 28 rows behind a fall of 8 a tick
+static s16 fx_sky_high(void)            // rows left to fall, 0 once landed or for any other effect
+{
+    u8 land = (u8)(fxb_tail & ~FXI_SKY);
+    if (!(fxb_tail & FXI_SKY) || fxb_prim || !fx_wash_t || fx_wash_t >= land) return 0;
+    return (s16)((land - (u8)fx_wash_t) << 3);
+}
+static s16 fx_sky_rise(void)
+{
+    s16 up = (s16)(fx_sky_high() - SKY_LEAD), t = (s16)(fx_wash_t << 2);
+    if (up > t) up = t;
+    return up < 0 ? 0 : up > SKY_RISE ? SKY_RISE : up;
+}
+#endif
 static s16 fx_cam_rise(void)
 {
 #ifdef FFT_FX_BAKED
@@ -2381,6 +2407,10 @@ static void fx_schedule(const Feet *f, const u8 *vis)
     // The caster stays lit through the swing and the target takes over the moment
     // the effect erupts: on the original the lit figure is Agrias while the blade
     // travels, and the effect only appears on the target afterwards.
+#ifdef FFT_CHAPTER
+    // A monster's gesture holds the action past the blow: the map dims when it is over, once.
+    if (!fx_wash_t && W->body_t < W->body_need) { if (W->fx_sel) fx_focus(FX_NO_UNIT, 0); return; }
+#endif
     fx_focus(fx_wash_t ? fx_victim() : st.atk, 1);
 }
 
@@ -2468,7 +2498,22 @@ static u8 fx_bank_blit(const u8 *base, u16 frame, s16 fx, s16 fy)
 static void fx_image(const FxArgs *A)
 {
 #ifdef FFT_FX_BANKS
-    if (A->bank) { fx_bank_blit(A->bank, A->bframe, A->bx, A->by); return; }
+    if (A->bank) {
+        s16 x = A->bx, y = A->by;
+        u16 u = (u16)(A->wash_t - 1);
+        // IT LEAVES THE CASTER: the original spawns these particles on the attacker and a
+        // cosine over their life draws them onto the target, head = flight + w(t) * (target -
+        // flight). The same pictures slid by (1 - w) of the way between the two are that very
+        // formula; w is its 3u2 - 2u3 in 32nds (Choco Ball: a flight of 25 ticks).
+        if (u < A->dt) {
+            u = (u16)(32 * u / A->dt);
+            u = (u16)((32768U - (u16)(u * u) * (u16)(96 - 2 * u)) >> 9);
+            x = (s16)(x + ((s16)(A->ax - x) * (s16)u >> 6));
+            y = (s16)(y + ((s16)(A->ay - y) * (s16)u >> 6));
+        }
+        fx_bank_blit(A->bank, A->bframe, x, y);
+        return;
+    }
 #endif
     if (A->prog) {
         // A GLOBAL effect is anchored to the SCREEN, and the packer stored its
@@ -2513,7 +2558,7 @@ static void fx_play(const Feet *f, const u8 *vis)
     if (!vis[atk] || !vis[tgt]) {
 #ifdef FFT_FX_BAKED
         fx_baked_for(st.abil);
-        if (!fxb_prim || !fxb_global) return;
+        if (!(fxb_tail & FXI_SKY) && (!fxb_prim || !fxb_global)) return;
 #else
         return;
 #endif
@@ -2549,6 +2594,7 @@ static void fx_play(const Feet *f, const u8 *vis)
             // already a program and the image replays it.
             fx_native(fxb_prim, bx, by, (u8)fx_wash_t, (u8)fxb_ticks, fxb_head);
 #else
+            if (FX_LOST && fxb_packed) fx_bank_borrow();
             A.prog = fxb_prog; A.prog_size = fxb_prog_size;
             A.wash_t = fx_wash_t; A.bx = bx; A.by = by; A.global = fxb_global;
             FX_IMAGE(&A);
@@ -2575,10 +2621,12 @@ static void fx_play(const Feet *f, const u8 *vis)
             if (frame < fxb_frames && fxb_parts) {
                 u8 pt = 0;
                 while (pt + 1 < fxb_parts && frame >= fxb_first[pt + 1]) pt++;
+                if (!pt && FX_LOST) fx_bank_borrow();
                 A.prog = RT_NULL;
                 A.bank = fxb_part[pt];
                 A.bframe = (u16)(frame - fxb_first[pt]);
-                A.bx = bx; A.by = by;
+                A.ax = ax; A.ay = ay; A.bx = bx; A.by = (s16)(by - fx_sky_high());
+                A.wash_t = fx_wash_t; A.dt = (u8)(fxb_tail & FXI_SKY ? 0 : fxb_tail);
                 FX_IMAGE(&A);
             }
         }

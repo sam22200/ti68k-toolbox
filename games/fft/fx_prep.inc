@@ -64,10 +64,11 @@ static void fx_baked_for(u16 abil)
         return;
     }
     {
-        char name[9];
+        char name[FXI_FLIGHT - 3];
         u8 i;
-        for (i = 0; i < 8; i++) name[i] = (char)e[4 + i];
-        name[8] = 0;
+        for (i = 0; i < FXI_FLIGHT - 4; i++) name[i] = (char)e[4 + i];
+        name[FXI_FLIGHT - 4] = 0;
+        fxb_tail = e[FXI_FLIGHT];       // a bank has no table: how long it flies from the caster
         fx_baked_open(name);
     }
 }

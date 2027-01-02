@@ -128,7 +128,7 @@ it points into the live docs for detail. Checked against the code on 2026-12-15.
 | Archive header per archived variable | 23 | measured 22.39/22.34 |
 | Core, last `make packages` (key e0a4766f54a3) | 1,203,309 | [BUDGET_LEDGER.md](../campaign/BUDGET_LEDGER.md) |
 | Content room per pack | 1,256,718 | ledger |
-| Pack I counted / margin / earmarked effects / free | 746,072 / 475,373 / 168,000 / 307,373 | ledger, 2027-01-01 |
+| Pack I counted / margin / earmarked effects / free | 746,072 / 474,736 / 173,424 / 301,312 | ledger, 2027-01-01 |
 | Chapters whole: II / III / IV | 744,908 / 733,565 / 1,402,514 | ledger, 2026-12-31; IV alone needs its cut, [CHAPTER_WEIGHTS.md](../campaign/CHAPTER_WEIGHTS.md) (recruits, random fields, effects per pack) |
 | Battle image `fftbat` before packing | 64,640 | 2026-12-15, [RESIDENT_BUDGET.md](../campaign/RESIDENT_BUDGET.md) |
 | TTPack input ceiling (patched pucrunch) | 65,535 | was 64,936; `tools/gcc4ti-patches/` |

@@ -60,10 +60,10 @@ def drawn_ims(a, *args, **kw):
     (B-F: Black Ink) draws nothing on black, so it is drawn on white and turned over: what
     it takes from the picture is then its light, and `ink` says to draw it black."""
     ims = A.render(*args, **kw)
-    if not ims or any((luminance(im) > a.halo).any() for im in ims[::2]):
+    if not ims or any((luminance(im) > a.halo).any() for im in ims[::a.step]):
         return ims, False
     ink = [255 - im for im in A.render(*args, ground=255, **kw)]
-    lit = any((luminance(im) > a.halo).any() for im in ink[::2])
+    lit = any((luminance(im) > a.halo).any() for im in ink[::a.step])
     return (ink, True) if lit else (ims, False)
 
 
@@ -140,7 +140,7 @@ def write_layers(a, raw, fr, seqs, cs, sec, centre, scale, out, feet0, canvas_h)
     for inst in insts:
         ims = A.render(raw, fr, seqs, cs, (A.TI_W, canvas_h), feet0, scale, sec, True,
                        effect_id=a.id, eye=True, centre=centre, keep={inst})
-        shown = ims[::2][first:last + 1] if ims else []
+        shown = ims[::a.step][first:last + 1] if ims else []
         lv = np.zeros((len(shown), 100, A.TI_W), np.uint8)
         for k, im in enumerate(shown):
             l = tone(a, luminance(im[y0:y0 + 100]).astype(float), core)
@@ -229,6 +229,9 @@ def main():
                          " luminance a step), C spreads the luminance around the middle of"
                          " the halo and core cuts (+15%% a step); the cuts themselves are"
                          " measured as before. None or 0,0: unchanged")
+    ap.add_argument('--step', type=int, default=2, choices=(1, 2),
+                    help="one image every STEP frames of the original's 30 a second: 2, or 1 for a"
+                         " blow so short that one image in two loses it (Choco Attack's star)")
     ap.add_argument('--exact', action='store_true',
                     help="the particles' motion as the decompilation has it (effect_anim.EXACT):"
                          " needed by an effect that spins or sheds dust. Off, the reading the"
@@ -240,6 +243,22 @@ def main():
                     help="the Effects Studio's layers: every emitter rendered alone at the"
                          " export's scale and thresholds (layers.npz, sheet.png); the bank"
                          " is unchanged")
+    ap.add_argument('--shift', default='0,0', metavar='X,Y',
+                    help="move the whole effect, TI pixels right and down: the engine draws it from a point "
+                         "6 rows above the sprite's last one (Choco Attack burst on the victim's head)")
+    ap.add_argument('--still', action='store_true',
+                    help="the effect's own camera is not played: for a fall the original follows by "
+                         "scrolling, where the calculator's map stays put (Choco Meteor)")
+    ap.add_argument('--top', type=int, default=0, metavar='PX',
+                    help="drop the pixels more than PX rows above the anchor: 100, a whole screen, "
+                         "never shows and stops an object that falls from the sky filling the pool")
+    ap.add_argument('--fall', type=int, default=0, metavar='N',
+                    help="the first N images cross the screen in a straight line, from its top edge "
+                         "(--cap + 14 rows up) to the anchor: a fall whose real path is off the screen")
+    ap.add_argument('--sky', type=int, default=0, metavar='N',
+                    help="with --fall: N empty images first, while the camera climbs, and the falling images "
+                         "kept at the anchor: the engine slides them down and follows (fx_play.inc fx_sky_high). "
+                         "Prints the tick of the landing, the manifest's `sky`")
     ap.add_argument('--map-centre', dest='centre', default=None)
     ap.add_argument('--out', type=Path, default=None)
     a = ap.parse_args()
@@ -275,11 +294,13 @@ def main():
         """
         feet = feet0
         ims, ink = drawn_ims(a, raw, fr, seqs, cs, (A.TI_W, CANVAS_H), feet, scale, sec, True,
-                             effect_id=a.id, eye=True, centre=centre, keep=A.parse_keep(a.keep))
+                             effect_id=a.id, eye=not a.still, centre=centre, keep=A.parse_keep(a.keep))
         if not ims:
             return None
-        first, last, _ = A.ti_window(ims, a.halo)
-        shown = ims[::2][first:last + 1]
+        first, last, _ = A.ti_window(ims, a.halo, a.step)
+        shown = list(ims[::a.step][first:last + 1])
+        if a.step == 1:        # the engine stops one tick before `ticks`: at one tick an image
+            shown.append(np.zeros_like(shown[0]))             # the last would never show
         vals = []
         for im in shown[::max(1, len(shown) // 12)]:
             l = luminance(im); v = l[l > a.halo]
@@ -287,7 +308,7 @@ def main():
                 vals.append(np.percentile(v, 65))
         core = max(a.halo + 4, int(np.mean(vals) * a.factor)) if vals else a.halo + 6
         boxes, blobs, widest, tallest = [], [], 0, 0
-        for im in shown:
+        for n, im in enumerate(shown):
             l = tone(a, luminance(im).astype(float), core)
             hm = l > a.halo
             level = np.full(hm.shape, BLACK, np.uint8)
@@ -300,6 +321,12 @@ def main():
                 body = l > core
                 level[rim] = WHITE
                 rim = np.zeros_like(hm)
+            down = 0
+            if n < a.fall and drawn.any():
+                down = (0 if a.sky else (a.cap + 14) * (n + 1) // a.fall - a.cap - 14) \
+                    - (int(np.nonzero(drawn.any(1))[0].max()) + 1 - feet[1])
+            if a.top:
+                drawn[:max(0, feet[1] - a.top - down)] = False
             if not drawn.any():
                 boxes.append((0, 0, 0, 0)); blobs.append(b''); continue
             ys, xs = np.nonzero(drawn)
@@ -308,7 +335,7 @@ def main():
             x0 &= ~7                           # aligne l'octet : le blit part sur un octet
             w, h = x1 - x0, y1 - y0
             widest, tallest = max(widest, w), max(tallest, h)
-            boxes.append((x0 - feet[0], y0 - feet[1], w, h))
+            boxes.append((x0 - feet[0], y0 - feet[1] + down, w, h))
             blobs.append(rows_of(level, drawn, rim, x0, y0, w, h, body))
         # A GROUND-ANCHORED effect ends at the tile surface. The decoder's origin
         # is the unit's own screen point, not the ground, so the lowest drawn row
@@ -330,6 +357,8 @@ def main():
             drop = bottoms[len(bottoms) // 2] if bottoms else 0
             if drop:
                 boxes = [(dx, dy - drop, w, h) for dx, dy, w, h in boxes]
+        sx, sy = map(int, a.shift.split(','))
+        boxes = [(dx + sx, dy + sy, w, h) if h else (dx, dy, w, h) for dx, dy, w, h in boxes]
         head = max([-dy for _dx, dy, _w, h in boxes if h] or [0])
         return dict(shown=shown, boxes=boxes, blobs=blobs, widest=widest,
                     tallest=tallest, head=head, drop=drop, core=core, first=first, last=last)
@@ -372,10 +401,10 @@ def main():
     # (fx_play.inc), so this one number is the whole duration: halve it and the
     # same animation plays twice as fast, with every image still shown. Floor at
     # one tick an image, below which images would be skipped outright.
-    ticks = max(len(shown), int(round(2 * source_n / a.speed)))
+    ticks = max(len(shown), int(round(a.step * source_n / a.speed)))
     if a.speed != 1.0:
         print('  vitesse x%.2f : %d ticks au lieu de %d (%.2f s au lieu de %.2f)'
-              % (a.speed, ticks, 2 * source_n, ticks / 30.0, 2 * source_n / 30.0))
+              % (a.speed, ticks, a.step * source_n, ticks / 30.0, a.step * source_n / 30.0))
     if build_out['drop']:
         print('  ancre au sol : %d images, bas median %d px -> recale de %d'
               % (len(boxes), build_out['drop'], -build_out['drop']))
@@ -437,6 +466,18 @@ def main():
         pos = {v: i for i, v in enumerate(keep)}
         parts = [[pos[v] for v in c] for c in parts]
 
+    land = 0
+    if a.sky:
+        # after the pool's cut, which would drop empty images as readily as drawn ones
+        n = len(boxes)
+        ticks = int(round(ticks * (n + a.sky) / n))
+        land = -(-(a.sky + sum(i < a.fall for i in origin)) * ticks // (n + a.sky)) + 1
+        boxes = [(0, 0, 0, 0)] * a.sky + boxes
+        blobs = [b''] * a.sky + blobs
+        origin = [origin[0]] * a.sky + origin
+        parts = [list(range(a.sky)) + [i + a.sky for i in parts[0]]] + [[i + a.sky for i in p] for p in parts[1:]]
+        print('  ciel : %d images vides, le choc au tick %d' % (a.sky, land))
+
     def one_image(sel):
         """A complete FFX4 image for the frames `sel`: its own header, table and
         pixels, so each part of a split bank stands on its own and the blit needs
@@ -496,6 +537,7 @@ def main():
     print('E%03d  %d images sur %d (%.0f%%), %d ticks au total  boite max %dx%d'
           % (a.id, len(boxes), source_n, 100.0 * len(boxes) / source_n,
              ticks, widest, tallest))
+    print('  premiere image au tick %d de l\'effet' % max(0, build_out['first'] * a.step - a.sky * ticks // len(boxes)))
     # What the camera has to keep free above the victim's feet: fx_bank.h's
     # `fxb_head`. Printed because the camera must know it before the bank is
     # opened, so the number lives in a table and a table drifts unless it is said.
@@ -525,7 +567,7 @@ def main():
     if a.sizes:
         import json
         a.sizes.write_text(json.dumps(dict(
-            source=source_n, ticks=ticks, archive=len(data), packed=bool(pool and len(parts) >= 1),
+            source=source_n, land=land, ticks=ticks, archive=len(data), packed=bool(pool and len(parts) >= 1),
             images=[dict(src=k, raw=8 + len(b)) for k, b in zip(origin, blobs)],
             parts=[len(c) for c in parts] if pool else [len(boxes)])))
     if a.out:

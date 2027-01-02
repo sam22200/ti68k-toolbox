@@ -25,16 +25,19 @@ static const u8 *monster_gesture(void)
 // tick the action waits for. Without ffme nothing waits: the old eleven ticks.
 static u8 monster_body_start(u8 i)
 {
-    const u8 *b=body_gfx[MB_BANKS],*bank=monster_body_of(st.unit[i].job),*g;u8 f;
+    const u8 *b=body_gfx[MB_BANKS],*bank=monster_body_of(st.unit[i].job),*g;u8 f;u16 k=(u16)(st.abil-MB_ABILITY0);
     if(!b||!bank||st.abil==ABIL_DEFEND)return 0;
     W->body_who=(u8)(i+1);
     g=monster_gesture();
-    if(g){W->body_ticks[0]=g[3];W->body_ticks[1]=g[7];W->body_need=g[8];return 1;}
+    if(g){W->body_ticks[0]=g[3];W->body_ticks[1]=g[7];f=g[8];goto strikes;}
     f=st.unit[i].job;
     g=bank+MB_ANIM(RD16(bank,2),MB_ANIMS*bank[8+f-MB_JOB0]+2*MB_ATTACK);
     W->body_ticks[0]=g[3];W->body_ticks[1]=g[7];
     for(f=(u8)(f-MB_JOB0),i=0;f>=3;f=(u8)(f-3))i++;     // three jobs a family
-    W->body_need=b[(st.abil==NO_ABIL?MG_LANDS:MG_STRIKES)+i];
+    f=b[(st.abil==NO_ABIL?MG_LANDS:MG_STRIKES)+i];
+strikes:                                 // its effect begins during the gesture, as the original's
+    W->body_need=W->gest_wrap=f;
+    if(st.abil!=NO_ABIL&&k<MB_ABILITIES&&b[MG_BEGINS+k])W->body_need=b[MG_BEGINS+k];
     return 1;
 }
 // The gesture still playing for unit i on this facing: 1, and its picture is the attacker's.

@@ -62,7 +62,7 @@ when the command is given. The user's picks, on films beside the PS1's:
 
 The battle program `fftbat` is built with `-DFFT_SURFACE -DFFT_COMBAT_FX -DFFT_FX_KEEP
 -DFFT_FX_BAKED -DFFT_FX_BANKS -DFFT_FX_IMAGE` (campaign Makefile): the layer is on and the
-battle starts with it on. 32 abilities have an effect: 18 of
+battle starts with it on. 34 abilities have an effect: 20 of
 their own, 14 playing another's bank (`shared` rows of `effects.json`; measured bytes):
 
 | ability | kind | bytes | images kept | ticks |
@@ -84,10 +84,15 @@ their own, 14 playing another's bank (`shared` rows of `effects.json`; measured 
 | 0x0a3 Icewolf Bite | ffe171 | 1,756 | 9/9 | 18 |
 | 0x0a4 Dark Sword | ffe172 | 3,008 | 22/22 | 44 |
 | 0x0a5 Night Sword | ffe173 | 4,032 | 18/32 | 64 |
+| 0x109 Choco Attack (one image a tick, 30 fps) | ffe316 | 2,722 | 19/19 | 19 |
+| 0x10a Choco Ball | ffe317 | 4,880 | 21/21 | 42 |
+| 0x10b Choco Meteor (the camera climbs, then follows it down) | ffe318 | 5,390 | 16/22 | 66 |
 | 0x170 Potion (also 0x171-0x17c: every consumable but Phoenix Down) | ffe260 | 1,588 | 16/16 | 32 |
 
-Total 55,931 bytes: 15 banks 52,760 (3.5 KB mean), 3 recorded programs 3,171. All are core
-resources (`FX_BANKS`, `packages/core.json`, index `ffex`), not chapter data.
+Total 68,923 bytes: 18 banks 65,752 (3.7 KB mean), 3 recorded programs 3,171. All are core
+resources (`FX_BANKS`, index `ffex`), not chapter data. They are installed by the hundred
+(`ffeb0`..`ffeb3`, `tools/effect_group.py`, 2027-01-02): a variable takes ~47 bytes of every battle's
+RAM, and 18 in 4 gave back 280. `packages/core.json` names the groups: a new hundred is a line there.
 
 **How it works** (code: `fx_focus.inc`, `fx_play.inc`, `fx_baked.inc`, `fx_keep.h`, `fxdark.s`):
 - An effect is either a **bank** (FFZ5, decoded images of the original, a PICTURE) or a
@@ -104,6 +109,11 @@ resources (`FX_BANKS`, `packages/core.json`, index `ffex`), not chapter data.
   `FX_POOL := 9512,3000`, `FX_GAIN_POOL := 4756,1500`; the list length is the engine's block
   count. A bank unpacked into the nav buffer invalidates the terrain graph, rebuilt in
   `movement_poll` slices of ~38k (whole graph at Orbonne 2,661,048 cycles; QA.md B11).
+- Block 0 is also where a wide monster's drawing code runs (MOD_BODY). The bank marks it lost as soon
+  as it unpacks there (`fx_bank_borrow`), and unpacks part 0 again before drawing when a wide monster
+  took it back (`FX_LOST`). Until 2027-01-02 the mark came too late: a Potion beside a Red Panther
+  ran the pictures as code (Illegal Instruction). Cost: an effect aimed at a wide monster is slower
+  (Stasis Sword 46 -> 67, in units of 6 frames).
 - Staging is a fact per ability (`fx_staged`/`fx_known` bitmaps, 128 bytes): it cannot be
   derived from effect kind or flags. One focus dim (one level; **the sky stays white**:
   `d' = d|l, l' = d`), `fx_dark_asm` 42,010 cycles vs 46,638 in C. The focus state is
@@ -145,12 +155,12 @@ resources (`FX_BANKS`, `packages/core.json`, index `ffex`), not chapter data.
 - **Plan V3** (EFFECT_PLAN.md, user 2026-12-14): the 16 shipped are tier 0; then 30
   nominal (monster techniques first: 151 of Chapter I's 156 random-battle units are
   monsters), 20 secondary, 20 optional. No Geomancer, no summons, no Draw Out. Ledger
-  earmark 168,000 bytes for the 28 nominal left; Chapter I margin 475,373, free 307,373
+  earmark 169,811 bytes in every pack for the 48 to rip (nominal + secondary, user 2027-01-01); Chapter I margin 474,736, free 301,312
   (`BUDGET_LEDGER.md`, 2026-12-31; effects per pack: `CHAPTER_WEIGHTS.md`). When an effect ships: move its row to tier 0, record
   its bytes, update the earmark in `budget_ledger.json`.
 - **Adding one**: `effect-to-ti.md` §11m "Adding the fifty-first effect" (catalogue kind,
   `effect_anim.py --ti-roles`, `effect_review.py` sheet + `swordart_gif.py` reel, human
-  verdict at x1, `effects.json` entry, `FX_BANKS` + `core.json`, `effect_manifest.py
+  verdict at x1, `effects.json` entry, `FX_BANKS`, `effect_manifest.py
   record`, gate, EFFECT_CHOICES row). `effect_manifest.py check` rebuilds every bank from
   the ISO and compares hashes (deterministic export).
 - **Checks** (`make -C games/fft/campaign`): `combat-fx-test`, `catalog-fx-test`,

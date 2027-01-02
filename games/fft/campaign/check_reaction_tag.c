@@ -9,6 +9,9 @@
 //  - the same enemy without a reaction shows none;
 //  - nor does one that cannot react now (Stop: reaction_live is false);
 //  - the area UI's box never carries one (forecast_panel_text clears it).
+// OUT OF REACH, IT SAYS SO (user 2027-01-01, a Potion one tile too short of Algus, 3DS 6eb07da4):
+// the cursor on a unit the action cannot reach reads "Too far", with no tag; the acting unit's
+// own tile says nothing.
 // THE REACTION THAT FIRES IS NAMED (user 2026-12-31, choice A; FFT announces it before it
 // plays): the same tag, for either side, the first REACT_T ticks of the reaction's action and
 // never outside it; a passive guard (Weapon Guard, MP Switch...) names nothing, as in FFT.
@@ -93,6 +96,18 @@ static void battle(u16 door, const char *map)
     check(map, "Stop: the reaction cannot fire, no tag", reaction_live(e) ? 2 : tag_shown(), 0);
     stop(e, 0); forecast_again();
     check(map, "Stop gone: tag back", tag_shown(), 1);
+    for (c = 0; c < MAP_N; c++) if (st.reach[c] != 1 && map_tiles[c].walk && !unit_at_cell(c)) break;
+    if (c < MAP_N) {
+        u8 was = (u8)CURSOR_CELL; char s[28];
+        unit_place(&st.unit[e], c); cursor_place(c); forecast_again();
+        check(map, "out of reach: its own line", W->fc_key, (u16)((FORECAST_FAR + 1) << 4 | (e + 1)));
+        check(map, "out of reach: the plate is the cursor's unit", W->preview_target, e);
+        check(map, "out of reach: no tag", tag_shown(), 0);
+        forecast_text(st.act, e, FORECAST_FAR, s); check(map, "out of reach: Too far", !strcmp(s, "Too far"), 1);
+        cursor_place(UNIT_CELL(&st.unit[st.act])); forecast_again();
+        if (st.reach[CURSOR_CELL] != 1) check(map, "the acting unit's own tile: nothing", W->fc_key, 0);
+        unit_place(&st.unit[e], was); cursor_place(was); forecast_again();
+    }
     forecast_panel_text("area");                    // the area UI's line
     check(map, "the area box carries no tag", tag_shown(), 0);
 }

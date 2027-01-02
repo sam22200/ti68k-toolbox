@@ -8,6 +8,7 @@
 #define RT_LEAVE() 2
 #define RT_GRAY_COPY_PRESENT           // reviewed fixed plane addresses avoid TiEmu frame reversal
 #ifndef RT_DRAW_ROWS
+#define RT_AMS_TEXT                    // draw_text: "Missing data" and "Not enough RAM" only
 #define RT_DRAW_ROWS 100               // fixed buffers need only the visible LCD rows
 #endif
 #include <tigcclib.h>

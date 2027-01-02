@@ -319,5 +319,27 @@ class Polar(unittest.TestCase):
         self.assertEqual(p.frame, 2)
 
 
+class TubeAndRibbons(unittest.TestCase):
+    def test_the_tube_closes_above_and_below(self):
+        """Choco Ball's blast: widest at row 4, a point at rows 0 and 8."""
+        pts = M.TubeMesh(entry(radius_start=100, radius_end=100, height_start=256,
+                               height_end=256), FLAT).lattice(0)
+        self.assertEqual(pts[4][0], (100, 0, 0))
+        self.assertEqual([p[1] for p in pts[7]], [-p[1] for p in pts[1]])
+        self.assertTrue(all(p[0] == p[2] == 0 for p in pts[0] + pts[8]))
+
+    def test_a_ribbon_is_thrown_out_and_ends_on_its_target(self):
+        raw = bytearray(196)
+        struct.pack_into('<4h', raw, 0x94, 10, 10, 10, 10)         # life
+        struct.pack_into('<3h', raw, 0x9c, 30, 0, 0)               # target, at both ends
+        struct.pack_into('<3h', raw, 0xa2, 30, 0, 0)
+        struct.pack_into('<4h', raw, 0xb0, 1, 1, 99, 99)           # one, once
+        r = M.Ribbons(bytes(raw), FLAT, velocity=lambda *a: (0, -5, 0),
+                      offset=lambda *a: (0, 0, 0))
+        self.assertLess(r.heads(4)[0][1], -10)
+        self.assertEqual([round(v) for v in r.heads(9)[0]], [30, 0, 0])
+        self.assertEqual(r.heads(9 + r.POINTS), [])                # run out into it
+
+
 if __name__ == '__main__':
     unittest.main()

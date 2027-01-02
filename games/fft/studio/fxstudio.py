@@ -463,12 +463,12 @@ def _ti(r, log, args=None, pool=None, variant=None):
         import check_core_boundaries
         check_core_boundaries.descriptor13 = S.duel_board
         binary = carrier(abil, ['-DCAP_FX_TRACE'])
+        sizes = json.loads((work / 'sizes.json').read_text())
         ti, peak, shown = R.film(binary, work, "cmp", eid, abil, min(head or 82, R.CAM_REACH), bank, False,
-                                 max(150, (ticks or 0) + 60), trace=True)
+                                 max(150, (ticks or 0) + 60), trace=True, land=sizes['land'])
         # the window is KNOWN (effect_review.ti_span): the action starts on the carrier's
         # first frame and the wash lasts `ticks` engine frames; nothing to detect
         t0, t1 = R.ti_span(ti, ticks or 0)
-        sizes = json.loads((work / 'sizes.json').read_text())
         kept = dict(source=sizes['source'], ticks=sizes['ticks'], archive=sizes['archive'],
                     src=[i['src'] for i in sizes['images']], raw=[i['raw'] for i in sizes['images']],
                     parts=sizes['parts'], args=args, pool=pool,

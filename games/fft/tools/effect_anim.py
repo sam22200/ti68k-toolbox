@@ -648,12 +648,18 @@ def _tint(rec, cur, n):
 #     does not follow it. Potion's dust was carried down to 50 px under the feet;
 #   * a death child (`flags & 3`) is spawned: Cure 2's trailing dust, Potion's bursts;
 #   * the homing target is compared with the particle's own position, not its displacement;
-#   * an animation-driven particle ends on its sequence's frozen frame, not with its phase.
+#   * an animation-driven particle ends on its sequence's frozen frame, not with its phase;
+#   * EFFECT_EMITTER_VELOCITY_INWARD (`flags & 0x410` = 0x010, 853 of the disc's 3,175 emitters, seen
+#     on Choco Attack E316, 2027-01-01): the speed runs from where the particle is born to the
+#     emitter's own point, and through it; a negative speed flies apart. No angle is read.
 # Opt-in (`effect_export.py --exact`), so that the approved banks keep their bytes.
 EXACT = False
 
 
-def _velocity(rec, key, cur=None, step=0):
+VELOCITY_MASK, VELOCITY_INWARD = 0x410, 0x010
+
+
+def _velocity(rec, key, cur=None, step=0, born=(0.0, 0.0, 0.0)):
     """One particle's world displacement per frame, from its emitter's motion.
 
     `(0, radial_speed, 0)` rotated by the base angle plus a random spread, times
@@ -704,6 +710,9 @@ def _velocity(rec, key, cur=None, step=0):
     ph = (a[1] + r[1] * s[1]) / 4096.0 * 2 * math.pi
     ps = (a[2] + rz * s[2]) / 4096.0 * 2 * math.pi
     speed = (lo + (hi - lo) * (r[2] + 1) / 2.0) / 512.0
+    if EXACT and struct.unpack_from('<H', rec, 0x06)[0] & VELOCITY_MASK == VELOCITY_INWARD:
+        m = math.sqrt(sum(v * v for v in born))               # `born`: its offset in the spread
+        return tuple(-speed * v / m for v in born) if m else (0.0, speed, 0.0)
     if EXACT:                                                 # Rx.Ry.Rz on (0, speed, 0)
         x, y = -math.sin(ps), math.cos(ps)
         x, z = x * math.cos(ph), -x * math.sin(ph)
@@ -745,7 +754,8 @@ def _spawn_offset(spread, box, key):
     return v[0] / n * sx, v[1] / n * sy, v[2] / n * sz
 
 
-def _motion(rec, key, n, cur=None, step=0, physics=None, start=(0.0, 0.0, 0.0)):
+def _motion(rec, key, n, cur=None, step=0, physics=None, start=(0.0, 0.0, 0.0),
+            born=(0.0, 0.0, 0.0)):
     """A particle's world offset after `n` frames.
 
     `battle_effect_integrate_particle_motion`, to the letter:
@@ -776,7 +786,7 @@ def _motion(rec, key, n, cur=None, step=0, physics=None, start=(0.0, 0.0, 0.0)):
     with the original's `(step - delta) * strength / 127 + delta`, `strength`
     being -128 without a homing curve.
     """
-    vel = list(_velocity(rec, key, cur, step))
+    vel = list(_velocity(rec, key, cur, step, born))
     if n <= 0:
         return 0.0, 0.0, 0.0
     mass = struct.unpack_from('<h', rec, 0x44)[0] or 4096
@@ -958,7 +968,7 @@ def _emit(out, fr, seqs, cs, e, base, frm, to, span, cur, scatter, project,
                 root = (origin(base + _born + (0 if EXACT else age)) if origin
                         else (0.0, 0.0, 0.0))
                 m = _motion(rec, _key, age, cur, _step, phys,
-                            [_pw[q] + _j[q] + root[q] for q in range(3)])
+                            [_pw[q] + _j[q] + root[q] for q in range(3)], _j)
                 return [_pw[q] + _j[q] + m[q] + home[q] + root[q] for q in range(3)]
 
             for d0 in play_window(seqs[seq], len(fr), t0, t1, life < 0):
@@ -970,7 +980,7 @@ def _emit(out, fr, seqs, cs, e, base, frm, to, span, cur, scatter, project,
               # judged for depth there: the rock read as behind the lens on the
               # frame it was born and was dropped for its whole fall. A moving
               # particle is therefore emitted frame by frame.
-              moves = any(_velocity(rec, key, cur, step)) or cam
+              moves = any(_velocity(rec, key, cur, step, j)) or cam
               for d in (_per_frame(d0, t1) if moves and d0['ticks'] > 2 else [d0]):
                 n = (d['t'] - t0) // 2              # frames this one has lived
                 w = at(n)
@@ -1016,7 +1026,7 @@ def at_of(at, base, born):
 
 
 def schedule(fr, seqs, cs, tl, scatter=True, project=None, cur=None, centre=None,
-             cam=None, phys=None):
+             cam=None, phys=None, mesh=()):
     """Every draw of the effect as its timeline orders it, in 60 Hz ticks.
 
     Each keyframe of a particle channel spawns its emitter's `particle_count`
@@ -1061,6 +1071,16 @@ def schedule(fr, seqs, cs, tl, scatter=True, project=None, cur=None, centre=None
                 _emit(out, fr, seqs, cs, e, base, k['frm'],
                       max(k['to'], k['frm'] + 1), span, cur, scatter, project,
                       centre, chan=c, cam=cam, phys=phys)
+    # A ribbon's record spawns its mid-life child at the ribbon's head, every frame.
+    for m in mesh:
+        st = m['stack']
+        if not hasattr(st, 'heads') or not st.flags & MID_LIFE_CHILD_MASK or st.raw[0xc1] >= len(cs):
+            continue
+        for f in range(m['frm'], m['to']):
+            for i, head in enumerate(st.heads(f - m['frm'])):
+                _emit(out, fr, seqs, cs, st.raw[0xc1], 0, f, f + 1, f + 1, cur, scatter, project,
+                      centre, chan=i, origin=lambda _, _h=head: _h, step0=0, depth=1, cam=cam,
+                      phys=phys)
     # The ordering table is walked from its far end, so the farthest index is
     # drawn first; within one index the last primitive added is drawn first.
     out.sort(key=lambda d: (d['t'], -d['ot'], -d['chan'], -d['inst']))
@@ -1399,8 +1419,11 @@ def mesh_actors(raw, sec, cur, effect_id=None):
                 bright = effect_mesh.brightness_table(raw, table_off, width=width)
                 if len(rec) < 196 or not bright:
                     continue
+                more = (dict(velocity=_velocity, offset=_spawn_offset, seed=kf['emitter'])
+                        if family.startswith('ribbons') else {})
                 out.append(dict(frm=base + kf['frm'], to=base + kf['to'],
-                                stack=effect_mesh.FAMILY[family](rec, bright, cur)))
+                                name='mesh%d' % len(out),
+                                stack=effect_mesh.FAMILY[family](rec, bright, cur, **more)))
     return out
 
 
@@ -1821,8 +1844,8 @@ def parse_keep(text):
     out = set()
     for part in text.split(','):
         part = part.strip()
-        if part == 'mesh':
-            out.add('mesh')
+        if part.startswith('mesh'):          # every native renderer, or `mesh0`, `mesh1`... one
+            out.add(part)
         elif part:
             out.add(int(part))
     return out
@@ -2160,12 +2183,12 @@ def render(raw, fr, seqs, cs, size, anchor, scale, raw_sections=None, scatter=Tr
     eye_track = (camera_play(raw_sections[7], (phases(raw_sections[7]) or {}).get('total', 0),
                              centre=centre)
                  if eye and raw_sections else None)
+    mesh = mesh_actors(raw, raw_sections, curves(raw_sections[4]), effect_id) if raw_sections else []
     tl = schedule(fr, seqs, cs, phases(raw_sections[7]), scatter,
                   cur=curves(raw_sections[4]), centre=centre, cam=eye_track,
-                  phys=physics(raw_sections[3])) if raw_sections else None
+                  phys=physics(raw_sections[3]), mesh=mesh) if raw_sections else None
     if tl is None:
         tl = timeline(fr, seqs, cs)
-    mesh = mesh_actors(raw, raw_sections, curves(raw_sections[4]), effect_id) if raw_sections else []
     if not tl and not mesh:
         return []
     tl = tl or []
@@ -2198,7 +2221,7 @@ def render(raw, fr, seqs, cs, size, anchor, scale, raw_sections=None, scatter=Tr
     last = max([d['t'] + d['ticks'] for d in tl] + [m['to'] * 2 for m in mesh])
     if keep is not None:                        # after the framing, so both line up
         tl = [d for d in tl if d['inst'] in keep]
-        mesh = [m for m in mesh if 'mesh' in keep]
+        mesh = [m for m in mesh if 'mesh' in keep or m['name'] in keep]
     out = []
     prim = np.zeros((size[1], size[0], 3), dtype=float)
     cov = np.zeros((size[1], size[0]), dtype=float)

@@ -14,8 +14,11 @@ static void move_cursor(s16 du, s16 dv)
     world_of(st.rot, u, v, &x, &z);
     {
         u16 cell=node_at(x,z,node_layer(CURSOR_CELL));
-        if(cell>=MAP_N)cell=node_at(x,z,0);
-        if(cell<MAP_N)cursor_place((u8)cell);
+        // never onto a cell nobody can enter, its other level is tried first, as the original
+        // (battle_target_move_cursor_by_input): the cursor is not drawn there, it left the map
+        // (Mandalia's east edge, 3DS 44138f26)
+        if(cell>=MAP_N||!map_tiles[cell].walk)cell=node_at(x,z,!node_layer(CURSOR_CELL));
+        if(cell<MAP_N&&map_tiles[cell].walk)cursor_place((u8)cell);
     }
 }
 

@@ -36,6 +36,10 @@ their techniques are what the player sees most). The answers go in the effect's 
    `0x400` caster, `0x600` target; homing `0x80` towards the target. An effect that leaves the
    caster needs no more pictures: bake it on the target and give its `flight` in `effects.json`,
    the ticks of its life: the engine slides the same pictures from one to the other (Choco Ball).
+   **Does it fall from the sky?** Export with `--fall N --sky M`: `land`, the tick it lands on, is
+   recorded, and the engine gives the fall and the camera from it (`fx_sky_high`, Choco Meteor): the
+   camera climbs to fetch it, then comes down with it, at 30 a second. Read the original's move first
+   (`effect_anim.py N --camera`); never leave such an effect on a still map (the user, 2027-01-01).
    **Is it centred on the body?** The engine draws from a point 6 rows above the sprite's last
    one, so check the burst against the victim on the film and correct with `--shift X,Y`.
 4. **Are its sprites already in the bank?** List the family's shipped pictures FIRST
@@ -1130,35 +1134,22 @@ from the FIRST slice, and on those frames the PC ended holding the clean scene
 and the 68000 the half-baked one. The guard is now `fx_keep_on || fx_keep_slice`.
 That was the divergence behind two days of wrong hypotheses.
 
-### The "stray bars" were the engine's own placeholder, not the effect
+### The vertical rod beside an effect was a placeholder: removed 2027-01-01
 
-Two white vertical strips show up beside the effect and were blamed three times
-on the wrong thing: twice on the baked bank, once on the focused unit kept
-bright by `fx_apply`. All three were wrong. They are `weapon_effect()` in
-`rules.inc`:
+A six-pixel vertical bar, light sides and a dark-grey core, growing four pixels a frame out
+of the target as the damage lands: `weapon_effect()` in `rules.inc`, drawn for every
+`AF_WEAPON` ability (the sword arts, the monsters' attacks) while none had a picture. A
+guard hid it under a decoded effect, but the guard asked for the wash's length, which is
+zero once the bank is returned: the bar came back on the effect's last ticks (Choco Attack,
+seen by the user). The function is gone. **No generic shape is ever drawn for an ability
+without its own effect**: it plays as a plain blow (flash, hit pose, number). Only Wish and
+Phoenix Down still use the first `fx_table` primitives, until their rows of EFFECT_PLAN.md
+(Cure 2, Raise). Anything left on the film that the disc's effect does not hold is a bug of the engine to remove,
+never to hide.
 
-```c
-}else if(...&&(abilities[st.abil].flags&AF_WEAPON)&&t>=ACT_HIT-5&&t<ACT_HIT+6){
-    u8 h=(u8)(6+(t%5)*4);
-    draw_rect(x-3,y-h,6,h,C_WHITE);draw_rect(x-1,y-h,2,h,C_DGRAY);
-}
-```
-
-Six pixels wide, a dark-grey core, rising four pixels a frame and resetting
-every five, standing on the target's feet -- a placeholder drawn because a
-weapon skill had no picture of its own. **Every sword art is `AF_WEAPON`**, so
-it fired on exactly the abilities whose effect had just been decoded, and the
-two drawings landed on the same tile. It now stands down for any ability the
-effect layer plays (`FX_STAGES` or a bank).
-
-**The method that found it, after three wrong readings of the code**: film the
-same action in four builds and diff the same frame. The bars were present with
-`FFT_COMBAT_FX` alone, present with `fx_play()` stubbed to `return`, and still
-present with `fx_apply()`'s focused-unit redraw removed -- which leaves exactly
-one thing drawn after the dimming. Each build is a minute; the readings were a
-day. **A film whose build flags you cannot name proves nothing**: the four films
-that started this were from a build whose flags had been lost, and two of the
-wrong hypotheses came from comparing them.
+**The method that found it the first time, after three wrong readings of the code**: film
+the same action in several builds (`fx_play()` stubbed, the focused redraw removed) and diff
+the same frame. **A film whose build flags you cannot name proves nothing.**
 
 ### The camera has to make room before the effect plays
 
@@ -2518,7 +2509,7 @@ Everything on either side of them is a command that can be replayed, and
    with `ti-view --decision`, get the verdict at x1.
 4. Add the entry to `effects.json` with its `args`, `pool`, `head` and `why`,
    leaving `sha256` empty.
-5. Add `ffeNNN` to `FX_BANKS` in the campaign Makefile, to `packages/core.json`,
+5. Add `ffeNNN` to `FX_BANKS` in the campaign Makefile (its hundred `ffebN` is in `packages/core.json`),
    and write the two-line rule that calls `effect_manifest.py build`.
 6. `effect_manifest.py record 0xNNN` fills the hash and the figures.
 7. Measure it: index line first, then `check_capacity_render.py --fx-abil`

@@ -417,7 +417,7 @@ extern const Tile *map_tiles;           // read from ffti (fft.c)
 #define DC_CHEST 0xFE
 #define DC_GONE 0xFF
 // the clear view (fft.c clear_view): two bits over a unit's depth
-#define CLEAR_VIEW() (st.mode == M_TARGET && input_held(K_D))
+#define CLEAR_VIEW() ((st.mode == M_TARGET || (st.mode == M_BROWSE && !st.ai)) && input_held(K_D))
 #define CLEAR_FOE 0xC0
 #define CLEAR_ALLY 0x80
 #define CLEAR_WHITE(d) ((d) >> 6 == CLEAR_ALLY >> 6)

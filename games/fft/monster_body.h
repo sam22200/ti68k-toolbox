@@ -18,7 +18,8 @@
 #define MB_ABILITIES 77
 #define MG_LANDS 86                     // per family: the tick its plain attack lands,
 #define MG_STRIKES 102                  // the tick its own attack strikes as a technique
-#define MG_ROWS 118                     // per gesture: front and back (first, n, ticks), strike
+#define MG_BEGINS 118                  // per ability: the tick its effect begins, 0 without one
+#define MG_ROWS 196                     // per gesture: front and back (first, n, ticks), strike
 #define MG_ROW 10
 enum { MB_IDLE, MB_WALK, MB_ATTACK, MB_HURT, MB_DEAD };
 // A box (rows, row bytes, rows above the feet, columns left of them) holds another.

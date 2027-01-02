@@ -61,7 +61,10 @@ static void cam_target(s16 *tx, s16 *ty)
                 head = (s16)(head + fx_cam_rise());
                 *tx = t.x - RT_W / 2;
                 *ty = (s16)(t.y - (head + FXB_CAM_PAD));
-                cam_clamp(tx, ty); return;
+                cam_clamp(tx, ty);
+                *ty = (s16)(*ty - fx_sky_rise());       // ...and a bank that falls from the sky
+                if (*ty < 1 - RT_H) *ty = 1 - RT_H;     // (copy_view has no row past that)
+                return;
             }
         }
 #endif

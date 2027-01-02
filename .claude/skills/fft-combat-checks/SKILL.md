@@ -175,6 +175,7 @@ last confirmation — once the action has started it is too late, and
 | 4c | An area cast's victim parade ends (re-arming at ACT_HIT, QA.md B14) | `make fx-parade-test` |
 | 4d | Every unit on screen is drawn on every frame, with the SHIPPING flags (QA.md B16) | `make units-drawn-test` |
 | 4e | Every effect with pictures draws on its second cast too (QA.md B13) | `make fx-twice-test` |
+| 4f | A monster's technique of the index plays its effect when the AI casts it (0.6 s) | `make monster-fx-test` |
 | 4f | Whole battles, AI on both sides: each turn's reach = a fresh graph's (B11), no stalled turn, the battle ends (B14), every walk step lasts WALK_FRAMES/CLIMB_FRAMES, every AI area cast marks exactly the tiles it hits while it aims (3DS bugs 49726c77/0076c2d7) and Orbonne has one | `make battle-live-test` |
 | 4f2 | After every camera turn (8, both ways, 2 band slots) each unit's cover is the new view's from the first frame (QA.md B18) | `make rotation-covers-test` |
 | 4f3 | The water glints shine on every frame the cursor pans the camera (Gariland, 3DS bug 6651b142) | `make glints-pan-test` |
@@ -193,6 +194,7 @@ last confirmation — once the action has started it is too late, and
 | 4j2 | **No blank frame in an opening, once landed** (the user, 2027-01-01, Mandalia): nine battles, every frame | `never_blank`, in `check_flow.py` |
 | 4j3 | **The openings are the same on the calculator as on the PC**, pixel for pixel, launch included | `make opening-check` |
 | 4k | **Who gets the JP of an action, and when** (2026-12-31: the quarter shared with the side was dropped for every unit of another job): the actor's job for each living human, whatever theirs; none for a KO ally, a monster, the other sex's Bard or Dancer; 9,999 at most; written by a victory, nothing after a defeat or a new try; the job mastery's live level and unlocks; a new unit's 100-199 JP in every job | `make job-share-test` |
+| 4l | **An effect beside a wide monster, and on one** (2027-01-02, 3DS crash: a Potion beside a Red Panther; 6 effects crashed both ways): both use pool block 0. The PC cannot see it (no module swap there) | the TI binary on ti3ds-pc at Mandalia, every bank cast beside a panther and on it, read from RAM: no crash, the battle goes on; then one film of a cast ON the monster, its pictures must be there |
 | ALL | **Before every commit that changes what the calculator runs** (C, asm, generated banks, build flags). Not run when no TI code changed: docs, plans, ledgers, PC-only tools (the user, 2026-12-04) | `make test-guard-j` (test + guard, 52 checks, each once, in parallel: ~4-6 min after a code change on a loaded machine, inputs ~2 min then checks ~2-4 min) or `make guard` (serial, ~4 min; includes real-check and ram-check) |
 | 5 | The picture is really drawn, per ability | the film, step 3 |
 | 6 | The battle still allocates and draws on hardware | step 4 |

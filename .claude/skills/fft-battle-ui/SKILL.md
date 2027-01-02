@@ -14,10 +14,13 @@ are `games/fft/campaign/CHOICE_MENU.md`; the end of a battle is the skill `fft-s
 - **The view never turns by itself on the player's own turn**: not when the turn opens, not on Move, not on an
   action. Only [F1] / [F5] (L / R) turn it. The automatic camera is for turns the AI plays.
 - **The black tile cursor does not follow a walk**: it shows where the walk ends.
+- **The cursor never leaves the tiles one can enter** (as the original; 2027-01-02, Mandalia's edge).
+- **A target out of reach reads "Too far"** in the forecast box, never an empty place (2027-01-02).
+- **Diamonds, charge and statuses are drawn in front of the Move's dots**, enemies' too (2027-01-02).
 - **Moved and acted: the facing opens by itself**, once a turn (`face_t`); [shift] from it still reads the menu. A
   Settings row turns it off (`FACE_BY_HAND`). Its first `FACE_HOLD` frames ignore [ENTER], so that a key meant for the
   message before does not end the turn. Its keys are `face_keys.inc`, in MOD_EQUIP_UI.
-- **[alpha] (the 3DS's Y) held in Move: the clear view** (`clear_view`): enemies and the one who moves whole, the
+- **[alpha] (the 3DS's Y) held in Move or with the free cursor: the clear view** (`clear_view`): enemies and the one who moves whole, the
   others as white shapes, KO bodies not drawn; crystals and chests stay.
 
 ## Mandatory on every screen of the game, in battle or out of it
