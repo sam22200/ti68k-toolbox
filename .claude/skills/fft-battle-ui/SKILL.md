@@ -20,8 +20,12 @@ are `games/fft/campaign/CHOICE_MENU.md`; the end of a battle is the skill `fft-s
 - **Moved and acted: the facing opens by itself**, once a turn (`face_t`); [shift] from it still reads the menu. A
   Settings row turns it off (`FACE_BY_HAND`). Its first `FACE_HOLD` frames ignore [ENTER], so that a key meant for the
   message before does not end the turn. Its keys are `face_keys.inc`, in MOD_EQUIP_UI.
-- **[alpha] (the 3DS's Y) held in Move or with the free cursor: the clear view** (`clear_view`): enemies and the one who moves whole, the
+- **[alpha] (the 3DS's Y) held on the player's turn, whatever is open (menus, Move, an attack's tiles, the free cursor; not
+  while an action plays): the clear view** (`CLEAR_VIEW`, `clear_view`): enemies and the one who moves whole, the
   others as white shapes, KO bodies not drawn; crystals and chests stay.
+- **Tiles marked for an action**: a treetop (`walk` 2, the disc's untargetable bit) is never one of a weapon's, a Jump's or a
+  single target's tiles; an area ability may be centred on it, as the original (`battle_target_set_ability_panels`).
+- **Status signs above the head**: Undead and Float by nature show none (the page says Normal); inflicted ones do.
 
 ## Mandatory on every screen of the game, in battle or out of it
 

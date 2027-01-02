@@ -5174,7 +5174,7 @@ static u8 __attribute__((noinline)) dodge_slide(u8 i)
 }
 
 #ifdef FFT_CHAPTER
-// [alpha] held (the 3DS's Y) over the Move's dots, or the free cursor: the clear view (the user, 2027-01-01). The
+// [alpha] held (the 3DS's Y) on the player's turn: the clear view (the user, 2027-01-01). The
 // living enemies whole, over walls and units, and the one who moves; the others a white body in its
 // outline, as behind a wall; the KO bodies not drawn. Two bits over the depth (under 64: a map's
 // diagonals) say so (fft.h), which puts them in that order, before nothing of the scenery.
@@ -5959,6 +5959,7 @@ static const u16 *unit_picto(u8 i)
     for (b = 0; b < 5 && n < 8; b++, cs++) {
         v = cs[sizeof ((CoreStatus *)0)->inflicted];    // innate: Undead by nature shows nothing, as
         if (!b) v &= (u8)~0x10;                         // the original; the skull is an inflicted one's
+        if (b == 2) v &= (u8)~0x40;                     // (nor Float by nature: a Bomb's page says Normal)
         v |= cs[0];
         while (v) {                                 // a clear byte costs one test, the usual case
             for (j = 0; !(v & (u8)(0x80 >> j)); j++) ;
@@ -5972,7 +5973,6 @@ static const u16 *unit_picto(u8 i)
     while (k >= n) k -= n;
     g = list[k];
     if (g == PICTO_COUNT) g = (u8)(PICTO_COUNT + charge_cycle[(st.tick >> 3) & 15]);
-    return picto_blob + (u16)g * PICTO_STRIDE;
     return picto_blob + (u16)g * PICTO_STRIDE;
 }
 #endif
@@ -5992,7 +5992,8 @@ static void draw_unit_markers(s16 sx, s16 sy, u8 i)
 #endif
 
 #ifdef FFT_CHAPTER
-    if (st.turn && st.open_stage) return;       // a dialogue's turn: nothing above the heads, as in its lines
+    if (st.open_stage) return;                  // a dialogue: nothing above the heads, lying or standing
+    // (the source draws its bubbles in the battle's states only: battle_gfx_update_status_bubbles_and_graphics)
 #endif
     W->cover[i].up = (s8)sy;
     s.w = 16;

@@ -54,7 +54,7 @@ static u8 __attribute__((noinline)) weapon_range_cell(u8 o,u8 c,u16 spec)
 {
     u8 flags=(u8)(spec>>8),d;u16 target;const u8 *p;
     s16 dx=(s16)TILE_X[c]-TILE_X[o],dz=(s16)TILE_Z[c]-TILE_Z[o];
-    if(!map_tiles[c].walk)return 0;
+    if(map_tiles[c].walk!=1)return 0;                 // nor a treetop (2), which the original never marks
     d=(dx<0?-dx:dx)+(dz<0?-dz:dz);
     if(flags&WEAPON_STRIKE){if(d!=1)return 0;}
     else if(flags&WEAPON_LUNGE){if(!d||d>2||(dx&&dz))return 0;}

@@ -123,21 +123,25 @@ int main(void)
         }
         {
         u8 m;
-        for (m = 0; m < 2; m++) {           // over the Move's dots, then with the free cursor
-        if (m) {
-            step(K_ESC); step(0); idle(10); step(K_ESC); step(0); idle(20);
-            CHECK(st.mode == M_BROWSE && !st.ai, "the free cursor");
-            ok = back = 1;
-        }
-        shot(m ? "clear-2" : "clear-0");
+        // over the Move's dots, on the action menu, with the free cursor, over an attack's tiles
+        static const u8 modes[4] = { M_TARGET, M_MENU, M_BROWSE, M_AIM };
+        char name[] = "clear-0";
+        for (m = 0; m < 4; m++) {
+        if (m == 3) { st.mode = M_AIM; st.abil = NO_ABIL; attack_range(st.act); idle(20); }
+        else if (m) { step(K_ESC); step(0); idle(20); }
+        CHECK(st.mode == modes[m] && !st.ai, "the mode the clear view opens from");
+        ok = back = 1;
+        name[6] = (char)('0' + 2 * m);
+        shot(name);
         dbg_unit_drawn = 0; step(K_D); dbg_unit_drawn = 0;
         for (n = 0; n < 6; n++) step(K_D);
         CHECK(!(dbg_unit_drawn & 1UL << dead), "[alpha] held: the KO body is not drawn");
         for (i = 0; i < NUNIT; i++) if (i != dead && dbg_unit_drawn & 1UL << i)
             ok &= W->cover[i].depth == (unit_feet(st.rot, i).depth | (st.unit[i].team == TEAM_ENEMY || i == st.act ? CLEAR_FOE : CLEAR_ALLY));
         CHECK(ok && dbg_unit_drawn, "...enemies whole, the others white but the mover");
-        shot(m ? "clear-3" : "clear-1");
-        CHECK(st.mode == (m ? M_BROWSE : M_TARGET), m ? "...the cursor stays free" : "...the dots stay");
+        name[6]++;
+        shot(name);
+        CHECK(st.mode == modes[m], "...the mode stays");
         step(0); dbg_unit_drawn = 0;
         for (n = 0; n < 6; n++) step(0);
         for (i = 0; i < NUNIT; i++) if (dbg_unit_drawn & 1UL << i) back &= W->cover[i].depth == unit_feet(st.rot, i).depth;

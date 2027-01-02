@@ -29,7 +29,7 @@ static u16 jump_limits(u8 who)
 static u8 jump_reaches(u8 who,u8 origin,u8 cell)
 {
     u16 limits=jump_limits(who);s16 dx,dz,h;
-    if(origin==cell||!map_tiles[cell].walk||node_layer(origin)!=node_layer(cell))return 0;
+    if(origin==cell||map_tiles[cell].walk!=1||node_layer(origin)!=node_layer(cell))return 0;
     dx=(s16)TILE_X[cell]-TILE_X[origin];dz=(s16)TILE_Z[cell]-TILE_Z[origin];
     h=(s16)map_tiles[cell].stand-map_tiles[origin].stand;
     return (dx<0?-dx:dx)+(dz<0?-dz:dz)<=(u8)limits&&(h<0?-h:h)<=(limits>>8);

@@ -21,6 +21,9 @@ void skill_range(u8 who, AbId ab)
 #endif
 #ifdef FFT_CHAPTER
     const u8 *raw=cj_range(common,ab);u8 cardinal=raw&&(raw[3]&16);
+    // A treetop (walk 2) is the centre of an area only, as the original's untargetable tiles
+    // (battle_target_set_ability_panels).
+    const u8 top=raw&&raw[1]&&!(raw[6]&32)?2:1;
 #endif
     hl_seq++;
     memset(st.reach, 0xFF, sizeof st.reach);
@@ -35,6 +38,9 @@ void skill_range(u8 who, AbId ab)
             if(cardinal&&dx&&dz)continue;
 #endif
             if(d>range||(cell==UNIT_CELL(u)&&!(b->flags&AF_SELF))||!t->walk)continue;
+#ifdef FFT_CHAPTER
+            if(t->walk>top)continue;
+#endif
             if (b->vert != 0xFF && (t->stand > h ? t->stand - h : h - t->stand) > b->vert) continue;
             st.reach[cell]=1;
         }

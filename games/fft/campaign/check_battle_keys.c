@@ -104,6 +104,44 @@ int main(void)
               (pic < picto_blob + PICTO_COUNT * PICTO_STRIDE || pic >= picto_blob + PICTO_N * PICTO_STRIDE));
     }
 
+    // Float by nature shows no arrow over the head (3DS 2d0752f3: a Bomb, whose page says Normal; the
+    // original has no Float bubble at all); the one cast on a unit keeps it.
+    sw_init(101);
+    {
+        Unit *u = &st.unit[st.act];
+        u->statuses.innate[2] |= 0x40;
+        check("Float by nature: nothing above the head", !unit_picto(st.act));
+        u->statuses.innate[2] = 0; u->statuses.inflicted[2] |= 0x40;
+        check("...Float cast on it: its arrow", unit_picto(st.act) != 0);
+    }
+
+    // The treetops (walk 2: crossed, never stopped on) are not marked as a blow's or a single
+    // target's tiles (3DS 84409791), but an area spell may be centred on one: the original's rule.
+    sw_init(101);
+    {
+        static Tile wood[MAP_NMAX];
+        const Tile *real = map_tiles;
+        u8 a = st.act;
+        u16 c, o = UNIT_CELL(&st.unit[a]);
+        memcpy(wood, real, (u16)(MAP_N * sizeof *wood));
+        map_tiles = wood;
+        st.unit[a].eq[EQ_WEAPON] = 83;              // a bow
+        attack_range(a);
+        for (c = 0; c < MAP_N && st.reach[c] != 1; c++) ;
+        check("a bow marks tiles", c < MAP_N);
+        if (c < MAP_N) { wood[c].walk = 2; attack_range(a); check("...never a treetop", st.reach[c] != 1); wood[c].walk = 1; }
+        skill_range(a, 0x93);                       // Throw Stone: one target
+        for (c = 0; c < MAP_N && (st.reach[c] != 1 || c == o); c++) ;
+        check("Throw Stone marks tiles", c < MAP_N);
+        if (c < MAP_N) {
+            wood[c].walk = 2; skill_range(a, 0x93);
+            check("...never a treetop", st.reach[c] != 1);
+            skill_range(a, 0x10);                   // Fire: an area
+            check("...where Fire may be centred", st.reach[c] == 1);
+        }
+        map_tiles = real;
+    }
+
     // A straight walk on Orbonne's flat forecourt passes through the guest standing in the way
     // (3DS bug a43bd925: Ramza leapt over it). FFT traces a path back trying adjacent tiles
     // before a horizontal jump, so an equal-cost walk wins.
