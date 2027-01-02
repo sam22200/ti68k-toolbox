@@ -54,8 +54,9 @@ Scratch Up (883 bytes, the streaks alone, also Scratch and Poison Nail), 2027-01
 Small Bomb (4,186 bytes, bombs and explosions alone, also the Grenade's and the Explosive's), 2027-01-02.
 Self Destruct (6,205 bytes: fireball, flames and embers, one explosion on the caster), 2027-01-02.
 Black Ink (3,078 bytes, the small clear cloud, a jet along the line of two tiles), 2027-01-02.
+Feather Bomb (1,647 bytes, the spinning feather and its burst), 2027-01-02.
 
-## Tier 1: nominal (10 left of 30)
+## Tier 1: nominal (9 left of 30)
 
 The "Ch I units" column counts how many Chapter I units carry the technique
 (story battles + random battles, from the disc). It counts carriers, not
@@ -79,7 +80,7 @@ measured casts.
 | 14 | Knife Hand (E341) | | 14 | **shipped 2027-01-02, played by Tentacle**; skeletons |
 | 15 | Thunder Soul (E342) | Aqua, Ice, Wind Soul, Throw Spirit | 14 | **shipped 2027-01-02**; skeletons |
 | 16 | Scratch Up (E356) | Scratch, Poison Nail | 13 | **shipped 2027-01-02**; birds |
-| 17 | Feather Bomb (E359) | | 11 | birds |
+| 17 | Feather Bomb (E359) | | 11 | **shipped 2027-01-02**; birds |
 | 18 | Look of Fright (E353) | | 8 | **shipped 2027-01-02, played by Goblin Punch**; floating eyes |
 | 19 | Potion (E260) | every consumable except Phoenix Down | 5 | **shipped 2026-12-27**, nothing left to point at it |
 | 20 | Raise (E5) | Raise 2, Phoenix Down, Revive, Reraise | 12 | KO recovery, every battle |
@@ -121,7 +122,7 @@ packs or more, IV-A (the tightest) among them. Otherwise: in the packs that meet
 | Drain Touch (E349) | Sleep, Grease, Zombie Touch | II to IV-B | core |
 | Small Bomb (E327), shipped | the Grenade's and the Explosive's Small Bomb; proposed: Shine Lover | all | core |
 | Self Destruct (E328), shipped | proposed: Shake Off, Spark, Flame Attack | all | core |
-| Feather Bomb (E359) | | all | core |
+| Feather Bomb (E359), shipped | | all | core |
 | Fire Bracelet (E389) | Ice, Thunder, Triple Bracelet, Blow Fire, Bad Bracelet | all | core |
 | Black Ink (E337) | | I to IV-A | core |
 | Odd Soundwave (E338) | Mind Blast | I to IV-A | core |

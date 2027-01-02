@@ -93,10 +93,11 @@ their own, 17 playing another's bank (`shared` rows of `effects.json`; measured 
 | 0x11d Tentacle (also 0x113 Bite, 0x122 Knife Hand, 0x145 Morbol's Tentacle, 0x150 Tail Swing; one image a tick, cut after the burst) | ffe336 | 3,919 | 14/14 | 14 |
 | 0x11e Black Ink (`once`: a jet from the caster's mouth along its line of two tiles, moved by the engine) | ffe337 | 3,078 | 27/27 | 54 |
 | 0x131 Scratch Up (also 0x118 Scratch, 0x11b Poison Nail; the streaks alone, one image a tick) | ffe356 | 883 | 10/10 | 10 |
+| 0x134 Feather Bomb (the feather spins down on the victim, then bursts) | ffe359 | 1,647 | 20/20 | 40 |
 | 0x123 Thunder Soul (also 0x124-0x126: Aqua, Ice, Wind Soul; a ball moved by the engine, then the strike) | ffe342 | 5,174 | 44/44 | 88 |
 | 0x170 Potion (also 0x171-0x17c: every consumable but Phoenix Down) | ffe260 | 1,588 | 16/16 | 32 |
 
-Total 94,938 bytes: 25 banks 91,767 (3.7 KB mean), 3 recorded programs 3,171. All are core
+Total 96,585 bytes: 26 banks 93,414 (3.6 KB mean), 3 recorded programs 3,171. All are core
 resources (`FX_BANKS`, index `ffex`), not chapter data. They are installed by the hundred
 (`ffeb0`..`ffeb3`, `tools/effect_group.py`, 2027-01-02): a variable takes ~47 bytes of every battle's
 RAM, and 18 in 4 gave back 280. `packages/core.json` names the groups: a new hundred is a line there.
@@ -162,7 +163,7 @@ RAM, and 18 in 4 gave back 280. `packages/core.json` names the groups: a new hun
 - **Plan V3** (EFFECT_PLAN.md, user 2026-12-14): the 16 shipped are tier 0; then 30
   nominal (monster techniques first: 151 of Chapter I's 156 random-battle units are
   monsters), 20 secondary, 20 optional. No Geomancer, no summons, no Draw Out. Ledger
-  earmark 110,130 bytes in every pack for the 30 still to rip (nominal + secondary of the 48 of the user, 2027-01-01); Chapter I margin 411,624, free 301,494
+  earmark 104,197 bytes in every pack for the 29 still to rip (nominal + secondary of the 48 of the user, 2027-01-01); Chapter I margin 409,960, free 305,763
   (`BUDGET_LEDGER.md`, 2027-01-02; effects per pack: `CHAPTER_WEIGHTS.md`). When an effect ships: move its row to tier 0, record
   its bytes, update the earmark in `budget_ledger.json`.
 - **Adding one**: `effect-to-ti.md` §11m "Adding the fifty-first effect" (catalogue kind,
