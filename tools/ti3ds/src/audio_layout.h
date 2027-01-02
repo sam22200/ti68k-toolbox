@@ -15,7 +15,7 @@
 #define L_Deploy__unit 2
 #define L_Item 30
 #define L_Item__wp 8
-#define L_Manage 326
+#define L_Manage 332
 #define L_Manage__confirm 6
 #define L_Manage__detail 8
 #define L_Manage__help 9
@@ -47,6 +47,7 @@
 #define L_Map__note 50
 #define L_Map__qty 40
 #define L_Map__result 56
+#define L_Map__road 61
 #define L_Map__row 31
 #define L_Map__rpage 46
 #define L_Map__screen 32
@@ -108,6 +109,7 @@
 #define L_State__path_n 13
 #define L_State__pending 1876
 #define L_State__push_cell 1821
+#define L_State__quit 1813
 #define L_State__reward_page 2111
 #define L_State__rot 0
 #define L_State__skill 1837
@@ -119,11 +121,12 @@
 #define L_State__weather 2129
 #define L_Tile 12
 #define L_Tile__water 11
-#define L_Title 17
+#define L_Title 19
 #define L_Title__action 2
 #define L_Title__answer 3
 #define L_Title__help 8
 #define L_Title__notice 4
+#define L_Title__quit 10
 #define L_Title__result 5
 #define L_Title__row 1
 #define L_Title__screen 0
@@ -142,7 +145,7 @@
 #define L_Unit__x 0
 #define L_Unit__z 1
 #define L_Work__charge 26395
-#define L_Work__dialog 51
+#define L_Work__dialog 52
 #define L_Work__dialog_key 346
 #define L_Work__gest 26388
 #define L_Work__path_step 26367
