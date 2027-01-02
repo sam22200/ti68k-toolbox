@@ -325,6 +325,19 @@ void draw_tilemap(const RtTilemap *m, s16 camx, s16 camy)
 
 // ---------------------------------------------------------------- text: AMS fonts in place
 // One aligned long OR per glyph row (performance ยง6, 6.8x faster than DrawStr).
+#ifdef RT_AMS_TEXT                                  // a program whose only text here is an error
+void draw_text(s16 x, s16 y, const char *s, u8 f, u8 color)   // message: AMS draws it, ~250 bytes less
+{
+    u8 p;
+    FontSetSys(f);
+    for (p = 1; p < 4; p <<= 1) if (color & p) {
+        PortSet(p & 1 ? rt_light : rt_dark, 8 * RT_PBYTES - 1, RT_DRAW_ROWS - 1);
+        DrawStr(x, y, s, A_OR);
+    }
+    PortRestore();
+}
+#define get_fonts() 1
+#else
 static const u8 *font[2];
 
 static void text_plane(u8 *plane, s16 x, s16 y, const u8 *s, u8 f)
@@ -371,6 +384,7 @@ static short get_fonts(void)                       // c-patterns / performance ย
         if (!OO_CondGetAttr(fr, OO_SFONT + k, (void **)&font[k])) return 0;
     return 1;
 }
+#endif
 
 #ifdef RT_CYCLES
 void _main(void)                                   // the PC --headless loop (rt_sdl.c, sw_step)
