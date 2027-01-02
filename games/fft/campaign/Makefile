@@ -27,7 +27,9 @@ BANKS += ffwb ffeg ffma ffmb ffmc ffmd ffme ffsh ffsk ffid ffbr ffru ffpr ffpe f
 # The effect layer: its index and one bank an effect. They are CORE resources --
 # an ability's effect does not belong to the chapter the battle is in -- and adding
 # one is a line in `ffex` plus its bank, here and in packages/core.json.
-BANKS += ffex $(FX_BANKS)
+# The banks travel by the hundred (tools/effect_group.py: a variable costs battle RAM).
+FX_GROUPS := $(addprefix ffeb,$(sort $(foreach h,0 1 2 3 4 5,$(if $(filter ffe$(h)%,$(FX_BANKS)),$(h)))))
+BANKS += ffex $(FX_GROUPS)
 # The picture between two programs (loading.c), copied by fftstory to its stack.
 BANKS += ffload
 # The surface effects' parts (SURFACE_FX.md "Base and parts"): every effect's code, the masks
@@ -1513,6 +1515,9 @@ data/ffpz_fire2.bin: ../tools/effect_record.py ../tools/effect_program.py data/f
 	$(PY) ../tools/effect_record.py 0x011 --prim 4 --table fire2 --ticks 42 --head 40 --out $@
 data/ffpz_flare.bin: ../tools/effect_record.py ../tools/effect_program.py data/ffsh_flare.bin
 	$(PY) ../tools/effect_record.py 0x01f --prim 4 --table flare --ticks 72 --head 44 --out $@
+
+$(foreach g,$(FX_GROUPS),data/$(g).bin data/$(g).89y) &: ../tools/effect_group.py $(addsuffix .bin,$(addprefix data/,$(FX_BANKS)))
+	$(PY) ../tools/effect_group.py data $(addsuffix .bin,$(addprefix data/,$(FX_BANKS)))
 
 data/ffex.bin: ../tools/effect_index.py $(FX_MANIFEST) data/ffpz_ring.bin data/ffpz_holy.bin data/ffpz_meteor.bin \
                $(addsuffix .bin,$(addprefix data/,$(FX_BANKS)))

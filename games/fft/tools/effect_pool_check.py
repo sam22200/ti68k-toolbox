@@ -18,6 +18,7 @@ lowering the floor, or by letting `FX_POOL` drift from either.
     effect_pool_check.py [DATA_DIR]     default games/fft/campaign/data
 """
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -80,6 +81,16 @@ def main():
                 print('FAIL %s part %u is %u bytes, block %u offers %u'
                       % (b.name, i, raw, i, pool[i]))
                 bad += 1
+    # the groups the package ships (effect_group.py) hold these very banks
+    held = {}
+    for g in data.glob('ffeb[0-9].bin'):
+        b = g.read_bytes()
+        for i in range(struct.unpack_from('>H', b, 4)[0]):
+            n, at = struct.unpack_from('>HH', b, 6 + 4 * i)
+            held['ffe%s%02d' % (g.stem[4], n)] = b[at:]
+    for b in banks if held else ():
+        if not held.get(b.stem, b'').startswith(b.read_bytes()):
+            print('FAIL %s is not in its group as it stands' % b.stem); bad += 1
     print('effect pool: %u banks, blocks %s, failures %u' % (len(banks), pool, bad))
     return 1 if bad else 0
 

@@ -86,7 +86,7 @@ def main():
              ROOT/'lib/unpack68k.s', ROOT/'tools/extgraph/lib/tilemap.a'])
         command = [ROOT/'tools/bin/ti-cycles', '--arg', 161, '--frames', 0, '--max', 9000]
         for p in {p.stem: p for folder in (HERE.parent/'opening/data', HERE/'data') for p in folder.glob('*.89y')}.values():
-            if not re.match(r'ffe\d|ffsurf', p.stem):  # the effects, not read here: the heap is full with them
+            if not re.match(r'ffeb?\d|ffsurf', p.stem):  # the effects, not read here: the heap is full with them
                 command += ['--file', p]
         native = run([*command, out/'mongest.89z'])
         (out/'native.log').write_text(native)

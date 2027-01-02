@@ -2509,7 +2509,7 @@ Everything on either side of them is a command that can be replayed, and
    with `ti-view --decision`, get the verdict at x1.
 4. Add the entry to `effects.json` with its `args`, `pool`, `head` and `why`,
    leaving `sha256` empty.
-5. Add `ffeNNN` to `FX_BANKS` in the campaign Makefile, to `packages/core.json`,
+5. Add `ffeNNN` to `FX_BANKS` in the campaign Makefile (its hundred `ffebN` is in `packages/core.json`),
    and write the two-line rule that calls `effect_manifest.py build`.
 6. `effect_manifest.py record 0xNNN` fills the hash and the figures.
 7. Measure it: index line first, then `check_capacity_render.py --fx-abil`

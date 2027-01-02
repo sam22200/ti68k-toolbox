@@ -90,7 +90,9 @@ their own, 14 playing another's bank (`shared` rows of `effects.json`; measured 
 | 0x170 Potion (also 0x171-0x17c: every consumable but Phoenix Down) | ffe260 | 1,588 | 16/16 | 32 |
 
 Total 68,923 bytes: 18 banks 65,752 (3.7 KB mean), 3 recorded programs 3,171. All are core
-resources (`FX_BANKS`, `packages/core.json`, index `ffex`), not chapter data.
+resources (`FX_BANKS`, index `ffex`), not chapter data. They are installed by the hundred
+(`ffeb0`..`ffeb3`, `tools/effect_group.py`, 2027-01-02): a variable takes ~47 bytes of every battle's
+RAM, and 18 in 4 gave back 280. `packages/core.json` names the groups: a new hundred is a line there.
 
 **How it works** (code: `fx_focus.inc`, `fx_play.inc`, `fx_baked.inc`, `fx_keep.h`, `fxdark.s`):
 - An effect is either a **bank** (FFZ5, decoded images of the original, a PICTURE) or a
@@ -158,7 +160,7 @@ resources (`FX_BANKS`, `packages/core.json`, index `ffex`), not chapter data.
   its bytes, update the earmark in `budget_ledger.json`.
 - **Adding one**: `effect-to-ti.md` §11m "Adding the fifty-first effect" (catalogue kind,
   `effect_anim.py --ti-roles`, `effect_review.py` sheet + `swordart_gif.py` reel, human
-  verdict at x1, `effects.json` entry, `FX_BANKS` + `core.json`, `effect_manifest.py
+  verdict at x1, `effects.json` entry, `FX_BANKS`, `effect_manifest.py
   record`, gate, EFFECT_CHOICES row). `effect_manifest.py check` rebuilds every bank from
   the ISO and compares hashes (deterministic export).
 - **Checks** (`make -C games/fft/campaign`): `combat-fx-test`, `catalog-fx-test`,
