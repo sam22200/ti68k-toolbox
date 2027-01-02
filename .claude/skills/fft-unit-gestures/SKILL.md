@@ -13,7 +13,7 @@ Ramza (2026-12-25) and the same table serves every human character.
 Ramza alone (his Orbonne and Academy sheets). Every other body plays the same gestures with
 pictures it already has (`units.STAND_IN`): adding one is its sheet in `units.GESTURE_SHEETS`.
 Not built: the gestures of reactions and statuses (hidden item, Confusion, the parries), the
-samurai's raised katana, Spin Fist's turn (it plays F1), Dash's slide.
+samurai's raised katana, Spin Fist's turn (it plays F1).
 
 - Pictures: `units.GESTURES`, after DEFEND in each body's block (`GP_SWAY`..`GP_HALF`).
 - Which gesture: `gesture_start.inc`, once an action, in `MOD_ACTION`: each ability's kind from
@@ -69,7 +69,8 @@ which, from the decompilation). Frames are TYPE1's, front / back.
 **Medium list (perhaps, with fewer frames):** Repeating Fist `0x68` and Spin Fist `0x67`. Both use
 the plain punch's pictures only; Spin Fist alternates its last front and back frames every 4
 ticks. The same trick on F1's (90 / 139) costs no picture.
-**No art of its own:** Dash `0x6a`: existing frames, or the body simply slid.
+**No art of its own:** Dash `0x6a` (built 2027-01-01, `GEST_DASH`): the guard, then a run shoulder first, the body
+slid onto the target and back (`dodge_slide`); the raised arms it played before are only ever a fallback.
 
 **Accepted as proposed** ("go avec tes recommandations", 2026-12-25):
 

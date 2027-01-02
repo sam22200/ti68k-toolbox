@@ -177,10 +177,13 @@ Check: `check_road_battle.py` (20 s: 200 draws a door, presence, levels, gear, t
 **The encounter's effect on the map** (`wldcore_menu_step_event_transition_level`, mode 0, sound 0x6C): the music fades,
 the whole picture turns by 2 degrees, shrinks and drifts by a pixel a frame towards a random corner, over its own trail, an
 update every 3 frames (16 updates); it comes back turning the other way at twice the pace, flashes to half white, then goes white.
-The TI's (`encounter_fx.inc`): computed, no picture stored (about 1.7 KB of the package), the source's four corners and two
-ways of turning (eight curves), 28 steps of 2 frames, about 2 s. The turning picture is 70 % of the screen, the user's choice
+The TI's (`encounter_fx.inc`): computed, no picture stored (about 1.7 KB of the package), turning either way at random, 28 steps of 2 frames, about 2 s. The turning picture is 70 % of the screen, the user's choice
 (2026-12-26, against the whole screen and a circle). It borrows the map's memory: the map's caches are freed first, and
-without room for it the battle simply starts.
+without room for it the battle simply starts. It is drawn into the party's place on the map (the user, 2027-01-01), where
+the source keeps a fixed point of the screen and drifts to a corner; on the way back it comes out of the same place.
+
+A story battle (mode 1, sound 0x6D) plays the way in alone, then darkens: screen `SC_STORY`, the same code, 16 steps and the
+black, about 1.3 s. Every battle door, and the scene before Zeakden (event 04E); the other scenes fade (mode 2).
 
 ## Cost
 

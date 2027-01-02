@@ -4,7 +4,7 @@
 
 Decided with the user on 2026-11-20, after the town menu shipped too wide, with
 its glove off the screen and no room under its last row. **Every new menu obeys
-these eleven rules, and a menu that cannot must say in a comment why.**
+these twelve rules, and a menu that cannot must say in a comment why.**
 
 1. **One renderer.** `choice_frame` / `choice_row` / `choice_cursor_animated`
    from `../choice_menu.inc`. No menu draws its own frame, rows or hand.
@@ -89,7 +89,8 @@ these eleven rules, and a menu that cannot must say in a comment why.**
    help is a defect.
 
 11. **A full-screen view replaces the screen it opens from; it never stacks on
-   it.** Decided with the user on 2026-12-08 (battle Status -> job mastery):
+   it.** Decided with the user on 2026-12-08 (battle Status -> job mastery, its
+   Jobs tab since 2027-01-01):
    when the new view covers about the area of the current one (most of the
    LCD), it is drawn *instead of* it. Nothing of the screen underneath is kept:
    no saved copy of its planes, no second page, no cached picture of it. Only
@@ -101,6 +102,13 @@ these eleven rules, and a menu that cannot must say in a comment why.**
    screen: a box that leaves most of it visible (a choice window, a detail
    panel, the [MODE] help strip, a note). Those keep the screen underneath
    because it stays on view.
+
+12. **The rules of keys and questions** (the user, 2027-01-01) hold on every screen: a held
+   up / down scrolls fast (`list_repeat()`, called once by each program); left / right do
+   what the tabs' F keys do; no purchase, skip, quit, load or overwrite without a window that
+   asks, and where something would be lost No is first and selected, Yes under it
+   (`no_yes_keys` / `no_yes_draw` in `../scene_skip.h`). The full list, mandatory for a new
+   screen: the skill `fft-battle-ui`, "Mandatory on every screen of the game".
 
 Management's own Item and Order Unit menus measure their rows with `card_width`
 at draw time (`fit_width`), so rule 2 holds whatever the labels say.
@@ -145,7 +153,7 @@ saving. A note ("Tile occupied"...) sits over the plate, never over the grid, an
 [2nd]/[ENTER]/[shift]/[ESC] that closes it does nothing else (3DS KCK_05). The existing
 confirmation byte stores selection+1, so no state/save
 format grows. Only Start Battle commits the chosen party. Missing data still
-allows ESC to exit.
+allows ESC to exit; otherwise [ESC] on the grid asks "Quit?" (confirmation values 3 No, 4 Yes).
 
 The direction indicator now follows the user's source photo: a long, hollow,
 inclined ground-plane triangle beneath the grid, pointing down-right. Vertices

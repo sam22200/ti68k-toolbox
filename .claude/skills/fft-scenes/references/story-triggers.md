@@ -46,6 +46,17 @@ ships the event ships it too: `TIER_FLAG` in `tools/shop_assets.py`, `rumor_even
 | 04E | battle | Fort Zeakden | 13 | arriving at Fort Zeakden |  | in the game: on arriving at Fort Zeakden, its scene 04F first |
 | 059 | scene | Fort Zeakden | 13 | follows 04E at once | shops: tier 5 | in the game: the chapter's last scene, then the Save screen |
 
+**The map unveils**, one after the other, the first time it is seen with that count (`world_assets.py` `reveals`):
+
+| 0x6e | Where the party stands | What is drawn |
+|---|---|---|
+| 1 | at Magic City Gariland | road Magic City Gariland - Mandalia Plains, then Mandalia Plains, then road Mandalia Plains - Igros Castle, then Igros Castle |
+| 1 | event 00C, with no drawing | **Magic City Gariland** |
+| 4 | at Igros Castle | road Magic City Gariland - Sweegy Woods, then Sweegy Woods, then road Sweegy Woods - Dorter Trade City, then Dorter Trade City |
+| 6 | at Dorter Trade City | road Dorter Trade City - Zeklaus Desert, then Zeklaus Desert |
+| 8 | at Igros Castle | road Mandalia Plains - Thieves Fort, then Thieves Fort |
+| 10 | at Igros Castle | road Magic City Gariland - Lenalia Plateau, then Lenalia Plateau, then road Lenalia Plateau - Fovoham Plains, then Fovoham Plains, then road Fovoham Plains - Fort Zeakden, then Fort Zeakden |
+
 ## Chapter II
 
 | Event | What | Map | 0x6e | What starts it | Opens in the towns | TI |
@@ -74,6 +85,18 @@ ships the event ships it too: `TIER_FLAG` in `tools/shop_assets.py`, `rumor_even
 | 0BF | battle | Gate of Lionel Castle | 29 | picked in the menu of Lionel Castle |  |  |
 | 0C4 | battle | Inside of Lionel Castle | 29 | follows 0BF at once |  |  |
 | 0C8 | scene | Inside of Zeltennia Castle | 29 | follows 0C4 at once | shops: tier 9 |  |
+
+**The map unveils**, one after the other, the first time it is seen with that count (`world_assets.py` `reveals`):
+
+| 0x6e | Where the party stands | What is drawn |
+|---|---|---|
+| 15 | event 075, with no drawing | **Orbonne Monastery**, then **road Igros Castle - Fort Zeakden**, then **road Dorter Trade City - Orbonne Monastery** |
+| 16 | at Dorter Trade City | road Dorter Trade City - Araguay Woods, then Araguay Woods, then road Araguay Woods - Zirekile Falls, then Zirekile Falls, then road Zirekile Falls - Bethla Garrison, then Bethla Garrison |
+| 18 | at Zirekile Falls | Bethla Garrison gone, then road Zirekile Falls - Bethla Garrison closed, then road Zirekile Falls - Zaland Fort City, then Zaland Fort City, then road Zaland Fort City - Bariaus Hill, then Bariaus Hill, then road Bariaus Hill - Lionel Castle, then Lionel Castle |
+| 22 | at Lionel Castle | road Lionel Castle - Zigolis Swamp, then Zigolis Swamp, then road Zigolis Swamp - Goug Machine City, then Goug Machine City |
+| 25 | at Goug Machine City | road Zigolis Swamp - Lionel Castle closed, then Zigolis Swamp gone, then road Goug Machine City - Zigolis Swamp closed, then road Goug Machine City - Warjilis Trade City, then Warjilis Trade City, then road Warjilis Trade City - Bariaus Valley, then Bariaus Valley, then road Bariaus Valley - Lionel Castle |
+| 28 | at Bariaus Valley | road Lionel Castle - Bariaus Valley closed, then road Bariaus Valley - Golgorand Execution Site, then Golgorand Execution Site |
+| 29 | at Golgorand Execution Site | road Bariaus Valley - Lionel Castle |
 
 ## Chapter III
 
@@ -105,6 +128,15 @@ ships the event ships it too: `TIER_FLAG` in `tools/shop_assets.py`, `rumor_even
 | 123 | battle | Roof of Riovanes Castle | 40 | follows 121 at once |  |  |
 | 127 | scene | Roof of Riovanes Castle | 40 | follows 123 at once |  |  |
 | 129 | scene | Riovanes Castle | 40 | follows 127 at once | shops: tier 13, bar: rumours |  |
+
+**The map unveils**, one after the other, the first time it is seen with that count (`world_assets.py` `reveals`):
+
+| 0x6e | Where the party stands | What is drawn |
+|---|---|---|
+| 30 | event 0C9, with no drawing | **Orbonne Monastery** closed, then **Zigolis Swamp**, then **road Dorter Trade City - Orbonne Monastery** closed, then **road Zigolis Swamp - Lionel Castle**, then **road Zigolis Swamp - Goug Machine City**, then **road Goug Machine City - Warjilis Trade City** closed |
+| 31 | at Dorter Trade City | road Zeklaus Desert - Goland Coal City, then Goland Coal City, then road Goland Coal City - Lesalia Imperial Capital, then Lesalia Imperial Capital |
+| 34 | at Lesalia Imperial Capital | road Dorter Trade City - Orbonne Monastery, then Orbonne Monastery |
+| 36 | at Dorter Trade City | road Lesalia Imperial Capital - Grog Hill, then Grog Hill, then road Grog Hill - Yardow Fort City, then Yardow Fort City, then road Yardow Fort City - Yuguo Woods, then Yuguo Woods, then road Yuguo Woods - Riovanes Castle, then Riovanes Castle |
 
 ## Chapter IV
 
@@ -153,6 +185,21 @@ ships the event ships it too: `TIER_FLAG` in `tools/shop_assets.py`, `rumor_even
 | 13E | battle | Graveyard of Airships | 53 | follows 13A at once |  |  |
 | 142 | battle | Graveyard of Airships | 53 | follows 13E at once |  |  |
 | 146 | scene | Public Cemetery | 53 | follows 142 at once | bar: rumours |  |
+
+**The map unveils**, one after the other, the first time it is seen with that count (`world_assets.py` `reveals`):
+
+| 0x6e | Where the party stands | What is drawn |
+|---|---|---|
+| 41 | at Riovanes Castle | road Grog Hill - Doguola Pass, then Doguola Pass, then road Doguola Pass - Bervenia Free City, then Bervenia Free City, then road Bervenia Free City - Finath River, then Finath River, then road Finath River - Zeltennia Castle, then Zeltennia Castle |
+| 41 | event 12A, with no drawing | **Orbonne Monastery** closed, then **Bervenia Volcano**, then **road Fovoham Plains - Riovanes Castle**, then **road Riovanes Castle - Bervenia Volcano**, then **road Bervenia Volcano - Zeklaus Desert**, then **road Dorter Trade City - Orbonne Monastery** closed |
+| 45 | at Zeltennia Castle | road Bervenia Free City - Bed Desert, then Bed Desert, then road Bed Desert - Bethla Garrison, then Bethla Garrison |
+| 47 | at Bethla Garrison | road Zeltennia Castle - Zarghidas Trade City, then Zarghidas Trade City, then road Zarghidas Trade City - Germinas Peak, then Germinas Peak, then road Germinas Peak - Poeskas Lake, then Poeskas Lake, then road Poeskas Lake - Limberry Castle, then Limberry Castle |
+| 47 | event 178, with no drawing | **road Zirekile Falls - Bethla Garrison** |
+| 50 | event 1AB, with no drawing | **Dolbodar Swamp**, then **road Limberry Castle - Dolbodar Swamp**, then **road Dolbodar Swamp - Bethla Garrison** |
+| 52 | at Igros Castle | road Magic City Gariland - Murond Holy Place, then Murond Holy Place |
+| 53 | at Murond Holy Place | road Dorter Trade City - Orbonne Monastery, then Orbonne Monastery |
+| 53 | event 1C9, with no drawing | **Orbonne Monastery**, then **road Dorter Trade City - Orbonne Monastery**, then **road Goug Machine City - Murond Holy Place** |
+| 99 | event 147, with no drawing | **Orbonne Monastery** closed, then **road Dorter Trade City - Orbonne Monastery** closed |
 
 ## Side content (no story step waits for it)
 

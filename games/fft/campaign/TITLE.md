@@ -32,6 +32,14 @@ quantized offline, then packed with the existing verified ZX0 decoder.
 `fftitle.bin` is2863bytes; one4000-byte decoded background is reused. No new
 sprite bank, runtime resizing or handwritten assembly.
 
+## Load from the world map, and the questions (2027-01-01)
+
+The map's Data opens Save / Load: Save is `ffttitle(3)`, Load `ffttitle(4)` (the same files, on the
+last slot used). A load asks "Load this data?" and says what is lost; its result 2 makes the
+supervisor start again from that save's own place in the story (`pack_story.h`, `loaded`).
+[ESC] asks "Quit?" on the title, on the map and at the deployment, as in battle; every one of these
+windows, "Overwrite data?" included, has No first and selected (`scene_skip.h`).
+
 ## Saving and resuming
 
 `save_slots.h` names `ffsave1`, `ffsave2`, `ffsave3`. A six-byte `ffslot` selector

@@ -136,6 +136,15 @@ What that changed, and what it still asks for:
   unit's HP, MP, PA, MA and Speed as they stand and, where the piece changes
   one, what it would become -- "HP 44>52". "Best" is the piece that makes the
   most of the unit by those same figures, not a rule of thumb.
+- **Best fit proposes a whole set and asks** (the user, 2027-01-01): weapon, shield, head
+  and body together, each within the gil left (`fit_set`), by the shared wearing rules
+  (`core_equipment_allowed`: a bow and a shield never come together). [ENTER] opens "Buy for
+  X?" (`fit_ask_rows`): each piece with its old > new numbers and its price, the stats that
+  change, then Yes with the total and No with the gil left. Nothing is bought before Yes.
+  The bench says why it proposes nothing: "Wears the best sold here" or "Better gear costs
+  too much".
+- **Left / right change the category**, as [F1] / [F5] (the banner says so); Buy and Sell are
+  the store menu's own rows. Held up / down scrolls the list (`list_repeat.h`).
 
   The derivation is the campaign's one copy, `unit_stats.inc`, factored out of
   management's own `stats()`: raw stats grown by level with the job's growth,

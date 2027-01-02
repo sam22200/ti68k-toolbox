@@ -100,48 +100,30 @@ and are historical controls: they never supply assets or defaults to the campaig
   first frame. The module banks were rebalanced for it (`placement.py banks --apply`:
   MOD_SCREENS/MOD_NUMBERS and MOD_ACTION/MOD_NATURE swapped).
 - Keys: [F1] (the 3DS's L) turns +1, [F5] (R) -1, swapped on the user's word (2026-12-17).
-- **Dynamic camera** (Settings "Camera: dynamic", the default; 3DS report LDA_04): as the
-  original's `battle_camera_rotate_when_unit_tile_not_visible`, a player's turn opening and
-  a player's action starting turn a quarter when the unit (the action: its actor or target)
-  is more than half hidden, to the view hiding it least (`cam_want`, `ai_camera.inc`, from
-  the same `view_hides` as the AI's camera); the action waits for the turn and the view
-  stays turned. An AI turn that only walks (3DS report 33ec1740, its chemist left hidden)
-  turns before the walk to the view hiding the unit least on the tile it walks to
-  (`ai_camera`, in MOD_AI_SETUP: no resident byte), "dynamic" only; a plan that acts after its walk
-  still turns after it. Every action is framed, even with both units on screen. "Camera: still"
-  (`SCENERY_CAM_STILL`, saved as `SAVE_PREF_CAM_STILL`) keeps the former camera: no turn
-  for the player, no framing while both are seen. Resident cost 30 bytes
+- **The camera that turns by itself is the AI's** (the user, 2027-01-01: "ne doit agir que
+  quand c'est l'IA qui joue"): enemies, guests, charmed or confused units, auto-battle. On the
+  player's own turns only [F1] / [F5] turn the view: not the turn's opening, not Move, not an
+  action, and the view an AI turned stays (the original turns on everybody's,
+  `battle_camera_rotate_when_unit_tile_not_visible`; `cam_want` and the Move camera did too,
+  2026-12-15 to 2027-01-01). A unit behind the scenery keeps its white silhouette, and [Y]
+  held in Move is the clear view.
+- **Settings' Camera row** ("dynamic", the default; "actions only", `CAM_NO_MOVE`, st.dbg's top
+  bit, saved as guest_raw's `SAVE_RAW_NO_MOVE`: prefs is full; "still", `SCENERY_CAM_STILL`,
+  saved as `SAVE_PREF_CAM_STILL`). An AI action whose actor or target is more than half hidden
+  turns to the view hiding them least (`ai_camera`, `ai_camera.inc`, from `view_hides`), after
+  its walk; an AI turn that only walks (3DS report 33ec1740) turns before the walk, "dynamic"
+  only. Every action is framed, even with both units on screen, except in "still"
   (`make -C campaign cam-dynamic-test`).
-- **Move camera** (part of "Camera: dynamic"; 3DS report 6e0c6cf3, 2026-12-20): the player's
-  own Move, once its reach stands, turns to the view showing the most of its markers, when
-  that view shows at least `MOVE_GAIN` (2) more than the current one; ties keep a quarter
-  turn before a half one, and the view stays turned; a view the player turned by hand
-  ([F1] / [F5]) is theirs until the next turn, Move leaves it (`st.cam_hand`, 3DS report
-  3a0d79f3) (`ai_camera.inc` `move_step`,
-  MOD_AI_SETUP's op 7; the resident keeps a flag and the call). Counted from the map
-  descriptor's `MOVE_SEEN` table: a nibble a tile, bit q set when view q shows the tile's Move
-  dot by the rings' own rule (`ring_most_hidden`), which the engine computes at extraction
-  on each shipped view's depth (`campaign/water_dump.c` -> `seen.bin`, read by
-  `tools/chapter_desc.py` and `studio/trial.py`; Orbonne 70 bytes, Gariland 75); a map
-  without one keeps still. Rejected: the map's corner heights alone (they miss the props, and
-  at Orbonne's first Move picked the tower's view, 19 markers seen against 26 where the
-  camera stood), and the depth decoded at run time (2.5-3.1 M cycles a view, ti3ds-pc). The
-  Camera row cycles "dynamic" -> "actions only" (`CAM_NO_MOVE`, st.dbg's top bit, saved as
-  guest_raw's `SAVE_RAW_NO_MOVE`: prefs is full) -> "still". `make -C campaign
-  move-cam-test`: on Orbonne and Gariland, every tile's bit in every view equals the rings'
-  rule on the view the game composes; from every free tile and starting view the pick is the
-  best in one call, vbuf untouched; the game turns, "actions only" and "still" keep the view.
-  Cost (ti3ds-pc, datasheet, Orbonne, 2026-12-20): the frame that opens Move is unchanged
-  (2.8 M); move_step starts the turn itself (st.turn, not st.want), so a half turn is ONE
-  animated pass (st.turn 2, three frames, one view decoded: 4.2 / 3.0 / 2.4 M) where two
-  quarter turns cost twice an [F1] quarter (4.8 / 2.1 / 2.7 M each). An [F1] turn's first
-  frame: the turn animation (MOD_TURN) 2.4 M, the new view's LZSA1 decode 1.2 M, its depth
-  0.2 M; the next two are the animation alone. `move-cam-test` checks the half turn's single
-  pass and its frames against an [F1] quarter turn; `move-turn-check` (in the guard, ~1 min,
-  ti3ds-pc) holds the Move turn and a half turn to an [F1] quarter turn's animation frames
-  and cycles + 10 % (F1 9.56 M, Move 9.70 M, half 9.56 M). `fluidity-check`
-  plays its scenario with "Camera: actions only" (its target measures the same player's part
-  as before; Gariland's Move would turn a half turn there).
+- **`MOVE_SEEN`**, in the map descriptor: a nibble a tile, bit q set when view q shows the
+  tile's Move dot by the rings' own rule (`ring_most_hidden`), which the engine computes at
+  extraction on each shipped view's depth (`campaign/water_dump.c` -> `seen.bin`, read by
+  `tools/chapter_desc.py` and `studio/trial.py`; Orbonne 70 bytes, Gariland 75). A dialogue
+  picks its view with it (`mapcold.inc` `map_view`). `make -C campaign move-seen-test`.
+- A half turn (a dialogue's) is ONE animated pass (st.turn 2, three frames, one view decoded:
+  4.2 / 3.0 / 2.4 M), not two quarter turns. An [F1] turn's first frame: the turn animation
+  (MOD_TURN) 2.4 M, the new view's LZSA1 decode 1.2 M, its depth 0.2 M; the next two are the
+  animation alone. `move-turn-check` (in the guard, ~1 min, ti3ds-pc) holds it to an [F1]
+  quarter turn's frames and cycles + 10 %, and Move to no turn.
 - Presentation: the battle builds with `RT_GRAY_COPY_PRESENT` (finished planes copied to fixed
   addresses): with flipped buffers TiEmu showed the turn frames in order 2, 1, 3.
 - Gariland tech-demo camera review, 2026-10-17 (Gariland, Ramza, eight turns): 1.083 s CPU
@@ -259,7 +241,8 @@ height 5, 716 triangles, mesh 336 px wide (hence R5), full-width depths
 
 MODE or CATALOG opens Settings outside actions/turns/banners: Move style, hidden tiles
 (inverted / whole / over scenery), status icons, effects decoded/plain, F2/F4 cycle, the
-camera (dynamic / still), and the four surface-effect rows (weather, design, scroll, moment). Battle, CT, RNG pause.
+camera (dynamic / actions only / still), the facing (automatic, the default: the facing screen opens by
+itself once the unit has moved and acted; from the menu: `FACE_BY_HAND`, saved as `SAVE_RES_FACE_HAND`), and the four surface-effect rows (weather, design, scroll, moment). Battle, CT, RNG pause.
 `FFT_EDGE_WIDTH_REVIEW` (1px/2px row) and `FFT_CONFIG` (close/wide, textured/filled mesh)
 exist only in review builds.
 

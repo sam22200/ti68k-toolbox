@@ -19,6 +19,12 @@ Their gestures are in `fft-unit-gestures` ("The monsters"), their eyes in `fft-a
 | Scenery in front | composed rows kept, `Cover.bvalid` 3 or 5 | the family's box kept, `Cover.bvalid` 1 (rows span) or 2 (rows too) |
 | Code | resident, asm | `MOD_BODY` (17), in the companion block, asm since 2026-12-27 |
 
+## Its name is its own
+
+A monster has a name like anyone (the disc's 255 monster names, in `ffma` with Formation's pictures; drawn at random, never
+twice in a battle); "Red Panther" is its job. `unit_name` (fft.c) gives the name everywhere, `JOB_NAME` the kind
+(the user, 2027-01-01: "c'est son métier, pas son nom"). Held by `check_monster_battle.c`.
+
 ## The families (living pictures, read from the banks 2026-12-27)
 
 | Jobs | Family | Largest width x height | Pictures only 16 wide |

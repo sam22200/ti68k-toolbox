@@ -37,11 +37,14 @@ make -C games/fft/campaign scene-staging-test scene-test scene-pack-test pose-do
    runs there (the record's `run`).
 10. Every blow, fall and gesture of the PS1's film is there: list them first. One that falls inside a line's pages gets lost.
 11. Swords visible, thin, pointed; the short flash on the mortal blow.
+    Whoever stands still has both feet down. Whoever comes in walks in, drawn whole: a white body on open floor is
+    a depth too small for that tile (00D's Ramza, 2027-01-01).
 12. Around each change of pose, every frame: no stray strip, no body missing for a frame.
 
 ## The camera and the ends
 
 13. No move around a dialogue; a vertical move goes further than the PS1's.
+    No black in the middle that the PS1's film has not.
 14. The first and the last ten frames: a full fade, no text left over, nobody popping in.
 
 Tell the user which of these were looked at on the real player and which on a picture redrawn on the PC.

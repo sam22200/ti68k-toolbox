@@ -139,7 +139,7 @@ camera that climbs to them. How, the maps concerned, the limits to tell the user
   look they were drawn on; the same fault on the walk's other frames is corrected with it, or the face flickers;
   gestures as in [fft-unit-gestures](../fft-unit-gestures/SKILL.md): few frames, first and last kept.
 - A known speaker has their **portrait and name** beside the box.
-- Menus: the eleven rules of `games/fft/campaign/CHOICE_MENU.md`; a full-screen view replaces the one it opens from.
+- Menus: the twelve rules of `games/fft/campaign/CHOICE_MENU.md`; a full-screen view replaces the one it opens from.
 - **Reuse the animation the game already has** (the user, 2026-12-28), in scenes as in battle: whoever moves walks,
   with the battle's walk; nobody slides on one still picture. Check it on the film beside the PS1's: same gesture,
   and it looks good; otherwise propose, with and without.
@@ -147,6 +147,8 @@ camera that climbs to them. How, the maps concerned, the limits to tell the user
   fixed picture or on a battle map, between two shots, two scenes or two programs, the picture goes down to **full
   black through the greys** and comes up the same way (`games/fft/scene_fade.inc`, `campaign/loading.c`). Never the
   old dotted fade (`fade.inc`), never a plain cut.
+  - **Only where the original fades** (the user, 2027-01-01). In a battle: one black at the very start, one at the very end.
+    Between two groups who talk the camera turns or glides; to BATTLE START, a plain cut.
   - The dotted fade is for the **town's services only** (bar, shop, fur shop, soldier office): those stay as they are.
   - One exception, asked by the user: Alazlam's introduction, whose pictures replace each other without black.
   - "Now Loading" pulses on the black, never beside a place's name.
