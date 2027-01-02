@@ -2498,6 +2498,9 @@ static u8 fx_bank_blit(const u8 *base, u16 frame, s16 fx, s16 fy)
 #define FX_SOUL 64                      // the flight byte's bit: a ball that rises, then flies
 #define FX_SOUL_FLY 24                  // its flight, the last ticks of (byte & 63)
 #define FX_SOUL_UP 22                   // the rows from the chest to above the head
+// FX_SOUL's bit with FX_SOUL_FLY or less under it: A JET ALONG A LINE (Black Ink, a line of two
+// tiles). The original spawns it at the caster's mouth and throws it ahead with a drag, whoever
+// stands there: half a tile out at first, two tiles at the end, over 4 * (byte & 63) ticks.
 static void fx_image(const FxArgs *A)
 {
 #ifdef FFT_FX_BANKS
@@ -2512,7 +2515,16 @@ static void fx_image(const FxArgs *A)
         // at rest when it leaves, pulled by a force that grows by the same 68/4096 a tick (emitters
         // 342:4, 343:5, 344:10, homing 0x80; battle_effect_integrate_particle_motion), so the way
         // done is the cube of the time: 21 ticks for one tile, 26 for three, FX_SOUL_FLY here.
-        if (u < (A->dt & (FX_SOUL - 1))) {
+        if ((u8)(A->dt - FX_SOUL - 1) < FX_SOUL_FLY) {
+            s16 dx = (s16)(x - A->ax), dy = (s16)(y - A->ay), k;
+            u16 n = (u16)((u16)((dx < 0 ? -dx : dx) + HW / 2) / HW), w;    // tiles to the victim
+            if (!n) n = 1;
+            w = (u16)(8 * u / (u16)(A->dt - FX_SOUL));
+            w = w < 32 ? (u16)(32 - w) : 0;
+            k = (s16)(64 - (3 * w * w >> 6));                                   // 32nds of a tile
+            x = (s16)(A->ax + (s16)(dx * k) / (s16)(32 * n));
+            y = (s16)(A->ay + (s16)(dy * k) / (s16)(32 * n));
+        } else if (u < (A->dt & (FX_SOUL - 1))) {
             s16 k, up = 0;
             if (A->dt & FX_SOUL) {
                 u16 h = (u16)((A->dt & (FX_SOUL - 1)) - FX_SOUL_FLY), v;
