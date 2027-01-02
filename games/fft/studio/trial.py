@@ -132,7 +132,7 @@ def engine_glints(data, keep=(0, 1, 2, 3), prefix=PREFIX):
     data's trial files stand in for ffgd, ffgi and ffgv0..3. Returns (block, glints per
     view and phase), and the map's MOVE_SEEN table. A view not kept is stood in for by the
     first kept one (water_dump reads four; the engine never shows the stand-in's glints,
-    nor turns the Move camera to a view not shipped)."""
+    nor turns a dialogue to a view not shipped)."""
     exe = CAMPAIGN / 'x/water_dump'
     # the engine's sources too: a stale binary built against another contour.h finds no
     # Work (CONTOUR_BYTES) and exits 1 without a word (2026-12-14)
@@ -165,7 +165,7 @@ def engine_glints(data, keep=(0, 1, 2, 3), prefix=PREFIX):
         if r.returncode:
             raise ValueError('water_dump: exit %d %s' % (r.returncode, r.stdout + r.stderr))
         block = (tmp / 'water.bin').read_bytes()
-        seen = (tmp / 'seen.bin').read_bytes()     # the Move camera's table (water_dump.c)
+        seen = (tmp / 'seen.bin').read_bytes()     # the map's MOVE_SEEN table (water_dump.c)
     counts = []
     for rot in range(4):
         p, n = struct.unpack_from('>H', block, 2 * rot)[0], []
@@ -227,7 +227,7 @@ def descriptor(raw, nx, nz, scene, tiles_at, water, m=None, units=12, seen=b''):
     body += bytes(len(body) & 1)
     put('NODE_XZ', len(body))
     body += bytes(i % nx for i in range(nx * nz)) + bytes(i // nx for i in range(nx * nz))
-    # MOVE_SEEN: the map's own Move camera table (engine_glints); Gariland's would turn the
+    # MOVE_SEEN: the map's own table (engine_glints); Gariland's would turn the
     # camera by another map's tiles, so none (0: the camera keeps still) until it is made
     put('MOVE_SEEN', 0)
     if len(seen) == (nx * nz + 1) // 2:
@@ -273,7 +273,7 @@ def to_89y(folder, name, data):
 
 def stale():
     """The bytes of Gariland's descriptor that descriptor() leaves behind unused: its unit
-    table and rewards, glints, NODE_XZ, Move camera table and surface block, replaced by the map's own appended
+    table and rewards, glints, NODE_XZ, MOVE_SEEN table and surface block, replaced by the map's own appended
     after them (pointers moved, the old blocks kept). A shipped map carries none of them."""
     _tools()
     import chapter_desc

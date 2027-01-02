@@ -566,9 +566,28 @@ def glintless(i):
 # discreet, 29c agitated, fast, on the rows of the 2x2 water only).
 MIRRORS = ('29', '29b', '29c')
 
+# What is baked into the water of a map's views, apart from what the battle animates over it (the
+# user, 2027-01-01: "un nouveau menu motif cuit"): the decision water_pattern, one per map, always
+# there and free in the battle. Some animated effects need one (NEEDS): a mirror ripples the
+# reflection, the caustics on pebbles light them. A record without the decision has the one its
+# fx_water used to carry (pattern_of).
+PATTERNS = ('none', 'mirror', 'mirror-light', 'mirror-dark', 'pebbles', 'depth', 'depth-pebbles')
+NEEDS = dict({i: ('mirror', 'mirror-light', 'mirror-dark') for i in MIRRORS}, **{'11': ('pebbles', 'depth-pebbles'),
+                                                                '32': ('pebbles', 'depth-pebbles')})
 
-def mirrored(water):
-    return any(i in MIRRORS for i in water or ())
+
+def pattern_of(water):
+    """The pattern the water effects `water` carried before the decision existed."""
+    w = set(water or ())
+    if w & set(MIRRORS):
+        return 'mirror'
+    pebbles, depth = bool(w & {'2', '30', '32'}), bool(w & {'8', '30'})
+    return 'depth-pebbles' if pebbles and depth else 'pebbles' if pebbles else 'depth' if depth else 'none'
+
+
+def suits(i, pattern):
+    """Water effect i can play over the baked `pattern`."""
+    return i not in NEEDS or pattern in NEEDS[i]
 
 
 ENVS = ('water', 'still', 'flow', 'marsh', 'warm', 'ground', 'town', 'forest', 'desert', 'cold',

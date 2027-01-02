@@ -1,12 +1,8 @@
 """The water bottoms baked into a map's views (0 cycles in the battle, the glints play over them):
-the effects 2 pebbles, 8 dithered depth, 30 depth and pebbles, 32 pebbles under the caustics,
-drawn exactly as the water mock-ups the Studio presents (x/studio-review/water10/water10.py p02,
+the patterns pebbles, depth (dithered) and depth-pebbles of the decision water_pattern, drawn exactly as the water mock-ups the Studio presents (x/studio-review/water10/water10.py p02,
 p08, p30, p32; user 2026-12-27: "galets est mal rendu", nothing drew it since the underlayers
 went, 2026-12-18). Computed from canvas coordinates on the ground plane: the same on every map."""
 import numpy as np
-
-PEBBLES, DEPTH = ('2', '30', '32'), ('8', '30')
-
 
 def _bayer(y, x, level):
     """2x2 ordered dither: True on `level` of 4 pixels."""
@@ -43,11 +39,11 @@ def _pebbles(y, x, cell=11.0, jitter=0.8):
     return g
 
 
-def paint(g, wet, ids, top):
-    """The bottom of the water effects `ids` on g's wet pixels (view rows from canvas row `top`),
-    in place; nothing when none of them has one."""
+def paint(g, wet, pattern, top):
+    """The bottom `pattern` (effects.PATTERNS) on g's wet pixels (view rows from canvas row `top`),
+    in place; nothing for the others."""
     from scipy import ndimage
-    pebbles, depth = any(i in PEBBLES for i in ids), any(i in DEPTH for i in ids)
+    pebbles, depth = pattern.endswith('pebbles'), pattern.startswith('depth')
     if not (pebbles or depth):
         return
     y, x = np.mgrid[top:top + g.shape[0], 0:g.shape[1]]

@@ -834,6 +834,7 @@ def seed(m):
                       **dict(legacy, author='disc')),
         'indoor': dict(value=__import__('effects').indoor_guess(meta['name']),
                        note='guessed from its name (effects.INDOOR)', **art),
+        'water_pattern': dict(value=None, note='what fx_water carried (effects.pattern_of)', **art),
         'fx_water': dict(value=[], note='no effect: the Eau menu (studio/effects.py)', **art),
         'fx_weather': dict(value=forced_fx(m), note='the forced weather\'s own coded effect (FORCED_FX)'
                            if forced_fx(m) else 'no effect: the Météo menu (studio/effects.py)',
@@ -919,6 +920,9 @@ def decision(m, key):
         v = [x for x in v if (x['id'] if isinstance(x, dict) else x) in effects.BY_ID[key]]
     if key == 'fx_base' and scales(m):
         return True
+    if key == 'water_pattern' and v is None:
+        import effects
+        return effects.pattern_of(decision(m, 'fx_water'))
     return v
 
 
@@ -1202,6 +1206,8 @@ DECISIONS = {
     'weather': WEATHERS,           # the original's forced weather; its effect is fx_weather's default (FORCED_FX)
     'night': (False, True),
     'indoor': (False, True),       # effects.py: an indoor map has no sky (clouds, rain, birds...)
+    'water_pattern': (None, 'none', 'mirror', 'mirror-light', 'mirror-dark', 'pebbles', 'depth', 'depth-pebbles'),
+                                   # baked into the views (effects.PATTERNS); None: fx_water's own
     'fx_water': None,              # effects.py: the Eau menu, effect ids
     'fx_weather': None,            # effects.py: the Météo menu, {id, zone | tiles}
     'fx_base': (False, True),      # the Eau menu's 'base' (tds.BASE_FX): False ships the map without

@@ -176,13 +176,18 @@
    "built": true
   },
   "fx_weather": {
-   "value": [],
-   "note": "no effect: the Météo menu (studio/effects.py)",
+   "value": [
+    {
+     "id": "77",
+     "zone": "all"
+    }
+   ],
+   "note": "the forced weather's own coded effect (FORCED_FX)",
    "state": "approved",
-   "author": "approved art",
+   "author": "disc",
    "at": "2026-11-26",
    "applied": true,
-   "built": true
+   "built": false
   },
   "fx_base": {
    "value": true,
@@ -192,6 +197,20 @@
    "at": "2026-11-26",
    "applied": true,
    "built": false
+  },
+  "water_pattern": {
+   "value": "mirror-light",
+   "state": "approved",
+   "author": "user",
+   "at": "2027-01-01T16:14:02-06:00",
+   "note": "choix de l'utilisateur dans la conversation, 2027-01-01 : « aaah oui bah 492 » (GIF 495 et 496, à droite)",
+   "previous": {
+    "value": "mirror-dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2027-01-01T15:27:46-06:00",
+    "note": "choix de l'utilisateur dans la conversation, 2027-01-01 : « ok bah je valide leau cuite pour orbinne ( mais sans les galets ) »"
+   }
   }
  },
  "annotations": [
@@ -1638,40 +1657,6 @@
   {
    "key": "water",
    "before": {
-    "value": "still",
-    "state": "approved",
-    "author": "approved art",
-    "at": "2026-11-26",
-    "note": "opening_assets.py: still water, palette 5 asserted"
-   },
-   "after": {
-    "value": "rapid",
-    "state": "approved",
-    "author": "user",
-    "at": "2026-12-10T16:57:37-06:00",
-    "note": ""
-   }
-  },
-  {
-   "key": "water_tone",
-   "before": {
-    "value": "dark",
-    "state": "approved",
-    "author": "approved art",
-    "at": "2026-11-26",
-    "note": "the shipped water: texture split light/dark at its median, slow white glints (water-and-falls.md)"
-   },
-   "after": {
-    "value": "dark",
-    "state": "approved",
-    "author": "user",
-    "at": "2026-12-10T16:57:37-06:00",
-    "note": ""
-   }
-  },
-  {
-   "key": "water",
-   "before": {
     "value": "rapid",
     "state": "approved",
     "author": "user",
@@ -2922,6 +2907,40 @@
     "author": "user",
     "at": "2026-12-16T17:05:17-06:00",
     "note": ""
+   }
+  },
+  {
+   "key": "water_pattern",
+   "before": {
+    "value": null,
+    "state": "approved",
+    "author": "approved art",
+    "at": "2026-11-26",
+    "note": "what fx_water carried (effects.pattern_of)"
+   },
+   "after": {
+    "value": "mirror-dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2027-01-01T15:27:46-06:00",
+    "note": "choix de l'utilisateur dans la conversation, 2027-01-01 : « ok bah je valide leau cuite pour orbinne ( mais sans les galets ) »"
+   }
+  },
+  {
+   "key": "water_pattern",
+   "before": {
+    "value": "mirror-dark",
+    "state": "approved",
+    "author": "user",
+    "at": "2027-01-01T15:27:46-06:00",
+    "note": "choix de l'utilisateur dans la conversation, 2027-01-01 : « ok bah je valide leau cuite pour orbinne ( mais sans les galets ) »"
+   },
+   "after": {
+    "value": "mirror-light",
+    "state": "approved",
+    "author": "user",
+    "at": "2027-01-01T16:14:02-06:00",
+    "note": "choix de l'utilisateur dans la conversation, 2027-01-01 : « aaah oui bah 492 » (GIF 495 et 496, à droite)"
    }
   }
  ],

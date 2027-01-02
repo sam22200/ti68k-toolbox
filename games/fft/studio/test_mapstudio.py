@@ -839,14 +839,18 @@ def main():
         # ...but not the blue between a marsh's green: open water (user 2026-12-27, Sweegy 74)
         mm[:] = 3 * 16 + 3; mm[1:3, 1:3] = 3 * 16 + 6
         assert not look.water_stones(wm, mm).any()
-        # the baked bottoms (bottoms.py): on the water only, from the canvas, none without its effect
+        # the baked bottoms (bottoms.py): on the water only, from the canvas, none without its pattern
         import bottoms
+        import effects
+        assert [effects.pattern_of(w) for w in ([], ['1'], ['29c', '9c'], ['2'], ['8'], ['30'])] == \
+            ['none', 'none', 'mirror', 'pebbles', 'depth', 'depth-pebbles'], 'a record from before water_pattern'
+        assert effects.suits('29c', 'mirror-dark') and effects.suits('29c', 'mirror-light') and not effects.suits('29c', 'pebbles') and effects.suits('1', 'none')
         wb = np.zeros((40, 60), bool); wb[4:36, 6:54] = True
         base = np.full(wb.shape, 3, np.uint8); peb, dep, no = base.copy(), base.copy(), base.copy()
-        bottoms.paint(peb, wb, ['2'], 100); bottoms.paint(dep, wb, ['8'], 100); bottoms.paint(no, wb, ['1', '5b'], 100)
+        bottoms.paint(peb, wb, 'pebbles', 100); bottoms.paint(dep, wb, 'depth', 100); bottoms.paint(no, wb, 'none', 100)
         assert (no == 3).all() and all((b[~wb] == 3).all() for b in (peb, dep))
         assert set(np.unique(peb[wb])) == {0, 1, 2} and set(np.unique(dep[wb])) == {1, 2}
-        low = base[8:].copy(); bottoms.paint(low, np.ones(low.shape, bool), ['2'], 108)
+        low = base[8:].copy(); bottoms.paint(low, np.ones(low.shape, bool), 'pebbles', 108)
         assert (low[wb[8:]] == peb[8:][wb[8:]]).all()
         # the Look page's water setting: one of four, both decisions at once
         assert b'\nwtiles=%d\n' % ms.water_tiles(56) in con.fs['studio/map.txt'] and ms.water_tiles(56) > 0

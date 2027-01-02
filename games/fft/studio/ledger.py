@@ -294,6 +294,7 @@ TOL = dict(contrast=.1, brightness=.5, colour=.5, matter=.25, crisp=.25, light=.
 HALF = .5                                        # a look on a map the user has not validated yet: half a choice
 # a categorical key's choice depends on one context field (water_tone on the water detected...)
 BUCKET = {('maps', 'water_tone'): 'water', ('maps', 'fx_base'): 'water', ('maps', 'fx_water'): 'water',
+          ('maps', 'water_pattern'): 'water',
           ('maps', 'fx_weather'): 'weather', ('sprites', 'verdict'): 'reason'}
 FINAL = ('set', 'pick', 'duel', 'approve', 'lock', 'reject', 'undo')   # acts that leave a value in force
 
