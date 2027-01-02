@@ -106,7 +106,7 @@ packs or more, IV-A (the tightest) among them. Otherwise: in the packs that meet
 |---|---|---|---|
 | Choco Attack (E316), shipped | Beak | all | core |
 | Choco Ball (E317), shipped | | all (I: one unit) | core |
-| Tackle (E321) | Dash (dragon), Wing Attack, Stab Up, Triple Attack | all | core |
+| Tackle (E321) | Dash (dragon), Stab Up, Triple Attack; not the Squire's Dash nor Wing Attack, which play E154 | all | core |
 | Goblin Punch (E322) | Turn Punch, Eye Gouge, Cat Kick | all | core |
 | Scratch Up (E356) | Scratch | all | core |
 | Tentacle (E336) | Morbol's Tentacle, Knife Hand, Tail Swing, Bite, Sudden Cry | all | core |

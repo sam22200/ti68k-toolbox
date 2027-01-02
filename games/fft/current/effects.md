@@ -107,6 +107,11 @@ resources (`FX_BANKS`, `packages/core.json`, index `ffex`), not chapter data.
   `FX_POOL := 9512,3000`, `FX_GAIN_POOL := 4756,1500`; the list length is the engine's block
   count. A bank unpacked into the nav buffer invalidates the terrain graph, rebuilt in
   `movement_poll` slices of ~38k (whole graph at Orbonne 2,661,048 cycles; QA.md B11).
+- Block 0 is also where a wide monster's drawing code runs (MOD_BODY). The bank marks it lost as soon
+  as it unpacks there (`fx_bank_borrow`), and unpacks part 0 again before drawing when a wide monster
+  took it back (`FX_LOST`). Until 2027-01-02 the mark came too late: a Potion beside a Red Panther
+  ran the pictures as code (Illegal Instruction). Cost: an effect aimed at a wide monster is slower
+  (Stasis Sword 46 -> 67, in units of 6 frames).
 - Staging is a fact per ability (`fx_staged`/`fx_known` bitmaps, 128 bytes): it cannot be
   derived from effect kind or flags. One focus dim (one level; **the sky stays white**:
   `d' = d|l, l' = d`), `fx_dark_asm` 42,010 cycles vs 46,638 in C. The focus state is
