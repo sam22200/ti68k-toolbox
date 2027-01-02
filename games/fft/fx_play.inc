@@ -2129,6 +2129,7 @@ static u8 fx_baked_has(u16 abil)
 
 #if FX_DRAW_HALF
 #include "fx_prep.inc"          /* ...and here the preparation is the program's own */
+#define FX_LOST 0               /* ...in blocks nobody else uses */
 #else
 // THE PREPARATION LIVES IN MOD_FX (fx_prep.inc, fx_baked.h). What is left here
 // is the early-out and three calls: `fx_baked_for` reaches the image only when
@@ -2143,10 +2144,16 @@ static void fx_baked_for(u16 abil)
     if (fxb_resolved && abil == fxb_for) return;
     if (FX_PREP(251)) fx_pool_dropped();
 }
+// The companion is gone from the moment the pictures land, not when they are given back: with
+// `comp_id` left standing, a wide monster drawn on the wind-up jumped into them (a Potion thrown
+// next to a Red Panther, 3DS e7cb4772: Illegal Instruction).
 static void fx_bank_borrow(void)
 {
-    if (FX_PREP(252)) fx_pool_dropped();
+    FX_PREP(252); fx_pool_dropped();
 }
+// ...and a wide monster drawn since brings the companion back over them (the focused one, every
+// frame): asked just before a picture of block 0 is drawn, which is then unpacked again.
+#define FX_LOST comp_id
 static void fx_bank_return(void)
 {
     if (!fxb_borrowed && !fxb_packed) return;
@@ -2587,6 +2594,7 @@ static void fx_play(const Feet *f, const u8 *vis)
             // already a program and the image replays it.
             fx_native(fxb_prim, bx, by, (u8)fx_wash_t, (u8)fxb_ticks, fxb_head);
 #else
+            if (FX_LOST && fxb_packed) fx_bank_borrow();
             A.prog = fxb_prog; A.prog_size = fxb_prog_size;
             A.wash_t = fx_wash_t; A.bx = bx; A.by = by; A.global = fxb_global;
             FX_IMAGE(&A);
@@ -2613,6 +2621,7 @@ static void fx_play(const Feet *f, const u8 *vis)
             if (frame < fxb_frames && fxb_parts) {
                 u8 pt = 0;
                 while (pt + 1 < fxb_parts && frame >= fxb_first[pt + 1]) pt++;
+                if (!pt && FX_LOST) fx_bank_borrow();
                 A.prog = RT_NULL;
                 A.bank = fxb_part[pt];
                 A.bframe = (u16)(frame - fxb_first[pt]);

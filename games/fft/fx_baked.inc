@@ -157,7 +157,7 @@ static void fx_bank_borrow(void)
     // codes, so it packs to about a fifth -- Holy 9,337 -> 1,627 -- and seventy
     // five effects is then 150 KB of archive instead of 600, which is the whole
     // budget. Block 0 is the big one and a program has no other part to place.
-    if (fxb_packed && !fxb_prog) {
+    if (fxb_packed) {
         u8 *blk = RT_NULL;
         u16 cap = 0, raw = (u16)((u16)fxb_packed[0] << 8 | fxb_packed[1]);
         // BLOCK 0 AND NOT BLOCK 3. Block 3 is the execution zone, and since the
@@ -177,7 +177,11 @@ static void fx_bank_borrow(void)
 #ifndef FFT_FX_BANKS
     return;                             /* the nine decoded banks are gone: see below */
 #else
-    if (fxb_bank || !fxb_file || !fxb_parts) return;
+    if (fxb_bank) {                     /* block 0 was lost to the companion (FX_LOST): again */
+        FXP_UNPACK(fxb_file + 10 + 6 * fxb_parts, fxb_part[0]);
+        return;
+    }
+    if (!fxb_file || !fxb_parts) return;
     meta = fxb_file + 10;
     stream = meta + 6 * fxb_parts;
     for (i = 0; i < fxb_parts; i++) {
