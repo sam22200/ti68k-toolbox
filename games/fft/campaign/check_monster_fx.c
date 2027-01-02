@@ -17,6 +17,7 @@
 #define LIMIT 12000
 #define MONSTER_JOB0 94                 // the chocobo: monster jobs run to the last family's third
 #define MONSTER_JOBN 142
+#define SELF_DESTRUCT 0x115             // deals the HP it has lost: the AI blows up only a hurt Bomb that kills
 
 // The frames that had the effect in place during the first cast of `ab`; -1: never cast.
 static unsigned dims;                    // how many times the map went dark during it
@@ -31,9 +32,10 @@ static int first_cast(u8 job, u16 ab)
     sw_init(101);
     for (i = 0; i < NUNIT; i++) {
         Unit *u = &st.unit[i];
-        if (u->team != TEAM_ENEMY) { u->hp = u->max_hp = 900; st.auto_units |= (u16)(1U << i); continue; }
+        if (u->team != TEAM_ENEMY) { u->hp = u->max_hp = ab == SELF_DESTRUCT ? 150 : 900; st.auto_units |= (u16)(1U << i); continue; }
         u->job = job; u->set = job_sets[job]; u->learned = (u8)(1U << k); u->gfx = 255;
         memset(u->eq, 255, EQ_N);
+        if (ab == SELF_DESTRUCT) { u->max_hp = 600; u->hp = 60; }
     }
     for (f = 0; f < LIMIT && !st.end; f++) {
         if (st.mode == M_MENU && !st.ai && !st.turn) { st.ai = AI_THINK; st.mode = M_BROWSE; W->ai_k = 0; }
