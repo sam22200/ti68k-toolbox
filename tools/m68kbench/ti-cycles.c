@@ -47,7 +47,7 @@ static const unsigned char ams_f4x6[1536] = { 0 }, ams_f6x8[2048] = { 0 };
 #define RAM_SIZE   0x400000u                 /* 4 MB flat, plenty (the TI has 256 KB) */
 #define LOAD_ADDR  0x040000u                 /* program block (size word, then code) */
 #define HEAP_ADDR  0x100000u                 /* host heap for HeapAlloc/malloc */
-#define HEAP_END   0x380000u
+#define HEAP_END   0x3D0000u                 /* up to the VAT: FFT sends 2.4 MB of files, and free() gives nothing back */
 #define STACK_TOP  0x03FFF0u
 #define ROMTAB     0x3F0000u                 /* ROM call table, pointed to by 0xC8 */
 #define ROMSTUB    0x3E0000u                 /* ROM call i = address ROMSTUB + 2 * i */
