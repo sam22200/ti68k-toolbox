@@ -15,6 +15,7 @@
 #define MB_BANKS 3        // ffmb, ffmc, ffmd: the families past one archive variable
 #define MB_FILES 4        // ...then ffme, the techniques' own gestures (FMG1, below)
 #define MB_ABILITY0 0x109               // the monsters' abilities
+#define MB_SMALL_BOMB (0x114-MB_ABILITY0)
 #define MB_ABILITIES 77
 #define MG_LANDS 86                     // per family: the tick its plain attack lands,
 #define MG_STRIKES 102                  // the tick its own attack strikes as a technique
