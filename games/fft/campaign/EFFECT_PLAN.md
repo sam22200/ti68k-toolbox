@@ -53,8 +53,9 @@ Tentacle (3,919 bytes, also Bite, Knife Hand, Morbol's Tentacle and Tail Swing),
 Scratch Up (883 bytes, the streaks alone, also Scratch and Poison Nail), 2027-01-02.
 Small Bomb (4,186 bytes, bombs and explosions alone, also the Grenade's and the Explosive's), 2027-01-02.
 Self Destruct (6,205 bytes: fireball, flames and embers, one explosion on the caster), 2027-01-02.
+Black Ink (3,078 bytes, the small clear cloud, a jet along the line of two tiles), 2027-01-02.
 
-## Tier 1: nominal (12 left of 30)
+## Tier 1: nominal (11 left of 30)
 
 The "Ch I units" column counts how many Chapter I units carry the technique
 (story battles + random battles, from the disc). It counts carriers, not
@@ -74,7 +75,7 @@ measured casts.
 | 10 | Small Bomb (E327) | the Grenade's and the Explosive's (E237, E238) | 13 | **shipped 2027-01-02**; bombs |
 | 11 | Self Destruct (E328) | | 13 | **shipped 2027-01-02**; bombs |
 | 12 | Tentacle (E336) | Bite, Knife Hand, Morbol's Tentacle, Tail Swing | 16 | **shipped 2027-01-02**; squids |
-| 13 | Black Ink (E337) | | 16 | squids |
+| 13 | Black Ink (E337) | | 16 | **shipped 2027-01-02**; squids |
 | 14 | Knife Hand (E341) | | 14 | **shipped 2027-01-02, played by Tentacle**; skeletons |
 | 15 | Thunder Soul (E342) | Aqua, Ice, Wind Soul, Throw Spirit | 14 | **shipped 2027-01-02**; skeletons |
 | 16 | Scratch Up (E356) | Scratch, Poison Nail | 13 | **shipped 2027-01-02**; birds |

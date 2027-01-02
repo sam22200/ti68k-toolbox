@@ -48,6 +48,12 @@ their techniques are what the player sees most). The answers go in the effect's 
    (`effect_anim.py N --camera`); never leave such an effect on a still map (the user, 2027-01-01).
    **Is it centred on the body?** The engine draws from a point 6 rows above the sprite's last
    one, so check the burst against the victim on the film and correct with `--shift X,Y`.
+   **Film the original first and write down where it starts, where it goes and where it ends**
+   (user, 2027-01-02, Black Ink: a cloud centred on the victim was refused, the original is a jet
+   from the squid's mouth through the victim to the tile behind). A caster origin without homing
+   is a jet: `flight` 64 + its ticks / 4 (24 at most) with `--on-body` and `once`, the engine
+   throws it along the line of two tiles, in the four directions (`fx_play.inc`). Show the GIF
+   with the same direction of fire on both sides.
 4. **Are its sprites already in the bank?** List the family's shipped pictures FIRST
    (`ffmb`..`ffmd`, `ffme`) and build the gesture from them. A picture is never ripped twice; a
    new one is ripped only when the sheet shows that none does the job, and only that one.
