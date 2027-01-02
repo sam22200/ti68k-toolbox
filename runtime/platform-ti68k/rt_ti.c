@@ -332,7 +332,7 @@ void draw_text(s16 x, s16 y, const char *s, u8 f, u8 color)   // message: AMS dr
     FontSetSys(f);
     for (p = 1; p < 4; p <<= 1) if (color & p) {
         PortSet(p & 1 ? rt_light : rt_dark, 8 * RT_PBYTES - 1, RT_DRAW_ROWS - 1);
-        DrawStr(x, y, s, A_OR);
+        DrawStr(x, y, s, A_NORMAL);                 // ORs; A_OR draws nothing
     }
     PortRestore();
 }
