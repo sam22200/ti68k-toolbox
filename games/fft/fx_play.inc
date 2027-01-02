@@ -2498,9 +2498,15 @@ static u8 fx_bank_blit(const u8 *base, u16 frame, s16 fx, s16 fy)
 #define FX_SOUL 64                      // the flight byte's bit: a ball that rises, then flies
 #define FX_SOUL_FLY 24                  // its flight, the last ticks of (byte & 63)
 #define FX_SOUL_UP 22                   // the rows from the chest to above the head
-// FX_SOUL's bit with FX_SOUL_FLY or less under it: A JET ALONG A LINE (Black Ink, a line of two
+// FX_SOUL's bit with FX_JET or less under it: A JET ALONG A LINE (Black Ink, a line of two
 // tiles). The original spawns it at the caster's mouth and throws it ahead with a drag, whoever
 // stands there: half a tile out at first, two tiles at the end, over 4 * (byte & 63) ticks.
+// From FX_JET + 1 to FX_SOUL_FLY: FROM THE VICTIM TO THE CASTER (Drain Touch: the blood leaves the
+// one, arches over and falls on the other, which glows). On the victim at first, it flies for
+// FX_DRAIN ticks and lands at tick 8 * (that - FX_JET), where it stays.
+#define FX_JET 16
+#define FX_DRAIN 16                     // a power of two: the way done in 32nds is a product
+#define FX_DRAIN_UP 14                  // the top of its arch, in rows
 static void fx_image(const FxArgs *A)
 {
 #ifdef FFT_FX_BANKS
@@ -2515,7 +2521,15 @@ static void fx_image(const FxArgs *A)
         // at rest when it leaves, pulled by a force that grows by the same 68/4096 a tick (emitters
         // 342:4, 343:5, 344:10, homing 0x80; battle_effect_integrate_particle_motion), so the way
         // done is the cube of the time: 21 ticks for one tile, 26 for three, FX_SOUL_FLY here.
-        if ((u8)(A->dt - FX_SOUL - 1) < FX_SOUL_FLY) {
+        if ((u8)(A->dt - FX_SOUL - FX_JET - 1) < FX_SOUL_FLY - FX_JET) {
+            s16 v = (s16)(u + FX_DRAIN - 8 * (A->dt - FX_SOUL - FX_JET)), k;    // its flight's tick
+            if (v > 0) {
+                v = v < FX_DRAIN ? (s16)(v * (32 / FX_DRAIN)) : 32;
+                k = (s16)((u16)((u16)(v * v) * (u16)(96 - 2 * v)) >> 7);            // the cosine, 0 -> 256
+                x = (s16)(x + ((long)(s16)(A->ax - x) * k >> 8));
+                y = (s16)(y + ((long)(s16)(A->ay - y) * k >> 8) - (FX_DRAIN_UP * v * (32 - v) >> 8));
+            }
+        } else if ((u8)(A->dt - FX_SOUL - 1) < FX_JET) {
             s16 dx = (s16)(x - A->ax), dy = (s16)(y - A->ay), k;
             u16 n = (u16)((u16)((dx < 0 ? -dx : dx) + HW / 2) / HW), w;    // tiles to the victim
             if (!n) n = 1;
