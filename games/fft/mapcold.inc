@@ -359,6 +359,7 @@ static void map_resume(void)                    // a cue is over: the battle whe
 // The camera of a dialogue's turn, step by step: straight over the field from where it is to who will talk (the turn's
 // pivot), x and y away on the screen, while the field turns. So what is left of the way turns with it: a quarter later
 // (x, y) is (2y, -x / 2), the field being seen at half its height.
+#define TURN_NEAR 32                     // rows of the field hide behind its edge when a turn starts farther than that: a blank screen
 static void turn_path(s16 x, s16 y)
 {
     static const u8 co[TURN_FRAMES + 2] = { 255, 237, 181, 98, 0 };     // a quarter of a quarter each
@@ -474,18 +475,32 @@ static void f2f_due(void)
             }
             if (v) {                     // it turns around who it is going to, and goes there at the same time (fft.c)
                 s16 x = 0, y = 0;
-                st.turn = v == 3 ? -1 : (s8)v; st.turn_t = 0;
                 W->f2f_to[2] = st.camx; W->f2f_to[3] = st.camy;
                 if (line_staged(s)) {
-                    u8 to = line_on(s), rot = st.rot;
-                    Feet was = unit_feet(rot, to), f;
+                    const u8 *a = line_arrivals(st.open_beat, s);
+                    u8 to = line_on(s), rot = st.rot, n, i;
+                    Feet was, f;
+                    for (n = *a++; n; n--, a += 2) if (a[1] >= IN_PARTY) {  // there from now on, before the camera comes (it looks at them)
+                        i = *a;
+                        do if (st.unit[i].x < IN_LATER + MAP_W) st.unit[i].x &= (u8)~IN_LATER; while (a[1] == IN_PARTY && ++i < NUNIT);
+                    }
+                    was = unit_feet(rot, to);
                     st.cx = st.unit[to].x; st.cz = st.unit[to].z;
                     st.rot = (u8)((rot + v) & 3);               // where they will be on the screen once it is over
                     map_look(to, &W->f2f_to[2], &W->f2f_to[3]); f = unit_feet(st.rot, to);
                     W->f2f_to[2] += (s16)(was.x - f.x); W->f2f_to[3] += (s16)(was.y - f.y);
                     st.rot = rot;
                     x = (s16)(W->f2f_to[2] - st.camx); y = (s16)(W->f2f_to[3] - st.camy);
+                    if (abs(x) > TURN_NEAR || abs(y) > TURN_NEAR / 2) {     // far: over the field first, the view as it is
+                        s16 tx = W->f2f_to[2], ty = W->f2f_to[3], was_x = st.camx, was_y = st.camy;
+                        W->f2f_to[2] = f2f_clamp(tx, (s16)(SC_W - RT_W)); W->f2f_to[3] = f2f_clamp(ty, (s16)(SC_H - RT_H));
+                        map_pan();
+                        if (input_pressed(K_A | K_ENTER)) { st.camx = W->f2f_to[2]; st.camy = W->f2f_to[3]; }
+                        if (st.camx != was_x || st.camy != was_y) return;   // (asked again next frame: the beat is not framed)
+                        W->f2f_to[2] = tx; W->f2f_to[3] = ty;
+                    }
                 }
+                st.turn = v == 3 ? -1 : (s8)v; st.turn_t = 0;
                 turn_path(x, y);
                 return;
             }

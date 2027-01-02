@@ -145,6 +145,22 @@ static void sky_opening(u16 door,u8 falls)
         land=W->f2f_on?W->f2f[1]:st.camy;
     }
 }
+// A battle's opening shows its field on every frame once it has landed: a turn that aims at someone not there yet
+// (IN_LATER) left the map, three blank frames (Mandalia, the user, 2027-01-01).
+static void never_blank(u16 door)
+{
+    u16 k,i,blank=0;u8 landed=0;
+    game_scenario(door);rt_prev=rt_keys=0;
+    for(k=0;k<4000&&!(st.mode==M_MENU||(landed&&!st.open_stage));k++) {
+        u16 ink=0;
+        rt_prev=0;rt_keys=k%12==11&&landed?K_ENTER:0;CHECK(game_update());game_render();
+        if(st.open_fade||st.quit==SKY_FALL||!st.open_stage)continue;
+        for(i=0;i<RT_H*RT_PBYTES;i++)ink|=((u8 *)rt_light)[i]|((u8 *)rt_dark)[i];
+        landed|=ink!=0;if(landed&&!ink)blank++;
+    }
+    if(blank||!landed)printf("opening %u: %u blank frames\n",door,blank);
+    CHECK(landed&&!blank&&k<4000);rt_prev=rt_keys=0;
+}
 // The Windmill Shed's three cues (events 48, 49, 4A), each after the one before: Delita's turn,
 // Wiegraf's once he has 3/4 of his HP or less, Ramza's; none without its speakers.
 static u8 seen_by(u8 i,u8 rot)                    // MOVE_SEEN: that unit's tile shows in that view
@@ -332,7 +348,7 @@ static void trials(void)
 #ifndef __m68k__
 int main(int argc,char **argv)
 {
-    out=argc>1?argv[1]:RT_NULL;if(argc>2&&*argv[2]=='w'){sw_init(1600);sky_opening(1600,1);windmill(0);windmill(1);}
+    out=argc>1?argv[1]:RT_NULL;if(argc>2&&*argv[2]=='w'){sw_init(1600);sky_opening(1600,1);windmill(0);windmill(1);{static const u16 door[]={100,200,1000,1200,1400,1600,1700,1800,2000};u8 i;for(i=0;i<9;i++)never_blank(door[i]);}}
     else {sw_init(261);trials();}
     printf("flow %08lX failures %u checks %u\n",(unsigned long)hash,failures,checks);return failures!=0;
 }

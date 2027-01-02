@@ -61,6 +61,10 @@ gives, for each line, the view, who the camera is on and where everyone looks (`
   (`tools/common_portraits.py`; in a scene, the stage's `speakers`). A voice off or a caption has no face.
 - **A GIF made on the PC does not prove the calculator**: the launch has its own path there (`scenario_load.inc` `map_start`),
   which lost the first framing for a day: no sky, nobody hidden. `make -C games/fft/campaign opening-check` compares both, pixel for pixel.
+- **Never a blank screen between two speakers** (the user, 2027-01-01, Mandalia): toward someone far the view
+  scrolls first over the field, as it is, until they are near (`TURN_NEAR`), then turns around them. Whoever comes in
+  with that line is there before the camera starts: a speaker still marked `IN_LATER` has no place, and the turn
+  aimed outside the map. Check: `never_blank` in `check_flow_battle.c`, on every opening.
 - `tools/story_faithful.py` (~3 s, in `make test`) compares all of this with the disc, battles and scenes.
 
 ## 2. Stage it (`games/fft/manifest/encounters.json`)
