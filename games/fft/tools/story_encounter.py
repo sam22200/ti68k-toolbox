@@ -197,7 +197,7 @@ def endings(disc_path):
     """{event: (unit ids raised, the id of who kneels to say their line, who the field turns to, who is
     held down on one knee before the first line: UNIT_ANIM 0x24)}, what
     its script does with people before and between the lines (skill fft-story-battle, "The end of
-    every battle"): INFLICT_STATUS (0x92) mode 0 raises one who is KO with 1 HP, crouched; UNIT_ANIM
+    every battle"), and the pause before the first line (pause): INFLICT_STATUS (0x92) mode 0 raises one who is KO with 1 HP, crouched; UNIT_ANIM
     (0x11) 0x16 on one person is the crouch; FACE_UNIT / FACE_TILE on a group: an id, or a tile (x, z)."""
     out = {}
     for event, s in chapter_census.Census(disc_path).scripts.items():
@@ -214,13 +214,34 @@ def endings(disc_path):
                 to = a[0]
             elif op == 0x69 and a[1] == 1 and not said:
                 to = a[2], a[3]
-        out[event] = raised, kneels, to, low
+        out[event] = raised, kneels, to, low, pause(s['ops'])
     return out
+
+
+def pause(ops):
+    """How long the source leaves the field quiet after the battle, by 8 of our steps (map_cue.inc QUIET), 15 at
+    most: its script's waits, camera moves and status changes up to the first line, in frames of 60, from the last
+    camera move on (the Mandalia of a KO Algus first looks at him twice)."""
+    import chapter_census
+    t = camera = status = seen = 0
+    for op, a in ops:
+        if op == chapter_census.MESSAGE:
+            return min(15, (t + 8) // 16)
+        if op == 0xf1:                                          # WAIT
+            t += a[0] | a[1] << 8
+        elif op == 0x19:                                        # CAMERA: its last word, the frames it takes
+            t = 0 if seen else t
+            seen, camera = 1, t + (a[14] | a[15] << 8)
+        elif op == 0x92:                                        # INFLICT_STATUS
+            status = t + (a[3] | a[4] << 8)
+        elif op == 0xe5 and a[0] in (4, 67):                    # wait for the camera, for the status
+            t = max(t, camera if a[0] == 4 else status)
+    return 0
 
 
 def ending(event, slots, ends):
     """The 4 bytes an after sequence has behind the script (map_cue.inc MS_MORE); `slots`: unit id -> slot."""
-    raised, kneels, to, _ = ends[event]
+    raised, kneels, to, *_ = ends[event]
     who = sum({1 << slots[i] for i in raised if i in slots}) | (slots[kneels] + 1 << 12 if kneels in slots else 0)
     return struct.pack('>H2B', who, *(to if isinstance(to, tuple) else (slots.get(to, 255), 255)))
 
@@ -252,7 +273,8 @@ def script(e, turns=(), skies=(), gone={}, slots={}, ends={}, staged={}):
             view = staged[i, s['messages'][0]][1][0] & 3
         # a cue's own condition (map_cue.inc): whose turn (the watched unit's), after the cue before it, his share of HP; its
         # speakers stand
-        cue = (s.get('turn', e['watch']) if s['when'] == 'during' else gone[s['event']] + 1 if s['when'] == 'after' and s['event'] in gone else 0) | s.get('hp', 100) // 25 << 5
+        cue = (gone.get(s['event'], -1) + 1 | ends[s['event']][4] << 4 if s['when'] == 'after' else
+               (s.get('turn', e['watch']) if s['when'] == 'during' else 0) | s.get('hp', 100) // 25 << 5)
         assert 'who' in s or not s.get('falls'), 'a beaten speaker is hidden after the battle unless told (who)'
         assert s.get('hp', 25) in (25, 50, 75) and (s['when'] == 'during' or not {'turn', 'next', 'after', 'hp'} & set(s))
         follows = 0x8000 if s.get('next') else 0    # the cues it waits for (events), one to four back: bits 15 to 12

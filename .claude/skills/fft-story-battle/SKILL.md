@@ -91,7 +91,7 @@ tools/pyenv/bin/python games/fft/tools/sky_openings.py 47 4F    # some events
 ## The end of every battle
 
 Between the victory and the rewards the source plays an event **on the field as the fight left it** (the user,
-2027-01-01: "respecte tout ça"). Six questions, all answered by its script, none by hand:
+2027-01-01: "respecte tout ça"). Eight questions, all answered by its script, none by hand:
 `story_encounter.py` reads them from the disc for each `after` sequence (`endings`, `leaves`, `turned`), the engine
 plays them (`map_cue.inc` `MS_MORE`, `mapbeats.inc` `map_pose`, `mapcold.inc` `opening_after`).
 
@@ -110,6 +110,11 @@ plays them (`map_cue.inc` `MS_MORE`, `mapbeats.inc` `map_pose`, `mapcold.inc` `o
 6. **Who do they turn to, and do the enemies vanish?** `FACE_UNIT` on a group: a person, not always the speaker
    (Miluda at the fort, where Ramza talks); `FACE_TILE`: a tile; neither: nobody turns. `CALL_FUNCTION 4`: every
    enemy, lying or standing, darkens and is gone in 2 s, before the line it precedes; never called: they stay.
+7. **How long before the first word?** The script's own waits, 0 s (Orbonne) to 3.2 s (Sweegy): `story_encounter.py`
+   `pause`, in the after sequence's fifth byte (`map_cue.inc` `QUIET`, by 8 steps). The camera and the turns go on
+   meanwhile, no box is open (the user, 2027-01-02: "trop rapide").
+8. **Nothing above the heads in a dialogue**: no stars over the KO, no status icon; the source draws its bubbles in the
+   battle's own states only (`fft.c` `draw_unit_markers`).
 
 ### Then the victory screens: three pages, always the same
 

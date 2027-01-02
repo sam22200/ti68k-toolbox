@@ -246,8 +246,8 @@ def build(chapter):
         disc = str(sky_openings.core_audit.DEFAULT_DISC)
         skies, gone, ends = sky_openings.sky_events(), story_encounter.leaves(disc), story_encounter.endings(disc)
         for i, seq in enumerate(SCRIPT[chapter]):   # MS_FACE (16): the scene record's staging (scene_staging.py)
-            if seq[2] & MS_AFTER and seq[1] in gone:    # (the fifth byte: story_encounter.leaves)
-                seq = seq[:4] + (seq[4] | gone[seq[1]] + 1 << 8,) + seq[5:]
+            if seq[2] & MS_AFTER:               # (the fifth byte: story_encounter.leaves, pause)
+                seq = seq[:4] + (struct.unpack('>h', bytes((gone.get(seq[1], -1) + 1 | ends[seq[1]][4] << 4, seq[4] & 255)))[0],) + seq[5:]
             body += struct.pack('>4B2h', seq[0], seq[1], seq[2] if story_encounter.follows(seq[2]) else scene_staging.flags(seq[1], seq[2], faces),
                                 seq[3] | (MS_SKY if not i and seq[1] in skies else 0), *seq[4:])
         body += b''.join(story_encounter.ending(seq[1], UNIT_IDS[chapter], ends) if seq[2] & MS_AFTER else bytes(4)

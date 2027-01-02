@@ -2,6 +2,8 @@
 // - nobody moves, the enemies stay where the fight left them, lying or standing, until the source's
 //   event takes them away (CALL_FUNCTION 4: map_cue.inc ENEMIES_GO), all together, before the next line;
 // - an event that never calls it keeps them to the end;
+// - no word before the source's own pause is over (map_cue.inc QUIET), nothing drawn above the heads meanwhile
+//   nor later: no stars over the KO;
 // - never a black frame between the victory and the rewards;
 // - everyone stands still; those with little HP left and those the script raises (MS_MORE) are crouched;
 // - Orbonne goes on with the abduction's first two lines (event 6), then hands over to the scene player.
@@ -42,7 +44,7 @@ static void idle(int n) { while (n--) step(0); }
 static void gariland(void)
 {
     static u8 l[RT_PBYTES * RT_DRAW_ROWS], d[RT_PBYTES * RT_DRAW_ROWS];
-    u16 t, k, black = 0, moved = 0, still = 0;
+    u16 t, k, black = 0, moved = 0, still = 0, early = 0, quiet = 0;
     u8 i;
     sw_init(201); idle(30);
     for (i = 0; i < NUNIT; i++) if (st.unit[i].team == TEAM_ENEMY || !i || i == 6 || i == 8) { st.unit[i].hp = 0; st.unit[i].dc = 3; }
@@ -50,6 +52,7 @@ static void gariland(void)
     end_battle(END_VICTORY);
     for (t = 0; t < 1200 && st.open_stage != OPEN_DONE && !st.open_handoff; t++) {
         step(0);
+        if (st.open_stage == OPEN_AFTER && !map_line() && map_going(map_seq(st.open_stage)) == QUIET_ON) { quiet++; early += st.open_reveal; }
         for (k = 0; k < sizeof l && (((u8 *)rt_light)[k] & ((u8 *)rt_dark)[k]) == 255; k++) ;
         black += k == sizeof l;
         if (st.open_stage == OPEN_AFTER && map_going(map_seq(st.open_stage)) == 255 && st.open_reveal >= W->dialog_total && st.open_reveal) {
@@ -59,6 +62,10 @@ static void gariland(void)
         }
     }
     CHECK(still == 40, "Ramza's line is said");
+    CHECK(quiet > 30 && !early, "the field stays quiet before the first line (00C: 2.1 s, the enemies' leaving in it)");
+    memcpy(l, rt_light, sizeof l); memcpy(d, rt_dark, sizeof d);
+    draw_unit_markers(80, 60, 8); draw_unit_markers(80, 60, 6);
+    CHECK(!memcmp(l, rt_light, sizeof l) && !memcmp(d, rt_dark, sizeof d), "nothing above the heads in a dialogue");
     CHECK(!black, "no black frame after the victory");
     CHECK(!moved, "nobody marches on the spot");
     CHECK(st.unit[0].hp == 1 && st.unit[6].hp == 1 && !st.unit[8].hp, "the script raises Ramza and Delita, not a recruit");

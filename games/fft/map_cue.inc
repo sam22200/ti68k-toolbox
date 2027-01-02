@@ -31,6 +31,10 @@ enum { MS_AFTER = 1, MS_FADE = 2, MS_PLACED = 4, MS_CAMERA = 8, MS_FACE = 16,
 // leaves the field, lying or standing, 0 never; its last word's top bits: the way + 1 everyone turns on
 // the second line (Orbonne: to the chapel's back door). tools/story_encounter.py leaves(), from the disc.
 #define ENEMIES_GO(s) ((s)[4] & 15)
+// In its top four bits, by 8 steps: how long the field stays as the fight left it before the first word, the
+// source's own waits (story_encounter.py pause()); the camera and the turns go on meanwhile.
+#define QUIET(s) ((s)[4] >> 1 & 0x78)
+#define QUIET_ON 254                    // map_going: in that pause, nobody leaves
 #define GO_T 60                         // steps they take to (120 frames of the source's 60 a second)
 #define ALL_FACE(s) (RD16(s, 3) >> 12)
 #define MS_FALLS 64                     // in that byte: the beaten speaker has the first line on one knee, then lies there

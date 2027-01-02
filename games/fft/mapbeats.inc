@@ -52,12 +52,14 @@ static u8 map_line(void)                        // the line's number in its sequ
     return n;
 }
 // The enemies after the battle: they stay where it left them, and leave together (ENEMIES_GO).
-// 0 there, 255 gone, else the steps since they began to.
+// 0 there, 255 gone, QUIET_ON no word yet (QUIET), else the steps since they began to.
 static u8 __attribute__((noinline)) map_going(const u8 *s)
 {
     u8 go, n;
-    if (!s || !(s[2] & MS_AFTER) || !(go = ENEMIES_GO(s))) return 0;
-    n = map_line() + 1;
+    if (!s || !(s[2] & MS_AFTER)) return 0;
+    n = map_line();
+    if (!n && st.open_clock < QUIET(s)) return QUIET_ON;
+    go = ENEMIES_GO(s) - 1;                     // (none: 255)
     return n < go ? 0 : n > go || st.open_clock >= GO_T ? 255 : (u8)(st.open_clock + 1);
 }
 
@@ -76,10 +78,9 @@ static void map_stage(u8 stage)
         st.rot = s[3] & 3; scene_rot = vbuf_rot = 255; map_look(s[5], &st.camx, &st.camy);
     }
     {   // its view and its framing (f2f_due): from this camera, or on from the previous sequence's split
-        u8 was = s[2] & MS_FADE ? 0 : W->f2f_on & 1, after = s[2] & MS_AFTER ? F2F_DUE | F2F_AFTER : 0;
-        if (on || s[2] & (MS_CUE | MS_AFTER)) f2f_want((u8)(after | F2F_DUE | F2F_BEGIN | F2F_CUE));
-        else if (!(s[2] & MS_PLACED)) f2f_want((u8)(after | F2F_DUE | F2F_BEGIN | was));
-        else if (after) f2f_want(after);
+        u8 was = s[2] & MS_FADE ? 0 : W->f2f_on & 1;
+        if (on || s[2] & (MS_CUE | MS_AFTER)) f2f_want(s[2] & MS_AFTER ? F2F_DUE | F2F_BEGIN | F2F_CUE | F2F_AFTER : F2F_DUE | F2F_BEGIN | F2F_CUE);
+        else if (!(s[2] & MS_PLACED)) f2f_want((u8)(F2F_DUE | F2F_BEGIN | was));
         else W->f2f_on = 0;
     }
 }
@@ -164,6 +165,7 @@ static void map_advance(void)
 static u8 map_step(void)
 {
     const u8 *s;
+    u8 going;
     if(st.open_stage==OPEN_BEGIN)return 1; // resident resumes after this image returns
     if (!W || !opening_story) goto esc;
     if (st.open_beat == CUE_NEW) map_stage(st.open_stage);
@@ -197,26 +199,31 @@ static u8 map_step(void)
         goto esc;
     }
     s = map_seq(st.open_stage);
-    if (s && s[2] & MS_PLACED) opening_positions();
-    if (map_going(s) - 1U < 254) goto esc;      // the enemies leave: no line yet
-    if (s && MS_ON(s)) {
+    if (!s) goto esc;                           // (the battle's own stage: no line)
+    if (s[2] & MS_PLACED) opening_positions();
+    going = map_going(s);
+    if (going - 1U < QUIET_ON - 1) goto esc;    // the enemies leave: no line yet
+    if (MS_ON(s)) {
         if (W->f2f_beat != st.open_beat) { f2f_want(F2F_DUE | F2F_CUE); goto esc; }
         if (!map_there()) {
             if (input_pressed(K_A | K_ENTER)) { st.camx = W->f2f_to[2]; st.camy = W->f2f_to[3]; }
             map_pan(); goto esc;
         }
-    } else if (!(W->f2f_on & 1) && s && s[2] & MS_LOOK && (s[2] & MS_CUE || opening_beat()[1] >> 4)) {   // the camera glides to the speaker (cue_line)
+    } else if (!(W->f2f_on & 1) && s[2] & MS_LOOK && (s[2] & MS_CUE || opening_beat()[1] >> 4)) {   // the camera glides to the speaker (cue_line)
         if (W->f2f_beat != st.open_beat) f2f_want(F2F_DUE | F2F_CUE);
         map_pan();
     }
-    if (input_pressed(K_CATALOG)) { st.open_white ^= 1; W->dialog_key = 0xFFFF; }
-    if (input_pressed(DLG_TOP_KEY)) { st.open_top ^= 1; W->dialog_key = 0xFFFF; W->f2f_beat = 255; }
+    if (input_pressed(K_CATALOG | DLG_TOP_KEY)) {
+        if (input_pressed(K_CATALOG)) st.open_white ^= 1; else { st.open_top ^= 1; W->f2f_beat = 255; }
+        W->dialog_key = 0xFFFF;
+    }
     if (W->f2f_on & 1) {
         if (W->f2f_beat != st.open_beat) f2f_want(F2F_DUE | 1);   // a new line, or the box moved
         else f2f_glide();
     }
-    if (s && s[3] & MS_TURNS && s[2] & MS_AFTER && (u16)(st.open_clock - TURNS_AT) < NUNIT && (!ALL_FACE(s) || map_line()))   // one after the other, as the source's
+    if (s[3] & MS_TURNS && s[2] & MS_AFTER && (u16)(st.open_clock - TURNS_AT) < NUNIT && (!ALL_FACE(s) || map_line()))   // one after the other, as the source's
         f2f_want((u8)(F2F_DUE | F2F_TURN | (W->f2f_on & 1)));
+    if (going == QUIET_ON) goto esc;
     if (opening_beat()[2]) {
         if (st.open_clock >= opening_beat()[2]) map_advance();
         goto esc;
@@ -226,7 +233,7 @@ static u8 map_step(void)
         st.open_reveal += 3;
         if (st.open_reveal > W->dialog_total) st.open_reveal = W->dialog_total;
         if (input_pressed(K_A | K_ENTER)) st.open_reveal = W->dialog_total;
-    } else if (s && s[2] & MS_CHOICE && map_last()) {
+    } else if (s[2] & MS_CHOICE && map_last()) {
         if (!st.open_seen) st.open_seen = 1; else map_choose(s);
         return 1;
     } else if (input_pressed(K_A | K_ENTER)) {
@@ -285,7 +292,7 @@ static void map_still(u8 i, const Feet *f, u8 pose)
 // whom no human frame draws, is gone at once.
 static u8 map_leaves(u8 i, const Feet *f, u8 going)
 {
-    if (!going || st.unit[i].team != TEAM_ENEMY) return 0;
+    if (!going || going == QUIET_ON || st.unit[i].team != TEAM_ENEMY) return 0;
     if (going == 255) return 1;
     opening_fade = (u8)(going / (GO_T / 5 + 1));
     if (!unit_monster(&st.unit[i])) map_still(i, f, st.unit[i].hp ? 2 : P_KO);
@@ -301,9 +308,11 @@ static u8 map_pose(u8 i)
 {
     const u8 *s = map_seq(st.open_stage);
     const Unit *u = &st.unit[i];
-    u8 pose = u->hp ? 0 : P_KO;
-    if (!s || !(s[2] & MS_AFTER)) return s && i + 1 == RD16(MS_MORE(s), 0) >> 12 && pose != P_KO ? P_KNEEL : pose;
-    if (!pose) return CROUCHED(u) || (i + 1 == RD16(MS_MORE(s), 0) >> 12 && BEAT_WHO(opening_beat()) == i + 1) ? P_KNEEL : 0;
+    u8 pose = u->hp ? 0 : P_KO, kneels;
+    if (!s) return pose;
+    kneels = i + 1 == RD16(MS_MORE(s), 0) >> 12;
+    if (!(s[2] & MS_AFTER)) return kneels && !pose ? P_KNEEL : pose;
+    if (!pose) return CROUCHED(u) || (kneels && BEAT_WHO(opening_beat()) == i + 1) ? P_KNEEL : 0;
     if (i + 1 == MAP_SCRIPT[0]) {
         if (map_line()) pose = s[3] & MS_FALLS ? P_KO : 2;
         else if (s[3] & MS_FALLS) pose = P_KNEEL;
