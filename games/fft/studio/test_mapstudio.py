@@ -474,13 +474,13 @@ def main():
         fxt = tds.fx_text(56).decode().splitlines()
         E = [x.split('\t') for x in fxt if x[0] == 'E']
         base = tds.base_shown(56)           # the map's glints, a choice of their own (BASE_FX)
-        assert fxt[0].startswith('B\t') and len(E) == len(fx.WATER) + len(fx.WEATHER) + base
+        assert fxt[0].startswith('B\t') and len(E) == len(fx.WATER) + len(fx.WEATHER) + base - len(fx.BAKED), 'every effect but the baked patterns, on their own tab'
         if base:
             assert E[0][2] == 'base' and E[0][14] == '2' and E[0][10] == str(tds.base_on(56, tds.ms.decision(56, 'fx_water') or [])), \
                 'the glints first, on exactly when no water layer is chosen'
         assert {e[2]: e[14] for e in E}['5b'] == '1' and {e[2]: e[14] for e in E}['24d'] == '0', 'a layer, a point'
         sc = {e[2]: e[4] for e in E}
-        assert [sc[i] for i in ('1', '15', '2', '44')] == list('LVCV'), 'scroll states'
+        assert [sc[i] for i in ('1', '15', '44')] == list('LVV'), 'scroll states'
         why = {e[2]: e[11] for e in E}
         assert why['25'] == fx.advice(56)['fx_water']['25'] and why['5'] == '', 'why an effect does not suit the map'
         assert why['1'].startswith('EXCLU : ') and why['1'][8:] == fx.excluded(56)['fx_water']['1'][:38], 'an excluded effect says so'
@@ -488,7 +488,8 @@ def main():
             and {'1', '4'} <= {i for d in fx.excluded(22).values() for i in d}, \
             'the selector marks exactly what the draw leaves out (Gariland: scales, slabs)'
         C = [x.split('\t') for x in fxt if x[0] == 'C']
-        assert [c[1] for c in C] == [x['name'] for x in fx.catalogue()['combos']], 'a tile per duo or trio, water and weather'
+        assert [c[1] for c in C] == [x['name'] for x in fx.catalogue()['combos'] if not set(x['ids']) & set(fx.BAKED)], \
+            'a tile per duo or trio, water and weather, without a baked pattern'
         etang = [c for c in C if c[1] == 'Eau vivante'][0]
         assert etang[3:5] == ['L', '15b-9c-24d'] and len(etang[5]) == len(E), 'one of three drawn on a scroll, its animation'
         assert [E[k][2] for k, d in enumerate(etang[5]) if d == '1'] == ['9c', '24d', '15b'] \
@@ -526,8 +527,8 @@ def main():
         con.write('056-2-1.json', dict(type='fxpick', map=56, i='0', **{'from': '3ds'}))
         tds.pull()
         assert ms.decision(56, 'fx_water') == ['15b'] and ms.decision(56, 'fx_weather') == [], 'a set, whole'
-        sky = C[[x['name'] for x in fx.combos()].index('Ciel de beau temps')]
-        assert sky[5].count('x') == len(fx.WATER) + base and [E[k][2] for k, d in enumerate(sky[5]) if d == '1'] == ['62b', '63'], \
+        sky = [c for c in C if c[1] == 'Ciel de beau temps'][0]
+        assert sky[5].count('x') == len(fx.WATER) - len(fx.BAKED) + base and [E[k][2] for k, d in enumerate(sky[5]) if d == '1'] == ['62b', '63'], \
             'a weather set leaves the water alone'
         # the categories and the random draws (user 2026-12-12): every effect categorised, a
         # pool by weather and place, draws that change the weather or the design, scroll only
@@ -845,6 +846,16 @@ def main():
         assert [effects.pattern_of(w) for w in ([], ['1'], ['29c', '9c'], ['2'], ['8'], ['30'])] == \
             ['none', 'none', 'mirror', 'pebbles', 'depth', 'depth-pebbles'], 'a record from before water_pattern'
         assert effects.suits('29c', 'mirror-dark') and effects.suits('29c', 'mirror-light') and not effects.suits('29c', 'pebbles') and effects.suits('1', 'none')
+        # « Motif cuit » (the user, 2027-01-01): an effect bakes the pattern it plays over, a pattern
+        # takes off the effects that do not play over it
+        for (key, value, old, own), want in {
+                ('fx_water', ('29c',), (), 'none'): (['29c'], 'mirror'),
+                ('fx_water', ('29c',), (), 'mirror-light'): (['29c'], 'mirror-light'),
+                ('fx_water', ('24d',), ('24d', '29c'), 'mirror'): (['24d'], 'mirror'),
+                ('fx_water', ('30',), (), 'none'): (['30'], 'depth-pebbles'),
+                ('water_pattern', 'pebbles', ('29c', '24d'), 'mirror'): (['24d'], 'pebbles'),
+                ('water_pattern', 'mirror-light', ('29c',), 'mirror'): (['29c'], 'mirror-light')}.items():
+            assert effects.paired(key, list(value) if key == 'fx_water' else value, list(old), own) == want, (key, value)
         wb = np.zeros((40, 60), bool); wb[4:36, 6:54] = True
         base = np.full(wb.shape, 3, np.uint8); peb, dep, no = base.copy(), base.copy(), base.copy()
         bottoms.paint(peb, wb, 'pebbles', 100); bottoms.paint(dep, wb, 'depth', 100); bottoms.paint(no, wb, 'none', 100)
