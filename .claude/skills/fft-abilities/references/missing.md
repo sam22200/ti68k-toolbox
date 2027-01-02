@@ -139,7 +139,7 @@ hits) or the record is missing. "New": nothing of it is written.
 | 0x0d1 | Bio 3 | 0x08 | Apanda | E219 ripped |
 | 0x0d2 | Bio 3 | 0x08 | Apanda | E220 ripped |
 | 0x0d3 | Bio 3 | 0x08 | Apanda | E221 ripped |
-| 0x0e2 | Small Bomb | 0x31 | Explosive | E238 ripped |
+| 0x0e2 | Small Bomb | 0x31 | Explosive | E238 ripped, on the TI |
 | 0x0e6 | All-ultima | 0x08 | Arch Angel | E242 ripped |
 | 0x117 | Spark | 0x4e | Explosive | E330 ripped |
 | 0x12f | Circle | 0x56 | Plague | E354 ripped |
