@@ -78,6 +78,9 @@ A named person speaks with a portrait: the census's `speaker_portraits` gives th
 - Bodies: the parries, Confusion, a hidden item found, the samurai's raised katana, Spin Fist's turn.
 - Effects: every effect of the disc is ripped except Mustadio's three shots (0x0d5 to 0x0d7); what the
   calculator holds is chosen one by one (`campaign/EFFECT_CHOICES.md`).
+- Drain Touch (0x12a, Gust and Revnant, Chapter II): its look and its flight are chosen and in the engine
+  (`flight` 84, arguments in `EFFECT_CHOICES.md`); missing: the rule, formula 0x4d (steal HP), then its row
+  in `effects.json`. 0x112 Mutilate has the same formula.
 - No casting lights on a monster that casts.
 
 ## Decided by the user

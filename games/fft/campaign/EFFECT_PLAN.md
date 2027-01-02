@@ -119,7 +119,7 @@ packs or more, IV-A (the tightest) among them. Otherwise: in the packs that meet
 | Tentacle (E336), shipped | Morbol's Tentacle, Knife Hand, Tail Swing, Bite; Sudden Cry once its rule exists (formula 0x31, Chapter IV) | all | core |
 | Poison Nail (E334) | Lick | all | core |
 | Thunder Soul (E342), shipped | Aqua, Ice, Wind Soul, Throw Spirit (the user, 2027-01-02: Thunder alone covers them) | all | core |
-| Drain Touch (E349) | Sleep, Grease, Zombie Touch | II to IV-B | core |
+| Drain Touch (E349), look chosen 2027-01-02, wired with its rule (formula 0x4d, Chapter II) | proposed: Sleep, Grease, Zombie Touch | II to IV-B | core |
 | Small Bomb (E327), shipped | the Grenade's and the Explosive's Small Bomb; proposed: Shine Lover | all | core |
 | Self Destruct (E328), shipped | proposed: Shake Off, Spark, Flame Attack | all | core |
 | Feather Bomb (E359), shipped | | all | core |

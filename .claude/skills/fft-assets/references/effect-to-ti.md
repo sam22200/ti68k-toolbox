@@ -54,6 +54,9 @@ their techniques are what the player sees most). The answers go in the effect's 
    is a jet: `flight` 64 + its ticks / 4 (24 at most) with `--on-body` and `once`, the engine
    throws it along the line of two tiles, in the four directions (`fx_play.inc`). Show the GIF
    with the same direction of fire on both sides.
+   **Does it go from the victim to the caster?** A drain does: `flight` 64 + 16 + N, the pictures stay on
+   the victim, arch over in 16 ticks and land on the caster at tick 8 x N, where they end (Drain Touch:
+   N 4). Never let an effect jump from one unit to the other (the user, 2027-01-02).
 4. **Are its sprites already in the bank?** List the family's shipped pictures FIRST
    (`ffmb`..`ffmd`, `ffme`) and build the gesture from them. A picture is never ripped twice; a
    new one is ripped only when the sheet shows that none does the job, and only that one.
