@@ -7116,7 +7116,7 @@ static void move_cursor(s16 du, s16 dv)
     world_of(st.rot, u, v, &x, &z);
     {
         u16 cell=node_at(x,z,node_layer(CURSOR_CELL));
-        if(cell>=MAP_N||!map_tiles[cell].walk)cell=node_at(x,z,0);   // (menu_input.inc's twin)
+        if(cell>=MAP_N||!map_tiles[cell].walk)cell=node_at(x,z,!node_layer(CURSOR_CELL));   // (menu_input.inc's twin)
         if(cell<MAP_N&&map_tiles[cell].walk)cursor_place((u8)cell);
     }
 }
