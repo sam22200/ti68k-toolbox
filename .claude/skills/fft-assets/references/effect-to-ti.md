@@ -36,6 +36,10 @@ their techniques are what the player sees most). The answers go in the effect's 
    `0x400` caster, `0x600` target; homing `0x80` towards the target. An effect that leaves the
    caster needs no more pictures: bake it on the target and give its `flight` in `effects.json`,
    the ticks of its life: the engine slides the same pictures from one to the other (Choco Ball).
+   **Does it fall from the sky?** Export with `--fall N --sky M`: `land`, the tick it lands on, is
+   recorded, and the engine gives the fall and the camera from it (`fx_sky_high`, Choco Meteor): the
+   camera climbs to fetch it, then comes down with it, at 30 a second. Read the original's move first
+   (`effect_anim.py N --camera`); never leave such an effect on a still map (the user, 2027-01-01).
    **Is it centred on the body?** The engine draws from a point 6 rows above the sprite's last
    one, so check the burst against the victim on the film and correct with `--shift X,Y`.
 4. **Are its sprites already in the bank?** List the family's shipped pictures FIRST

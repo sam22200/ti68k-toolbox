@@ -94,6 +94,9 @@ def figures(out, text):
     m = re.search(r'premiere image au tick (\d+)', text)
     if m:
         got['lead'] = int(m.group(1))
+    m = re.search(r'le choc au tick (\d+)', text)
+    if m:
+        got['land'] = int(m.group(1))
     m = re.search(r'boite max (\d+)x(\d+)', text)
     if m:
         got['box'] = '%sx%s' % m.groups()
@@ -103,7 +106,7 @@ def figures(out, text):
     return got
 
 
-FIELDS = ('sha256', 'bytes', 'images', 'images_total', 'ticks', 'box', 'real_head', 'lead')
+FIELDS = ('sha256', 'bytes', 'images', 'images_total', 'ticks', 'box', 'real_head', 'lead', 'land')
 
 
 def cmd_build(a):
@@ -120,7 +123,7 @@ def cmd_build(a):
 def cmd_index(a):
     """The argument list `effect_index.py` is called with, from one source.
 
-    A bank entry is `abil:bank:head[:flight]`, a native one `abil:@prim:head:ticks:file`,
+    A bank entry is `abil:bank:head[:flight]` (a fall from the sky: 128 + its `land`), a native one `abil:@prim:head:ticks:file`,
     and the head is the CAMERA's, capped: an effect taller than the camera's
     reach keeps its size and runs off the top of the screen.
     """
@@ -129,7 +132,8 @@ def cmd_index(a):
     for e in man['effects']:
         if e['kind'] in ('bank', 'shared'):     # shared: another ability playing a shipped bank
             out.append('%s:%s:%d%s' % (e['ability'], e['bank'], e['head'],
-                                       ':%d' % e['flight'] if 'flight' in e else ''))
+                                       ':%d' % e['flight'] if 'flight' in e else
+                                       ':%d' % (128 + e['land']) if 'land' in e else ''))
         else:
             out.append('%s:%s:%d%s:%d:data/%s.bin'
                        % (e['ability'], e['entry'], e['head'],

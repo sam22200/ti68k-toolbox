@@ -46,9 +46,9 @@ Icewolf Bite), Dark Sword, Night Sword, Fire 2 (also plays Fire, since 2026-12-2
 Flare, Haste (Haste 2 has no index row yet), Holy, Meteor, Cure 2 (also plays Cure;
 3,965 bytes) and Potion (also plays every consumable but Phoenix Down; 1,588 bytes), both
 2026-12-27 at the user's request, ahead of the end-of-chapter freeze. Choco Attack (2,722 bytes),
-and Choco Ball (4,880 bytes), 2027-01-01: the monsters' techniques started, one by one, six versions each (the user's order).
+Choco Ball (4,880 bytes) and Choco Meteor (5,390 bytes), 2027-01-01: the monsters' techniques started, one by one, six versions each (the user's order).
 
-## Tier 1: nominal (26 left of 30)
+## Tier 1: nominal (25 left of 30)
 
 The "Ch I units" column counts how many Chapter I units carry the technique
 (story battles + random battles, from the disc). It counts carriers, not
@@ -58,7 +58,7 @@ measured casts.
 |---:|---|---|---:|---|
 | 1 | Choco Attack (E316) | | 40 | **shipped 2027-01-01**; chocobos, the commonest monster |
 | 2 | Choco Ball (E317) | | 17 | **shipped 2027-01-01**; black chocobos |
-| 3 | Choco Meteor (E318) | | 17 | red chocobos |
+| 3 | Choco Meteor (E318) | | 17 | **shipped 2027-01-01**; red chocobos |
 | 4 | Tackle (E321) | | 34 | goblins |
 | 5 | Goblin Punch (E322) | Turn Punch | 34 | goblins |
 | 6 | Eye Gouge (E324) | | 17 | goblins |
@@ -120,7 +120,7 @@ packs or more, IV-A (the tightest) among them. Otherwise: in the packs that meet
 | Black Ink (E337) | | I to IV-A | core |
 | Look of Fright (E353) | Look of Devil | all | core |
 | Odd Soundwave (E338) | Mind Blast | I to IV-A | core |
-| Choco Meteor (E318) | | II (Zirekile, Bariaus Hill), III (Grog Hill too), IV-A (23 units), IV-B: the red chocobo | core |
+| Choco Meteor (E318), shipped | | II (Zirekile, Bariaus Hill), III (Grog Hill too), IV-A (23 units), IV-B: the red chocobo | core |
 | Leaf Dance (E366) | Protect, Clam, Magic Spirit, Spirit of Life | III, IV-A | III, IV-A |
 | the heroes' | Choco Cure on Cure 2, Choco Esuna on Esuna, Gather Power on Accumulate, Giga Flare on Flare, Triple Flame on Fire 2, Triple Thunder on Bolt 2 | | core |
 | optional | Blaster, Death Sentence, Wave Around, Hurricane, Ulmaguest | IV only | IV |

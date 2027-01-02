@@ -16,7 +16,7 @@ DISC := $(ROOT)/roms/ps1/Final Fantasy Tactics (USA)/Final Fantasy Tactics (USA)
 # of them is a PICTURE, so none of them may ever ship as a drawn primitive).
 FX_BANKS := ffe002 ffe017 ffe031 ffe032 ffe163 ffe164 ffe165 ffe166 ffe172 ffe173 \
 	ffe168 ffe169 ffe170 ffe171 ffe260 \
-	ffe316 ffe317
+	ffe316 ffe317 ffe318
 BANKS := ffs1 ffs2 ffsa ffsb ffsr ffs9 ffflow fftitle ffbm ffbn ffbo ffbp ffbq ffmg ffwm ffcj ffgv0 ffgv1 ffgv2 ffgv3 ffga ffgi ffgd ffcp ffcu ffcw ffca ffcb ffcc ffcd
 # The battle core is five module banks (four before 2026-12-20), built by one rule.
 # Eighty-two checks asked for three of them: a change to the core rebuilt ffbm/ffbn/ffbo
@@ -1382,6 +1382,8 @@ data/ffe316.bin data/ffe316.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../t
 
 data/ffe317.bin data/ffe317.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_mesh.py ../tools/effect_rip.py data/.fxpool
 	$(PY) ../tools/effect_manifest.py build 0x10a --out data/ffe317.bin
+data/ffe318.bin data/ffe318.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_mesh.py ../tools/effect_rip.py data/.fxpool
+	$(PY) ../tools/effect_manifest.py build 0x10b --out data/ffe318.bin
 
 data/ffe017.bin data/ffe017.89y &: $(FX_MANIFEST) ../tools/effect_export.py ../tools/effect_anim.py ../tools/effect_rip.py data/.fxpool
 # ...and --speed, because 76 ticks is 2.53 s and the sword arts run 26 to 44.

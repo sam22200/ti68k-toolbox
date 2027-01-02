@@ -86,9 +86,10 @@ their own, 14 playing another's bank (`shared` rows of `effects.json`; measured 
 | 0x0a5 Night Sword | ffe173 | 4,032 | 18/32 | 64 |
 | 0x109 Choco Attack (one image a tick, 30 fps) | ffe316 | 2,722 | 19/19 | 19 |
 | 0x10a Choco Ball | ffe317 | 4,880 | 21/21 | 42 |
+| 0x10b Choco Meteor (the camera climbs, then follows it down) | ffe318 | 5,390 | 16/22 | 66 |
 | 0x170 Potion (also 0x171-0x17c: every consumable but Phoenix Down) | ffe260 | 1,588 | 16/16 | 32 |
 
-Total 63,533 bytes: 17 banks 60,362 (3.6 KB mean), 3 recorded programs 3,171. All are core
+Total 68,923 bytes: 18 banks 65,752 (3.7 KB mean), 3 recorded programs 3,171. All are core
 resources (`FX_BANKS`, `packages/core.json`, index `ffex`), not chapter data.
 
 **How it works** (code: `fx_focus.inc`, `fx_play.inc`, `fx_baked.inc`, `fx_keep.h`, `fxdark.s`):
